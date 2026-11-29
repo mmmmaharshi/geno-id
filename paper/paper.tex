@@ -257,7 +257,7 @@ Database-key keeps $128-48-8-16-6=50$ random bits; residual security is that of 
 
 \section{Evaluation}
 \label{sec:evaluation}
-Throughput is same-rig relative ratios over nine environments (three OS by three runtimes), not cross-host absolutes; every result maps to its harness in Table~\ref{tab:artifact-map}.
+Throughput is same-rig relative ratios over nine environments (three OS by three runtimes), not cross-host absolutes; every result maps to its harness in the archived manifest.
 
 \subsection{Composition correctness}
 \label{sec:composition-correctness}
@@ -281,7 +281,7 @@ Sanity check only, not certification: SP~800-22 is withdrawn, five streams per l
 The loop consumes every identifier (unconsumed loops overstated pure-JS rates by $\sim2\times$); only same-rig ratios are claimed.
 
 \begin{table}[t]
-\caption{Throughput over nine environments (M UUIDs/s; means, 95\% CIs archived; same-rig ratios claimed; $^\dagger$Snowflake is 64-bit time+sequence, excluded from the collision gate).}
+\caption{Throughput across nine environments (M UUIDs/s). Means; 95\% CIs archived; only same-rig ratios claimed.}
 \label{tab:throughput}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcc}
@@ -298,6 +298,9 @@ Stego prior art   & 0.47 & 0.19--0.58 \\
 Other baselines   & 0.34--0.50 & 0.08--0.86 \\
 \hline
 \end{tabular}
+
+\smallskip
+\parbox{\columnwidth}{\centering\scriptsize $^\dagger$Snowflake is 64-bit time+sequence, excluded from the collision gate.\par}
 \end{table}
 
 \begin{table}[t]
