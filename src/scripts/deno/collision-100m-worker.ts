@@ -81,8 +81,76 @@ class Uuid128Set {
     return false
   }
 
+  // Insert assuming the key is absent (Bloom prefilter proved it fresh).
+  insertFresh(hi: bigint, lo: bigint): void {
+    let idx = Number((hi ^ (lo << 1n)) & BigInt(this.mask))
+
+    while (this.occ[idx] === 1) {
+      idx = (idx + 1) & this.mask
+    }
+
+    this.occ[idx] = 1
+
+    this.keysHi[idx] = hi
+
+    this.keysLo[idx] = lo
+  }
+
   get capacity(): number {
     return this.cap
+  }
+}
+
+const BLOOM_MIX = 0x9e3779b97f4a7c15n
+
+// Opt-in Bloom prefilter (k=3), mirrored from collision-100m.ts. Exact set
+// stays authoritative; default off.
+class BloomPrefilter {
+  private bits: Uint8Array
+
+  private mask: number
+
+  constructor(n: number, bitsPerKey = 8) {
+    let m = Math.max(64, Math.ceil(n * bitsPerKey))
+
+    m = 1 << Math.ceil(Math.log2(m))
+
+    this.bits = new Uint8Array(m >>> 3)
+
+    this.mask = m - 1
+  }
+
+  private static rotl64(x: bigint, r: bigint): bigint {
+    return ((x << r) | (x >> (64n - r))) & MASK64
+  }
+
+  checkOrAdd(hi: bigint, lo: bigint): boolean {
+    const h1 = hi ^ lo
+
+    const h2 = (hi * BLOOM_MIX) & MASK64
+
+    const h3 = BloomPrefilter.rotl64(h1, 13n)
+
+    const m = BigInt(this.mask)
+
+    const a = Number(h1 & m)
+
+    const b = Number(h2 & m)
+
+    const c = Number(h3 & m)
+
+    const present =
+      (this.bits[a >>> 3] & (1 << (a & 7))) !== 0 &&
+      (this.bits[b >>> 3] & (1 << (b & 7))) !== 0 &&
+      (this.bits[c >>> 3] & (1 << (c & 7))) !== 0
+
+    this.bits[a >>> 3] |= 1 << (a & 7)
+
+    this.bits[b >>> 3] |= 1 << (b & 7)
+
+    this.bits[c >>> 3] |= 1 << (c & 7)
+
+    return present
   }
 }
 
@@ -102,6 +170,8 @@ interface WorkerData {
   mode: string
 
   n: number
+
+  bloom?: boolean
 }
 
 // Deno Web Workers receive data via postMessage (no workerData/parentPort).
@@ -109,7 +179,7 @@ interface WorkerData {
 const ctx = self as unknown as Worker
 
 ctx.addEventListener("message", (e: MessageEvent<WorkerData>) => {
-  const { mode, n } = e.data
+  const { mode, n, bloom: useBloom } = e.data
 
   if (!Object.prototype.hasOwnProperty.call(MODES, mode)) {
     ctx.postMessage({ error: `Unsupported mode: ${mode}`, n }, [])
@@ -127,12 +197,20 @@ ctx.addEventListener("message", (e: MessageEvent<WorkerData>) => {
 
   const set = new Uuid128Set(n)
 
+  const bloom = useBloom === true ? new BloomPrefilter(n) : null
+
   let collisions = 0
 
   for (let i = 0; i < n; i += 1) {
     const { hi, lo } = uuidToKey(gen())
 
-    if (set.add(hi, lo)) collisions += 1
+    if (bloom === null) {
+      if (set.add(hi, lo)) collisions += 1
+    } else if (bloom.checkOrAdd(hi, lo)) {
+      if (set.add(hi, lo)) collisions += 1
+    } else {
+      set.insertFresh(hi, lo)
+    }
   }
 
   const tableMB = (set.capacity * 8 * 2 + set.capacity) / (1024 * 1024)

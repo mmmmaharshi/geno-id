@@ -5,7 +5,7 @@ import path from "node:path"
 
 import { andBits, orBits, shiftLeftBits } from "../shared/bitwise.ts"
 
-// P2 — 34B-vs-16B NIST rank-stability scan (single-process, CPU-pooled).
+// P2 — 34B-vs-16B NIST rank-stability scan (draw-size sweep, CPU-pooled).
 
 //
 
@@ -23,11 +23,13 @@ import { andBits, orBits, shiftLeftBits } from "../shared/bitwise.ts"
 
 //
 
-// All trials run inside ONE Python process (single nist80022 import) using a
+// One pooled CSPRNG fill covers the whole sweep; per-trial bit strings go to
 
-// Multiprocessing.Pool sized to the CPU count — avoids per-trial subprocess
+// One newline-delimited file per size (fixed stride, no giant JSON IPC) and
 
-// Fork overhead, which was the earlier bottleneck.
+// Python workers pread slices via imap_unordered, each building its own
+
+// Matrix once.
 
 interface RankScanResult {
   size: number
@@ -41,17 +43,22 @@ interface RankScanResult {
 
 const SIZES = [16, 20, 24, 28, 32, 34]
 
-const TRIALS = 60
+const TRIALS = Number(process.env.RANK_SCAN_TRIALS ?? 60)
 
 // 8k UUIDs => ~1M payload bits each (matrix_rank ~0.78s/call, matches AGENTS.md 1.2M-bit scale)
 
-const N_PER_TRIAL = 8000
+const N_PER_TRIAL = Number(process.env.RANK_SCAN_N ?? 8000)
 
-// Single Python process: receives all trial bit-strings (one per line, no
+const BRIDGE_DIR =
+  process.env.RANK_SCAN_BRIDGE ?? path.resolve("src", "scripts")
 
-// Newlines inside) and returns per-size FAIL counts. Runs serially in-process
+const POOL_CHUNK = 65_536
 
-// (multiprocessing removed) for speed; stdout is flushed per size.
+// Pool of trial files (one newline-delimited file per size, fixed stride)
+
+// plus a manifest; workers pread slices via imap_unordered and return tiny
+
+// (size, 0/1) ints. Stdout is flushed per size.
 
 const DRIVER = `
 import sys, importlib.util, json
@@ -61,67 +68,99 @@ from multiprocessing import Pool
 spec = importlib.util.spec_from_file_location("nb", Path(sys.argv[1]) / "nist-bridge.py")
 nb = importlib.util.module_from_spec(spec); spec.loader.exec_module(nb)
 from nist80022.Matrix import Matrix
-mx = Matrix()
 
-with open(sys.argv[2]) as fh:
-    size_trials = json.load(fh)  # [[size, [bits1, bits2, ...]], ...]
+MX = None
 
-def one(bits):
-    for name, p, ok in mx.binary_matrix_rank_text(bits):
+def one(job):
+    global MX
+    if MX is None:
+        MX = Matrix()
+    size, fpath, stride, index = job
+    with open(fpath, "rb") as fh:
+        fh.seek(index * stride)
+        bits = fh.read(stride - 1).decode("ascii")
+    for _name, _p, ok in MX.binary_matrix_rank_text(bits):
         if not ok:
-            return 1
-    return 0
+            return (size, 1)
+    return (size, 0)
 
-out = []
-for size, trials in size_trials:
-    fails = 0
-    for bits in trials:
-        fails += one(bits)
-    out.append({"size": size, "trials": len(trials), "fails": fails, "fail_rate": fails / len(trials)})
-    print(f"size {size}: {fails}/{len(trials)} fails", flush=True)
-print(json.dumps(out), flush=True)
+if __name__ == "__main__":
+    workdir = Path(sys.argv[2])
+    manifest = json.loads((workdir / "manifest.json").read_text())
+    jobs = [
+        (m["size"], m["file"], m["stride"], t)
+        for m in manifest
+        for t in range(m["trials"])
+    ]
+    fails = {}
+    counts = {}
+    with Pool() as pool:
+        for size, r in pool.imap_unordered(one, jobs, chunksize=1):
+            fails[size] = fails.get(size, 0) + r
+            counts[size] = counts.get(size, 0) + 1
+    out = []
+    for m in manifest:
+        s = m["size"]
+        n = counts.get(s, 0)
+        f = fails.get(s, 0)
+        out.append({"size": s, "trials": n, "fails": f, "fail_rate": f / n if n else 0})
+        print(f"size {s}: {f}/{n} fails", flush=True)
+    print(json.dumps(out), flush=True)
 `
 
-const rawV8Bytes = (): Uint8Array => {
-  const b = new Uint8Array(16)
-
-  crypto.getRandomValues(b)
-
+const stampV8 = (b: Uint8Array): void => {
   b[6] = orBits(andBits(b[6], 0x0f), 0x80)
 
   b[8] = orBits(andBits(b[8], 0x3f), 0x80)
-
-  return b
 }
 
-// Single continuous bit string: 128 bits minus version(48..51)+variant(64..65).
+const BYTE_BITS: readonly string[] = Array.from({ length: 256 }, (_, v) =>
+  v.toString(2).padStart(8, "0")
+)
 
-const trialBits = (size: number): string => {
-  let out = ""
+const SKIPPED_BITS = [48, 49, 50, 51, 64, 65]
 
-  for (let i = 0; i < N_PER_TRIAL; i += 1) {
-    const b = rawV8Bytes()
+// Single continuous bit string: size-byte draw minus version(48..51)+variant(64..65).
 
-    let s = ""
+export const freeBitsOfBytes = (
+  b: Readonly<Uint8Array>,
+  size: number
+): string => {
+  const lim = Math.min(size, b.length)
 
-    const lim = Math.min(size, 16)
+  const bin: string[] = Array.from({ length: lim }, () => "")
 
-    for (let j = 0; j < lim; j += 1) {
-      s += b[j].toString(2).padStart(8, "0")
-    }
-
-    const chars = s.match(/./gu) ?? []
-
-    for (const idx of [48, 49, 50, 51, 64, 65]) {
-      if (idx < chars.length) {
-        chars[idx] = ""
-      }
-    }
-
-    out += chars.join("")
+  for (let j = 0; j < lim; j += 1) {
+    bin[j] = BYTE_BITS[b[j]]
   }
 
-  return out
+  const s = bin.join("")
+
+  const total = s.length
+
+  let skip = 0
+
+  for (const idx of SKIPPED_BITS) {
+    if (idx < total) {
+      skip += 1
+    }
+  }
+
+  const out: string[] = Array.from({ length: total - skip }, () => "")
+
+  let p = 0
+
+  for (let k = 0; k < total; k += 1) {
+    if (k === 48 || k === 49 || k === 50 || k === 51 || k === 64 || k === 65) {
+      continue
+    }
+
+    out[p] = s[k]
+
+    p += 1
+  }
+
+  return out.join("")
 }
 
 const main = (): void => {
@@ -143,26 +182,62 @@ const main = (): void => {
 
   console.log("-----|--------|-------|----------")
 
-  const payload: [number, string[]][] = []
+  const totalBytes = SIZES.reduce((a, s) => a + s, 0) * TRIALS * N_PER_TRIAL
 
-  for (const size of SIZES) {
-    const trials: string[] = []
+  const pool = new Uint8Array(totalBytes)
 
-    for (let t = 0; t < TRIALS; t += 1) {
-      trials.push(trialBits(size))
-    }
-
-    payload.push([size, trials])
+  for (let off = 0; off < totalBytes; off += POOL_CHUNK) {
+    crypto.getRandomValues(
+      pool.subarray(off, Math.min(off + POOL_CHUNK, totalBytes))
+    )
   }
 
-  const payloadPath = path.join(tmp, "payload.json")
+  let cursor = 0
 
-  writeFileSync(payloadPath, JSON.stringify(payload))
+  const manifest: {
+    file: string
+    size: number
+    stride: number
+    trials: number
+  }[] = []
+
+  for (const size of SIZES) {
+    const lines: string[] = []
+
+    for (let t = 0; t < TRIALS; t += 1) {
+      const parts: string[] = Array.from({ length: N_PER_TRIAL }, () => "")
+
+      for (let i = 0; i < N_PER_TRIAL; i += 1) {
+        const view = pool.subarray(cursor, cursor + size)
+
+        stampV8(view)
+
+        parts[i] = freeBitsOfBytes(view, size)
+
+        cursor += size
+      }
+
+      lines.push(parts.join(""))
+    }
+
+    const file = path.join(tmp, `trials-${size}.txt`)
+
+    writeFileSync(file, `${lines.join("\n")}\n`)
+
+    manifest.push({
+      file,
+      size,
+      stride: N_PER_TRIAL * (size * 8 - SKIPPED_BITS.length) + 1,
+      trials: TRIALS,
+    })
+  }
+
+  writeFileSync(path.join(tmp, "manifest.json"), JSON.stringify(manifest))
 
   const out = execFileSync(
     "python3",
 
-    ["-u", driverPath, `${process.cwd()}/scripts`, payloadPath],
+    ["-u", driverPath, BRIDGE_DIR, tmp],
 
     { encoding: "utf8", maxBuffer: shiftLeftBits(1, 30) }
   )
@@ -184,4 +259,6 @@ const main = (): void => {
   console.log(`\nWrote dist/rank-scan.csv`)
 }
 
-main()
+if (import.meta.main) {
+  main()
+}

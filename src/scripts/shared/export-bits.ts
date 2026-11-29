@@ -59,7 +59,9 @@ export const STANDARD_FREE_MASK = [
 ]
 
 export const uuidToFreeBits = (uuid: string): string => {
-  let bits = ""
+  const out: string[] = Array.from({ length: 122 }, () => "")
+
+  let p = 0
 
   for (let i = 0; i < 16; i += 1) {
     const idx = HEX_STARTS[i]
@@ -74,16 +76,12 @@ export const uuidToFreeBits = (uuid: string): string => {
 
     for (let b = 0; b < 8; b += 1) {
       if (andBits(STANDARD_FREE_MASK[i], shiftLeftBits(1, b))) {
-        let bit = "0"
+        out[p] = andBits(shiftRightBits(free, b), 1) ? "1" : "0"
 
-        if (andBits(shiftRightBits(free, b), 1)) {
-          bit = "1"
-        }
-
-        bits += bit
+        p += 1
       }
     }
   }
 
-  return bits
+  return out.join("")
 }

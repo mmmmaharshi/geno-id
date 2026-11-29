@@ -15,7 +15,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { aggregateReps, shardRangeKeys } from "./bench-db.ts"
+import { aggregateReps, pragmaSetup, shardRangeKeys } from "./bench-db.ts"
 
 void test("aggregateReps: exact 95% CI on a known sample (t(df=4)=2.776)", () => {
   // Sd = sqrt(10/4) ≈ 1.5811; margin = 2.776 × 1.5811 / sqrt(5) ≈ 1.963.
@@ -67,6 +67,15 @@ void test("shardRangeKeys: half-open [shard, shard+1) 16-byte prefix range", () 
 
     assert.equal(hi[i], 0, `hi[${i}] must be 0`)
   }
+})
+
+void test("pragmaSetup: Pareto bulk-load PRAGMAs, WITHOUT ROWID logic untouched", () => {
+  const sql = pragmaSetup(16)
+  assert.ok(sql.includes("journal_mode=WAL"), "must keep WAL")
+  assert.ok(sql.includes("synchronous=NORMAL"), "must keep NORMAL")
+  assert.ok(sql.includes("temp_store=MEMORY"), "must spill temp to memory")
+  assert.ok(sql.includes("page_size=8192"), "must use 8K pages")
+  assert.ok(sql.includes("cache_size=-16384"), "must size cache from CLI MB")
 })
 
 void test("shardRangeKeys: adjacent shards produce disjoint, contiguous ranges", () => {

@@ -49,13 +49,13 @@ for (const layout of layouts) {
 
   const n = Math.ceil(TARGET_BITS / randomBitsPerUuid)
 
-  let all = ""
+  const parts: string[] = Array.from({ length: n }, () => "")
 
   for (let i = 0; i < n; i += 1) {
-    all += uuidToRandomBits(genStructuredGenoID(layout), layout)
+    parts[i] = uuidToRandomBits(genStructuredGenoID(layout), layout)
   }
 
-  all = all.slice(0, TARGET_BITS)
+  const all = parts.join("").slice(0, TARGET_BITS)
 
   const filePath = path.resolve(root, "dist", `struct-${layout.name}.bits.txt`)
 

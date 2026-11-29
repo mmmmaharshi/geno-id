@@ -145,6 +145,82 @@ class Uuid128Set {
 
     return false
   }
+
+  // Insert assuming the key is absent (Bloom prefilter proved it fresh).
+  // Skips key comparison; exactness is preserved because only Bloom-miss
+  // keys take this path and Bloom has no false negatives.
+
+  insertFresh(hi: bigint, lo: bigint): void {
+    let idx = Number((hi ^ (lo << 1n)) & BigInt(this.mask))
+
+    while (this.occ[idx] === 1) {
+      idx = (idx + 1) & this.mask
+    }
+
+    this.occ[idx] = 1
+
+    this.keysHi[idx] = hi
+
+    this.keysLo[idx] = lo
+  }
+}
+
+const BLOOM_MIX = 0x9e3779b97f4a7c15n
+
+// Optional Bloom prefilter (k=3: h1=hi^lo, h2=hi*K, h3=rotl(h1)) in front of
+// the exact Uuid128Set. Opt-in only (default off); the exact set stays
+// authoritative so results are identical with or without it.
+
+export class BloomPrefilter {
+  private bits: Uint8Array
+
+  private mask: number
+
+  constructor(n: number, bitsPerKey = 8) {
+    let m = Math.max(64, Math.ceil(n * bitsPerKey))
+
+    m = 1 << Math.ceil(Math.log2(m))
+
+    this.bits = new Uint8Array(m >>> 3)
+
+    this.mask = m - 1
+  }
+
+  private static rotl64(x: bigint, r: bigint): bigint {
+    return ((x << r) | (x >> (64n - r))) & MASK64
+  }
+
+  private hashes(hi: bigint, lo: bigint): [number, number, number] {
+    const h1 = hi ^ lo
+
+    const h2 = (hi * BLOOM_MIX) & MASK64
+
+    const h3 = BloomPrefilter.rotl64(h1, 13n)
+
+    const m = BigInt(this.mask)
+
+    return [Number(h1 & m), Number(h2 & m), Number(h3 & m)]
+  }
+
+  // Returns true when the key may already be present (exact check needed);
+  // false means definitely fresh (no false negatives). Always records the key.
+
+  checkOrAdd(hi: bigint, lo: bigint): boolean {
+    const [a, b, c] = this.hashes(hi, lo)
+
+    const present =
+      (this.bits[a >>> 3] & (1 << (a & 7))) !== 0 &&
+      (this.bits[b >>> 3] & (1 << (b & 7))) !== 0 &&
+      (this.bits[c >>> 3] & (1 << (c & 7))) !== 0
+
+    this.bits[a >>> 3] |= 1 << (a & 7)
+
+    this.bits[b >>> 3] |= 1 << (b & 7)
+
+    this.bits[c >>> 3] |= 1 << (c & 7)
+
+    return present
+  }
 }
 
 export interface ScaledCollisionResult {
@@ -170,9 +246,13 @@ export function collisionTestScaled(
 
   n: number,
 
-  label = "ids"
+  label = "ids",
+
+  opts: { bloom?: boolean } = {}
 ): ScaledCollisionResult {
   const set = new Uuid128Set(n)
+
+  const bloom = opts.bloom === true ? new BloomPrefilter(n) : null
 
   let collisions = 0
 
@@ -181,7 +261,13 @@ export function collisionTestScaled(
   for (let i = 0; i < n; i += 1) {
     const { hi, lo } = uuidToKey(gen())
 
-    if (set.add(hi, lo)) collisions += 1
+    if (bloom === null) {
+      if (set.add(hi, lo)) collisions += 1
+    } else if (bloom.checkOrAdd(hi, lo)) {
+      if (set.add(hi, lo)) collisions += 1
+    } else {
+      set.insertFresh(hi, lo)
+    }
   }
 
   const elapsed = performance.now() - start
@@ -201,7 +287,10 @@ export function collisionTestScaled(
 
     tableMB,
 
-    method: "open-addressing 128-bit hash set",
+    method:
+      bloom === null
+        ? "open-addressing 128-bit hash set"
+        : "bloom-prefiltered open-addressing 128-bit hash set",
   }
 }
 
@@ -221,6 +310,8 @@ interface WorkerData {
   mode: string
 
   n: number
+
+  bloom?: boolean
 }
 
 interface WorkerMsg {
@@ -242,7 +333,7 @@ export async function collisionTestScaledParallel(
 
   n: number,
 
-  opts: { workers?: number; label?: string } = {}
+  opts: { workers?: number; label?: string; bloom?: boolean } = {}
 ): Promise<ScaledCollisionResult> {
   const workers =
     opts.workers ?? Math.max(2, navigator.hardwareConcurrency || 1)
@@ -259,7 +350,10 @@ export async function collisionTestScaledParallel(
         { type: "module" }
       )
 
-      w.postMessage({ mode, n: perWorker } satisfies WorkerData, [])
+      w.postMessage(
+        { mode, n: perWorker, bloom: opts.bloom === true } satisfies WorkerData,
+        []
+      )
 
       return new Promise<WorkerMsg>((resolve, reject) => {
         w.addEventListener("message", (e: MessageEvent<WorkerMsg>) => {
@@ -305,6 +399,9 @@ if (import.meta.main) {
 
   const syncMode = Deno.env.get("COLLISION_SYNC") === "1"
 
+  // Opt-in Bloom prefilter (default off: exact dedup either way).
+  const bloom = Deno.env.get("COLLISION_BLOOM") === "1"
+
   const gens: [string, string][] = [
     ["v4-native", "v4-native"],
 
@@ -325,6 +422,8 @@ if (import.meta.main) {
     `Birthday bound (50% collision prob) for 122-bit entropy: ${birthdayBound50(122).toExponential(2)} IDs\n`
   )
 
+  if (bloom) console.log("Bloom prefilter: on (k=3, opt-in)\n")
+
   console.log(
     ["Generator", "N", "collisions", "ms", "IDs/s", "table MB", "verdict"].join(
       "\t"
@@ -335,8 +434,8 @@ if (import.meta.main) {
 
   for (const [label, mode] of gens) {
     const r = syncMode
-      ? collisionTestScaled(MODES[mode], n, label)
-      : await collisionTestScaledParallel(mode, n, { label })
+      ? collisionTestScaled(MODES[mode], n, label, { bloom })
+      : await collisionTestScaledParallel(mode, n, { label, bloom })
 
     const verdict = r.collisions === 0 ? "PASS" : "FAIL"
 

@@ -80,7 +80,7 @@ The 122 free bits are a form with labeled blanks: GenoID declares it once and fi
 
 \subsection{Declarative layout}
 \label{sec:layout}
-A layout lists ordered fields with offset, length, type, and optional constraint. Database-key declares three: 48-bit millisecond timestamp at offset~0, 8-bit shard at offset~52 (five values), 16-bit monotonic counter at offset~66; bits 48--51 and 64--65 are RFC~9562-reserved, the rest random filler. No per-layout code is written: one pass (Algorithm~\ref{alg:repair}) serves every declaration.
+A layout lists ordered fields with offset, length, type, and optional constraint; database-key declares three (48-bit timestamp at 0, 8-bit shard at 52, 16-bit counter at 66; bits 48--51 and 64--65 reserved, the rest random filler). No per-layout code is written: one pass (Algorithm~\ref{alg:repair}) serves every declaration.
 
 
 \subsection{Implementation: pooled CSPRNG generation}
@@ -96,7 +96,7 @@ A 256-entry pool filled from the OS CSPRNG serves one 128-bit value per call; th
 \label{alg:repair}
 \begin{algorithmic}[1]
 \Require Layout $L$ with fields $f_1..f_n$; candidate 128-bit value $u$
-\Ensure  $u'$ satisfying every \textsc{allowed}-set and \textsc{range} constraint declared in $L$ (shipped layouts declare at most one per field; monotonic fields: Lemma~\ref{lem:counter})
+\Ensure  $u'$ satisfying every declared constraint (at most one per field; monotonic: Lemma~\ref{lem:counter})
 \Statex
 \For{each $f \in L.\textit{fields}$ with $f.\textit{constraint} \in \{\textsc{allowed},\, \textsc{range}\}$}
   \State $v \gets \textsc{ExtractBits}(u,\, f.\textit{offset},\, f.\textit{length})$
@@ -109,18 +109,15 @@ A 256-entry pool filled from the OS CSPRNG serves one 128-bit value per call; th
            \end{cases}$
             \Comment{$O(1)$}
   \ElsIf{$c.\textit{kind} = \textsc{range}$}
-    \State $v' \gets \max\bigl(c.\textit{min},\ \min(v,\, c.\textit{max})\bigr)$
-            \Comment{$O(1)$}
+    \State $v' \gets \max\bigl(c.\textit{min},\ \min(v,\, c.\textit{max})\bigr)$ \Comment{$O(1)$}
   \EndIf
-  \State $u \gets \textsc{WriteBits}(u,\, f.\textit{offset},\,
-          f.\textit{length},\, v')$
+  \State $u \gets \textsc{WriteBits}(u,\, f.\textit{offset},\, f.\textit{length},\, v')$
 \EndFor
-\State \Return \textsc{SetVersionVariant}(u)
-        \Comment{RFC~9562 \S4.2}
+\State \Return \textsc{SetVersionVariant}(u) \Comment{RFC~9562 \S4.2}
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Lemma (tick-keyed counter).}\label{lem:counter} Monotonic fields never enter the loop: the refill path clamps time to $\max(\textit{clock}, \textit{last tick})$, increments within a tick, and stalls on exhaustion, so no emitted pair moves backwards. With $\ell_c=16$, $2^{15}$ increments/ms give $\sim10\times$ margin at 3040 UUIDs/ms with lock-free per-generator state; e.g.\ shard 7 repairs to 3, no redraw.
+\textbf{Lemma (tick-keyed counter).}\label{lem:counter} Monotonic fields never enter the loop: the refill path clamps time, increments within a tick, and stalls on exhaustion. With $\ell_c=16$, $2^{15}$ increments/ms give $\sim10\times$ margin at 3040 UUIDs/ms; e.g.\ shard 7 repairs to 3, no redraw.
 
 
 \section{Field and layout issues}
@@ -163,7 +160,7 @@ PK $+$ expr idx & 54.9 & 141 & 12.2 & 30.62 \\
 \end{table}
 
 \subsection{Sharded databases}
-The database-key embeds the shard; a router extracts bits 52--59 with a bit-mask, replacing hash plus ring lookup. \label{sec:cluster} On one host (4 cores, SQLite shard files, 100K identifiers over shards 1--5) the five-shard sweep is $11.89$\,ms vs $22.72$\,ms ($1.91\times$); a versioned reshard migrates at 51{,}939 rows/s at $1.52\times$ dual-read overhead. One-host only: no network, replication, or skew.
+The database-key embeds the shard; a router extracts bits 52--59 with a bit-mask, replacing hash plus ring lookup. \label{sec:cluster} On one host (SQLite shard files, 100K identifiers over shards 1--5) the five-shard sweep is $11.89$\,ms vs $22.72$\,ms ($1.91\times$); a versioned reshard migrates at 51{,}939 rows/s at $1.52\times$ dual-read overhead. One-host only.
 
 The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event sourcing (16-bit node, 24-bit counter).
 
@@ -172,12 +169,12 @@ The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event so
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
 
-\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=20{,}000$/arm), the shared pass yields 0.49M dbkey/s and 1.15M multitenant/s vs 0.35M and 0.37M for exact-uniform direct construction ($0.72\times$, $0.33\times$), zero invalid outputs; the gap is pooled-fill amortization. The $64^k$ figure is one representative cell.
+\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=20{,}000$/arm), the shared pass yields 0.49M dbkey/s and 1.15M multitenant against 0.35M and 0.37M for exact-uniform direct construction, with zero invalid outputs; the gap is pooled-fill amortization. The $64^k$ figure is one representative cell.
 
 \subsection{Entropy preservation}
 \label{sec:entropy}
 
-A pooled draw is distributionally identical to a direct CSPRNG call, so pooling is measure-preserving; deterministic repair never adds entropy ($H(g(X)) \leq H(X)$). Pooled and unpooled variants pass NIST identically.
+A pooled draw is distributionally identical to a direct CSPRNG call, so pooling is measure-preserving and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically.
 
 \subsection{Uniformity of constraint repair}
 \label{sec:uniformity}
@@ -191,11 +188,13 @@ where $u$ is uniform on $A$.
 
 \textbf{Theorem (fibre sizes).} On the compiled path, which applies $A[v \bmod m]$ unconditionally, the probability of drawing $a_i$ is $C_i / 2^\ell$, and the repaired distribution is exactly uniform \emph{iff} $m \mid 2^\ell$.
 
-The pooled path keeps an already-admissible value as itself before falling back to $A[v \bmod m]$, so it partitions the raw values differently. Writing $G_i = |\{a \in A : a \equiv i \pmod m\}|$, the fibre of $a_i$ on that path is $1 + C_i - G_i$. The two agree on every contiguous admissible set, and differ as soon as the set skips a residue class.
+The pooled path keeps an already-admissible value, then falls back to $A[v \bmod m]$; with $G_i = |\{a \in A : a \equiv i \pmod m\}|$ the fibre is $1 + C_i - G_i$, agreeing on contiguous sets and differing once a residue class is skipped.
 
 \textbf{Corollary (pooled-path uniformity).} On the pooled path the repaired distribution is exactly uniform \emph{iff} $m \mid 2^\ell$ and $G_i = 1$ for every $i$, i.e.\ the admissible set occupies every residue class exactly once.
 
-Both conditions hold for every evaluated layout. Database-key ($m=5$, $\ell=8$) holds $(52,51,51,51,51)$ values (max deviation $0.31\%$); multi-tenant fields satisfy $m \mid 2^\ell$, $G_i=1$ and are exactly uniform. The \textsc{range} branch clamps and is not uniformity-preserving (a full-width range is passthrough); neither evaluated layout declares one. A declaration-time report flags every non-exact allowed-set, range clamp, and pooled-path residue collision in advance. Endpoint masses match within $0.06$ pp ($4/4$ cells), fibres within $0.3$ pp ($24/24$ cells).
+Both conditions hold for every evaluated layout. Database-key shows the $(52,51,51,51,51)$ fibre split within $0.31\%$ of uniform. Multi-tenant fields satisfy $m \mid 2^\ell$ with $G_i=1$, hence exact uniformity.
+
+The \textsc{range} branch clamps and is not uniformity-preserving (a full-width range is passthrough); neither evaluated layout declares one. A declaration-time report flags every non-exact allowed-set, range clamp, and pooled-path residue collision in advance. Endpoint masses match within $0.06$ pp ($4/4$ cells, Appendix) and fibres within $0.3$ pp ($24/24$ cells, Table~\ref{tab:fibre-grid}).
 
 \subsection{Bit allocation}
 \label{sec:bit-allocation}
@@ -216,12 +215,12 @@ Dbkey struct / residual & 67 / 55 bits & needs 47 (50 filler $+$ 5 shard headroo
 \end{tabular}
 \end{table}
 
-The allocator is optimal on one free segment and within a few percent across reserved bits; the shipped declaration is already optimal. Smith's rule is from 1956; the contribution is the reduction plus the collision-safety constraint.
+The allocator is optimal on one free segment and near-optimal across reserved bits; Smith's rule is from 1956, the contribution the reduction plus the collision-safety constraint.
 
 \subsection{Closing the loop: workload-driven weights}
 \label{sec:workload-planning}
 
-Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $3099$ vs $14694\,\mu$s per lookup ($4.74\times$, 95\% CI $4.41$--$5.11$, 5 reps of 500, non-overlapping CIs) at insert parity; the inverted mix converges to the hand layout ($1.02\times$, overlapping CIs). The trace is synthetic but seeded and archived; a skewed trace is favourable by construction, \S\ref{sec:composite-bench} stands for the neutral case.
+Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $3099$ vs $14694\,\mu$s per lookup ($4.74\times$, 95\% CI $4.41$--$5.11$, 5 reps of 500, non-overlapping CIs) at insert parity; the inverted mix converges to the hand layout ($1.02\times$, overlapping CIs). The trace is synthetic but seeded and archived, hence favourable by construction; \S\ref{sec:composite-bench} is the neutral case.
 
 \subsection{Microshard head-to-head}
 \label{sec:microshard}
@@ -231,7 +230,7 @@ Closest overlap Microshard (fixed v8, bit-exact mirror): the tenant-first GenoID
 \section{Confidentiality and Authentication}
 \label{sec:security}
 
-The OS CSPRNG is assumed reliable (RFC~9562 \S8); every pool refill is seeded from it. The analysis covers passive observers, state compromise, structure inference, and collision attacks.
+The OS CSPRNG is assumed reliable (RFC~9562 \S8). The analysis covers passive observers, state compromise, structure inference, and collision attacks.
 
 \subsection{Entropy accounting}
 \label{sec:entropy-accounting}
@@ -269,7 +268,7 @@ Over 1.5M structured-field checks on the shipped production path: 0 mismatches, 
 Over 40 $(d,k)$ cells, repairs per identifier follow $k(1-d)$; rejection follows $d^{-k}$ ($64^k$ at $d=1/64$, $k=3,4,6$). Rejection wins for one loosely constrained field; GenoID wins when constraints are tight, many, or tail latency must be bounded.
 
 \subsection{Collision and uniformity}
-Over $10^8$ database-key draws, shard frequencies match the closed form ($52/256$ once, $51/256$ four times) within $0.012$ pp ($2.9$ binomial SD at $0.004$ pp; max-$|z|=2.90$ vs Bonferroni $2.97$ over 17 cells, consistent with noise); multi-tenant fields within $0.008$ pp. No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs, and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test only: a non-crypto generator passes it everywhere, so it has no discriminating power; the fibre grids and batteries carry the claim.
+Over $10^8$ database-key draws, shard frequencies match the closed form ($52/256$ once, $51/256$ four times) within $0.012$ pp ($2.9$ binomial SD at $0.004$ pp; max-$|z|=2.90$ vs Bonferroni $2.97$ over 17 cells, consistent with noise); multi-tenant fields within $0.008$ pp. No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs, and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
@@ -304,7 +303,7 @@ Other baselines   & 0.34--0.50 & 0.08--0.86 \\
 \end{table}
 
 \begin{table}[t]
-\caption{Same-rig ratios vs the two structured baselines (n.s.: $p>0.05$; letters index the nine cells, $3$ OS $\times$ $3$ runtimes; Holm over 126 comparisons 113/126 significant; detail archived).}
+\caption{Same-rig ratios vs the two structured baselines (n.s.: $p>0.05$; letters index the nine cells; Holm over 126 comparisons 113/126 significant).}
 \label{tab:paired}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lccc}
@@ -327,7 +326,7 @@ Structured leads the steganographic prior art in eight of nine environments and 
 
 \subsection{Ablation}
 \label{sec:ablation}
-The inlined-code compiler is not shipped: parity on two runtimes, $0.63$--$0.76\times$ on the third, so the interpreted pass is the portable default. The two-parent design is load-bearing ($6.3\times$ vs single-parent at identical quality; archived E7).
+The inlined-code compiler is not shipped: parity on two runtimes, $0.63$--$0.76\times$ on the third, so the interpreted pass is the portable default. The two-parent design is load-bearing ($6.3\times$ vs single-parent at identical quality).
 
 \subsection{Additional deployability checks}
 \label{sec:deployability}
@@ -339,7 +338,7 @@ Concurrent generation: 0 cross-worker collisions. SQLite B-tree (500K rows): str
 The composition core was reimplemented in a second language: 1000 fixed-seed UUIDs per layout across three layouts match golden files byte-for-byte (3000/3000). Mutants fail exactly the layouts declaring those constraints. Production ports use their own OS CSPRNG; fixed seeds exist only for verification.
 
 \subsection*{Availability}
-Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https://github.com/mmmmaharshi/geno-id} (MIT). Table~\ref{tab:artifact-map} maps results to harnesses. This manuscript adds workload planning, the composite-key experiment, native-engine validation, and the Microshard comparison. Earlier release DOIs are uncited (they predate the monotonicity fix, E1 rewrite, and $10^8$ histogram).
+Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https://github.com/mmmmaharshi/geno-id} (MIT). Table~\ref{tab:artifact-map} maps results to harnesses. This manuscript adds workload planning, the composite-key experiment, native-engine validation, and the Microshard comparison; earlier DOIs predate the monotonicity fix, E1 rewrite, and $10^8$ histogram and are uncited.
 
 \begin{table}[t]
 \caption{Artifact map: result $\to$ harness and archive.}
@@ -370,20 +369,36 @@ Deploy iff the key must cross a boundary alone, else keep the composite key.
 \label{sec:conclusion}
 RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared repair pass gives $O(k)$ repair with bound $m/2^\ell$, validated at $10^8$ scale with security analysis and cross-language check. Throughput leads the steganographic prior art in eight of nine environments; the primary result is making shard, tenant, and sequence identity a property of the key.
 
-\section*{Appendix: archived supplement}
-NIST per-draw tables, dieharder tallies (modal PASS 152/152, 29 rows at 4/5), repair grids, worked uniformity example ($m=2$, $\ell=2$), rejection crossovers, Smith proof, Microshard detail, and family-wise assessment are archived with the battery, grid, sweep, and head-to-head records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits.
+\section*{Appendix: supplement}
+NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Dieharder tallies: modal PASS 152/152, 38 per generator, 29 rows at 4/5 across trials.
 
-\noindent\textbf{Supplement detail.} Endpoint masses match within $0.06$ pp ($4/4$ cells) and fibres within $0.3$ pp ($24/24$ cells) at $2\times10^5$ draws/cell.
+\noindent\textbf{Range-clamp endpoint masses.} At $2\times10^5$ draws/cell: $(\ell,\textit{min},\textit{max})$ of (4,1,14) deviates $0.0025$ pp, (8,10,245) $0.055$ pp, (8,0,255) $0.025$ pp, (12,100,4999) $0.040$ pp; all within $0.06$ pp.
+
+\noindent\textbf{Fibre grid.} Max absolute deviation (pp) at $2\times10^5$ draws/cell; $\chi^2$ ranges $0.01$--$11.60$ with every cell passing at $0.5$ pp tolerance:
+\begin{table}[t]
+\caption{Fibre max deviation (pp) by $(m,\ell)$; n/t: cell not tested.}
+\label{tab:fibre-grid}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rccccc}
+\hline
+$m$ & $\ell=3$ & $\ell=4$ & $\ell=8$ & $\ell=12$ & $\ell=16$ \\
+\hline
+2 & 0.213 & 0.186 & 0.162 & 0.011 & 0.072 \\
+3 & 0.060 & 0.072 & 0.078 & 0.134 & 0.264 \\
+4 & 0.121 & 0.170 & 0.096 & 0.290 & 0.195 \\
+5 & 0.243 & 0.125 & 0.118 & 0.103 & 0.141 \\
+8 & n/t & 0.099 & 0.154 & 0.150 & 0.153 \\
+\hline
+\end{tabular}
+\end{table}
 
 Tight example $m=2$, $\ell=2$, $A=\{0,2\}$: compiled $(50\%,50\%)$, pooled $(25\%,75\%)$.
 
 Database-key is $(52,51,51,51,51)$ ($0.31\%$ max deviation); multi-tenant fields are exactly uniform.
 
-\noindent\textbf{Crossovers.} Rejection wins only for loose low-$k$ fields (archived sweep).
+\noindent\textbf{Crossovers.} Rejection beats repair only for $(k,d)$ of $(1,\geq 1/8)$, $(2,\geq 1/4)$, $(3,1/2)$, $(4,1/2)$; repair wins the other measured cells including all of $k=6$. Measured repair stays $142$--$1463$ ns/ID across all 40 cells while rejection runs $49$ ns/ID at $(1,1/2)$ but $2.1\times10^5$ at $(2,1/128)$ and grows unmeasurable beyond.
 
 \noindent\textbf{Smith optimality.} $D$ is minimised by non-increasing $w_i/\ell_i$ (adjacent-swap argument~\cite{24}).
-
-\noindent\textbf{Microshard detail.} Tenant prune on 200{,}000 SQLite rows: $3446$ vs $4383\,\mu$s (5 reps of 500, CIs nearly touch); point lookups and inserts at parity.
 
 \noindent\textbf{Family-wise assessment.} Max-$|z|=2.90$ vs Bonferroni $2.97$ over 17 cells ($p=0.064$): consistent with sampling noise.
 

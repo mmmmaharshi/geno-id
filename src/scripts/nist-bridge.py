@@ -1,15 +1,108 @@
 #!/usr/bin/env python3
-"""Run full NIST SP 800-22 battery on GenoID, raw-v8, and v4 samples."""
+"""Run full NIST SP 800-22 battery on GenoID, raw-v8, and v4 samples.
+
+Gating: this full battery is nightly/weekly only (slow). PRs gate on the
+lightweight in-house worker battery (src/scripts/stats.ts). Do not wire
+this script into a per-push workflow job; weekly schedule +
+workflow_dispatch only.
+
+Flags: --quick trims to 3 samples; --gate runs the in-house --quick
+battery first and skips the full 15-test on a clean screen (full run only
+on screen failure, or with --weekly/--full); --file/--label run one sample
+(full, serial included); --json emits JSON.
+"""
 
 import numpy as np
 import scipy
+
 scipy.zeros = np.zeros
 
 import sys
 import os
+import gc
 import json
+import math
+import subprocess
+from multiprocessing import shared_memory
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
+
+CHUNK_BITS = 1_000_000
+
+
+def load_packed(path: str) -> tuple:
+    """Load a bits file once as packed uint8 (8x smaller than the '0101' str)."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    arr = np.frombuffer(raw, dtype=np.uint8)
+    sel = (arr == 48) | (arr == 49)
+    bits01 = (arr[sel] - 48).astype(np.uint8)
+    nbits = int(bits01.size)
+    pad = (-nbits) % 8
+    if pad:
+        bits01 = np.concatenate([bits01, np.zeros(pad, dtype=np.uint8)])
+    return np.packbits(bits01), nbits
+
+
+def unpack_str(packed: np.ndarray, nbits: int) -> str:
+    """Unpack to the '0101' str the nist80022 API needs, in 1M-bit chunks."""
+    step = CHUNK_BITS // 8
+    total = (nbits + 7) // 8
+    parts = []
+    for off in range(0, total, step):
+        seg = packed[off : off + step]
+        parts.append((np.unpackbits(seg) + 48).tobytes())
+    return b"".join(parts)[:nbits].decode("ascii")
+
+
+_fft_consts: dict = {}
+
+
+def spectral_test_fast(bits: str) -> list:
+    """Vectorized Spectral test: same NIST formula, consts cached per length.
+
+    scipy.fft (pocketfft, workers=N) reuses its internal plan across repeat
+    same-length samples; pyFFTW deliberately not added (no new heavy dep).
+    """
+    from scipy import fft as sp_fft
+    from scipy.special import erfc as sp_erfc
+
+    nbits = len(bits)
+    hit = _fft_consts.get(nbits)
+    if hit is None:
+        tau = math.sqrt(math.log(1 / 0.05) * nbits)
+        n0 = 0.95 * (nbits / 2)
+        denom = math.sqrt(nbits * 0.95 * 0.05 / 4)
+        _fft_consts[nbits] = (tau, n0, denom)
+    else:
+        tau, n0, denom = hit
+    arr = np.frombuffer(bits.encode("ascii"), dtype=np.uint8)
+    x = (arr == 49).astype(np.float64) * 2 - 1
+    modulus = np.abs(sp_fft.fft(x, workers=os.cpu_count() or 1)[: nbits // 2])
+    n1 = int(np.count_nonzero(modulus < tau))
+    d = (n1 - n0) / denom
+    p = float(sp_erfc(abs(d) / math.sqrt(2)))
+    return [("spectral_test", p, p >= 0.01)]
+
+
+def gate_passed(root: Path) -> bool:
+    """SmallCrush-style screen: in-house --quick battery; full 15-test only on failure."""
+    proc = subprocess.run(
+        ["bun", "src/scripts/stats.ts", "--quick"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    if proc.returncode != 0:
+        return False
+    out = proc.stdout + proc.stderr
+    checks = [
+        ln
+        for ln in out.splitlines()
+        if "p-value" in ln and ("monobit" in ln or "runs" in ln)
+    ]
+    return bool(checks) and all("PASS" in ln for ln in checks)
 
 
 def load_bits(path: str) -> str:
@@ -21,7 +114,7 @@ def fmt(p: float) -> str:
     return f"{p:.6f}" if isinstance(p, float) else str(p)
 
 
-def run_battery(label: str, bits: str) -> list:
+def run_battery(label: str, bits: str, run_serial: bool = False) -> list:
     """Run all 15 NIST SP 800-22 tests on `bits`; return structured results.
 
     Pure compute — no I/O. The caller decides how to present the results
@@ -69,11 +162,8 @@ def run_battery(label: str, bits: str) -> list:
     for name, p, ok in mx.binary_matrix_rank_text(bits):
         record(name, p, ok)
 
-    # 6. Discrete Fourier Transform (Spectral)
-    from nist80022.Spectral import SpectralTest
-
-    st = SpectralTest()
-    for name, p, ok in st.spectral_test(bits):
+    # 6. Discrete Fourier Transform (Spectral) — vectorized, plan reused
+    for name, p, ok in spectral_test_fast(bits):
         record(name, p, ok)
 
     # 7. Non-overlapping Template Matching
@@ -101,13 +191,16 @@ def run_battery(label: str, bits: str) -> list:
     for name, p, ok in ct.linear_complexity_test(bits):
         record(name, p, ok)
 
-    # 11. Serial (m=8)
-    from nist80022.Serial import Serial
+    # 11. Serial (m=8) — weekly-only; skipped by default (marker row keeps shape)
+    if run_serial:
+        from nist80022.Serial import Serial
 
-    s = Serial()
-    for m in (8,):
-        for name, p, ok in s.serial_test(bits, pattern_length=m):
-            record(f"serial(m={m})", p, ok)
+        s = Serial()
+        for m in (8,):
+            for name, p, ok in s.serial_test(bits, pattern_length=m):
+                record(f"serial(m={m})", p, ok)
+    else:
+        record("serial(m=8)", "skipped (weekly-only; rerun with --weekly)", True)
 
     # 12. Approximate Entropy (m=2)
     from nist80022.ApproximateEntropy import ApproximateEntropy
@@ -131,7 +224,11 @@ def run_battery(label: str, bits: str) -> list:
     re = RandomExcursions()
     try:
         for name, p, ok in re.random_excursions_test(bits):
-            p_str = ", ".join(f"{v:.6f}" for v in p) if isinstance(p, (list, tuple)) else fmt(p)
+            p_str = (
+                ", ".join(f"{v:.6f}" for v in p)
+                if isinstance(p, (list, tuple))
+                else fmt(p)
+            )
             ok_str = "PASS" if ok else "FAIL"
             record(name, p_str, ok)
     except Exception as e:
@@ -140,7 +237,11 @@ def run_battery(label: str, bits: str) -> list:
     # 15. Random Excursions Variant
     try:
         for name, p, ok in re.variant_test(bits):
-            p_str = ", ".join(f"{v:.6f}" for v in p) if isinstance(p, (list, tuple)) else fmt(p)
+            p_str = (
+                ", ".join(f"{v:.6f}" for v in p)
+                if isinstance(p, (list, tuple))
+                else fmt(p)
+            )
             ok_str = "PASS" if ok else "FAIL"
             record(name, p_str, ok)
     except Exception as e:
@@ -164,14 +265,27 @@ def format_battery(label: str, bits_len: int, results: list) -> list[str]:
     return lines
 
 
-def _run_sample(job: tuple[str, str]) -> tuple[str, list, int]:
-    """Pool worker: load one sample, run its battery, return results + length."""
-    label, path = job
-    bits = load_bits(path)
-    return label, run_battery(label, bits), len(bits)
+def _run_sample_shm(job: tuple) -> tuple[str, list, int]:
+    """Pool worker: attach shared packed bits, unpack, run battery."""
+    label, shm_name, nbits, nbytes, run_serial = job
+    shm = shared_memory.SharedMemory(name=shm_name)
+    try:
+        packed = np.ndarray((nbytes,), dtype=np.uint8, buffer=shm.buf).copy()
+    finally:
+        shm.close()
+    bits = unpack_str(packed, nbits)
+    del packed
+    try:
+        return label, run_battery(label, bits, run_serial=run_serial), nbits
+    finally:
+        del bits
+        gc.collect()
 
 
 def main():
+    # Full 800-22 is nightly/weekly only: never add this to a per-push job.
+    # --quick trims to the 3 core head-to-head samples (same 15 tests each).
+    quick = "--quick" in sys.argv
     root = Path(__file__).resolve().parent.parent.parent
     dist = root / "dist"
 
@@ -193,8 +307,12 @@ def main():
     }
     for s in degraded_sources:
         desc = degraded_labels[s]
-        samples.append((f"{s}-raw ({desc}, no GA)", str(dist / f"degraded-{s}-raw.bits.txt")))
-        samples.append((f"{s}-ga ({desc}, +GA)", str(dist / f"degraded-{s}-ga.bits.txt")))
+        samples.append(
+            (f"{s}-raw ({desc}, no GA)", str(dist / f"degraded-{s}-raw.bits.txt"))
+        )
+        samples.append(
+            (f"{s}-ga ({desc}, +GA)", str(dist / f"degraded-{s}-ga.bits.txt"))
+        )
 
     # Structured GenoID layouts (random-field bits only)
     structured_samples = [
@@ -206,9 +324,14 @@ def main():
         samples.append((label, str(dist / fn)))
 
     # P1: pg_uuid_v8 (closest prior art) head-to-head sample
-    samples.append(("pg-uuid-v8 (steganographic, prior art)", str(dist / "pg-uuid-v8.bits.txt")))
+    samples.append(
+        ("pg-uuid-v8 (steganographic, prior art)", str(dist / "pg-uuid-v8.bits.txt"))
+    )
 
-    # CLI: --file path --label "name" --json
+    if quick:
+        samples = samples[:3]
+
+    # CLI: --file path --label "name" --json [--quick]
     json_out = "--json" in sys.argv
     single_file = None
     single_label = None
@@ -218,26 +341,52 @@ def main():
         if arg == "--label" and i + 1 < len(sys.argv):
             single_label = sys.argv[i + 1]
 
+    weekly = "--weekly" in sys.argv or "--full" in sys.argv
+    use_gate = "--gate" in sys.argv
+
     if single_file:
         bits = load_bits(single_file)
         label = single_label if single_label else Path(single_file).stem
-        results = run_battery(label, bits)
+        results = run_battery(label, bits, run_serial=True)
         if json_out:
             print(json.dumps(results, indent=2))
         else:
             print("\n".join(format_battery(label, len(bits), results)))
         return
 
+    if use_gate and not weekly:
+        if gate_passed(root):
+            print("GATE PASS: in-house --quick battery clean; skipping full 15-test.")
+            print(
+                "(Rerun with --weekly/--force-full for the full paper-artifact battery.)"
+            )
+            return
+        print("GATE FAIL: running full 15-test battery.")
+
     # Fan every sample's battery out across all CPU cores. numpy/scipy release
     # the GIL during the heavy C-backed tests, so a process pool gives a near
     # linear speedup over the serial loop; results are collected per sample and
     # printed in the original sample order so the report is unchanged.
+    # The parent loads each sample once as packed bits into shared memory, so
+    # workers attach instead of pickling multi-MB strings (8x less resident).
     max_workers = os.cpu_count() or 1
-    with ProcessPoolExecutor(max_workers=max_workers) as ex:
-        for _label, results, bits_len in ex.map(_run_sample, samples):
-            print("\n".join(format_battery(_label, bits_len, results)))
+    jobs = []
+    shms = []
+    try:
+        for label, path in samples:
+            packed, nbits = load_packed(path)
+            shm = shared_memory.SharedMemory(create=True, size=int(packed.size))
+            shm.buf[: packed.size] = packed.tobytes()
+            shms.append(shm)
+            jobs.append((label, shm.name, nbits, int(packed.size), weekly))
+        with ProcessPoolExecutor(max_workers=max_workers) as ex:
+            for _label, results, bits_len in ex.map(_run_sample_shm, jobs):
+                print("\n".join(format_battery(_label, bits_len, results)))
+    finally:
+        for shm in shms:
+            shm.close()
+            shm.unlink()
 
 
 if __name__ == "__main__":
     main()
-

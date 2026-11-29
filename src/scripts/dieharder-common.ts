@@ -41,20 +41,16 @@ const algo = (await import(
 
   genStructuredGenoID: (l: V8Layout) => string
 
-  uuidToRandomBits: (uuid: string, layout: V8Layout) => string
+  uuidToBytes: (uuid: string) => Uint8Array
 
   DBKEY_LAYOUT: V8Layout
 }
 
 const {
   genV4Native,
-
   genGenoID,
-
   genStructuredGenoID,
-
-  uuidToRandomBits,
-
+  uuidToBytes,
   DBKEY_LAYOUT,
 } = algo
 
@@ -116,6 +112,26 @@ const writeUuidFreeBits = (uuid: string, w: Readonly<BitWriter>): void => {
   }
 }
 
+export const writeUuidRandomBits = (
+  uuid: string,
+  layout: Readonly<V8Layout>,
+  w: Readonly<BitWriter>
+): void => {
+  const b = uuidToBytes(uuid)
+
+  for (const f of layout.fields) {
+    if (f.type === "random") {
+      for (let bit = 0; bit < f.length; bit += 1) {
+        const pos = f.start + bit
+
+        w.write(
+          andBits(shiftRightBits(b[Math.floor(pos / 8)], 7 - (pos % 8)), 1)
+        )
+      }
+    }
+  }
+}
+
 // Free bits per standard-layout UUID (excl. version/variant).
 
 const exportFlat = (
@@ -168,11 +184,7 @@ const exportStructured = (
   const w = new BitWriter(n * randomBitsPerUuid)
 
   for (let i = 0; i < n; i += 1) {
-    const bits = uuidToRandomBits(genStructuredGenoID(layout), layout)
-
-    for (let j = 0; j < bits.length; j += 1) {
-      w.write(need(bits.codePointAt(j)) - 48)
-    }
+    writeUuidRandomBits(genStructuredGenoID(layout), layout, w)
   }
 
   const packed = w.finish()
