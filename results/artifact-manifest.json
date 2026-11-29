@@ -1,6 +1,6 @@
 {
   "manifest_version": "1.0",
-  "commit": "368d556",
+  "commit": "7b804c8",
   "package_version": "1.30.4",
   "generated_at": "2026-11-29T10:30:23.558Z",
   "note": "artifact map maintained alongside the manuscript; each entry names the committed file under results/ that backs the claim",
