@@ -282,6 +282,7 @@ GA genuinely helps UUIDs only through *composition*, not randomness. Implemented
 - GenoID version nibble is `0x8` (not `0x4`).
 - `src/scripts/*.ts` dynamically import compiled `dist/algo.js` directly — no shim.
 - `dist/` is gitignored; rebuild after changing core modules.
+- Research paper must be <12 pages: after any `paper/*.tex` change, confirm the `latexmk` PDF is at most 11 pages before committing.
 - `src/benchmark.ts` has no module-level side effects — call `init(host?)`.
 - `tsconfig.json` / `tsconfig.scripts.json` extend `tsconfig.base.json`.
 
