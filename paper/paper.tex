@@ -237,7 +237,7 @@ The OS CSPRNG is assumed reliable (RFC~9562 \S8); every pool refill is seeded fr
 \label{sec:entropy-accounting}
 
 \begin{table}[t]
-\caption{Structural entropy budget.}
+\caption{Structural entropy budget ($^\dagger$ULID-v8, pg\_uuid\_v8, non-crypto runtime PRNG, not a CSPRNG).}
 \label{tab:min-entropy}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lccc}
@@ -250,8 +250,6 @@ GenoID dbkey & 128 & 50 random & 50 \\
 Others$^\dagger$ & 128 & 0--122 & 0--122 \\
 \hline
 \end{tabular}
-\smallskip
-\scriptsize $^\dagger$ULID-v8, pg\_uuid\_v8, non-crypto (runtime PRNG, not a CSPRNG).
 \end{table}
 
 Database-key keeps $128-48-8-16-6=50$ random bits; residual security is that of the 50-bit payload. Structured layouts leak metadata by design (the steganographic prior art masks timestamps): counts enable size inference, region fields advertise residency, and stable prefixes correlate across redacted datasets, each a hard exclusion for concealment-required deployments (\S\ref{sec:why-embed}). The counter is predictable within a tick by design (RFC~9562 \S6.2). Pools hold 256 (base) to 1024 (structured) entries; a state compromise predicts at most 1024 future UUIDs per generator (bounded forward secrecy); past buffers are overwritten. 
@@ -283,7 +281,7 @@ Sanity check only, not certification: SP~800-22 is withdrawn, five streams per l
 The loop consumes every identifier (unconsumed loops overstated pure-JS rates by $\sim2\times$); only same-rig ratios are claimed.
 
 \begin{table}[t]
-\caption{Throughput over nine environments (M UUIDs/s; means, 95\% CIs archived; same-rig ratios claimed).}
+\caption{Throughput over nine environments (M UUIDs/s; means, 95\% CIs archived; same-rig ratios claimed; $^\dagger$Snowflake is 64-bit time+sequence, excluded from the collision gate).}
 \label{tab:throughput}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcc}
@@ -300,8 +298,6 @@ Stego prior art   & 0.47 & 0.19--0.58 \\
 Other baselines   & 0.34--0.50 & 0.08--0.86 \\
 \hline
 \end{tabular}
-\smallskip
-\scriptsize $^\dagger$64-bit time+sequence, excluded from the collision gate (sequence wraps under tight loops).
 \end{table}
 
 \begin{table}[t]
