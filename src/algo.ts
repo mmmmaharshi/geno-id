@@ -4392,6 +4392,147 @@ export const genStructuredGenoID = (
   return genStructuredGenoIDSingleParent(layout)
 }
 
+const primaryConstraintKind = (
+  f: ReadonlyV8Field
+): "allowed-set" | "range" | "monotonic" | "none" => {
+  const kinds = constraintKinds(f)
+
+  if (kinds.includes("monotonic")) {
+    return "monotonic"
+  }
+
+  if (kinds.includes("allowed-set")) {
+    return "allowed-set"
+  }
+
+  if (kinds.includes("range")) {
+    return "range"
+  }
+
+  return "none"
+}
+
+export interface LayoutUniformityRow {
+  name: string
+  kind: string
+  uniform: boolean
+  detail: string
+}
+
+export const layoutUniformityReport = (
+  layout: ReadonlyV8Layout
+): LayoutUniformityRow[] =>
+  layout.fields.map((f) => {
+    const kind = primaryConstraintKind(f)
+
+    if (kind === "none") {
+      return { detail: "unconstrained", kind: "none", name: f.name, uniform: true }
+    }
+
+    if (kind === "monotonic") {
+      return { detail: "stateful counter", kind: "monotonic", name: f.name, uniform: false }
+    }
+
+    const c = need(f.constraint)
+
+    if (kind === "allowed-set" && c.allowed && c.allowed.length > 0) {
+      const m = c.allowed.length
+
+      const space = 2 ** f.length
+
+      if (space % m !== 0) {
+        return { detail: "m divides check fails for 2^ell", kind: "allowed-set", name: f.name, uniform: false }
+      }
+
+      const seen = new Set(c.allowed.map((a) => ((a % m) + m) % m))
+
+      if (seen.size !== m) {
+        return { detail: "residues collide; pooled path divides unequally", kind: "allowed-set", name: f.name, uniform: false }
+      }
+
+      return { detail: "exactly uniform", kind: "allowed-set", name: f.name, uniform: true }
+    }
+
+    if (kind === "range") {
+      const lo = c.min === absentValue ? 0 : c.min
+
+      const hi = c.max === absentValue ? 2 ** f.length - 1 : c.max
+
+      if (lo === 0 && hi === 2 ** f.length - 1) {
+        return { detail: "full-width range, passthrough", kind: "range", name: f.name, uniform: true }
+      }
+
+      return { detail: "range clamp, divides unequally at endpoints", kind: "range", name: f.name, uniform: false }
+    }
+
+    return { detail: "unconstrained", kind: "none", name: f.name, uniform: true }
+  });
+
+const uniformInt = (bound: number): number => {
+  if (!Number.isInteger(bound) || bound < 1) {
+    throw new RangeError("uniformInt bad bound")
+  }
+
+  if (bound === 1) {
+    return 0
+  }
+
+  const limit = Math.floor(2 ** 32 / bound) * bound
+
+  const buf = new Uint8Array(4)
+
+  for (;;) {
+    fillRandom(buf)
+
+    const v = buf[0] + buf[1] * 256 + buf[2] * 65_536 + buf[3] * 16_777_216
+
+    if (v < limit) {
+      return v % bound
+    }
+  }
+};
+
+export const genStructuredDirect = (layout: ReadonlyV8Layout): string => {
+  ensureValidated(layout)
+
+  const bytes = new Uint8Array(16)
+
+  fillRandom(bytes)
+
+  for (const f of layout.fields) {
+    if (
+      f.type === "fixed" ||
+      f.type === "timestamp-ms" ||
+      f.type === "timestamp-us" ||
+      f.type === "counter"
+    ) {
+      continue
+    }
+
+    const kind = primaryConstraintKind(f)
+
+    if (kind === "monotonic" || kind === "none") {
+      continue
+    }
+
+    const c = need(f.constraint)
+
+    if (kind === "allowed-set" && c.allowed && c.allowed.length > 0) {
+      writeFieldValue(bytes, f, c.allowed[uniformInt(c.allowed.length)])
+    } else if (kind === "range") {
+      const lo = c.min === absentValue ? 0 : c.min
+
+      const hi = c.max === absentValue ? 2 ** f.length - 1 : c.max
+
+      writeFieldValue(bytes, f, lo + uniformInt(hi - lo + 1))
+    }
+  }
+
+  forceVersionVariant(bytes)
+
+  return formatUuidBytes(bytes, wordTable(), HEX8)
+};
+
 export const scoreLayoutFitness = (
   layout: ReadonlyV8Layout,
   trials = 20_000

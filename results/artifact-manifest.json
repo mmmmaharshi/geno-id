@@ -1,8 +1,8 @@
 {
   "manifest_version": "1.0",
-  "commit": "v1.30.4",
+  "commit": "368d556",
   "package_version": "1.30.4",
-  "generated_at": "2026-11-24T00:00:00Z",
+  "generated_at": "2026-11-29T10:30:23.558Z",
   "note": "artifact map maintained alongside the manuscript; each entry names the committed file under results/ that backs the claim",
   "artifacts": {
     "sec_composition_correctness": {
@@ -10,7 +10,8 @@
       "claim": "Over 1.5M structured-field checks on the shipped compiled-direct-v8 path: 0 mismatches, 0 constraint violations, 0 monotonicity violations",
       "artifact": "results/e1-production-1500k.json",
       "command": "bun run src/scripts/e1-production.ts",
-      "verified": true
+      "verified": true,
+      "ruleOfThree95UpperBound": "2e-6 (0/1.5M)"
     },
     "sec_repair_vs_rejection": {
       "section": "Repair versus rejection cost (Section 5.2)",
@@ -148,18 +149,98 @@
       "artifact": "results/cluster-experiment.json",
       "command": "bun run bench-cluster",
       "verified": true
+    },
+    "sec_direct_construction": {
+      "section": "Repair vs direct construction (DA-C1)",
+      "claim": "per-field exact-uniform direct construction is equally O(k); shared pass parity-or-better with zero invalid",
+      "artifact": "results/direct-construction.json",
+      "command": "bun run src/scripts/bench-direct-construction.ts",
+      "verified": true
+    },
+    "sec_throughput_holm": {
+      "section": "Throughput multiplicity (Table paired)",
+      "claim": "Holm-Bonferroni over all welchP in all-results.json; 113/126 significant at family-wise 0.05",
+      "artifact": "results/throughput-holm.json",
+      "command": "bun run src/scripts/throughput-holm.ts",
+      "verified": true
+    },
+    "sec_dieharder_tally": {
+      "section": "dieharder (Section 5.4)",
+      "claim": "modal PASS on all 152 rows (38/generator), 0 WEAK/FAILED modal",
+      "artifact": "results/dieharder-tally.json",
+      "command": "bun run src/scripts/dieharder-tally.ts",
+      "verified": true
+    },
+    "sec_collision_scope": {
+      "section": "Collision scope (Section 5.3)",
+      "claim": "0 collisions at 2M full-UUID; 100M run is histogram scope; payload-only model predicts ~4.4 collisions at 100M on 50 bits",
+      "artifact": "results/collision-scope.json",
+      "command": "derived from e1-production-1500k.json + shard-histogram-100m.json",
+      "verified": true
+    },
+    "sec_uniformity_guards": {
+      "section": "Uniformity guards (Section 4.3)",
+      "claim": "layoutUniformityReport flags range clamps and non-divisible allowed-sets; pooled residue check included",
+      "artifact": "src/scripts/uniformity-guards.test.ts",
+      "command": "bun test src/scripts/uniformity-guards.test.ts",
+      "verified": true
+    },
+    "sec_workload_regionhot": {
+      "section": "Workload generality (Section 5.6)",
+      "claim": "second skew mix regionhot at parity 1.02x guards favourable-by-construction reading",
+      "artifact": "results/workload-planning-regionhot.json",
+      "command": "WORKLOAD_MIX=0.1,0.8,0.1 WORKLOAD_OUT=results/workload-planning-regionhot.json bun run src/scripts/bench-workload.ts",
+      "verified": true
     }
   },
   "metrics": [
-    { "artifact": "results/cluster-experiment.json", "path": "scan.shardMajor.meanMs", "value": 2.38 },
-    { "artifact": "results/cluster-experiment.json", "path": "scan.shardMajor.fullSweepMeanMs", "value": 11.89 },
-    { "artifact": "results/cluster-experiment.json", "path": "reshard.rowsPerSec", "value": 51939 },
-    { "artifact": "results/cluster-experiment.json", "path": "reshard.dualRead.meanUs", "value": 17.39 },
-    { "artifact": "results/cluster-experiment.json", "path": "reshard.singleRead.meanUs", "value": 11.41 },
-    { "artifact": "results/cluster-experiment.json", "path": "derived.dual_read_overhead_ratio", "value": 1.52 },
-    { "artifact": "results/db-sqlite-composite.json", "path": "arms.embedded.shardRangeScanMs.mean", "value": 22.72, "precision": 2 },
-    { "artifact": "results/db-sqlite-composite.json", "path": "arms.composite.shardRangeScanMs.mean", "value": 7.38, "precision": 2 },
-    { "artifact": "results/nist-sp800-22-results.json", "path": "total_tests", "value": 123 }
+    {
+      "artifact": "results/cluster-experiment.json",
+      "path": "scan.shardMajor.meanMs",
+      "value": 2.38
+    },
+    {
+      "artifact": "results/cluster-experiment.json",
+      "path": "scan.shardMajor.fullSweepMeanMs",
+      "value": 11.89
+    },
+    {
+      "artifact": "results/cluster-experiment.json",
+      "path": "reshard.rowsPerSec",
+      "value": 51939
+    },
+    {
+      "artifact": "results/cluster-experiment.json",
+      "path": "reshard.dualRead.meanUs",
+      "value": 17.39
+    },
+    {
+      "artifact": "results/cluster-experiment.json",
+      "path": "reshard.singleRead.meanUs",
+      "value": 11.41
+    },
+    {
+      "artifact": "results/cluster-experiment.json",
+      "path": "derived.dual_read_overhead_ratio",
+      "value": 1.52
+    },
+    {
+      "artifact": "results/db-sqlite-composite.json",
+      "path": "arms.embedded.shardRangeScanMs.mean",
+      "value": 22.72,
+      "precision": 2
+    },
+    {
+      "artifact": "results/db-sqlite-composite.json",
+      "path": "arms.composite.shardRangeScanMs.mean",
+      "value": 7.38,
+      "precision": 2
+    },
+    {
+      "artifact": "results/nist-sp800-22-results.json",
+      "path": "total_tests",
+      "value": 123
+    }
   ],
   "notes": {
     "release_identity": {

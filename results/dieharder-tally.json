@@ -1,0 +1,37 @@
+{
+  "experiment": "dieharder-tally",
+  "per": {
+    "v4": {
+      "FAILED": 0,
+      "PASSED": 38,
+      "WEAK": 0,
+      "rows": 38,
+      "unanimous5of5": 32
+    },
+    "rawv8": {
+      "FAILED": 0,
+      "PASSED": 38,
+      "WEAK": 0,
+      "rows": 38,
+      "unanimous5of5": 31
+    },
+    "genoid": {
+      "FAILED": 0,
+      "PASSED": 38,
+      "WEAK": 0,
+      "rows": 38,
+      "unanimous5of5": 27
+    },
+    "struct-dbkey": {
+      "FAILED": 0,
+      "PASSED": 38,
+      "WEAK": 0,
+      "rows": 38,
+      "unanimous5of5": 33
+    }
+  },
+  "rows": 152,
+  "rowsWithSplitTrials": 29,
+  "selectionRule": "curated diehard+STS subset, 12.5MB per generator per trial, 5 trials, modal assessment per row",
+  "source": "results/dieharder-results.md"
+}
