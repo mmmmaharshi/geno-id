@@ -50,7 +50,7 @@
 
 \begin{abstract}
 Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no redraw, versus exponential rejection sampling, with total-variation bound $m/2^\ell$ on allowed-set fields and entropy-neutral pooled CSPRNG draws. Evaluation: $10^8$-draw uniformity at the closed form, NIST/dieharder checks, cross-language byte-identity, nine-environment throughput, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and bounded forward secrecy with disclosed metadata leakage.
-\keywords{distributed data systems, sharding, UUID, RFC 9562, workload-driven design, evaluation}
+\keywords{sharding, UUID, RFC 9562, workload-driven design}
 \end{abstract}
 
 \section{Introduction}
@@ -63,7 +63,7 @@ RFC~9562 v8 reserves 122 bits for application structure but specifies no algorit
     \item Declarative v8 layouts (typed, constrained fields) served by one shared repair pass.
     \item $O(k)$ repair with bound $m/2^\ell$ (exact iff $m \mid 2^\ell$); matches per-layout direct construction, equally $O(k)$ and exactly uniform.
     \item Entropy-neutral pooled CSPRNGs with bounded forward secrecy and disclosed metadata leakage.
-    \item $10^8$-draw validation (within $0.012$ pp), NIST/dieharder checks, nine-environment throughput, limits disclosed.
+    \item $10^8$-draw validation within $0.012$ pp, NIST/dieharder checks, 9-environment throughput, limits disclosed.
 \end{itemize}
 
 \section{Related Work}
@@ -182,7 +182,7 @@ A pooled draw is distributionally identical to a direct CSPRNG call, so pooling 
 \subsection{Uniformity of constraint repair}
 \label{sec:uniformity}
 
-Let $A = (a_0, \dots, a_{m-1})$ be the admissible set, $m = |A|$, and $C_i = \left\lfloor (2^\ell - 1 - i)/m \right\rfloor + 1$ the $\ell$-bit values congruent to $i$ mod $m$. Index-modulo repair sends $v$ to $a_{v \bmod m}$, so the fibre of $a_i$ is $C_i$. Exact uniformity holds iff $m \mid 2^\ell$ (Theorem below); the envelope is
+Let $A = (a_0, \dots, a_{m-1})$ be the admissible set with $m = |A|$, and let $C_i$ count the $\ell$-bit values in residue $i\bmod m$: $C_i=\lfloor(2^\ell-1-i)/m\rfloor+1$. Index-modulo repair sends $v$ to $a_{v \bmod m}$, so the fibre of $a_i$ is $C_i$. Exact uniformity holds iff $m \mid 2^\ell$ (Theorem below); the envelope is
 \[
   \|p - u\|_{\mathrm{TV}} \;\le\; \frac{m}{2^\ell}, \qquad
   \max_i |p(a_i) - 1/m| \;\le\; \frac{\lceil 2^\ell/m \rceil}{2^\ell},
@@ -388,7 +388,7 @@ Database-key is $(52,51,51,51,51)$ ($0.31\%$ max deviation); multi-tenant fields
 
 \noindent\textbf{Family-wise assessment.} Max-$|z|=2.90$ vs Bonferroni $2.97$ over 17 cells ($p=0.064$): consistent with sampling noise.
 
-{\footnotesize
+{\footnotesize\raggedright
 \begin{thebibliography}{00}
 \bibitem{1}
 L. E. Bassham, A. L. Rukhin, J. Soto, J. R. Nechvatal, et al., ``A Statistical Test Suite for Random and Pseudorandom Number Generators for Cryptographic Applications,'' NIST SP~800-22 Rev.~1a, Apr.~2010 (withdrawn).
