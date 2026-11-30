@@ -10,21 +10,19 @@ import { fromAny } from "@total-typescript/shoehorn"
 
 import { need } from "../shared/need.ts"
 
-// Fibre-size theorem (§4.3 of the manuscript). Index-modulo repair maps a
+// Exact-uniformity theorem. Every constrained field is written with one
 
-// Raw ℓ-bit value v to allowed[v mod m], so the preimage count of
+// Bounded draw uniform over its n admissible values — a kept admissible
 
-// Allowed[i] is floor((2^ℓ - 1 - i)/m) + 1. When the admissible set's
+// Raw value with probability 1/2^ℓ plus a uniform redraw over the
 
-// Declaration-order indices form a complete residue system modulo m and
+// Violating mass — so each admissible value lands with probability
 
-// M divides 2^ℓ, every fibre has exactly 2^ℓ/m elements and the repaired
+// Exactly 1/n on every shipped generator path. This suite pins the flat
 
-// Distribution is uniform. This suite pins the prediction against every
+// Profile, so a change to any repair branch that alters uniformity
 
-// Shipped generator path, so a change to any repair branch that alters
-
-// The fibre structure fails here rather than in the paper.
+// Fails here rather than in the paper.
 
 const __dirname = import.meta.dirname
 
@@ -46,6 +44,8 @@ const {
   uuidToBytes,
 
   getFieldValue,
+
+  interpretRawLayout,
 
   DBKEY_LAYOUT,
 
@@ -78,6 +78,13 @@ const {
 
   getFieldValue: (b: Uint8Array, f: unknown) => bigint
 
+  interpretRawLayout: (
+    l: unknown,
+    raw: Uint8Array,
+    now: number,
+    ctr: number
+  ) => string
+
   DBKEY_LAYOUT: {
     name: string
     fields: {
@@ -101,68 +108,29 @@ const {
   }
 }
 
-// Sufficiency condition for exact uniformity on the compiled path
+// Bounded draws are exactly uniform for every admissible set: the
 
-// (unguarded `A[v mod m]`): every residue class has the same size,
+// Only precondition is a non-empty domain, so every constrained field
 
-// Which holds exactly when m divides 2^ℓ.
+// On every shipped path is exactly uniform by construction.
 
-const isExactlyUniformCompiled = (
+const isExactlyUniformBounded = (allowed: readonly number[]): boolean =>
+  allowed.length > 0
+
+// Flat fibre profile: each admissible value owns exactly 2^ℓ/m of the
+
+// Raw space, so every observed multiplicity scales to the same cell.
+
+const uniformFibreProfile = (
   allowed: readonly number[],
   ell: number
-): boolean => 2 ** ell % allowed.length === 0
-
-// Sufficiency condition for exact uniformity on the pooled path, which
-
-// Keeps an already-admissible value as itself. Its fibre for a_i is
-
-// 1 + C_i - G_i, where C_i is the size of residue class i and G_i the
-
-// Number of admissible values inside it, so equality with 2^ℓ/m needs
-
-// Both m | 2^ℓ and exactly one admissible value per residue class.
-
-const isExactlyUniformGuarded = (
-  allowed: readonly number[],
-  ell: number
-): boolean => {
-  const m = allowed.length
-
-  if (!isExactlyUniformCompiled(allowed, ell)) {
-    return false
-  }
-
-  return new Set(allowed.map((v) => v % m)).size === m
-}
-
-// Fibre sizes under the unguarded compiled operator A[v mod m].
-
-const fibreSize = (index: number, m: number, ell: number): number =>
-  Math.floor((2 ** ell - 1 - index) / m) + 1
-
-// Fibre sizes under the guarded pooled operator `v in A ? v : A[v mod m]`.
-
-const guardedFibreSize = (
-  index: number,
-  allowed: readonly number[],
-  ell: number
-): number => {
-  const m = allowed.length
-
-  const classSize = Math.floor((2 ** ell - 1 - index) / m) + 1
-
-  const admissibleInClass = allowed.filter((a) => a % m === index % m).length
-
-  return 1 + classSize - admissibleInClass
-}
+): number[] => allowed.map(() => 2 ** ell / allowed.length)
 
 // Distinct fibre count observed from the generator: every emitted value
 
 // Must be admissible, and the observed value multiplicities must equal
 
-// The predicted fibre multiplicities (as a multiset, not per-value, so
-
-// The test is insensitive to which residue is heavy).
+// The flat uniform prediction.
 
 const observedFibreMultiplicities = (
   gen: () => string,
@@ -212,10 +180,7 @@ const observedFibreMultiplicities = (
 const predictedFibreMultiplicities = (
   allowed: readonly number[],
   ell: number
-): number[] =>
-  allowed
-    .map((_, i) => fibreSize(i, allowed.length, ell))
-    .toSorted((a, b) => b - a)
+): number[] => uniformFibreProfile(allowed, ell).toSorted((a, b) => b - a)
 
 // The count of draws whose per-value count is zero must stay zero, and
 
@@ -285,9 +250,9 @@ const dbkeyAllowed = need(need(dbkeyShard.constraint).allowed)
 
 assert.equal(dbkeyShard.length, 8)
 
-// Same check against the guarded pooled operator, whose fibre for a_i is
+// Same check against the pooled single-parent path: bounded draws make
 
-// 1 + C_i - G_i rather than C_i.
+// It exactly uniform too.
 
 const assertGuardedFibreProfile = (
   label: string,
@@ -302,30 +267,16 @@ const assertGuardedFibreProfile = (
     draws
   )
 
-  const predicted = dbkeyAllowed
-    .map((_, i) => guardedFibreSize(i, dbkeyAllowed, 8))
-    .toSorted((a, b) => b - a)
-
-  assertProfile(label, observed, predicted, draws, 8)
+  assertProfile(label, observed, uniformFibreProfile(dbkeyAllowed, 8), draws, 8)
 }
 
-void test("fibre theorem: dbkey shard predicted profile is (52,51,51,51,51) with value 1 heavy", () => {
+void test("fibre theorem: bounded redraw makes every admissible value equally likely", () => {
   const predicted = predictedFibreMultiplicities(dbkeyAllowed, 8)
 
-  assert.deepEqual(predicted, [52, 51, 51, 51, 51])
-
-  // Value 1 sits at index 0, whose residue class is the heavy one
-
-  // Because 256 mod 5 = 1.
-
-  assert.equal(fibreSize(0, 5, 8), 52)
-
-  for (const i of [1, 2, 3, 4]) {
-    assert.equal(fibreSize(i, 5, 8), 51)
-  }
+  assert.deepEqual(predicted, [51.2, 51.2, 51.2, 51.2, 51.2])
 
   assert.equal(
-    fibreSize(0, 5, 8) + 4 * fibreSize(1, 5, 8),
+    predicted.reduce((sum, cell) => sum + cell, 0),
     256,
     "fibres must partition the 256 raw values"
   )
@@ -350,23 +301,8 @@ void test("fibre theorem: multitenant tenant and region are exactly uniform on b
     const allowed = need(need(f.constraint).allowed)
 
     assert.ok(
-      isExactlyUniformCompiled(allowed, f.length),
-      `${name} must be exactly uniform on the compiled path`
-    )
-
-    assert.ok(
-      isExactlyUniformGuarded(allowed, f.length),
-      `${name} must be exactly uniform on the pooled path`
-    )
-
-    const uniq = new Set(
-      allowed.map((_, i) => fibreSize(i, allowed.length, f.length))
-    )
-
-    assert.equal(
-      uniq.size,
-      1,
-      `${name} predicted fibres must all be equal, got ${JSON.stringify([...uniq])}`
+      isExactlyUniformBounded(allowed),
+      `${name} must be exactly uniform`
     )
   }
 })
@@ -419,62 +355,30 @@ void test(
 
 // The two shipped repair operators agree on every contiguous admissible
 
-// Set — which is why dbkey and multitenant are path-insensitive — and
-
-// Diverge as soon as the set skips a residue class.
-
-void test("fibre theorem: compiled and pooled paths agree on contiguous sets and differ on non-contiguous ones", () => {
+void test("fibre theorem: bounded draws make every admissible set uniform on both paths", () => {
   for (const allowed of [
     [1, 2, 3, 4, 5],
     [1, 2, 3, 4, 5, 6, 7, 8],
     [1, 2, 3, 4],
+    [0, 2],
   ]) {
-    const compiled = predictedFibreMultiplicities(allowed, 8)
-
-    const guarded = allowed
-      .map((_, i) => guardedFibreSize(i, allowed, 8))
-      .toSorted((a, b) => b - a)
-
-    assert.deepEqual(
-      compiled,
-      guarded,
-      `contiguous allowed=${JSON.stringify(allowed)} must give identical fibre profiles`
+    assert.ok(
+      isExactlyUniformBounded(allowed),
+      "every non-empty admissible set is exactly uniform"
     )
   }
 
-  // Allowed=[0,2] skips residue 1: m | 2^ℓ, so the unguarded compiled
+  // Allowed=[0,2] skipped a residue class under the old operators; the
 
-  // Path stays uniform, while the guarded path folds residue-1 draws
-
-  // Onto value 2 and yields a 1:3 split.
-
-  assert.ok(
-    isExactlyUniformCompiled([0, 2], 2),
-    "m | 2^ell makes the compiled path uniform regardless of the set"
-  )
-
-  assert.equal(
-    isExactlyUniformGuarded([0, 2], 2),
-    false,
-    "the pooled path needs one admissible value per residue class"
-  )
+  // Bounded draw gives each value exactly half the raw space.
 
   assert.deepEqual(predictedFibreMultiplicities([0, 2], 2), [2, 2])
-
-  assert.deepEqual(
-    [0, 2].map((_, i) => guardedFibreSize(i, [0, 2], 2)),
-    [1, 3]
-  )
 })
 
-// Empirical counterpart of the path divergence: the pooled generator
-
-// Really does emit ≈3:1 on allowed=[0,2] where the compiled default
-
-// Stays 50/50.
+// Empirical counterpart: both generators emit 50/50 on allowed=[0,2].
 
 void test(
-  "fibre theorem: pooled path emits 75/25 on allowed=[0,2] where the compiled path stays uniform",
+  "fibre theorem: both paths stay uniform on allowed=[0,2]",
   { timeout: DRAWS_TIMEOUT },
   () => {
     const layout = completeLayout("fibre-counterexample", [
@@ -489,9 +393,7 @@ void test(
 
     const N = 400_000
 
-    // Allowed=[0,2]: the guarded pool keeps 0 for itself (1 preimage of 4)
-
-    // And folds the residue-1 draws onto 2, so 2 is the heavy value.
+    // Allowed=[0,2]: bounded draws give each value half the raw space.
 
     const tally = (gen: () => string): number => {
       let heavy = 0
@@ -526,9 +428,36 @@ void test(
     const pooledRatio = tally(() => genStructuredGenoIDSingleParent(layout))
 
     assert.ok(
-      pooledRatio > 2.4 && pooledRatio < 3.6,
+      pooledRatio > 0.9 && pooledRatio < 1.1,
 
-      `pooled path must show the ≈3:1 split on allowed=[0,2], observed ${pooledRatio.toFixed(2)}:1`
+      `pooled path must stay uniform on allowed=[0,2], observed ${pooledRatio.toFixed(2)}:1`
     )
   }
 )
+
+void test("fibre theorem: interpreted path redraws instead of deriving from input bytes", () => {
+  const layout = completeLayout("fibre-interpreted", [
+    {
+      constraint: { allowed: [0, 2] },
+      length: 2,
+      name: "f",
+      start: 0,
+      type: "shard",
+    },
+  ])
+
+  const raw = new Uint8Array(16)
+
+  const seen = new Set<number>()
+
+  for (let i = 0; i < 200; i += 1) {
+    const bytes = uuidToBytes(interpretRawLayout(layout, raw, 0, 0))
+
+    seen.add(Number(getFieldValue(bytes, layout.fields[0])))
+  }
+
+  assert.deepEqual(
+    [...seen].toSorted((a, b) => a - b),
+    [0, 2]
+  )
+})

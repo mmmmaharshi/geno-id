@@ -7,7 +7,9 @@ import {
   NIST_CAMPAIGN_BITS_PER_STREAM,
   NIST_CAMPAIGN_STREAMS,
   SEEDED_STREAM_SEEDS,
+  attachNistCampaignResults,
   buildNistCampaignRecord,
+  parseNistCampaignRows,
 } from "./stats-evidence-core.ts"
 
 void test("NIST 100-stream campaign pins streams, bits, and alpha", () => {
@@ -29,6 +31,52 @@ void test("seed plan freezes 100 distinct u32 seeds, first ten unchanged", () =>
     assert.ok(Number.isInteger(seed) && seed >= 0 && seed < 4_294_967_296)
   }
   assert.equal(new Set(SEEDED_STREAM_SEEDS).size, 100)
+})
+
+void test("campaign results attach per-test proportion plus uniformity to the record", () => {
+  const record = buildNistCampaignRecord("dbkey")
+  const measured = attachNistCampaignResults(record, [
+    {
+      passed: true,
+      passes: 99,
+      proportion: 0.99,
+      proportionMin: 0.9602,
+      proportionPassed: true,
+      streams: 100,
+      test: "monobit",
+      uniformityChiSquare: 8.2,
+      uniformityP: 0.514,
+      uniformityPassed: true,
+    },
+  ])
+  assert.equal(measured.status, "measured")
+  assert.equal(measured.results.length, 1)
+  assert.equal(measured.results[0].test, "monobit")
+  assert.equal(measured.results[0].proportion, 0.99)
+  assert.equal(measured.results[0].uniformityP, 0.514)
+  assert.equal(measured.results[0].passed, true)
+})
+
+void test("campaign rows parse the bridge --campaign --json shape", () => {
+  const record = buildNistCampaignRecord("dbkey")
+  const parsed = parseNistCampaignRows([
+    {
+      passed: true,
+      passes: 99,
+      proportion: 0.99,
+      proportion_min: 0.9602,
+      proportion_passed: true,
+      streams: 100,
+      test: "monobit",
+      uniformity_chi_square: 8.2,
+      uniformity_p: 0.514,
+      uniformity_passed: true,
+    },
+  ])
+  const measured = attachNistCampaignResults(record, parsed)
+  assert.equal(measured.status, "measured")
+  assert.equal(measured.results[0].proportionMin, 0.9602)
+  assert.equal(measured.results[0].uniformityChiSquare, 8.2)
 })
 
 void test("campaign record pins one layout to 100 streams of 1M bits", () => {

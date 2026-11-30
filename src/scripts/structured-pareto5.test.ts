@@ -70,7 +70,7 @@ const bigLayout = (): Layout =>
 const cellField = (layout: Layout): unknown =>
   layout.fields.find((f) => f.name === "cell")
 
-void test("repair: >8 allowed set keeps index-modulo result", () => {
+void test("repair: >8 allowed set redraws with bounded draws", () => {
   const layout = bigLayout()
   const field = cellField(layout)
   assert.equal(BIG_ALLOWED.length, 16)
@@ -82,19 +82,17 @@ void test("repair: >8 allowed set keeps index-modulo result", () => {
   assert.equal(Number(getFieldValue(bytes, field)), 3)
   bytes[0] = 4
   assert.equal(repairConstraints(layout, bytes), 1)
-  assert.equal(Number(getFieldValue(bytes, field)), BIG_ALLOWED[4 % 16])
+  assert.ok(BIG_ALLOWED.includes(Number(getFieldValue(bytes, field))))
   bytes[0] = 255
   assert.equal(repairConstraints(layout, bytes), 1)
-  assert.equal(Number(getFieldValue(bytes, field)), 251)
+  assert.ok(BIG_ALLOWED.includes(Number(getFieldValue(bytes, field))))
   for (let v = 0; v < 256; v += 1) {
     const trial = new Uint8Array(16)
     trial[0] = v
-    const expected = BIG_ALLOWED.includes(v) ? v : BIG_ALLOWED[v % 16]
     const repairs = repairConstraints(layout, trial)
-    assert.equal(
-      Number(getFieldValue(trial, field)),
-      expected,
-      `value ${v} must repair to the index-modulo member`
+    assert.ok(
+      BIG_ALLOWED.includes(Number(getFieldValue(trial, field))),
+      `value ${v} must repair into the allowed set`
     )
     assert.equal(repairs, BIG_ALLOWED.includes(v) ? 0 : 1)
   }

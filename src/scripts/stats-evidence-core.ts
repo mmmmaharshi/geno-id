@@ -903,3 +903,75 @@ export const buildNistCampaignRecord = (
     totalBits: NIST_CAMPAIGN_STREAMS * NIST_CAMPAIGN_BITS_PER_STREAM,
   }
 }
+
+export interface NistCampaignTestRow {
+  test: string
+  streams: number
+  passes: number
+  proportion: number
+  proportionMin: number
+  proportionPassed: boolean
+  uniformityChiSquare: number
+  uniformityP: number
+  uniformityPassed: boolean
+  passed: boolean
+}
+
+export interface NistCampaignMeasuredRecord extends NistCampaignRecord {
+  status: "measured"
+  results: NistCampaignTestRow[]
+}
+
+export const attachNistCampaignResults = (
+  record: NistCampaignRecord,
+  results: readonly NistCampaignTestRow[]
+): NistCampaignMeasuredRecord => {
+  if (results.length === 0) {
+    throw new Error(`campaign for ${record.layout} reports no test rows`)
+  }
+  for (const row of results) {
+    if (row.streams !== NIST_CAMPAIGN_STREAMS) {
+      throw new Error(
+        `campaign row ${row.test} covers ${row.streams} streams, expected ${NIST_CAMPAIGN_STREAMS}`
+      )
+    }
+  }
+  return { ...record, results: [...results], status: "measured" }
+}
+
+export const parseNistCampaignRows = (
+  rows: readonly Record<string, unknown>[]
+): NistCampaignTestRow[] => {
+  return rows.map((row, index) => {
+    const stringAt = (key: string): string => {
+      if (typeof row[key] !== "string") {
+        throw new Error(`campaign row ${index} has no string ${key}`)
+      }
+      return row[key] as string
+    }
+    const numberAt = (key: string): number => {
+      if (typeof row[key] !== "number" || !Number.isFinite(row[key])) {
+        throw new Error(`campaign row ${index} has no finite number ${key}`)
+      }
+      return row[key] as number
+    }
+    const booleanAt = (key: string): boolean => {
+      if (typeof row[key] !== "boolean") {
+        throw new Error(`campaign row ${index} has no boolean ${key}`)
+      }
+      return row[key] as boolean
+    }
+    return {
+      passed: booleanAt("passed"),
+      passes: numberAt("passes"),
+      proportion: numberAt("proportion"),
+      proportionMin: numberAt("proportion_min"),
+      proportionPassed: booleanAt("proportion_passed"),
+      streams: numberAt("streams"),
+      test: stringAt("test"),
+      uniformityChiSquare: numberAt("uniformity_chi_square"),
+      uniformityP: numberAt("uniformity_p"),
+      uniformityPassed: booleanAt("uniformity_passed"),
+    }
+  })
+}

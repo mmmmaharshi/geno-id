@@ -53,7 +53,7 @@ void test("FROZEN_SAMPLE_PLAN records positive integer bits per layout per suite
 })
 
 void test("SEEDED_STREAM_SEEDS freezes one distinct u32 per stream", () => {
-  assert.equal(SEEDED_STREAM_SEEDS.length, 10)
+  assert.equal(SEEDED_STREAM_SEEDS.length, 100)
 
   for (const seed of SEEDED_STREAM_SEEDS) {
     assert.ok(Number.isInteger(seed) && seed >= 0 && seed < 4_294_967_296)
