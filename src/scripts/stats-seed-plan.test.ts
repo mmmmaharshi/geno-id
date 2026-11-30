@@ -5,7 +5,11 @@ import { pathToFileURL } from "node:url"
 
 import type { V8Layout } from "../../dist/algo.js"
 import { need } from "../shared/need.ts"
-import { genSeededStructured } from "./shared/export-bits.ts"
+import {
+  genSeededStructured,
+  resolveStructuredGen,
+  seededBoundedInt,
+} from "./shared/export-bits.ts"
 import { fillSeededBytes, mulberry32 } from "./shared/seeded.ts"
 import {
   FROZEN_LAYOUTS,
@@ -136,6 +140,52 @@ void test("genSeededStructured diverges across seeds with v8 version bits", () =
   for (const uuid of [...a, ...b]) {
     assert.equal(uuid[14], "8")
   }
+})
+
+void test("genSeededStructured ignores global CSPRNG state, repair nibbles included", () => {
+  const burn = new Uint8Array(1024)
+
+  const first = genSeededStructured(DBKEY_LAYOUT, SEEDED_STREAM_SEEDS[4])
+
+  const a = [first(), first(), first(), first(), first()]
+
+  crypto.getRandomValues(burn)
+
+  const second = genSeededStructured(DBKEY_LAYOUT, SEEDED_STREAM_SEEDS[4])
+
+  const b = [second(), second(), second(), second(), second()]
+
+  assert.deepEqual(a, b)
+})
+
+void test("seededBoundedInt rejects bad bounds and pins bound 1", () => {
+  const next = seededBoundedInt(mulberry32(1))
+
+  assert.equal(next(1), 0)
+
+  assert.throws(() => next(0), /bad bound/u)
+})
+
+void test("resolveStructuredGen labels seeded and unseeded arms", () => {
+  const unseeded = resolveStructuredGen(
+    () => "fixed",
+    DBKEY_LAYOUT,
+    Number.NaN,
+    UNSEEDED_ARM_LABEL
+  )
+
+  assert.equal(unseeded.label, "arm=" + UNSEEDED_ARM_LABEL)
+
+  assert.equal(unseeded.gen(), "fixed")
+
+  const seeded = resolveStructuredGen(
+    () => "fixed",
+    DBKEY_LAYOUT,
+    SEEDED_STREAM_SEEDS[0],
+    UNSEEDED_ARM_LABEL
+  )
+
+  assert.equal(seeded.label, "seeded seed=" + String(SEEDED_STREAM_SEEDS[0]))
 })
 
 void test("buildArmPlan keeps one labeled unseeded OS arm beside seeded arms", () => {

@@ -3,7 +3,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import type { V8Layout } from "../../dist/algo.js"
-import { genSeededStructured } from "./shared/export-bits.ts"
+import { resolveStructuredGen } from "./shared/export-bits.ts"
 import { UNSEEDED_ARM_LABEL } from "./stats-evidence-core.ts"
 
 const __dirname = import.meta.dirname
@@ -57,19 +57,14 @@ for (const [index, layout] of layouts.entries()) {
 
   const parts: string[] = Array.from({ length: n }, () => "")
 
-  let label = `arm=${UNSEEDED_ARM_LABEL}`
+  const seed = Number.isInteger(BASE_SEED) ? BASE_SEED + index : undefined
 
-  let gen = (): string => genStructuredGenoID(layout)
-
-  if (Number.isInteger(BASE_SEED)) {
-    const seed = BASE_SEED + index
-
-    label = `seeded seed=${seed}`
-
-    const seeded = genSeededStructured(layout, seed)
-
-    gen = (): string => seeded()
-  }
+  const { gen, label } = resolveStructuredGen(
+    () => genStructuredGenoID(layout),
+    layout,
+    seed,
+    UNSEEDED_ARM_LABEL
+  )
 
   console.log(`layout=${layout.name} ${label}`)
 

@@ -2,7 +2,11 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
-import { PINNED_VERSIONS, practrandInvocation } from "./local-tools.ts"
+import {
+  PINNED_VERSIONS,
+  practrandInvocation,
+  probeToolAvailable,
+} from "./local-tools.ts"
 import { countVerdicts, parsePractrandOutput } from "./practrand-core.ts"
 
 // Local driver for the PractRand randomness battery. PractRand is installed
@@ -55,24 +59,14 @@ const GENERATORS = ["v4", "rawv8", "genoid", "struct-dbkey"]
 
 let prNative = true
 
-const probeTool = (cmd: string, args: readonly string[]): boolean => {
-  try {
-    execFileSync(cmd, [...args], { stdio: "ignore" })
-
-    return true
-  } catch {
-    return false
-  }
-}
-
 const checkPractrand = (): boolean => {
-  if (probeTool("RNG_test", ["-h"])) {
+  if (probeToolAvailable("RNG_test", ["-h"])) {
     prNative = true
 
     return true
   }
 
-  if (probeTool("wsl", ["RNG_test", "-h"])) {
+  if (probeToolAvailable("wsl", ["RNG_test", "-h"])) {
     prNative = false
 
     return true

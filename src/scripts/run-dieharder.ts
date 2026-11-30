@@ -1,4 +1,4 @@
-import { execFile, spawnSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -6,7 +6,11 @@ import { promisify } from "node:util"
 
 import { need } from "../shared/need.ts"
 import { runExport } from "./dieharder-common.ts"
-import { PINNED_VERSIONS, parseDieharderVersion } from "./local-tools.ts"
+import {
+  PINNED_VERSIONS,
+  parseDieharderVersion,
+  probeCommandText,
+} from "./local-tools.ts"
 import { mapPool } from "./shared/pool.ts"
 
 const execFileAsync = promisify(execFile)
@@ -112,15 +116,9 @@ let dhCmd = "dieharder"
 let dhPrefix: readonly string[] = []
 
 const probeVersion = (cmd: string, args: string[]): string | null => {
-  const r = spawnSync(cmd, args, { encoding: "utf8", stdio: "pipe" })
+  const text = probeCommandText(cmd, args)
 
-  if (r.error || r.status !== 0) {
-    return null
-  }
-
-  const text = r.stdout
-
-  if (typeof text !== "string") {
+  if (text === null) {
     return null
   }
 

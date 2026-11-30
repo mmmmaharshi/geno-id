@@ -44,6 +44,34 @@ export interface MultipleTestingResult {
   rejected: string[]
 }
 
+export const isThroughputRecord = (
+  x: unknown
+): x is { name: string; opsPerSec: number; welchP: number } => {
+  if (x === nullValue || typeof x !== "object" || Array.isArray(x)) {
+    return false
+  }
+
+  const r = x as Record<string, unknown>
+
+  return (
+    typeof r.welchP === "number" &&
+    typeof r.name === "string" &&
+    typeof r.opsPerSec === "number"
+  )
+}
+
+export const assertRandomnessFamily = (
+  entries: readonly PValueEntry[]
+): void => {
+  for (const entry of entries) {
+    if (/welch|throughput|opsPerSec/iu.test(entry.name)) {
+      throw new Error(
+        `throughput record "${entry.name}" cannot land in the randomness family`
+      )
+    }
+  }
+}
+
 export const holmBonferroni = (
   entries: readonly PValueEntry[],
   alpha = 0.05
@@ -314,6 +342,8 @@ export interface SuiteEvidence {
 export const buildSuiteEvidence = (
   input: SuiteEvidenceInput
 ): SuiteEvidence => {
+  assertRandomnessFamily(input.pValues)
+
   const limitations = input.limitations ?? []
 
   if (

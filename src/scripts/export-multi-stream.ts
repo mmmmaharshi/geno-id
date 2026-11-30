@@ -3,7 +3,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import type { V8Layout } from "../../dist/algo.js"
-import { genSeededStructured } from "./shared/export-bits.ts"
+import { resolveStructuredGen } from "./shared/export-bits.ts"
 import {
   SEEDED_STREAM_SEEDS,
   UNSEEDED_ARM_LABEL,
@@ -59,25 +59,24 @@ for (const layout of layouts) {
   for (let s = 0; s < STREAMS; s += 1) {
     const parts: string[] = Array.from({ length: n }, () => "")
 
-    let label = `arm=${UNSEEDED_ARM_LABEL}`
+    const seed = SEEDED ? SEEDED_STREAM_SEEDS[s] : undefined
 
-    let gen = (): string => genStructuredGenoID(layout)
-
-    if (SEEDED) {
-      const seed = SEEDED_STREAM_SEEDS[s]
-
-      if (seed === undefined) {
-        throw new RangeError(
-          `GENOID_SEEDED stream ${s} exceeds the frozen seed list (${SEEDED_STREAM_SEEDS.length} seeds); extend SEEDED_STREAM_SEEDS first`
-        )
-      }
-
-      label = `seeded seed=${seed}`
-
-      const seeded = genSeededStructured(layout, seed)
-
-      gen = (): string => seeded()
+    if (SEEDED && seed === undefined) {
+      throw new RangeError(
+        "GENOID_SEEDED stream " +
+          s +
+          " exceeds the frozen seed list (" +
+          SEEDED_STREAM_SEEDS.length +
+          " seeds); extend SEEDED_STREAM_SEEDS first"
+      )
     }
+
+    const { gen, label } = resolveStructuredGen(
+      () => genStructuredGenoID(layout),
+      layout,
+      seed,
+      UNSEEDED_ARM_LABEL
+    )
 
     for (let i = 0; i < n; i += 1) {
       parts[i] = uuidToRandomBits(gen(), layout)

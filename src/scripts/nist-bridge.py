@@ -78,7 +78,12 @@ def run_config(label: str, nbits: int, streams: int = 1) -> dict:
 
 
 def gate_decision(screen_passed: bool, weekly: bool) -> bool:
-    """True when the heavy 15-test battery must run: screen failure or weekly demand."""
+    """True when the heavy 15-test battery must run: screen failure or weekly demand.
+
+    Twin of src/scripts/quick-gate.ts shouldRunHeavy({gateClean, weekly}):
+    screen_passed is the Python name for a clean light gate. Keep the two in
+    sync; quick-gate.test.ts checks all four input combos against this twin.
+    """
     return weekly or not screen_passed
 
 
@@ -139,7 +144,9 @@ def spectral_test_fast(bits: str) -> list:
     """Vectorized Spectral test: same NIST formula, consts cached per length.
 
     scipy.fft (pocketfft, workers=N) reuses its internal plan across repeat
-    same-length samples; pyFFTW deliberately not added (no new heavy dep).
+    same-length samples within this process only; each run rebuilds its plan
+    once per length and nothing persists cross-run. pyFFTW deliberately not
+    added (no new heavy dep).
     """
     from scipy import fft as sp_fft
     from scipy.special import erfc as sp_erfc
@@ -180,6 +187,19 @@ def gate_passed(root: Path) -> bool:
         if "p-value" in ln and ("monobit" in ln or "runs" in ln)
     ]
     return bool(checks) and all("PASS" in ln for ln in checks)
+
+
+def serial_skipped_marker() -> tuple:
+    """Weekly-only serial(m=8) placeholder: (test, p, passed) with passed True."""
+    return ("serial(m=8)", "skipped (weekly-only; rerun with --weekly)", True)
+
+
+NIST_JSON_VERSION = 1
+
+
+def json_payload(config: dict, results: list) -> dict:
+    """--json envelope: additive version plus run_config; results stays a top-level array."""
+    return {"version": NIST_JSON_VERSION, "run_config": config, "results": results}
 
 
 def load_bits(path: str) -> str:
@@ -277,7 +297,7 @@ def run_battery(label: str, bits: str, run_serial: bool = False) -> list:
             for name, p, ok in s.serial_test(bits, pattern_length=m):
                 record(f"serial(m={m})", p, ok)
     else:
-        record("serial(m=8)", "skipped (weekly-only; rerun with --weekly)", True)
+        record(*serial_skipped_marker())
 
     # 12. Approximate Entropy (m=2)
     from nist80022.ApproximateEntropy import ApproximateEntropy
@@ -444,7 +464,7 @@ def main():
         config = run_config(label, len(bits))
         results = run_battery(label, bits, run_serial=True)
         if json_out:
-            print(json.dumps({"run_config": config, "results": results}, indent=2))
+            print(json.dumps(json_payload(config, results), indent=2))
         else:
             print(
                 "\n".join(

@@ -12,6 +12,7 @@ import {
   classifyRejectionCell,
   freeMaskForLayout,
   holmBonferroni,
+  isThroughputRecord,
 } from "./stats-evidence-core.ts"
 
 const nullValue: null = JSON.parse("null") as null
@@ -389,6 +390,29 @@ void test("buildSuiteEvidence states pass counts beside the p-values", () => {
   assert.equal(missing.total, 0)
 
   assert.equal(missing.passed, nullValue)
+})
+
+void test("buildSuiteEvidence refuses throughput records in the randomness family", () => {
+  assert.throws(
+    () =>
+      buildSuiteEvidence({
+        generationPlan: "compiled-direct-v8",
+        pValues: [{ name: "genoid-v8 welchP", p: 0.04 }],
+        sampleBits: 10_000_000,
+        status: "measured",
+        suite: "in-house",
+      }),
+    /throughput record.*randomness family/u
+  )
+})
+
+void test("isThroughputRecord keeps bare randomness p-values out of throughput", () => {
+  assert.equal(
+    isThroughputRecord({ name: "genoid-v8", opsPerSec: 1700000, welchP: 0.04 }),
+    true
+  )
+  assert.equal(isThroughputRecord({ name: "monobit", p: 0.04 }), false)
+  assert.equal(isThroughputRecord({ name: "genoid-v8", welchP: 0.04 }), false)
 })
 
 void test("classifyExternalSuite reports a repo-relative source, not a machine-specific path", () => {

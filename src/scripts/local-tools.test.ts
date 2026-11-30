@@ -8,6 +8,8 @@ import {
   dieharderInvocation,
   parseDieharderVersion,
   practrandInvocation,
+  probeCommandText,
+  probeToolAvailable,
 } from "./local-tools.ts"
 
 void test("parseDieharderVersion reads 3.31.1 from -V output", () => {
@@ -38,6 +40,17 @@ void test("practrandInvocation pipes the sample over stdin to RNG_test", () => {
   assert.equal(viaWsl.cmd, "wsl")
   assert.ok(viaWsl.args.includes("RNG_test"))
   assert.equal(viaWsl.stdin, "pipe")
+})
+
+void test("probeToolAvailable answers true for a present tool and false for a missing one", () => {
+  assert.equal(probeToolAvailable("node", ["--version"]), true)
+  assert.equal(probeToolAvailable("genoid-no-such-tool", ["-V"]), false)
+})
+
+void test("probeCommandText returns stdout for a present tool and null for a missing one", () => {
+  const out = probeCommandText("node", ["--version"])
+  assert.match(out ?? "", /v\d+\.\d+/u)
+  assert.equal(probeCommandText("genoid-no-such-tool", ["-V"]), null)
 })
 
 void test("pinned versions record the verified local builds", () => {

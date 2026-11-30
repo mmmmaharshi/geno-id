@@ -57,6 +57,35 @@ void test("nist-bridge run header words withdrawn status as legacy sanity check"
   assert.match(out, /streams: 1/iu)
 })
 
+void test("nist-bridge weekly serial marker keeps its (test, p, passed) shape", () => {
+  const out = loadBridge(
+    "import json; print(json.dumps(nb.serial_skipped_marker()))"
+  )
+  const marker = JSON.parse(out) as [string, string, boolean]
+  assert.equal(marker[0], "serial(m=8)")
+  assert.match(marker[1], /weekly-only/u)
+  assert.equal(marker[2], true)
+})
+
+void test("nist-bridge --json envelope keeps results as a top-level array", () => {
+  const out = loadBridge(
+    "import json; print(json.dumps(nb.json_payload(nb.run_config(" +
+      String.fromCharCode(34) +
+      "demo" +
+      String.fromCharCode(34) +
+      ', 1000), [{"test": "monobit", "p": "0.5", "passed": True}])))'
+  )
+  const payload = JSON.parse(out) as {
+    results: unknown[]
+    run_config: { label: string }
+    version: number
+  }
+  assert.equal(payload.version, 1)
+  assert.equal(payload.run_config.label, "demo")
+  assert.ok(Array.isArray(payload.results))
+  assert.equal(payload.results.length, 1)
+})
+
 void test("nist-bridge gate runs the heavy battery only on screen failure or weekly demand", () => {
   const out = loadBridge(
     "print(nb.gate_decision(True, False), nb.gate_decision(False, False), nb.gate_decision(True, True))"
