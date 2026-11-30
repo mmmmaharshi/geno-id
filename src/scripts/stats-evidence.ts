@@ -5,6 +5,10 @@ import { pathToFileURL } from "node:url"
 
 import { nullValue, undefinedValue } from "./shared/runtime-values.ts"
 import { STANDARD_FREE_MASK, V7_FREE_MASK, runBattery } from "./stats-core.ts"
+import type {
+  NistCampaignMeasuredRecord,
+  NistCampaignRecord,
+} from "./stats-evidence-core.ts"
 import {
   FROZEN_LAYOUTS,
   FROZEN_SAMPLE_PLAN,
@@ -143,6 +147,144 @@ const toolStatus = (tool: string): string | null => {
   return nullValue
 }
 
+interface ExternalSuiteEntry {
+  archivedArtifact: string
+  pinnedLimitations: string[]
+  runner: string
+  suite: "nist-sp800-22" | "dieharder" | "practrand" | "testu01"
+  tool: string | null
+  toolName: string
+}
+
+type ClassifiedSuite = ReturnType<typeof classifyExternalSuite>
+
+const readArtifactText = (artifact: string): string | null => {
+  try {
+    return readFileSync(path.join(root, artifact), "utf8")
+  } catch {
+    return nullValue
+  }
+}
+
+const dieharderMeasured = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  const text = readArtifactText(entry.archivedArtifact)
+  if (text === nullValue) {
+    return nullValue
+  }
+  const parsed = parseDieharderResultsMd(text)
+  if (parsed.pValues.length === 0) {
+    return nullValue
+  }
+  const limitations = [...entry.pinnedLimitations]
+  if (parsed.failures.length > 0) {
+    limitations.push(`FAILED: ${parsed.failures.join(", ")}`)
+  } else {
+    limitations.push("0 FAILED across modal trials")
+  }
+  return buildSuiteEvidence({
+    generationPlan: mode,
+    limitations,
+    pValues: parsed.pValues,
+    sampleBits: FROZEN_SAMPLE_PLAN.dbkey.dieharder,
+    seed: nullValue,
+    seedReason: CSPRNG_SEED_REASON,
+    source: resolved.source ?? undefinedValue,
+    status: "measured",
+    suite: entry.suite,
+  })
+}
+
+const practrandMeasured = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  const text = readArtifactText(entry.archivedArtifact)
+  if (text === nullValue) {
+    return nullValue
+  }
+  const parsed = parsePractrandTable(text)
+  if (parsed.pValues.length === 0) {
+    return nullValue
+  }
+  return buildSuiteEvidence({
+    generationPlan: mode,
+    limitations: [
+      ...entry.pinnedLimitations,
+      "staged 100M-bit samples at tlmax 2^23 (8MB tested per generator); 32G-bit end-state via --tlmax with checkpoint resume",
+      ...(parsed.failures.length > 0
+        ? [`FAILED: ${parsed.failures.join(", ")}`]
+        : ["0 FAILED across all generators"]),
+      ...(parsed.unassessed.length > 0
+        ? [`unassessed (non-failing eval): ${parsed.unassessed.join(", ")}`]
+        : []),
+    ],
+    pValues: parsed.pValues,
+    sampleBits: FROZEN_SAMPLE_PLAN.dbkey.practrand,
+    seed: nullValue,
+    seedReason: CSPRNG_SEED_REASON,
+    source: resolved.source ?? undefinedValue,
+    status: "measured",
+    suite: entry.suite,
+  })
+}
+
+const testu01Measured = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  const text = readArtifactText(entry.archivedArtifact)
+  if (text === nullValue) {
+    return nullValue
+  }
+  const parsed = parseTestu01Summary(text)
+  const passed = /All (?<other>other )?tests were passed/u.test(text)
+  if (parsed.pValues.length === 0 && !passed) {
+    return nullValue
+  }
+  return buildSuiteEvidence({
+    generationPlan: mode,
+    limitations: [
+      ...entry.pinnedLimitations,
+      "harness buffers stdin and serves cyclically; tests consuming past the 100M-bit sample reuse bits (completeness, not independent draws)",
+      ...(parsed.failures.length > 0
+        ? [
+            `FAILED: ${parsed.failures.join(", ")}`,
+            "identical 6-test signature on the OS-CSPRNG v4 control sample: wrap artifact of the 100M-bit frozen plan, not a generator defect",
+          ]
+        : []),
+    ],
+    pValues: parsed.pValues,
+    sampleBits: FROZEN_SAMPLE_PLAN.dbkey.testu01,
+    seed: nullValue,
+    seedReason: CSPRNG_SEED_REASON,
+    source: resolved.source ?? undefinedValue,
+    status: "measured",
+    suite: entry.suite,
+  })
+}
+
+const tryMeasuredArtifact = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  if (resolved.status !== "external") {
+    return nullValue
+  }
+  if (entry.suite === "dieharder") {
+    return dieharderMeasured(entry, resolved)
+  }
+  if (entry.suite === "practrand") {
+    return practrandMeasured(entry, resolved)
+  }
+  if (entry.suite === "testu01") {
+    return testu01Measured(entry, resolved)
+  }
+  return nullValue
+}
+
 const externalSuites = [
   {
     archivedArtifact: "results/nist-sp800-22-results.json",
@@ -220,139 +362,10 @@ const externalSuites = [
     toolName: entry.toolName,
   })
 
-  if (entry.suite === "dieharder" && resolved.status === "external") {
-    try {
-      const parsed = parseDieharderResultsMd(
-        readFileSync(path.join(root, entry.archivedArtifact), "utf8")
-      )
+  const measured = tryMeasuredArtifact(entry, resolved)
 
-      if (parsed.pValues.length > 0) {
-        const limitations = [...entry.pinnedLimitations]
-
-        if (parsed.failures.length > 0) {
-          limitations.push(`FAILED: ${parsed.failures.join(", ")}`)
-        } else {
-          limitations.push("0 FAILED across modal trials")
-        }
-
-        return buildSuiteEvidence({
-          generationPlan: mode,
-
-          limitations,
-
-          pValues: parsed.pValues,
-
-          sampleBits: FROZEN_SAMPLE_PLAN.dbkey.dieharder,
-
-          seed: nullValue,
-
-          seedReason: CSPRNG_SEED_REASON,
-
-          source: resolved.source ?? undefinedValue,
-
-          status: "measured",
-
-          suite: entry.suite,
-        })
-      }
-    } catch {
-      // Missing or unparsable artifact keeps the external/unavailable verdict below.
-    }
-  }
-
-  if (entry.suite === "practrand" && resolved.status === "external") {
-    try {
-      const parsed = parsePractrandTable(
-        readFileSync(path.join(root, entry.archivedArtifact), "utf8")
-      )
-
-      if (parsed.pValues.length > 0) {
-        const limitations = [
-          ...entry.pinnedLimitations,
-
-          "staged 100M-bit samples at tlmax 2^23 (8MB tested per generator); 32G-bit end-state via --tlmax with checkpoint resume",
-
-          ...(parsed.failures.length > 0
-            ? [`FAILED: ${parsed.failures.join(", ")}`]
-            : ["0 FAILED across all generators"]),
-
-          ...(parsed.unassessed.length > 0
-            ? [`unassessed (non-failing eval): ${parsed.unassessed.join(", ")}`]
-            : []),
-        ]
-
-        return buildSuiteEvidence({
-          generationPlan: mode,
-
-          limitations,
-
-          pValues: parsed.pValues,
-
-          sampleBits: FROZEN_SAMPLE_PLAN.dbkey.practrand,
-
-          seed: nullValue,
-
-          seedReason: CSPRNG_SEED_REASON,
-
-          source: resolved.source ?? undefinedValue,
-
-          status: "measured",
-
-          suite: entry.suite,
-        })
-      }
-    } catch {
-      // Missing or unparsable artifact keeps the external/unavailable verdict below.
-    }
-  }
-
-  if (entry.suite === "testu01" && resolved.status === "external") {
-    try {
-      const parsed = parseTestu01Summary(
-        readFileSync(path.join(root, entry.archivedArtifact), "utf8")
-      )
-
-      const text = readFileSync(path.join(root, entry.archivedArtifact), "utf8")
-
-      const passed = /All (?<other>other )?tests were passed/u.test(text)
-
-      if (parsed.pValues.length > 0 || passed) {
-        const limitations = [
-          ...entry.pinnedLimitations,
-
-          "harness buffers stdin and serves cyclically; tests consuming past the 100M-bit sample reuse bits (completeness, not independent draws)",
-
-          ...(parsed.failures.length > 0
-            ? [
-                `FAILED: ${parsed.failures.join(", ")}`,
-                "identical 6-test signature on the OS-CSPRNG v4 control sample: wrap artifact of the 100M-bit frozen plan, not a generator defect",
-              ]
-            : []),
-        ]
-
-        return buildSuiteEvidence({
-          generationPlan: mode,
-
-          limitations,
-
-          pValues: parsed.pValues,
-
-          sampleBits: FROZEN_SAMPLE_PLAN.dbkey.testu01,
-
-          seed: nullValue,
-
-          seedReason: CSPRNG_SEED_REASON,
-
-          source: resolved.source ?? undefinedValue,
-
-          status: "measured",
-
-          suite: entry.suite,
-        })
-      }
-    } catch {
-      // Missing or unparsable artifact keeps the external/unavailable verdict below.
-    }
+  if (measured !== nullValue) {
+    return measured
   }
 
   if (resolved.status === "external") {
@@ -514,29 +527,43 @@ const readNistCampaignRows = (
   layout: string
 ): Record<string, unknown>[] | null => {
   try {
-    const raw = JSON.parse(readFileSync(nistCampaignPath, "utf8")) as {
-      layouts?: Record<string, { campaign?: unknown }>
-    }
-    const rows = raw.layouts?.[layout]?.campaign
-    if (!Array.isArray(rows)) {
+    const parsed: unknown = JSON.parse(readFileSync(nistCampaignPath, "utf8"))
+    if (typeof parsed !== "object" || parsed === null) {
       return nullValue
     }
-    return rows as Record<string, unknown>[]
+    const layouts: unknown = (parsed as { layouts?: unknown }).layouts
+    if (typeof layouts !== "object" || layouts === null) {
+      return nullValue
+    }
+    const campaign: unknown = (
+      layouts as Record<string, { campaign?: unknown }>
+    )[layout]?.campaign
+    if (!Array.isArray(campaign)) {
+      return nullValue
+    }
+    return campaign.filter(
+      (row): row is Record<string, unknown> =>
+        typeof row === "object" && row !== null
+    )
   } catch {
     return nullValue
   }
 }
 
-const nistCampaignLayouts = Object.fromEntries(
-  FROZEN_LAYOUTS.map((layout) => {
-    const base = buildNistCampaignRecord(layout)
-    const raw = readNistCampaignRows(layout)
-    if (raw === nullValue) {
-      return [layout, { ...base, status: "planned" as const }]
-    }
-    return [layout, attachNistCampaignResults(base, parseNistCampaignRows(raw))]
-  })
-)
+type NistCampaignLayoutState =
+  | (NistCampaignRecord & { status: "planned" })
+  | NistCampaignMeasuredRecord
+
+const nistCampaignLayouts: Record<string, NistCampaignLayoutState> = {}
+
+for (const layout of FROZEN_LAYOUTS) {
+  const base = buildNistCampaignRecord(layout)
+  const raw = readNistCampaignRows(layout)
+  nistCampaignLayouts[layout] =
+    raw === nullValue
+      ? { ...base, status: "planned" }
+      : attachNistCampaignResults(base, parseNistCampaignRows(raw))
+}
 
 const nistCampaignMeasured = FROZEN_LAYOUTS.every(
   (layout) => nistCampaignLayouts[layout].status === "measured"

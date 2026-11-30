@@ -159,11 +159,11 @@ void test("genSeededStructured ignores global CSPRNG state, repair nibbles inclu
 })
 
 void test("seededBoundedInt rejects bad bounds and pins bound 1", () => {
-  const next = seededBoundedInt(mulberry32(1))
+  const draw = seededBoundedInt(mulberry32(1))
 
-  assert.equal(next(1), 0)
+  assert.equal(draw(1), 0)
 
-  assert.throws(() => next(0), /bad bound/u)
+  assert.throws(() => draw(0), /bad bound/u)
 })
 
 void test("resolveStructuredGen labels seeded and unseeded arms", () => {
@@ -174,7 +174,7 @@ void test("resolveStructuredGen labels seeded and unseeded arms", () => {
     UNSEEDED_ARM_LABEL
   )
 
-  assert.equal(unseeded.label, "arm=" + UNSEEDED_ARM_LABEL)
+  assert.equal(unseeded.label, `arm=${UNSEEDED_ARM_LABEL}`)
 
   assert.equal(unseeded.gen(), "fixed")
 
@@ -185,7 +185,7 @@ void test("resolveStructuredGen labels seeded and unseeded arms", () => {
     UNSEEDED_ARM_LABEL
   )
 
-  assert.equal(seeded.label, "seeded seed=" + String(SEEDED_STREAM_SEEDS[0]))
+  assert.equal(seeded.label, `seeded seed=${SEEDED_STREAM_SEEDS[0]}`)
 })
 
 void test("buildArmPlan keeps one labeled unseeded OS arm beside seeded arms", () => {

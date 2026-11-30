@@ -24,7 +24,7 @@ void test("weekly flag runs the heavy battery even when the gate is clean", () =
 })
 
 void test("shouldRunHeavy matches the nist-bridge.py gate_decision twin", () => {
-  const combos: Array<[boolean, boolean]> = [
+  const combos: [boolean, boolean][] = [
     [true, false],
     [false, false],
     [true, true],
@@ -34,24 +34,12 @@ void test("shouldRunHeavy matches the nist-bridge.py gate_decision twin", () => 
   const calls = combos
     .map(
       ([clean, weekly]) =>
-        "nb.gate_decision(" +
-        (clean ? "True" : "False") +
-        ", " +
-        (weekly ? "True" : "False") +
-        ")"
+        `nb.gate_decision(${clean ? "True" : "False"}, ${weekly ? "True" : "False"})`
     )
     .join(", ")
 
-  const expr =
-    "import importlib.util; spec = importlib.util.spec_from_file_location(" +
-    String.fromCharCode(34) +
-    "nb" +
-    String.fromCharCode(34) +
-    ", " +
-    JSON.stringify(bridge) +
-    "); nb = importlib.util.module_from_spec(spec); spec.loader.exec_module(nb); print(" +
-    calls +
-    ")"
+  const q = String.fromCodePoint(34)
+  const expr = `import importlib.util; spec = importlib.util.spec_from_file_location(${q}nb${q}, ${JSON.stringify(bridge)}); nb = importlib.util.module_from_spec(spec); spec.loader.exec_module(nb); print(${calls})`
 
   const out = execFileSync("python", ["-c", expr], {
     encoding: "utf8",

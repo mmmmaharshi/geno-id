@@ -412,7 +412,11 @@ void test("buildSuiteEvidence refuses throughput records in the randomness famil
 
 void test("isThroughputRecord keeps bare randomness p-values out of throughput", () => {
   assert.equal(
-    isThroughputRecord({ name: "genoid-v8", opsPerSec: 1700000, welchP: 0.04 }),
+    isThroughputRecord({
+      name: "genoid-v8",
+      opsPerSec: 1_700_000,
+      welchP: 0.04,
+    }),
     true
   )
   assert.equal(isThroughputRecord({ name: "monobit", p: 0.04 }), false)

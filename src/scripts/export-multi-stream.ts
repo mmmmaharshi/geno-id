@@ -63,11 +63,7 @@ for (const layout of layouts) {
 
     if (SEEDED && seed === undefined) {
       throw new RangeError(
-        "GENOID_SEEDED stream " +
-          s +
-          " exceeds the frozen seed list (" +
-          SEEDED_STREAM_SEEDS.length +
-          " seeds); extend SEEDED_STREAM_SEEDS first"
+        `GENOID_SEEDED stream ${s} exceeds the frozen seed list (${SEEDED_STREAM_SEEDS.length} seeds); extend SEEDED_STREAM_SEEDS first`
       )
     }
 

@@ -993,25 +993,25 @@ export const attachNistCampaignResults = (
 
 export const parseNistCampaignRows = (
   rows: readonly Record<string, unknown>[]
-): NistCampaignTestRow[] => {
-  return rows.map((row, index) => {
+): NistCampaignTestRow[] =>
+  rows.map((row, index) => {
     const stringAt = (key: string): string => {
       if (typeof row[key] !== "string") {
-        throw new Error(`campaign row ${index} has no string ${key}`)
+        throw new TypeError(`campaign row ${index} has no string ${key}`)
       }
-      return row[key] as string
+      return row[key]
     }
     const numberAt = (key: string): number => {
       if (typeof row[key] !== "number" || !Number.isFinite(row[key])) {
-        throw new Error(`campaign row ${index} has no finite number ${key}`)
+        throw new TypeError(`campaign row ${index} has no finite number ${key}`)
       }
-      return row[key] as number
+      return row[key]
     }
     const booleanAt = (key: string): boolean => {
       if (typeof row[key] !== "boolean") {
-        throw new Error(`campaign row ${index} has no boolean ${key}`)
+        throw new TypeError(`campaign row ${index} has no boolean ${key}`)
       }
-      return row[key] as boolean
+      return row[key]
     }
     const proportion: NistProportion = {
       cpHigh: numberAt("cp_high"),
@@ -1034,4 +1034,3 @@ export const parseNistCampaignRows = (
       test: stringAt("test"),
     }
   })
-}

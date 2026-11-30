@@ -66,7 +66,7 @@ export const genRawV8 = (): string => {
 export const seededBoundedInt = (
   rand: () => number
 ): ((bound: number) => number) => {
-  const nextUint32 = (): number => Math.floor(rand() * 4294967296)
+  const nextUint32 = (): number => Math.floor(rand() * 4_294_967_296)
 
   return (bound: number): number => {
     if (!Number.isInteger(bound) || bound < 1) {
@@ -77,7 +77,7 @@ export const seededBoundedInt = (
       return 0
     }
 
-    const limit = Math.floor(4294967296 / bound) * bound
+    const limit = Math.floor(4_294_967_296 / bound) * bound
 
     for (;;) {
       const v = nextUint32()
@@ -127,12 +127,12 @@ export const resolveStructuredGen = (
   unseededLabel: string
 ): { gen: () => string; label: string } => {
   if (seed === undefined || Number.isNaN(seed)) {
-    return { gen: unseeded, label: "arm=" + unseededLabel }
+    return { gen: unseeded, label: `arm=${unseededLabel}` }
   }
 
   const seeded = genSeededStructured(layout, seed)
 
-  return { gen: (): string => seeded(), label: "seeded seed=" + String(seed) }
+  return { gen: (): string => seeded(), label: `seeded seed=${seed}` }
 }
 
 export const HEX_STARTS = [
