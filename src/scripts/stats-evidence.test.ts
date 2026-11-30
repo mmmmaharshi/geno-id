@@ -328,6 +328,68 @@ void test("classifyExternalSuite names the missing tool instead of printing null
   )
 })
 
+void test("buildSuiteEvidence states pass counts beside the p-values", () => {
+  const mixed = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    pValues: [
+      { name: "monobit", p: 0.001 },
+
+      { name: "runs", p: 0.04 },
+
+      { name: "chi-square", p: 0.9 },
+    ],
+
+    sampleBits: 10_000_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(mixed.total, 3)
+
+  assert.equal(mixed.passed, 2)
+
+  const clean = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    pValues: [
+      { name: "monobit", p: 0.4 },
+
+      { name: "runs", p: 0.5 },
+    ],
+
+    sampleBits: 10_000_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(clean.total, 2)
+
+  assert.equal(clean.passed, 2)
+
+  const missing = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["practrand is not installed on this machine"],
+
+    pValues: [],
+
+    sampleBits: nullValue,
+
+    status: "unavailable",
+
+    suite: "practrand",
+  })
+
+  assert.equal(missing.total, 0)
+
+  assert.equal(missing.passed, nullValue)
+})
+
 void test("classifyExternalSuite reports a repo-relative source, not a machine-specific path", () => {
   const result = classifyExternalSuite({
     archivedArtifact: path.join(root, "results", "dieharder-results.md"),
