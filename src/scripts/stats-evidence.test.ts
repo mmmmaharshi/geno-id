@@ -13,6 +13,10 @@ import {
   freeMaskForLayout,
   holmBonferroni,
   isThroughputRecord,
+  parseDieharderResultsMd,
+  parsePractrandTable,
+  parseTestu01Summary,
+  unavailableReason,
 } from "./stats-evidence-core.ts"
 
 const nullValue: null = JSON.parse("null") as null
@@ -276,7 +280,7 @@ void test("SAMPLE_DEFINITIONS pins collision, uniformity, and battery sample siz
 
 void test("classifyExternalSuite reports a missing archive as unavailable, not external", () => {
   const result = classifyExternalSuite({
-    archivedArtifact: "results/statistics/practrand.txt",
+    archivedArtifact: "results/statistics/genoid-no-such-artifact.txt",
 
     pinnedLimitations: ["modern suite"],
 
@@ -293,14 +297,14 @@ void test("classifyExternalSuite reports a missing archive as unavailable, not e
 
   assert.ok(
     result.limitations.some((entry) =>
-      entry.includes("results/statistics/practrand.txt")
+      entry.includes("results/statistics/genoid-no-such-artifact.txt")
     )
   )
 })
 
 void test("classifyExternalSuite names the missing tool instead of printing null", () => {
   const result = classifyExternalSuite({
-    archivedArtifact: "results/statistics/practrand.txt",
+    archivedArtifact: "results/statistics/genoid-no-such-artifact.txt",
 
     pinnedLimitations: [],
 
@@ -467,6 +471,68 @@ void test("holm stays in the in-house family: external p-values keep native verd
   assert.equal(external.multipleTesting, nullValue)
 
   assert.equal(external.pValues.length, 2)
+})
+
+void test("parseDieharderResultsMd reads p-values and names failures", () => {
+  const parsed = parseDieharderResultsMd(
+    [
+      "| Generator | Test | p-value (trial 0) | Assessment | Trials |",
+      "|---|---|---:|---|---|",
+      "| v4 | diehard_birthdays | 0.77903112 | PASSED | 5/5 |",
+      "| v4 | diehard_runs | 0.00000001 | FAILED | 5/5 |",
+    ].join("\n")
+  )
+
+  assert.equal(parsed.pValues.length, 2)
+  assert.deepEqual(parsed.failures, ["v4 diehard_runs"])
+})
+
+void test("unavailableReason reads the stub marker so a stub file is not external", () => {
+  assert.equal(
+    unavailableReason(
+      "## TestU01 1.2.3 (unavailable: local build missing)\nbody"
+    ),
+    "unavailable: local build missing"
+  )
+  assert.equal(
+    unavailableReason("## PractRand 0.96 (100M bit cap)\nbody"),
+    null
+  )
+})
+
+void test("parsePractrandTable reads the runner markdown table", () => {
+  const parsed = parsePractrandTable(
+    [
+      "| Generator | Test | p-value | Assessed p-value | Verdict |",
+      "|---|---|---:|---:|---|",
+      "| genoid | BCFN(2+0,13-7U) | 0.149 | 0.149 | normal |",
+      "| genoid | odd one | 0.00021 | 0.00021 | normalish |",
+      "| genoid | bad one | 0.00001 | 0.00001 | unusual |",
+      "| genoid | (no parsable results) | — | — | UNPARSED |",
+    ].join("\n")
+  )
+
+  assert.equal(parsed.pValues.length, 3)
+  assert.deepEqual(parsed.failures, ["genoid bad one"])
+  assert.deepEqual(parsed.unassessed, ["genoid odd one"])
+})
+
+void test("parseTestu01Summary names every failing test", () => {
+  const parsed = parseTestu01Summary(
+    [
+      " The following tests gave p-values outside [0.001, 0.9990]:",
+      " (eps  means a value < 1.0e-300):",
+      " ----------------------------------------------",
+      "  1  BirthdaySpacings                 eps",
+      "  7  WeightDistrib                  1.8e-11",
+      " ----------------------------------------------",
+      " All other tests were passed",
+    ].join("\n")
+  )
+
+  assert.deepEqual(parsed.failures, ["BirthdaySpacings", "WeightDistrib"])
+  assert.equal(parsed.pValues.length, 2)
+  assert.equal(parsed.pValues[0].p, 0)
 })
 
 void test("throughput family stays separate: welch p-values get no in-house holm", () => {

@@ -43,7 +43,13 @@ const evidence = JSON.parse(readFileSync(evidencePath, "utf8")) as {
       }
     >
   }
-  suites: { suite: string; status: string; limitations: string[]; sampleBits: number | null; pValues: { name: string; p: number }[] }[]
+  suites: {
+    suite: string
+    status: string
+    limitations: string[]
+    sampleBits: number | null
+    pValues: { name: string; p: number }[]
+  }[]
 }
 
 const NEW_ENTRIES = [
@@ -73,7 +79,10 @@ void test("manifest maps seed plan, sample plan, campaign, heavy suites", () => 
 
 void test("every newly mapped artifact exists on disk", () => {
   for (const id of NEW_ENTRIES) {
-    assert.ok(manifest.artifacts[id] !== undefined, `manifest entry ${id} exists`)
+    assert.ok(
+      manifest.artifacts[id] !== undefined,
+      `manifest entry ${id} exists`
+    )
   }
   const picked: Record<string, { artifact: string }> = {}
   for (const id of NEW_ENTRIES) {
@@ -113,7 +122,7 @@ void test("NIST campaign record pins 100 streams of 1M bits per layout", () => {
   }
 })
 
-void test("heavy suites: dieharder measured, rest explicitly unavailable", () => {
+void test("heavy suites: dieharder, practrand, and testu01 measured, nist external", () => {
   const byName = new Map(evidence.suites.map((s) => [s.suite, s]))
   const dieharder = byName.get("dieharder")
   assert.ok(dieharder !== undefined)
@@ -124,9 +133,22 @@ void test("heavy suites: dieharder measured, rest explicitly unavailable", () =>
   for (const suite of ["practrand", "testu01"]) {
     const entry = byName.get(suite)
     assert.ok(entry !== undefined, `${suite} is recorded`)
-    assert.equal(entry.status, "unavailable")
-    assert.ok(entry.limitations.length > 0, `${suite} states why`)
+    assert.equal(entry.status, "measured")
+    assert.ok(entry.pValues.length > 0, `${suite} reports p-values`)
+    assert.equal(
+      entry.sampleBits,
+      FROZEN_BITS_PER_SUITE[suite as "practrand" | "testu01"]
+    )
+    assert.ok(entry.limitations.length > 0, `${suite} states limits`)
   }
+  const testu01 = byName.get("testu01")
+  assert.ok(
+    testu01 !== undefined &&
+      testu01.limitations.some((entry) => entry.includes("FAILED")),
+    "testu01 names its wrap-region failures"
+  )
+  const nist = byName.get("nist-sp800-22")
+  assert.ok(nist !== undefined && nist.status === "external")
   assert.ok(existsSync(path.join(root, "src", "scripts", "run-practrand.ts")))
   assert.ok(existsSync(path.join(root, "src", "scripts", "run-testu01.sh")))
 })

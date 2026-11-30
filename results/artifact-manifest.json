@@ -138,8 +138,8 @@
     },
     "sec_heavy_suites": {
       "section": "Heavy suites (Section 5.4)",
-      "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 and TestU01 1.2.3 recorded unavailable on this box with runners pinned",
-      "artifact": "results/statistics-evidence.json, src/scripts/run-practrand.ts, src/scripts/run-testu01.sh, results/dieharder-results.md",
+      "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 measured at 8MB per generator (822/823 normal, 0 failed); TestU01 1.2.3 SmallCrush measured on genoid (9/15 pass, 6 named wrap-region failures identical on the v4 control)",
+      "artifact": "results/statistics-evidence.json, src/scripts/run-practrand.ts, src/scripts/run-testu01.sh, results/dieharder-results.md, results/statistics/practrand.txt, results/statistics/testu01.txt",
       "command": "bun run stats:evidence",
       "verified": true
     },

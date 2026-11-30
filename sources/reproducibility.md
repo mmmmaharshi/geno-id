@@ -128,6 +128,10 @@ The exporter and the curated test list live in `scripts/dieharder-common.ts`
 and `src/scripts/run-dieharder.ts`; the agent authoring this document should run
 `bun run dieharder` once `dieharder` is installed on the host and confirm the
 results before citing dieharder as a completed result in a paper draft.
+Pass `--full` for the no-compromise full `-a` battery over the same trial
+files (hand-run only, never per-change); rows whose tests rewind the 100M
+file keep the rewinding caveat above and are read as completeness, not as
+trusted p-values.
 
 ## 4. Artifact availability
 

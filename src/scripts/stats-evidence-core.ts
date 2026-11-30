@@ -219,6 +219,133 @@ export const classifyRejectionCell = (
   }
 }
 
+export const parseDieharderResultsMd = (
+  md: string
+): { pValues: PValueEntry[]; failures: string[] } => {
+  const pValues: PValueEntry[] = []
+
+  const failures: string[] = []
+
+  for (const line of md.split("\n")) {
+    const cells = line.split("|").map((s) => s.trim())
+
+    if (
+      cells.length < 6 ||
+      cells[1] === "Generator" ||
+      cells[1].startsWith("---")
+    ) {
+      continue
+    }
+
+    const p = Number(cells[3])
+
+    if (!Number.isFinite(p) || p < 0 || p > 1) {
+      continue
+    }
+
+    pValues.push({ name: `${cells[1]} ${cells[2]}`, p })
+
+    if (/FAILED|REVERSED/iu.test(cells[4])) {
+      failures.push(`${cells[1]} ${cells[2]}`)
+    }
+  }
+
+  return { failures, pValues }
+}
+
+export const unavailableReason = (text: string): string | null => {
+  const first = text.split("\n")[0] ?? ""
+
+  const hit = /\(unavailable:[^)]*\)/iu.exec(first)
+
+  if (hit) {
+    return hit[0].slice(1, -1)
+  }
+
+  return null
+}
+
+export const parsePractrandTable = (
+  md: string
+): { pValues: PValueEntry[]; failures: string[]; unassessed: string[] } => {
+  const pValues: PValueEntry[] = []
+
+  const failures: string[] = []
+
+  const unassessed: string[] = []
+
+  for (const line of md.split("\n")) {
+    const cells = line.split("|").map((s) => s.trim())
+
+    if (
+      cells.length < 7 ||
+      cells[1] === "Generator" ||
+      cells[1].startsWith("---")
+    ) {
+      continue
+    }
+
+    const p = Number(cells[3])
+
+    if (!Number.isFinite(p) || p < 0 || p > 1) {
+      continue
+    }
+
+    const name = `${cells[1]} ${cells[2]}`
+
+    pValues.push({ name, p })
+
+    if (/unusual|suspicious|fail/iu.test(cells[5])) {
+      failures.push(name)
+    } else if (!/\bnormal\b/iu.test(cells[5])) {
+      unassessed.push(name)
+    }
+  }
+
+  return { failures, pValues, unassessed }
+}
+
+export const parseTestu01Summary = (
+  text: string
+): { pValues: PValueEntry[]; failures: string[] } => {
+  const pValues: PValueEntry[] = []
+
+  const failures: string[] = []
+
+  let inTable = false
+
+  for (const line of text.split("\n")) {
+    if (/p-values outside/u.test(line)) {
+      inTable = true
+
+      continue
+    }
+
+    if (!inTable) {
+      continue
+    }
+
+    const row =
+      /^\s*\d+\s+(?<name>\S(?:.*\S)?)\s+(?<p>eps1?|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*$/u.exec(
+        line
+      )
+
+    if (row?.groups) {
+      const p = row.groups.p.startsWith("eps") ? 0 : Number(row.groups.p)
+
+      pValues.push({ name: row.groups.name.trim(), p })
+
+      failures.push(row.groups.name.trim())
+    } else if (/^\s*-{5,}/u.test(line) || line.trim().length === 0) {
+      continue
+    } else if (/All other tests were passed/u.test(line)) {
+      break
+    }
+  }
+
+  return { failures, pValues }
+}
+
 export interface ExternalSuiteResult {
   status: "measured" | "external" | "unavailable"
 
@@ -521,6 +648,186 @@ export const SEEDED_STREAM_SEEDS: readonly number[] = [
   0x45_28_21_e6,
 
   0x38_d0_13_77,
+
+  0x5b_e0_36_b8,
+
+  0x1b_1c_79_e4,
+
+  0xac_df_d6_3c,
+
+  0xea_fd_c2_5e,
+
+  0x1a_00_f5_cb,
+
+  0x4d_0e_87_12,
+
+  0x06_65_c4_92,
+
+  0x77_64_fb_fc,
+
+  0x6e_e1_5a_e5,
+
+  0x8c_28_4d_d3,
+
+  0x82_7c_e7_92,
+
+  0x4e_9e_6f_ed,
+
+  0xe5_fc_76_d7,
+
+  0x56_e8_52_44,
+
+  0x1a_32_e3_67,
+
+  0x3f_81_3a_95,
+
+  0x43_01_93_95,
+
+  0xd9_90_15_a5,
+
+  0x31_20_b8_de,
+
+  0xa9_aa_96_4f,
+
+  0xf4_ff_6c_4a,
+
+  0xc2_43_7c_3e,
+
+  0xd0_0a_13_ea,
+
+  0xe6_1b_22_7b,
+
+  0xe3_bc_04_28,
+
+  0x87_9b_ec_38,
+
+  0x40_9a_0b_05,
+
+  0x52_59_2a_2f,
+
+  0xfb_40_dd_6e,
+
+  0xa7_35_2e_7a,
+
+  0xd9_80_c9_01,
+
+  0xbf_76_03_80,
+
+  0x7d_f7_14_df,
+
+  0x26_c0_5d_09,
+
+  0xbe_a4_6c_bd,
+
+  0x0c_84_3b_62,
+
+  0x5a_bf_ca_e9,
+
+  0xd2_35_f7_6f,
+
+  0xfa_f7_a6_29,
+
+  0xd1_e9_79_c8,
+
+  0x12_6e_16_9d,
+
+  0x63_97_d6_85,
+
+  0x44_29_41_ab,
+
+  0xa1_b4_50_91,
+
+  0x0b_34_73_46,
+
+  0xf2_71_50_5d,
+
+  0x5c_5b_51_42,
+
+  0x27_54_86_02,
+
+  0x9b_32_ce_b4,
+
+  0xac_b4_69_17,
+
+  0x9f_58_93_e8,
+
+  0x2e_08_9b_09,
+
+  0xd2_dd_d9_d7,
+
+  0x82_d1_19_8e,
+
+  0x2a_71_51_8b,
+
+  0x7a_39_3e_db,
+
+  0xfe_de_11_d4,
+
+  0x3e_04_f6_58,
+
+  0x23_91_f9_ff,
+
+  0xfa_c2_52_87,
+
+  0xd6_ef_de_8f,
+
+  0xf9_94_92_35,
+
+  0x33_96_d1_74,
+
+  0x74_6d_f8_3a,
+
+  0x20_72_42_9a,
+
+  0x96_4b_80_9f,
+
+  0xec_e8_2a_21,
+
+  0x28_b3_17_fc,
+
+  0x36_17_89_99,
+
+  0x35_93_07_da,
+
+  0xec_b6_cd_5e,
+
+  0x7d_cd_9c_a6,
+
+  0xd5_53_3f_09,
+
+  0x13_0e_82_83,
+
+  0x2b_27_0e_38,
+
+  0x37_81_84_de,
+
+  0x68_cf_f2_ef,
+
+  0x1c_4a_ca_a8,
+
+  0x56_3c_b4_83,
+
+  0x66_cb_ee_14,
+
+  0x7b_74_2c_d1,
+
+  0x5a_4b_ca_d8,
+
+  0x9d_47_55_af,
+
+  0x00_96_94_90,
+
+  0x18_db_45_97,
+
+  0xa5_e6_a2_e9,
+
+  0xc6_6f_29_9c,
+
+  0xe1_e1_31_4f,
+
+  0x7a_e7_e0_71,
+
+  0x40_3e_06_ab,
 ]
 
 export const UNSEEDED_ARM_LABEL = "os-csprng-unseeded"
@@ -563,4 +870,36 @@ export const FROZEN_SAMPLE_PLAN: Readonly<
   eventsourcing: FROZEN_BITS_PER_SUITE,
 
   multitenant: FROZEN_BITS_PER_SUITE,
+}
+
+export const NIST_CAMPAIGN_STREAMS = 100
+
+export const NIST_CAMPAIGN_BITS_PER_STREAM = 1_000_000
+
+export const NIST_CAMPAIGN_ALPHA = 0.01
+
+export interface NistCampaignRecord {
+  layout: FrozenLayout
+  streams: number
+  bitsPerStream: number
+  totalBits: number
+  alpha: number
+  seeds: readonly number[]
+}
+
+export const buildNistCampaignRecord = (
+  layout: FrozenLayout,
+  seeds: readonly number[] = SEEDED_STREAM_SEEDS
+): NistCampaignRecord => {
+  if (!FROZEN_LAYOUTS.includes(layout)) {
+    throw new Error(`unknown structured layout ${layout}`)
+  }
+  return {
+    alpha: NIST_CAMPAIGN_ALPHA,
+    bitsPerStream: NIST_CAMPAIGN_BITS_PER_STREAM,
+    layout,
+    seeds: [...seeds].slice(0, NIST_CAMPAIGN_STREAMS),
+    streams: NIST_CAMPAIGN_STREAMS,
+    totalBits: NIST_CAMPAIGN_STREAMS * NIST_CAMPAIGN_BITS_PER_STREAM,
+  }
 }
