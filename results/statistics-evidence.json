@@ -2,14 +2,14 @@
   "command": "bun run stats:evidence",
   "comparisons": {
     "v4": {
-      "monobitP": 0.16245442714865888,
+      "monobitP": 0.6566325204321184,
       "nBits": 24400000,
-      "runsP": 0.36614372202133977
+      "runsP": 0.17342711370528607
     },
     "v7": {
-      "monobitP": 0.9539826101833854,
+      "monobitP": 0.24316195916955125,
       "nBits": 14800000,
-      "runsP": 0.8695095964723522
+      "runsP": 0.2313382525386654
     }
   },
   "environment": {
@@ -19,7 +19,7 @@
     "runtimeVersion": "1.4.4"
   },
   "generationPlan": "compiled-direct-v8",
-  "implementationCommit": "1e65cb10aed6485f87322cf1bdcc9eb34de9b93a",
+  "implementationCommit": "f771b9889b3fb93260cc696c875c8370dac3908d",
   "packageVersion": "1.30.4",
   "rejection": {
     "analyticalCells": 16,
@@ -30,12 +30,12 @@
         "basis": "measured",
         "density": 0.5,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 277.7,
-        "genoRepairsPerId": 0.496,
+        "genoNsPerId": 7241.2,
+        "genoRepairsPerId": 0.497,
         "k": 1,
-        "measuredNsPerId": 35.6,
-        "measuredTrialsPerId": 2.132,
-        "speedupVsGeno": 2.132
+        "measuredNsPerId": 23,
+        "measuredTrialsPerId": 1.966,
+        "speedupVsGeno": 1.966
       },
       {
         "allowedSize": 64,
@@ -43,12 +43,12 @@
         "basis": "measured",
         "density": 0.25,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 128.3,
-        "genoRepairsPerId": 0.747,
+        "genoNsPerId": 3428.6,
+        "genoRepairsPerId": 0.752,
         "k": 1,
-        "measuredNsPerId": 46.8,
-        "measuredTrialsPerId": 3.638,
-        "speedupVsGeno": 3.638
+        "measuredNsPerId": 52.4,
+        "measuredTrialsPerId": 3.992,
+        "speedupVsGeno": 3.992
       },
       {
         "allowedSize": 32,
@@ -56,12 +56,12 @@
         "basis": "measured",
         "density": 0.125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 129.7,
-        "genoRepairsPerId": 0.876,
+        "genoNsPerId": 2013,
+        "genoRepairsPerId": 0.874,
         "k": 1,
-        "measuredNsPerId": 71.2,
-        "measuredTrialsPerId": 7.77,
-        "speedupVsGeno": 7.77
+        "measuredNsPerId": 97.2,
+        "measuredTrialsPerId": 8.048,
+        "speedupVsGeno": 8.048
       },
       {
         "allowedSize": 16,
@@ -69,12 +69,12 @@
         "basis": "measured",
         "density": 0.0625,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 330.1,
-        "genoRepairsPerId": 0.936,
+        "genoNsPerId": 2518.2,
+        "genoRepairsPerId": 0.938,
         "k": 1,
-        "measuredNsPerId": 395.2,
-        "measuredTrialsPerId": 16.48,
-        "speedupVsGeno": 16.48
+        "measuredNsPerId": 1135.8,
+        "measuredTrialsPerId": 16.18,
+        "speedupVsGeno": 16.18
       },
       {
         "allowedSize": 8,
@@ -82,12 +82,12 @@
         "basis": "measured",
         "density": 0.03125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 355.4,
-        "genoRepairsPerId": 0.969,
+        "genoNsPerId": 674.2,
+        "genoRepairsPerId": 0.968,
         "k": 1,
-        "measuredNsPerId": 300.8,
-        "measuredTrialsPerId": 32.28,
-        "speedupVsGeno": 32.28
+        "measuredNsPerId": 225,
+        "measuredTrialsPerId": 34.21,
+        "speedupVsGeno": 34.21
       },
       {
         "allowedSize": 4,
@@ -95,12 +95,12 @@
         "basis": "measured",
         "density": 0.015625,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 239.4,
-        "genoRepairsPerId": 0.986,
+        "genoNsPerId": 801,
+        "genoRepairsPerId": 0.984,
         "k": 1,
-        "measuredNsPerId": 872.6,
-        "measuredTrialsPerId": 70.79,
-        "speedupVsGeno": 70.79
+        "measuredNsPerId": 643.2,
+        "measuredTrialsPerId": 66.35,
+        "speedupVsGeno": 66.35
       },
       {
         "allowedSize": 2,
@@ -108,12 +108,12 @@
         "basis": "measured",
         "density": 0.0078125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 642.3,
-        "genoRepairsPerId": 0.992,
+        "genoNsPerId": 509.4,
+        "genoRepairsPerId": 0.993,
         "k": 1,
-        "measuredNsPerId": 13578.6,
-        "measuredTrialsPerId": 131.7,
-        "speedupVsGeno": 131.7
+        "measuredNsPerId": 843,
+        "measuredTrialsPerId": 122.8,
+        "speedupVsGeno": 122.8
       },
       {
         "allowedSize": 1,
@@ -121,12 +121,12 @@
         "basis": "measured",
         "density": 0.00390625,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 357.8,
-        "genoRepairsPerId": 0.996,
+        "genoNsPerId": 613.5,
+        "genoRepairsPerId": 0.997,
         "k": 1,
-        "measuredNsPerId": 2278.4,
-        "measuredTrialsPerId": 263.7,
-        "speedupVsGeno": 263.7
+        "measuredNsPerId": 1419.6,
+        "measuredTrialsPerId": 255.8,
+        "speedupVsGeno": 255.8
       },
       {
         "allowedSize": 128,
@@ -134,12 +134,12 @@
         "basis": "measured",
         "density": 0.5,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 292.8,
-        "genoRepairsPerId": 1,
+        "genoNsPerId": 12325.9,
+        "genoRepairsPerId": 1.012,
         "k": 2,
-        "measuredNsPerId": 75.2,
-        "measuredTrialsPerId": 4.47,
-        "speedupVsGeno": 4.47
+        "measuredNsPerId": 69,
+        "measuredTrialsPerId": 4.022,
+        "speedupVsGeno": 3.974
       },
       {
         "allowedSize": 64,
@@ -147,12 +147,12 @@
         "basis": "measured",
         "density": 0.25,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 241.6,
-        "genoRepairsPerId": 1.499,
+        "genoNsPerId": 5453.4,
+        "genoRepairsPerId": 1.506,
         "k": 2,
-        "measuredNsPerId": 282.6,
-        "measuredTrialsPerId": 16.37,
-        "speedupVsGeno": 10.92
+        "measuredNsPerId": 238.8,
+        "measuredTrialsPerId": 15.37,
+        "speedupVsGeno": 10.21
       },
       {
         "allowedSize": 32,
@@ -160,12 +160,12 @@
         "basis": "measured",
         "density": 0.125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 262.6,
-        "genoRepairsPerId": 1.747,
+        "genoNsPerId": 3952,
+        "genoRepairsPerId": 1.751,
         "k": 2,
-        "measuredNsPerId": 632,
-        "measuredTrialsPerId": 64.43,
-        "speedupVsGeno": 36.88
+        "measuredNsPerId": 851.2,
+        "measuredTrialsPerId": 64.11,
+        "speedupVsGeno": 36.61
       },
       {
         "allowedSize": 16,
@@ -173,12 +173,12 @@
         "basis": "measured",
         "density": 0.0625,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 490.9,
-        "genoRepairsPerId": 1.874,
+        "genoNsPerId": 2204.1,
+        "genoRepairsPerId": 1.877,
         "k": 2,
-        "measuredNsPerId": 5905.6,
-        "measuredTrialsPerId": 261.3,
-        "speedupVsGeno": 139.4
+        "measuredNsPerId": 4126.8,
+        "measuredTrialsPerId": 254.9,
+        "speedupVsGeno": 135.8
       },
       {
         "allowedSize": 8,
@@ -186,12 +186,12 @@
         "basis": "measured",
         "density": 0.03125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 541.7,
-        "genoRepairsPerId": 1.939,
+        "genoNsPerId": 930.4,
+        "genoRepairsPerId": 1.935,
         "k": 2,
-        "measuredNsPerId": 10762.8,
-        "measuredTrialsPerId": 1029,
-        "speedupVsGeno": 530.8
+        "measuredNsPerId": 6806.6,
+        "measuredTrialsPerId": 1001,
+        "speedupVsGeno": 517.5
       },
       {
         "allowedSize": 4,
@@ -199,12 +199,12 @@
         "basis": "measured",
         "density": 0.015625,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 209.6,
-        "genoRepairsPerId": 1.969,
+        "genoNsPerId": 876.6,
+        "genoRepairsPerId": 1.97,
         "k": 2,
-        "measuredNsPerId": 42153.8,
-        "measuredTrialsPerId": 4156,
-        "speedupVsGeno": 2111
+        "measuredNsPerId": 43131.4,
+        "measuredTrialsPerId": 4439,
+        "speedupVsGeno": 2253
       },
       {
         "allowedSize": 2,
@@ -212,20 +212,20 @@
         "basis": "measured",
         "density": 0.0078125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 316.2,
+        "genoNsPerId": 948.7,
         "genoRepairsPerId": 1.985,
         "k": 2,
-        "measuredNsPerId": 142783.6,
-        "measuredTrialsPerId": 16260,
-        "speedupVsGeno": 8191
+        "measuredNsPerId": 121114.8,
+        "measuredTrialsPerId": 16900,
+        "speedupVsGeno": 8514
       },
       {
         "allowedSize": 1,
         "analyticalExpectedTrialsPerId": 65540,
         "basis": "analytical",
         "density": 0.00390625,
-        "extrapolatedNsPerId": 11711998,
-        "genoNsPerId": 178.7,
+        "extrapolatedNsPerId": 41748980,
+        "genoNsPerId": 637,
         "genoRepairsPerId": 1.992,
         "k": 2,
         "measuredNsPerId": null,
@@ -238,12 +238,12 @@
         "basis": "measured",
         "density": 0.5,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 369.9,
-        "genoRepairsPerId": 1.501,
+        "genoNsPerId": 18477.6,
+        "genoRepairsPerId": 1.483,
         "k": 3,
-        "measuredNsPerId": 196,
-        "measuredTrialsPerId": 7.562,
-        "speedupVsGeno": 5.037
+        "measuredNsPerId": 185.8,
+        "measuredTrialsPerId": 7.832,
+        "speedupVsGeno": 5.28
       },
       {
         "allowedSize": 64,
@@ -251,12 +251,12 @@
         "basis": "measured",
         "density": 0.25,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 460.3,
-        "genoRepairsPerId": 2.26,
+        "genoNsPerId": 8507.9,
+        "genoRepairsPerId": 2.246,
         "k": 3,
-        "measuredNsPerId": 1075,
-        "measuredTrialsPerId": 63.63,
-        "speedupVsGeno": 28.15
+        "measuredNsPerId": 1017.6,
+        "measuredTrialsPerId": 61.04,
+        "speedupVsGeno": 27.18
       },
       {
         "allowedSize": 32,
@@ -264,12 +264,12 @@
         "basis": "measured",
         "density": 0.125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 281.8,
-        "genoRepairsPerId": 2.616,
+        "genoNsPerId": 5780.6,
+        "genoRepairsPerId": 2.64,
         "k": 3,
-        "measuredNsPerId": 4991.4,
-        "measuredTrialsPerId": 512.5,
-        "speedupVsGeno": 195.9
+        "measuredNsPerId": 4816.8,
+        "measuredTrialsPerId": 480.8,
+        "speedupVsGeno": 182.1
       },
       {
         "allowedSize": 16,
@@ -277,64 +277,64 @@
         "basis": "measured",
         "density": 0.0625,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 736.4,
-        "genoRepairsPerId": 2.809,
+        "genoNsPerId": 2808.1,
+        "genoRepairsPerId": 2.816,
         "k": 3,
-        "measuredNsPerId": 53374.4,
-        "measuredTrialsPerId": 4090,
-        "speedupVsGeno": 1456
+        "measuredNsPerId": 45652.6,
+        "measuredTrialsPerId": 4212,
+        "speedupVsGeno": 1496
       },
       {
         "allowedSize": 8,
         "analyticalExpectedTrialsPerId": 32770,
         "basis": "analytical",
         "density": 0.03125,
-        "extrapolatedNsPerId": 25914516,
-        "genoNsPerId": 790.8,
-        "genoRepairsPerId": 2.902,
+        "extrapolatedNsPerId": 35175318,
+        "genoNsPerId": 1073.4,
+        "genoRepairsPerId": 2.904,
         "k": 3,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 11290
+        "speedupVsGeno": 11280
       },
       {
         "allowedSize": 4,
         "analyticalExpectedTrialsPerId": 262100,
         "basis": "analytical",
         "density": 0.015625,
-        "extrapolatedNsPerId": 77136030,
-        "genoNsPerId": 294.3,
-        "genoRepairsPerId": 2.953,
+        "extrapolatedNsPerId": 368460180,
+        "genoNsPerId": 1405.8,
+        "genoRepairsPerId": 2.955,
         "k": 3,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 88770
+        "speedupVsGeno": 88720
       },
       {
         "allowedSize": 2,
         "analyticalExpectedTrialsPerId": 2097000,
         "basis": "analytical",
         "density": 0.0078125,
-        "extrapolatedNsPerId": 1660824000,
-        "genoNsPerId": 792,
-        "genoRepairsPerId": 2.979,
+        "extrapolatedNsPerId": 2210867100,
+        "genoNsPerId": 1054.3,
+        "genoRepairsPerId": 2.976,
         "k": 3,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 703900
+        "speedupVsGeno": 704800
       },
       {
         "allowedSize": 1,
         "analyticalExpectedTrialsPerId": 16780000,
         "basis": "analytical",
         "density": 0.00390625,
-        "extrapolatedNsPerId": 5946832000,
-        "genoNsPerId": 354.4,
-        "genoRepairsPerId": 2.989,
+        "extrapolatedNsPerId": 42549046000,
+        "genoNsPerId": 2535.7,
+        "genoRepairsPerId": 2.987,
         "k": 3,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 5613000
+        "speedupVsGeno": 5616000
       },
       {
         "allowedSize": 128,
@@ -342,12 +342,12 @@
         "basis": "measured",
         "density": 0.5,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 318.1,
-        "genoRepairsPerId": 1.987,
+        "genoNsPerId": 25838.8,
+        "genoRepairsPerId": 1.99,
         "k": 4,
-        "measuredNsPerId": 357.4,
-        "measuredTrialsPerId": 17.15,
-        "speedupVsGeno": 8.63
+        "measuredNsPerId": 361.8,
+        "measuredTrialsPerId": 16,
+        "speedupVsGeno": 8.042
       },
       {
         "allowedSize": 64,
@@ -355,12 +355,12 @@
         "basis": "measured",
         "density": 0.25,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 352.4,
-        "genoRepairsPerId": 3.004,
+        "genoNsPerId": 11142.7,
+        "genoRepairsPerId": 2.994,
         "k": 4,
-        "measuredNsPerId": 3978.2,
-        "measuredTrialsPerId": 243.9,
-        "speedupVsGeno": 81.18
+        "measuredNsPerId": 4394.4,
+        "measuredTrialsPerId": 264.1,
+        "speedupVsGeno": 88.19
       },
       {
         "allowedSize": 32,
@@ -368,47 +368,47 @@
         "basis": "measured",
         "density": 0.125,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 456.1,
-        "genoRepairsPerId": 3.496,
+        "genoNsPerId": 7413,
+        "genoRepairsPerId": 3.503,
         "k": 4,
-        "measuredNsPerId": 42878.8,
-        "measuredTrialsPerId": 3882,
-        "speedupVsGeno": 1111
+        "measuredNsPerId": 39375.4,
+        "measuredTrialsPerId": 4010,
+        "speedupVsGeno": 1145
       },
       {
         "allowedSize": 16,
         "analyticalExpectedTrialsPerId": 65540,
         "basis": "analytical",
         "density": 0.0625,
-        "extrapolatedNsPerId": 30404006,
-        "genoNsPerId": 463.9,
-        "genoRepairsPerId": 3.747,
+        "extrapolatedNsPerId": 239476606,
+        "genoNsPerId": 3653.9,
+        "genoRepairsPerId": 3.741,
         "k": 4,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 17490
+        "speedupVsGeno": 17520
       },
       {
         "allowedSize": 8,
         "analyticalExpectedTrialsPerId": 1049000,
         "basis": "analytical",
         "density": 0.03125,
-        "extrapolatedNsPerId": 487785000,
-        "genoNsPerId": 465,
-        "genoRepairsPerId": 3.872,
+        "extrapolatedNsPerId": 1538568300,
+        "genoNsPerId": 1466.7,
+        "genoRepairsPerId": 3.881,
         "k": 4,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 270800
+        "speedupVsGeno": 270100
       },
       {
         "allowedSize": 4,
         "analyticalExpectedTrialsPerId": 16780000,
         "basis": "analytical",
         "density": 0.015625,
-        "extrapolatedNsPerId": 6527420000,
-        "genoNsPerId": 389,
-        "genoRepairsPerId": 3.937,
+        "extrapolatedNsPerId": 21365974000,
+        "genoNsPerId": 1273.3,
+        "genoRepairsPerId": 3.936,
         "k": 4,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
@@ -419,22 +419,22 @@
         "analyticalExpectedTrialsPerId": 268400000,
         "basis": "analytical",
         "density": 0.0078125,
-        "extrapolatedNsPerId": 120109000000,
-        "genoNsPerId": 447.5,
-        "genoRepairsPerId": 3.97,
+        "extrapolatedNsPerId": 314323240000,
+        "genoNsPerId": 1171.1,
+        "genoRepairsPerId": 3.969,
         "k": 4,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 67620000
+        "speedupVsGeno": 67640000
       },
       {
         "allowedSize": 1,
         "analyticalExpectedTrialsPerId": 4295000000,
         "basis": "analytical",
         "density": 0.00390625,
-        "extrapolatedNsPerId": 1341758000000,
-        "genoNsPerId": 312.4,
-        "genoRepairsPerId": 3.986,
+        "extrapolatedNsPerId": 5419860500000,
+        "genoNsPerId": 1261.9,
+        "genoRepairsPerId": 3.985,
         "k": 4,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
@@ -446,12 +446,12 @@
         "basis": "measured",
         "density": 0.5,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 909.7,
-        "genoRepairsPerId": 2.972,
+        "genoNsPerId": 37718.4,
+        "genoRepairsPerId": 3.017,
         "k": 6,
-        "measuredNsPerId": 1571,
-        "measuredTrialsPerId": 69.42,
-        "speedupVsGeno": 23.36
+        "measuredNsPerId": 1394.4,
+        "measuredTrialsPerId": 63.43,
+        "speedupVsGeno": 21.02
       },
       {
         "allowedSize": 64,
@@ -459,46 +459,46 @@
         "basis": "measured",
         "density": 0.25,
         "extrapolatedNsPerId": null,
-        "genoNsPerId": 690.3,
-        "genoRepairsPerId": 4.504,
+        "genoNsPerId": 16274.9,
+        "genoRepairsPerId": 4.476,
         "k": 6,
-        "measuredNsPerId": 68296,
-        "measuredTrialsPerId": 3741,
-        "speedupVsGeno": 830.5
+        "measuredNsPerId": 68127.2,
+        "measuredTrialsPerId": 4070,
+        "speedupVsGeno": 909.4
       },
       {
         "allowedSize": 32,
         "analyticalExpectedTrialsPerId": 262100,
         "basis": "analytical",
         "density": 0.125,
-        "extrapolatedNsPerId": 131076210,
-        "genoNsPerId": 500.1,
-        "genoRepairsPerId": 5.236,
+        "extrapolatedNsPerId": 2874398280,
+        "genoNsPerId": 10966.8,
+        "genoRepairsPerId": 5.23,
         "k": 6,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 50070
+        "speedupVsGeno": 50130
       },
       {
         "allowedSize": 16,
         "analyticalExpectedTrialsPerId": 16780000,
         "basis": "analytical",
         "density": 0.0625,
-        "extrapolatedNsPerId": 24567598000,
-        "genoNsPerId": 1464.1,
-        "genoRepairsPerId": 5.622,
+        "extrapolatedNsPerId": 92868910000,
+        "genoNsPerId": 5534.5,
+        "genoRepairsPerId": 5.619,
         "k": 6,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 2984000
+        "speedupVsGeno": 2986000
       },
       {
         "allowedSize": 8,
         "analyticalExpectedTrialsPerId": 1074000000,
         "basis": "analytical",
         "density": 0.03125,
-        "extrapolatedNsPerId": 683493600000,
-        "genoNsPerId": 636.4,
+        "extrapolatedNsPerId": 2102677200000,
+        "genoNsPerId": 1957.8,
         "genoRepairsPerId": 5.814,
         "k": 6,
         "measuredNsPerId": null,
@@ -510,39 +510,39 @@
         "analyticalExpectedTrialsPerId": 68720000000,
         "basis": "analytical",
         "density": 0.015625,
-        "extrapolatedNsPerId": 44853544000000,
-        "genoNsPerId": 652.7,
-        "genoRepairsPerId": 5.901,
+        "extrapolatedNsPerId": 133138128000000,
+        "genoNsPerId": 1937.4,
+        "genoRepairsPerId": 5.903,
         "k": 6,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 11650000000
+        "speedupVsGeno": 11640000000
       },
       {
         "allowedSize": 2,
         "analyticalExpectedTrialsPerId": 4398000000000,
         "basis": "analytical",
         "density": 0.0078125,
-        "extrapolatedNsPerId": 3229011600000000,
-        "genoNsPerId": 734.2,
-        "genoRepairsPerId": 5.953,
+        "extrapolatedNsPerId": 7293643200000000,
+        "genoNsPerId": 1658.4,
+        "genoRepairsPerId": 5.948,
         "k": 6,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 738800000000
+        "speedupVsGeno": 739400000000
       },
       {
         "allowedSize": 1,
         "analyticalExpectedTrialsPerId": 281500000000000,
         "basis": "analytical",
         "density": 0.00390625,
-        "extrapolatedNsPerId": 157499250000000000,
-        "genoNsPerId": 559.5,
-        "genoRepairsPerId": 5.976,
+        "extrapolatedNsPerId": 755658600000000000,
+        "genoNsPerId": 2684.4,
+        "genoRepairsPerId": 5.978,
         "k": 6,
         "measuredNsPerId": null,
         "measuredTrialsPerId": null,
-        "speedupVsGeno": 47100000000000
+        "speedupVsGeno": 47090000000000
       }
     ],
     "fieldSpace": 256,
@@ -639,6 +639,456 @@
         "source": "seeded-prng"
       },
       {
+        "arm": "seeded-stream-10",
+        "seed": 1541420728,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-11",
+        "seed": 454851044,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-12",
+        "seed": 2900350524,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-13",
+        "seed": 3942498910,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-14",
+        "seed": 436270539,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-15",
+        "seed": 1292797714,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-16",
+        "seed": 107332754,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-17",
+        "seed": 2003106812,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-18",
+        "seed": 1860262629,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-19",
+        "seed": 2351451603,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-20",
+        "seed": 2189223826,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-21",
+        "seed": 1319006189,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-22",
+        "seed": 3858527959,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-23",
+        "seed": 1458065988,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-24",
+        "seed": 439542631,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-25",
+        "seed": 1065433749,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-26",
+        "seed": 1124176789,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-27",
+        "seed": 3650098597,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-28",
+        "seed": 824228062,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-29",
+        "seed": 2846529103,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-30",
+        "seed": 4110380106,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-31",
+        "seed": 3259202622,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-32",
+        "seed": 3490321386,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-33",
+        "seed": 3860537979,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-34",
+        "seed": 3820749864,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-35",
+        "seed": 2275142712,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-36",
+        "seed": 1083837189,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-37",
+        "seed": 1381575215,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-38",
+        "seed": 4215332206,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-39",
+        "seed": 2805280378,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-40",
+        "seed": 3649095937,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-41",
+        "seed": 3212182400,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-42",
+        "seed": 2113344735,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-43",
+        "seed": 650140937,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-44",
+        "seed": 3198446781,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-45",
+        "seed": 209992546,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-46",
+        "seed": 1522518761,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-47",
+        "seed": 3526752111,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-48",
+        "seed": 4210533929,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-49",
+        "seed": 3521739208,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-50",
+        "seed": 309204637,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-51",
+        "seed": 1670895237,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-52",
+        "seed": 1143554475,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-53",
+        "seed": 2712948881,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-54",
+        "seed": 187986758,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-55",
+        "seed": 4067512413,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-56",
+        "seed": 1549488450,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-57",
+        "seed": 659850754,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-58",
+        "seed": 2603798196,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-59",
+        "seed": 2897504535,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-60",
+        "seed": 2673382376,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-61",
+        "seed": 772315913,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-62",
+        "seed": 3537754583,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-63",
+        "seed": 2194741646,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-64",
+        "seed": 712069515,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-65",
+        "seed": 2050571995,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-66",
+        "seed": 4275966420,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-67",
+        "seed": 1040512600,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-68",
+        "seed": 596769279,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-69",
+        "seed": 4207039111,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-70",
+        "seed": 3606044303,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-71",
+        "seed": 4187263541,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-72",
+        "seed": 865522036,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-73",
+        "seed": 1953364026,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-74",
+        "seed": 544359066,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-75",
+        "seed": 2521530527,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-76",
+        "seed": 3974638113,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-77",
+        "seed": 682825724,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-78",
+        "seed": 907512217,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-79",
+        "seed": 898828250,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-80",
+        "seed": 3971403102,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-81",
+        "seed": 2110626982,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-82",
+        "seed": 3579002633,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-83",
+        "seed": 319718019,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-84",
+        "seed": 723979832,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-85",
+        "seed": 931235038,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-86",
+        "seed": 1758458607,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-87",
+        "seed": 474663592,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-88",
+        "seed": 1446818947,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-89",
+        "seed": 1724640788,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-90",
+        "seed": 2071211217,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-91",
+        "seed": 1514916568,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-92",
+        "seed": 2638697903,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-93",
+        "seed": 9868432,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-94",
+        "seed": 417023383,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-95",
+        "seed": 2783355625,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-96",
+        "seed": 3329173916,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-97",
+        "seed": 3789631823,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-98",
+        "seed": 2062016625,
+        "source": "seeded-prng"
+      },
+      {
+        "arm": "seeded-stream-99",
+        "seed": 1077806763,
+        "source": "seeded-prng"
+      },
+      {
         "arm": "os-csprng-unseeded",
         "seed": null,
         "source": "os-csprng"
@@ -654,9 +1104,437 @@
       137296536,
       3964562569,
       1160258022,
-      953160567
+      953160567,
+      1541420728,
+      454851044,
+      2900350524,
+      3942498910,
+      436270539,
+      1292797714,
+      107332754,
+      2003106812,
+      1860262629,
+      2351451603,
+      2189223826,
+      1319006189,
+      3858527959,
+      1458065988,
+      439542631,
+      1065433749,
+      1124176789,
+      3650098597,
+      824228062,
+      2846529103,
+      4110380106,
+      3259202622,
+      3490321386,
+      3860537979,
+      3820749864,
+      2275142712,
+      1083837189,
+      1381575215,
+      4215332206,
+      2805280378,
+      3649095937,
+      3212182400,
+      2113344735,
+      650140937,
+      3198446781,
+      209992546,
+      1522518761,
+      3526752111,
+      4210533929,
+      3521739208,
+      309204637,
+      1670895237,
+      1143554475,
+      2712948881,
+      187986758,
+      4067512413,
+      1549488450,
+      659850754,
+      2603798196,
+      2897504535,
+      2673382376,
+      772315913,
+      3537754583,
+      2194741646,
+      712069515,
+      2050571995,
+      4275966420,
+      1040512600,
+      596769279,
+      4207039111,
+      3606044303,
+      4187263541,
+      865522036,
+      1953364026,
+      544359066,
+      2521530527,
+      3974638113,
+      682825724,
+      907512217,
+      898828250,
+      3971403102,
+      2110626982,
+      3579002633,
+      319718019,
+      723979832,
+      931235038,
+      1758458607,
+      474663592,
+      1446818947,
+      1724640788,
+      2071211217,
+      1514916568,
+      2638697903,
+      9868432,
+      417023383,
+      2783355625,
+      3329173916,
+      3789631823,
+      2062016625,
+      1077806763
     ],
     "unseededArm": "os-csprng-unseeded"
+  },
+  "nistCampaign": {
+    "status": "planned",
+    "library": {
+      "name": "nist80022",
+      "version": "0.2.0"
+    },
+    "streamBar": 100,
+    "layouts": {
+      "dbkey": {
+        "alpha": 0.01,
+        "bitsPerStream": 1000000,
+        "layout": "dbkey",
+        "seeds": [
+          608135816,
+          2242054355,
+          320440878,
+          57701188,
+          2752067618,
+          698298832,
+          137296536,
+          3964562569,
+          1160258022,
+          953160567,
+          1541420728,
+          454851044,
+          2900350524,
+          3942498910,
+          436270539,
+          1292797714,
+          107332754,
+          2003106812,
+          1860262629,
+          2351451603,
+          2189223826,
+          1319006189,
+          3858527959,
+          1458065988,
+          439542631,
+          1065433749,
+          1124176789,
+          3650098597,
+          824228062,
+          2846529103,
+          4110380106,
+          3259202622,
+          3490321386,
+          3860537979,
+          3820749864,
+          2275142712,
+          1083837189,
+          1381575215,
+          4215332206,
+          2805280378,
+          3649095937,
+          3212182400,
+          2113344735,
+          650140937,
+          3198446781,
+          209992546,
+          1522518761,
+          3526752111,
+          4210533929,
+          3521739208,
+          309204637,
+          1670895237,
+          1143554475,
+          2712948881,
+          187986758,
+          4067512413,
+          1549488450,
+          659850754,
+          2603798196,
+          2897504535,
+          2673382376,
+          772315913,
+          3537754583,
+          2194741646,
+          712069515,
+          2050571995,
+          4275966420,
+          1040512600,
+          596769279,
+          4207039111,
+          3606044303,
+          4187263541,
+          865522036,
+          1953364026,
+          544359066,
+          2521530527,
+          3974638113,
+          682825724,
+          907512217,
+          898828250,
+          3971403102,
+          2110626982,
+          3579002633,
+          319718019,
+          723979832,
+          931235038,
+          1758458607,
+          474663592,
+          1446818947,
+          1724640788,
+          2071211217,
+          1514916568,
+          2638697903,
+          9868432,
+          417023383,
+          2783355625,
+          3329173916,
+          3789631823,
+          2062016625,
+          1077806763
+        ],
+        "streams": 100,
+        "totalBits": 100000000
+      },
+      "multitenant": {
+        "alpha": 0.01,
+        "bitsPerStream": 1000000,
+        "layout": "multitenant",
+        "seeds": [
+          608135816,
+          2242054355,
+          320440878,
+          57701188,
+          2752067618,
+          698298832,
+          137296536,
+          3964562569,
+          1160258022,
+          953160567,
+          1541420728,
+          454851044,
+          2900350524,
+          3942498910,
+          436270539,
+          1292797714,
+          107332754,
+          2003106812,
+          1860262629,
+          2351451603,
+          2189223826,
+          1319006189,
+          3858527959,
+          1458065988,
+          439542631,
+          1065433749,
+          1124176789,
+          3650098597,
+          824228062,
+          2846529103,
+          4110380106,
+          3259202622,
+          3490321386,
+          3860537979,
+          3820749864,
+          2275142712,
+          1083837189,
+          1381575215,
+          4215332206,
+          2805280378,
+          3649095937,
+          3212182400,
+          2113344735,
+          650140937,
+          3198446781,
+          209992546,
+          1522518761,
+          3526752111,
+          4210533929,
+          3521739208,
+          309204637,
+          1670895237,
+          1143554475,
+          2712948881,
+          187986758,
+          4067512413,
+          1549488450,
+          659850754,
+          2603798196,
+          2897504535,
+          2673382376,
+          772315913,
+          3537754583,
+          2194741646,
+          712069515,
+          2050571995,
+          4275966420,
+          1040512600,
+          596769279,
+          4207039111,
+          3606044303,
+          4187263541,
+          865522036,
+          1953364026,
+          544359066,
+          2521530527,
+          3974638113,
+          682825724,
+          907512217,
+          898828250,
+          3971403102,
+          2110626982,
+          3579002633,
+          319718019,
+          723979832,
+          931235038,
+          1758458607,
+          474663592,
+          1446818947,
+          1724640788,
+          2071211217,
+          1514916568,
+          2638697903,
+          9868432,
+          417023383,
+          2783355625,
+          3329173916,
+          3789631823,
+          2062016625,
+          1077806763
+        ],
+        "streams": 100,
+        "totalBits": 100000000
+      },
+      "eventsourcing": {
+        "alpha": 0.01,
+        "bitsPerStream": 1000000,
+        "layout": "eventsourcing",
+        "seeds": [
+          608135816,
+          2242054355,
+          320440878,
+          57701188,
+          2752067618,
+          698298832,
+          137296536,
+          3964562569,
+          1160258022,
+          953160567,
+          1541420728,
+          454851044,
+          2900350524,
+          3942498910,
+          436270539,
+          1292797714,
+          107332754,
+          2003106812,
+          1860262629,
+          2351451603,
+          2189223826,
+          1319006189,
+          3858527959,
+          1458065988,
+          439542631,
+          1065433749,
+          1124176789,
+          3650098597,
+          824228062,
+          2846529103,
+          4110380106,
+          3259202622,
+          3490321386,
+          3860537979,
+          3820749864,
+          2275142712,
+          1083837189,
+          1381575215,
+          4215332206,
+          2805280378,
+          3649095937,
+          3212182400,
+          2113344735,
+          650140937,
+          3198446781,
+          209992546,
+          1522518761,
+          3526752111,
+          4210533929,
+          3521739208,
+          309204637,
+          1670895237,
+          1143554475,
+          2712948881,
+          187986758,
+          4067512413,
+          1549488450,
+          659850754,
+          2603798196,
+          2897504535,
+          2673382376,
+          772315913,
+          3537754583,
+          2194741646,
+          712069515,
+          2050571995,
+          4275966420,
+          1040512600,
+          596769279,
+          4207039111,
+          3606044303,
+          4187263541,
+          865522036,
+          1953364026,
+          544359066,
+          2521530527,
+          3974638113,
+          682825724,
+          907512217,
+          898828250,
+          3971403102,
+          2110626982,
+          3579002633,
+          319718019,
+          723979832,
+          931235038,
+          1758458607,
+          474663592,
+          1446818947,
+          1724640788,
+          2071211217,
+          1514916568,
+          2638697903,
+          9868432,
+          417023383,
+          2783355625,
+          3329173916,
+          3789631823,
+          2062016625,
+          1077806763
+        ],
+        "streams": 100,
+        "totalBits": 100000000
+      }
+    },
+    "runCommand": "GENOID_SEEDED=1 GENOID_STREAMS=100 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-full-battery.py"
   },
   "suites": [
     {
@@ -670,64 +1548,64 @@
         "alpha": 0.05,
         "entries": [
           {
-            "name": "monobit",
-            "p": 0.19500947324922452,
+            "name": "chi-square-byte-7",
+            "p": 0.15353984822547645,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.005555555555555556
           },
           {
-            "name": "chi-square-byte-7",
-            "p": 0.4219121514527394,
+            "name": "monobit",
+            "p": 0.30110588961704593,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.00625
           },
           {
-            "name": "chi-square-byte-12",
-            "p": 0.42297352691140666,
+            "name": "chi-square-byte-14",
+            "p": 0.4976530831559866,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.0071428571428571435
           },
           {
-            "name": "runs",
-            "p": 0.46438233212812735,
+            "name": "chi-square-byte-10",
+            "p": 0.5519240744343843,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.008333333333333333
           },
           {
             "name": "chi-square-byte-15",
-            "p": 0.5981206685679576,
+            "p": 0.7199784414491226,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.01
           },
           {
-            "name": "chi-square-byte-11",
-            "p": 0.61529390228993,
+            "name": "chi-square-byte-12",
+            "p": 0.7259268278180626,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.0125
           },
           {
-            "name": "chi-square-byte-13",
-            "p": 0.694209832791562,
+            "name": "chi-square-byte-11",
+            "p": 0.7886083269869462,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.016666666666666666
           },
           {
-            "name": "chi-square-byte-14",
-            "p": 0.846389199265674,
+            "name": "runs",
+            "p": 0.8166802741269745,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.025
           },
           {
-            "name": "chi-square-byte-10",
-            "p": 0.9772278287454225,
+            "name": "chi-square-byte-13",
+            "p": 0.9879575466903079,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.05
@@ -740,39 +1618,39 @@
       "pValues": [
         {
           "name": "monobit",
-          "p": 0.19500947324922452
+          "p": 0.30110588961704593
         },
         {
           "name": "runs",
-          "p": 0.46438233212812735
+          "p": 0.8166802741269745
         },
         {
           "name": "chi-square-byte-7",
-          "p": 0.4219121514527394
+          "p": 0.15353984822547645
         },
         {
           "name": "chi-square-byte-10",
-          "p": 0.9772278287454225
+          "p": 0.5519240744343843
         },
         {
           "name": "chi-square-byte-11",
-          "p": 0.61529390228993
+          "p": 0.7886083269869462
         },
         {
           "name": "chi-square-byte-12",
-          "p": 0.42297352691140666
+          "p": 0.7259268278180626
         },
         {
           "name": "chi-square-byte-13",
-          "p": 0.694209832791562
+          "p": 0.9879575466903079
         },
         {
           "name": "chi-square-byte-14",
-          "p": 0.846389199265674
+          "p": 0.4976530831559866
         },
         {
           "name": "chi-square-byte-15",
-          "p": 0.5981206685679576
+          "p": 0.7199784414491226
         }
       ],
       "sampleBits": 10000000,
@@ -802,17 +1680,627 @@
     {
       "generationPlan": "compiled-direct-v8",
       "limitations": [
-        "curated subset, not the full dieharder battery"
+        "curated subset, not the full dieharder battery",
+        "0 FAILED across modal trials"
       ],
       "multipleTesting": null,
       "passed": null,
-      "pValues": [],
-      "sampleBits": null,
+      "pValues": [
+        {
+          "name": "v4 diehard_birthdays",
+          "p": 0.77903112
+        },
+        {
+          "name": "v4 diehard_rank_32x32",
+          "p": 0.62237095
+        },
+        {
+          "name": "v4 diehard_dna",
+          "p": 0.42679655
+        },
+        {
+          "name": "v4 diehard_count_1s_str",
+          "p": 0.37747421
+        },
+        {
+          "name": "v4 diehard_parking_lot",
+          "p": 0.17333962
+        },
+        {
+          "name": "v4 diehard_runs",
+          "p": 0.91813864
+        },
+        {
+          "name": "v4 diehard_runs",
+          "p": 0.96020763
+        },
+        {
+          "name": "v4 sts_monobit",
+          "p": 0.55388015
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.55388015
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.45406742
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.14657113
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.08431136
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.32700356
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.98539482
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.39432434
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.09503473
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.80175861
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.30384957
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.21286369
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.25811718
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.32381424
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.45993273
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.24593084
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.67294209
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.42329586
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.52116547
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.66808066
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.13181415
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.83385082
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.70553359
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.45977464
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.25360256
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.73799487
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.34272611
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.16841769
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.00398296
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.16190554
+        },
+        {
+          "name": "v4 sts_serial",
+          "p": 0.42758283
+        },
+        {
+          "name": "rawv8 diehard_birthdays",
+          "p": 0.35072118
+        },
+        {
+          "name": "rawv8 diehard_rank_32x32",
+          "p": 0.93917185
+        },
+        {
+          "name": "rawv8 diehard_dna",
+          "p": 0.46981738
+        },
+        {
+          "name": "rawv8 diehard_count_1s_str",
+          "p": 0.29805965
+        },
+        {
+          "name": "rawv8 diehard_parking_lot",
+          "p": 0.18078043
+        },
+        {
+          "name": "rawv8 diehard_runs",
+          "p": 0.02086639
+        },
+        {
+          "name": "rawv8 diehard_runs",
+          "p": 0.96782517
+        },
+        {
+          "name": "rawv8 sts_monobit",
+          "p": 0.38632851
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.38632851
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.0003891
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.09724232
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.85481526
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.42345203
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.99866067
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.03872622
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.4416005
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.95355391
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.10530161
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.07918491
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.01999765
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.94305432
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.16720651
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.99747776
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.22039756
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.39012462
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.06481574
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.00820961
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.01257977
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.18354979
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.45571587
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.77649561
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.22881738
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.28923086
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.21771339
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.23954928
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.01130636
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.19529301
+        },
+        {
+          "name": "rawv8 sts_serial",
+          "p": 0.11349781
+        },
+        {
+          "name": "genoid diehard_birthdays",
+          "p": 0.11190603
+        },
+        {
+          "name": "genoid diehard_rank_32x32",
+          "p": 0.29350628
+        },
+        {
+          "name": "genoid diehard_dna",
+          "p": 0.43619517
+        },
+        {
+          "name": "genoid diehard_count_1s_str",
+          "p": 0.6241085
+        },
+        {
+          "name": "genoid diehard_parking_lot",
+          "p": 0.3710077
+        },
+        {
+          "name": "genoid diehard_runs",
+          "p": 0.39360234
+        },
+        {
+          "name": "genoid diehard_runs",
+          "p": 0.07064975
+        },
+        {
+          "name": "genoid sts_monobit",
+          "p": 0.17670791
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.17670791
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.01446113
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.18093467
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.49493767
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.15071766
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.78404144
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.21174358
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.98253266
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.38179065
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.7021562
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.56225251
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.22759725
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.07132412
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.00750938
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.74436247
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.06494334
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.29021909
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.46295543
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.51715141
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.84611203
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.69135168
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.31774067
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.47647428
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.19737581
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.30751618
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.76892021
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.98386944
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.10055597
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.37198123
+        },
+        {
+          "name": "genoid sts_serial",
+          "p": 0.92253983
+        },
+        {
+          "name": "struct-dbkey diehard_birthdays",
+          "p": 0.58895303
+        },
+        {
+          "name": "struct-dbkey diehard_rank_32x32",
+          "p": 0.0686639
+        },
+        {
+          "name": "struct-dbkey diehard_dna",
+          "p": 0.61076518
+        },
+        {
+          "name": "struct-dbkey diehard_count_1s_str",
+          "p": 0.62953035
+        },
+        {
+          "name": "struct-dbkey diehard_parking_lot",
+          "p": 0.22419637
+        },
+        {
+          "name": "struct-dbkey diehard_runs",
+          "p": 0.18174736
+        },
+        {
+          "name": "struct-dbkey diehard_runs",
+          "p": 0.44081043
+        },
+        {
+          "name": "struct-dbkey sts_monobit",
+          "p": 0.01881803
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.01881803
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.12906243
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.39062675
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.01129781
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.03125152
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.01603482
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.00004659
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.00096053
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.00845128
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.54583244
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.02384533
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.82271081
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.24306096
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.50448957
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.53749778
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.11258197
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.23099888
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.50502329
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.69303209
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.4445097
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.32077488
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.47713125
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.26066592
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.92765726
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.31259422
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.87035474
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.64223044
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.55367717
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.98701468
+        },
+        {
+          "name": "struct-dbkey sts_serial",
+          "p": 0.84656421
+        }
+      ],
+      "sampleBits": 100000000,
       "seed": null,
-      "total": 0,
+      "total": 152,
       "seedReason": "web-crypto CSPRNG, no seed input; unseeded arm os-csprng-unseeded",
       "source": "results/dieharder-results.md",
-      "status": "external",
+      "status": "measured",
       "suite": "dieharder"
     },
     {
@@ -836,7 +2324,7 @@
       "generationPlan": "compiled-direct-v8",
       "limitations": [
         "modern suite, included as required by the evidence policy",
-        "TestU01 is not installed; install it and rerun to convert this to measured"
+        "unavailable: local build missing"
       ],
       "multipleTesting": null,
       "passed": null,

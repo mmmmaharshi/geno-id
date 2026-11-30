@@ -6,16 +6,21 @@ import { pathToFileURL } from "node:url"
 import { nullValue, undefinedValue } from "./shared/runtime-values.ts"
 import { STANDARD_FREE_MASK, V7_FREE_MASK, runBattery } from "./stats-core.ts"
 import {
+  FROZEN_LAYOUTS,
   FROZEN_SAMPLE_PLAN,
+  NIST_CAMPAIGN_STREAMS,
   NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   SEEDED_STREAM_SEEDS,
   UNSEEDED_ARM_LABEL,
   buildArmPlan,
+  buildNistCampaignRecord,
   buildSuiteEvidence,
   classifyExternalSuite,
   classifyRejectionCell,
   freeMaskForLayout,
+  parseDieharderResultsMd,
+  unavailableReason,
 } from "./stats-evidence-core.ts"
 
 interface PValueEntry {
@@ -208,6 +213,78 @@ const externalSuites = [
     toolName: entry.toolName,
   })
 
+  if (entry.suite === "dieharder" && resolved.status === "external") {
+    try {
+      const parsed = parseDieharderResultsMd(
+        readFileSync(path.join(root, entry.archivedArtifact), "utf8")
+      )
+
+      if (parsed.pValues.length > 0) {
+        const limitations = [...entry.pinnedLimitations]
+
+        if (parsed.failures.length > 0) {
+          limitations.push(`FAILED: ${parsed.failures.join(", ")}`)
+        } else {
+          limitations.push("0 FAILED across modal trials")
+        }
+
+        return buildSuiteEvidence({
+          generationPlan: mode,
+
+          limitations,
+
+          pValues: parsed.pValues,
+
+          sampleBits: FROZEN_SAMPLE_PLAN.dbkey.dieharder,
+
+          seed: nullValue,
+
+          seedReason: CSPRNG_SEED_REASON,
+
+          source: resolved.source ?? undefinedValue,
+
+          status: "measured",
+
+          suite: entry.suite,
+        })
+      }
+    } catch {
+      // Missing or unparsable artifact keeps the external/unavailable verdict below.
+    }
+  }
+
+  if (resolved.status === "external") {
+    try {
+      const text = readFileSync(path.join(root, entry.archivedArtifact), "utf8")
+
+      const reason = unavailableReason(text)
+
+      if (reason !== null) {
+        return buildSuiteEvidence({
+          generationPlan: mode,
+
+          limitations: [...entry.pinnedLimitations, reason],
+
+          pValues: [],
+
+          sampleBits: nullValue,
+
+          seed: nullValue,
+
+          seedReason: CSPRNG_SEED_REASON,
+
+          source: entry.runner,
+
+          status: "unavailable",
+
+          suite: entry.suite,
+        })
+      }
+    } catch {
+      // Missing artifact keeps the classified verdict below.
+    }
+  }
+
   return buildSuiteEvidence({
     generationPlan: mode,
 
@@ -308,6 +385,27 @@ if (typeof bunVersion === "string") {
   runtimeVersion = bunVersion
 }
 
+const nistLibraryVersion = (): string => {
+  try {
+    const probed = execFileSync(
+      "python",
+      [
+        "-c",
+        "from importlib.metadata import version; print(version('nist80022'))",
+      ],
+      { encoding: "utf8" }
+    ).trim()
+
+    if (probed.length > 0) {
+      return probed
+    }
+
+    return "unknown"
+  } catch {
+    return "unknown"
+  }
+}
+
 const evidence = {
   command: "bun run stats:evidence",
 
@@ -358,6 +456,21 @@ const evidence = {
     seeds: [...SEEDED_STREAM_SEEDS],
 
     unseededArm: UNSEEDED_ARM_LABEL,
+  },
+
+  nistCampaign: {
+    status: "planned",
+
+    library: { name: "nist80022", version: nistLibraryVersion() },
+
+    streamBar: NIST_CAMPAIGN_STREAMS,
+
+    layouts: Object.fromEntries(
+      FROZEN_LAYOUTS.map((layout) => [layout, buildNistCampaignRecord(layout)])
+    ),
+
+    runCommand:
+      "GENOID_SEEDED=1 GENOID_STREAMS=100 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-full-battery.py",
   },
 
   suites,

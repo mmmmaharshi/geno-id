@@ -39,6 +39,14 @@ NIST_LIBRARY = "nist80022"
 
 NIST_STREAM_BAR = 100
 
+NIST_CAMPAIGN_STREAMS = 100
+
+NIST_CAMPAIGN_BITS_PER_STREAM = 1_000_000
+
+NIST_CAMPAIGN_ALPHA = 0.01
+
+NIST_CAMPAIGN_LAYOUTS = ("dbkey", "multitenant", "eventsourcing")
+
 WITHDRAWN_NOTE = (
     "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
 )
@@ -75,6 +83,123 @@ def run_config(label: str, nbits: int, streams: int = 1) -> dict:
         "meets_stream_bar": streams >= NIST_STREAM_BAR,
         "status_note": WITHDRAWN_NOTE,
     }
+
+
+def proportion_verdict(
+    passes: int, total: int, alpha: float = NIST_CAMPAIGN_ALPHA
+) -> dict:
+    """SP 800-22 §4 proportion check: p-hat +/- 3*sqrt(p-hat*(1-p-hat)/m)."""
+    if total <= 0:
+        raise ValueError("campaign needs at least one stream")
+    expected = 1.0 - alpha
+    margin = 3.0 * math.sqrt(expected * alpha / total)
+    minimum = expected - margin
+    proportion = passes / total
+    return {
+        "passes": passes,
+        "total": total,
+        "proportion": proportion,
+        "minimum": minimum,
+        "alpha": alpha,
+        "passed": proportion >= minimum,
+    }
+
+
+def uniformity_verdict(p_values: list, alpha: float = NIST_CAMPAIGN_ALPHA) -> dict:
+    """Chi-square uniformity of p-values over ten bins; pass when p >= alpha."""
+    from scipy.special import gammaincc
+
+    total = len(p_values)
+    if total <= 0:
+        raise ValueError("campaign needs at least one p-value")
+    bins = [0] * 10
+    for p in p_values:
+        try:
+            v = float(p)
+        except (TypeError, ValueError):
+            continue
+        bins[min(9, int(v * 10))] += 1
+    expected = total / 10.0
+    chi_square = sum((f - expected) ** 2 / expected for f in bins)
+    p = float(gammaincc(9.0 / 2.0, chi_square / 2.0))
+    return {
+        "chi_square": chi_square,
+        "p": p,
+        "alpha": alpha,
+        "passed": p >= alpha,
+    }
+
+
+def numeric_pvals(value) -> list:
+    """Floats from one battery p-value: single float, or each comma-separated excursion state."""
+    try:
+        return [float(value)]
+    except (TypeError, ValueError):
+        pass
+    if isinstance(value, str) and "," in value:
+        out = []
+        for part in value.split(","):
+            try:
+                out.append(float(part))
+            except (TypeError, ValueError):
+                pass
+        return out
+    return []
+
+
+def summarize_campaign(test_to_pvals: dict, alpha: float = NIST_CAMPAIGN_ALPHA) -> list:
+    """One row per test: stream proportion plus p-value uniformity at alpha."""
+    rows = []
+    for name in sorted(test_to_pvals.keys()):
+        pvals = [float(p) for p in test_to_pvals[name] if isinstance(p, (int, float))]
+        if not pvals:
+            continue
+        passes = sum(1 for p in pvals if p >= alpha)
+        prop = proportion_verdict(passes, len(pvals), alpha)
+        uni = uniformity_verdict(pvals, alpha)
+        rows.append(
+            {
+                "test": name,
+                "streams": len(pvals),
+                "passes": passes,
+                "proportion": prop["proportion"],
+                "proportion_min": prop["minimum"],
+                "proportion_passed": prop["passed"],
+                "uniformity_chi_square": uni["chi_square"],
+                "uniformity_p": uni["p"],
+                "uniformity_passed": uni["passed"],
+                "passed": prop["passed"] and uni["passed"],
+            }
+        )
+    return rows
+
+
+def campaign_stream_paths(
+    root: Path, layout: str, streams: int = NIST_CAMPAIGN_STREAMS
+) -> list:
+    """Dist paths for one layout's frozen campaign streams: struct-<layout>-s<N>.bits.txt."""
+    dist = Path(root) / "dist"
+    return [str(dist / f"struct-{layout}-s{i}.bits.txt") for i in range(streams)]
+
+
+def format_campaign_summary(label: str, config: dict, rows: list) -> list:
+    """Report lines: withdrawn note, config, then proportion plus uniformity per test."""
+    lines = [
+        f"NIST SP 800-22 campaign: {label}",
+        f"  {WITHDRAWN_NOTE}",
+        f"  streams: {config['streams']} bits per stream: {config['bits_per_stream']:,}",
+        f"  block sizes: block_frequency m={BLOCK_SIZES['block_frequency']}; "
+        f"serial m={BLOCK_SIZES['serial']['pattern_length']} (weekly-only)",
+        f"  library: {NIST_LIBRARY} {library_version()}",
+    ]
+    for r in rows:
+        verdict = "PASS" if r["passed"] else "FAIL"
+        lines.append(
+            f"  {r['test']}: {r['passes']}/{r['streams']} "
+            f"proportion={r['proportion']:.4f} (min {r['proportion_min']:.4f}) "
+            f"uniformity p={r['uniformity_p']:.6f} {verdict}"
+        )
+    return lines
 
 
 def gate_decision(screen_passed: bool, weekly: bool) -> bool:
@@ -362,6 +487,69 @@ def format_battery(label: str, bits_len: int, results: list) -> list[str]:
     return lines
 
 
+def run_campaign(root: Path, json_out: bool = False, run_serial: bool = False) -> None:
+    """100-stream campaign per structured layout: battery each stream, then proportion plus uniformity."""
+    dist = Path(root) / "dist"
+    for layout in NIST_CAMPAIGN_LAYOUTS:
+        paths = campaign_stream_paths(root, layout, NIST_CAMPAIGN_STREAMS)
+        existing = [p for p in paths if Path(p).exists()]
+        if not existing:
+            print(
+                f"CAMPAIGN SKIP: {layout}: no stream files in {dist} (run export-multi-stream with GENOID_SEEDED=1 GENOID_STREAMS=100)"
+            )
+            continue
+        config = run_config(
+            f"genoid-structured-{layout}",
+            NIST_CAMPAIGN_BITS_PER_STREAM,
+            streams=len(existing),
+        )
+        jobs = []
+        shms = []
+        test_to_pvals: dict = {}
+        try:
+            for index, path in enumerate(existing):
+                packed, nbits = load_packed(path)
+                shm = shared_memory.SharedMemory(create=True, size=int(packed.size))
+                shm.buf[: packed.size] = packed.tobytes()
+                shms.append(shm)
+                jobs.append(
+                    (
+                        f"{layout}-s{index}",
+                        shm.name,
+                        nbits,
+                        int(packed.size),
+                        run_serial,
+                    )
+                )
+            with ProcessPoolExecutor(max_workers=os.cpu_count() or 1) as ex:
+                for _label, results, _nbits in ex.map(_run_sample_shm, jobs):
+                    for row in results:
+                        for p in numeric_pvals(row["p"]):
+                            test_to_pvals.setdefault(row["test"], []).append(p)
+        finally:
+            for shm in shms:
+                shm.close()
+                shm.unlink()
+        rows = summarize_campaign(test_to_pvals, NIST_CAMPAIGN_ALPHA)
+        if json_out:
+            print(
+                json.dumps(
+                    {
+                        "version": NIST_JSON_VERSION,
+                        "run_config": config,
+                        "campaign": rows,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(
+                "\n".join(
+                    format_campaign_summary(f"genoid-structured-{layout}", config, rows)
+                )
+            )
+
+
 def _run_sample_shm(job: tuple) -> tuple[str, list, int]:
     """Pool worker: attach shared packed bits, unpack, run battery."""
     label, shm_name, nbits, nbytes, run_serial = job
@@ -472,6 +660,10 @@ def main():
                     + format_battery(label, len(bits), results)
                 )
             )
+        return
+
+    if "--campaign" in sys.argv:
+        run_campaign(root, json_out=json_out, run_serial=weekly)
         return
 
     if use_gate:

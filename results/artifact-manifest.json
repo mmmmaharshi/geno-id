@@ -115,6 +115,34 @@
       "command": "bun run stats:evidence",
       "verified": true
     },
+    "sec_seed_plan": {
+      "section": "Seed plan (Section 5.4)",
+      "claim": "100 frozen u32 seeds (first ten unchanged) plus one labeled unseeded OS arm; a repeat run gives the same verdict",
+      "artifact": "results/statistics-evidence.json",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
+    "sec_sample_plan": {
+      "section": "Sample plan (Section 5.4)",
+      "claim": "Frozen bits per layout per suite, identical across dbkey, multitenant, and eventsourcing: in-house 10M, NIST 10M, dieharder, practrand, and TestU01 100M",
+      "artifact": "results/statistics-evidence.json",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
+    "sec_nist_campaign": {
+      "section": "NIST 100-stream campaign (Section 5.4)",
+      "claim": "Pre-registered 100-stream by 1M-bit seeded campaign per layout at alpha 0.01 on nist80022; archived draws are five streams per layout, below the 100-stream bar",
+      "artifact": "results/statistics-evidence.json",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
+    "sec_heavy_suites": {
+      "section": "Heavy suites (Section 5.4)",
+      "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 and TestU01 1.2.3 recorded unavailable on this box with runners pinned",
+      "artifact": "results/statistics-evidence.json, src/scripts/run-practrand.ts, src/scripts/run-testu01.sh, results/dieharder-results.md",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
     "sec_repair_grid": {
       "section": "Repair-distribution grid (Section 2.4)",
       "claim": "Every measured endpoint mass and fibre frequency matches its closed form across the (ell, min, max) and (m, ell) grids",
