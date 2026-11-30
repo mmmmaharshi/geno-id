@@ -419,3 +419,103 @@ export const SAMPLE_DEFINITIONS: Readonly<
       "web-crypto CSPRNG, unseeded; the pinned sample size is the recorded definition",
   },
 }
+
+export const FROZEN_LAYOUTS = [
+  "dbkey",
+
+  "multitenant",
+
+  "eventsourcing",
+] as const
+
+export type FrozenLayout = (typeof FROZEN_LAYOUTS)[number]
+
+export const FROZEN_SUITES = [
+  "in-house",
+
+  "nist-sp800-22",
+
+  "dieharder",
+
+  "practrand",
+
+  "testu01",
+] as const
+
+export type FrozenSuite = (typeof FROZEN_SUITES)[number]
+
+export const FROZEN_BITS_PER_SUITE: Readonly<Record<FrozenSuite, number>> = {
+  dieharder: 100_000_000,
+
+  "in-house": 10_000_000,
+
+  "nist-sp800-22": 10_000_000,
+
+  practrand: 100_000_000,
+
+  testu01: 100_000_000,
+}
+
+export const SEEDED_STREAM_SEEDS: readonly number[] = [
+  0x24_3f_6a_88,
+
+  0x85_a3_08_d3,
+
+  0x13_19_8a_2e,
+
+  0x03_70_73_44,
+
+  0xa4_09_38_22,
+
+  0x29_9f_31_d0,
+
+  0x08_2e_fa_98,
+
+  0xec_4e_6c_89,
+
+  0x45_28_21_e6,
+
+  0x38_d0_13_77,
+]
+
+export const UNSEEDED_ARM_LABEL = "os-csprng-unseeded"
+
+export type StreamSource = "seeded-prng" | "os-csprng"
+
+export interface StreamArm {
+  arm: string
+
+  seed: number | null
+
+  source: StreamSource
+}
+
+export const buildArmPlan = (
+  seeds: readonly number[] = SEEDED_STREAM_SEEDS
+): StreamArm[] => [
+  ...seeds.map((seed, index) => ({
+    arm: `seeded-stream-${index}`,
+
+    seed,
+
+    source: "seeded-prng" as const,
+  })),
+
+  {
+    arm: UNSEEDED_ARM_LABEL,
+
+    seed: nullValue,
+
+    source: "os-csprng" as const,
+  },
+]
+
+export const FROZEN_SAMPLE_PLAN: Readonly<
+  Record<FrozenLayout, Readonly<Record<FrozenSuite, number>>>
+> = {
+  dbkey: FROZEN_BITS_PER_SUITE,
+
+  eventsourcing: FROZEN_BITS_PER_SUITE,
+
+  multitenant: FROZEN_BITS_PER_SUITE,
+}
