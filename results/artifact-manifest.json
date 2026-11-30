@@ -115,6 +115,41 @@
       "command": "bun run stats:evidence",
       "verified": true
     },
+    "sec_seed_plan": {
+      "section": "Seed plan (Section 5.4)",
+      "claim": "100 frozen u32 seeds (first ten unchanged) plus one labeled unseeded OS arm; a repeat run gives the same verdict",
+      "artifact": "results/statistics-evidence.json",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
+    "sec_sample_plan": {
+      "section": "Sample plan (Section 5.4)",
+      "claim": "Frozen bits per layout per suite, identical across dbkey, multitenant, and eventsourcing: in-house 10M, NIST 10M, dieharder, practrand, and TestU01 100M",
+      "artifact": "results/statistics-evidence.json",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
+    "sec_nist_campaign": {
+      "section": "NIST 30-stream fast campaign (Section 5.4)",
+      "claim": "Measured 30-stream by 1M-bit seeded fast campaign per layout at alpha 0.01 on nist80022 (90 streams, 9 frequency-family kept tests; dbkey 9/9, multitenant 9/9, eventsourcing 8/9 with the run_test uniformity miss kept as-measured); SP 800-22 withdrawn legacy, below the 100-stream bar, sanity check only",
+      "artifact": "results/statistics-evidence.json",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
+    "sec_nist_fast_campaign": {
+      "section": "NIST fast-campaign raw rows (Section 5.4)",
+      "claim": "Per-layout proportion plus uniformity rows backing sec_nist_campaign: 30 streams of 1M bits per layout (dbkey, multitenant, eventsourcing), 9 kept frequency-family tests",
+      "artifact": "results/nist-fast-campaign.json",
+      "command": "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json (per layout, merged under layouts)",
+      "verified": true
+    },
+    "sec_heavy_suites": {
+      "section": "Heavy suites (Section 5.4)",
+      "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 measured at 8MB per generator (822/823 normal, 0 failed); TestU01 1.2.3 SmallCrush measured on genoid (9/15 pass, 6 named wrap-region failures identical on the v4 control)",
+      "artifact": "results/statistics-evidence.json, src/scripts/run-practrand.ts, src/scripts/run-testu01.sh, results/dieharder-results.md, results/statistics/practrand.txt, results/statistics/testu01.txt",
+      "command": "bun run stats:evidence",
+      "verified": true
+    },
     "sec_repair_grid": {
       "section": "Repair-distribution grid (Section 2.4)",
       "claim": "Every measured endpoint mass and fibre frequency matches its closed form across the (ell, min, max) and (m, ell) grids",

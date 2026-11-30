@@ -142,7 +142,24 @@ export interface CollisionSortOptions {
 
 // Partitioned-hash with disk-spilled runs would bound RAM past ~10M rows; skipped, external sort needs async spill.
 
+const parseSegment = (uuid: string, start: number, end: number): number => {
+  let w = 0
+  for (let j = start; j < end; j += 1) {
+    w = w * 16 + hexValFast(uuid.codePointAt(j) ?? 0)
+  }
+  return w
+}
+
 const parseUuidRow = (uuid: string, words: Uint32Array, off: number): void => {
+  if (uuid.length === 36) {
+    words[off] = parseSegment(uuid, 28, 36)
+    words[off + 1] =
+      parseSegment(uuid, 19, 23) * 65_536 + parseSegment(uuid, 24, 28)
+    words[off + 2] =
+      parseSegment(uuid, 9, 13) * 65_536 + parseSegment(uuid, 14, 18)
+    words[off + 3] = parseSegment(uuid, 0, 8)
+    return
+  }
   let m0 = 0
   let m1 = 0
   let m2 = 0

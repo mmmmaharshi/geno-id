@@ -389,7 +389,7 @@ void test("compileDatabaseLayout returns a named, deterministic contract", () =>
   assert.equal(result.generationPlan.repairMode, "canonical")
 
   assert.deepEqual(result.repairPolicy, {
-    allowedSet: "index-modulo",
+    allowedSet: "bounded-draw",
 
     fixed: "deterministic",
 
@@ -397,7 +397,7 @@ void test("compileDatabaseLayout returns a named, deterministic contract", () =>
 
     name: "canonical-v1",
 
-    range: "clamp",
+    range: "bounded-draw",
   })
 
   assert.deepEqual(result.generationPlan.fieldSemantics.shard, {

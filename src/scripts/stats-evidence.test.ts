@@ -5,12 +5,18 @@ import path from "node:path"
 import { test } from "node:test"
 
 import {
+  NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   buildSuiteEvidence,
   classifyExternalSuite,
   classifyRejectionCell,
   freeMaskForLayout,
   holmBonferroni,
+  isThroughputRecord,
+  parseDieharderResultsMd,
+  parsePractrandTable,
+  parseTestu01Summary,
+  unavailableReason,
 } from "./stats-evidence-core.ts"
 
 const nullValue: null = JSON.parse("null") as null
@@ -274,7 +280,7 @@ void test("SAMPLE_DEFINITIONS pins collision, uniformity, and battery sample siz
 
 void test("classifyExternalSuite reports a missing archive as unavailable, not external", () => {
   const result = classifyExternalSuite({
-    archivedArtifact: "results/statistics/practrand.txt",
+    archivedArtifact: "results/statistics/genoid-no-such-artifact.txt",
 
     pinnedLimitations: ["modern suite"],
 
@@ -291,14 +297,14 @@ void test("classifyExternalSuite reports a missing archive as unavailable, not e
 
   assert.ok(
     result.limitations.some((entry) =>
-      entry.includes("results/statistics/practrand.txt")
+      entry.includes("results/statistics/genoid-no-such-artifact.txt")
     )
   )
 })
 
 void test("classifyExternalSuite names the missing tool instead of printing null", () => {
   const result = classifyExternalSuite({
-    archivedArtifact: "results/statistics/practrand.txt",
+    archivedArtifact: "results/statistics/genoid-no-such-artifact.txt",
 
     pinnedLimitations: [],
 
@@ -328,6 +334,95 @@ void test("classifyExternalSuite names the missing tool instead of printing null
   )
 })
 
+void test("buildSuiteEvidence states pass counts beside the p-values", () => {
+  const mixed = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    pValues: [
+      { name: "monobit", p: 0.001 },
+
+      { name: "runs", p: 0.04 },
+
+      { name: "chi-square", p: 0.9 },
+    ],
+
+    sampleBits: 10_000_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(mixed.total, 3)
+
+  assert.equal(mixed.passed, 2)
+
+  const clean = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    pValues: [
+      { name: "monobit", p: 0.4 },
+
+      { name: "runs", p: 0.5 },
+    ],
+
+    sampleBits: 10_000_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(clean.total, 2)
+
+  assert.equal(clean.passed, 2)
+
+  const missing = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["practrand is not installed on this machine"],
+
+    pValues: [],
+
+    sampleBits: nullValue,
+
+    status: "unavailable",
+
+    suite: "practrand",
+  })
+
+  assert.equal(missing.total, 0)
+
+  assert.equal(missing.passed, nullValue)
+})
+
+void test("buildSuiteEvidence refuses throughput records in the randomness family", () => {
+  assert.throws(
+    () =>
+      buildSuiteEvidence({
+        generationPlan: "compiled-direct-v8",
+        pValues: [{ name: "genoid-v8 welchP", p: 0.04 }],
+        sampleBits: 10_000_000,
+        status: "measured",
+        suite: "in-house",
+      }),
+    /throughput record.*randomness family/u
+  )
+})
+
+void test("isThroughputRecord keeps bare randomness p-values out of throughput", () => {
+  assert.equal(
+    isThroughputRecord({
+      name: "genoid-v8",
+      opsPerSec: 1_700_000,
+      welchP: 0.04,
+    }),
+    true
+  )
+  assert.equal(isThroughputRecord({ name: "monobit", p: 0.04 }), false)
+  assert.equal(isThroughputRecord({ name: "genoid-v8", welchP: 0.04 }), false)
+})
+
 void test("classifyExternalSuite reports a repo-relative source, not a machine-specific path", () => {
   const result = classifyExternalSuite({
     archivedArtifact: path.join(root, "results", "dieharder-results.md"),
@@ -346,4 +441,142 @@ void test("classifyExternalSuite reports a repo-relative source, not a machine-s
   assert.equal(result.status, "external")
 
   assert.equal(result.source, "results/dieharder-results.md")
+})
+
+void test("NIST withdrawn limitation is worded as legacy sanity check, not certification", () => {
+  assert.match(NIST_WITHDRAWN_LIMITATION, /withdrawn/iu)
+
+  assert.match(NIST_WITHDRAWN_LIMITATION, /legacy sanity check/iu)
+
+  assert.match(NIST_WITHDRAWN_LIMITATION, /not certification/iu)
+})
+
+void test("holm stays in the in-house family: external p-values keep native verdicts", () => {
+  const external = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["curated subset, not the full battery"],
+
+    pValues: [
+      { name: "frequency", p: 0.001 },
+
+      { name: "runs", p: 0.4 },
+    ],
+
+    sampleBits: nullValue,
+
+    source: "results/nist-sp800-22-results.json",
+
+    status: "external",
+
+    suite: "nist-sp800-22",
+  })
+
+  assert.equal(external.multipleTesting, nullValue)
+
+  assert.equal(external.pValues.length, 2)
+})
+
+void test("parseDieharderResultsMd reads p-values and names failures", () => {
+  const parsed = parseDieharderResultsMd(
+    [
+      "| Generator | Test | p-value (trial 0) | Assessment | Trials |",
+      "|---|---|---:|---|---|",
+      "| v4 | diehard_birthdays | 0.77903112 | PASSED | 5/5 |",
+      "| v4 | diehard_runs | 0.00000001 | FAILED | 5/5 |",
+    ].join("\n")
+  )
+
+  assert.equal(parsed.pValues.length, 2)
+  assert.deepEqual(parsed.failures, ["v4 diehard_runs"])
+})
+
+void test("unavailableReason reads the stub marker so a stub file is not external", () => {
+  assert.equal(
+    unavailableReason(
+      "## TestU01 1.2.3 (unavailable: local build missing)\nbody"
+    ),
+    "unavailable: local build missing"
+  )
+  assert.equal(
+    unavailableReason("## PractRand 0.96 (100M bit cap)\nbody"),
+    null
+  )
+})
+
+void test("parsePractrandTable reads the runner markdown table", () => {
+  const parsed = parsePractrandTable(
+    [
+      "| Generator | Test | p-value | Assessed p-value | Verdict |",
+      "|---|---|---:|---:|---|",
+      "| genoid | BCFN(2+0,13-7U) | 0.149 | 0.149 | normal |",
+      "| genoid | odd one | 0.00021 | 0.00021 | normalish |",
+      "| genoid | bad one | 0.00001 | 0.00001 | unusual |",
+      "| genoid | (no parsable results) | — | — | UNPARSED |",
+    ].join("\n")
+  )
+
+  assert.equal(parsed.pValues.length, 3)
+  assert.deepEqual(parsed.failures, ["genoid bad one"])
+  assert.deepEqual(parsed.unassessed, ["genoid odd one"])
+})
+
+void test("parseTestu01Summary names every failing test", () => {
+  const parsed = parseTestu01Summary(
+    [
+      " The following tests gave p-values outside [0.001, 0.9990]:",
+      " (eps  means a value < 1.0e-300):",
+      " ----------------------------------------------",
+      "  1  BirthdaySpacings                 eps",
+      "  7  WeightDistrib                  1.8e-11",
+      " ----------------------------------------------",
+      " All other tests were passed",
+    ].join("\n")
+  )
+
+  assert.deepEqual(parsed.failures, ["BirthdaySpacings", "WeightDistrib"])
+  assert.equal(parsed.pValues.length, 2)
+  assert.equal(parsed.pValues[0].p, 0)
+})
+
+void test("throughput family stays separate: welch p-values get no in-house holm", () => {
+  const external = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["separate throughput family"],
+
+    pValues: [
+      { name: "geno-vs-v4", p: 0.0001 },
+
+      { name: "geno-vs-v7", p: 0.6 },
+    ],
+
+    sampleBits: nullValue,
+
+    source: "results/all-results.json",
+
+    status: "external",
+
+    suite: "dieharder",
+  })
+
+  assert.equal(external.multipleTesting, nullValue)
+
+  const inHouse = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    limitations: [],
+
+    pValues: [{ name: "monobit", p: 0.5 }],
+
+    sampleBits: 24_400_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(inHouse.multipleTesting?.alpha, 0.05)
+
+  assert.deepEqual(inHouse.multipleTesting?.rejected, [])
 })

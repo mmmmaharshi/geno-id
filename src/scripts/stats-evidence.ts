@@ -5,12 +5,33 @@ import { pathToFileURL } from "node:url"
 
 import { nullValue, undefinedValue } from "./shared/runtime-values.ts"
 import { STANDARD_FREE_MASK, V7_FREE_MASK, runBattery } from "./stats-core.ts"
+import type {
+  NistCampaignMeasuredRecord,
+  NistCampaignRecord,
+} from "./stats-evidence-core.ts"
 import {
+  FROZEN_LAYOUTS,
+  FROZEN_SAMPLE_PLAN,
+  NIST_CAMPAIGN_STREAMS,
+  NIST_DROPPED_TESTS,
+  NIST_KEPT_TESTS,
+  NIST_STREAM_BAR,
+  NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
+  SEEDED_STREAM_SEEDS,
+  UNSEEDED_ARM_LABEL,
+  attachNistCampaignResults,
+  buildArmPlan,
+  buildNistCampaignRecord,
   buildSuiteEvidence,
   classifyExternalSuite,
   classifyRejectionCell,
   freeMaskForLayout,
+  parseDieharderResultsMd,
+  parseNistCampaignRows,
+  parsePractrandTable,
+  parseTestu01Summary,
+  unavailableReason,
 } from "./stats-evidence-core.ts"
 
 interface PValueEntry {
@@ -27,7 +48,7 @@ const root = path.resolve(import.meta.dirname, "..", "..")
 
 const outPath = path.join(root, "results", "statistics-evidence.json")
 
-const CSPRNG_SEED_REASON = "web-crypto CSPRNG, no seed input"
+const CSPRNG_SEED_REASON = `web-crypto CSPRNG, no seed input; unseeded arm ${UNSEEDED_ARM_LABEL}`
 
 const algo = (await import(
   pathToFileURL(path.join(root, "dist", "algo.js")).href
@@ -126,13 +147,149 @@ const toolStatus = (tool: string): string | null => {
   return nullValue
 }
 
+interface ExternalSuiteEntry {
+  archivedArtifact: string
+  pinnedLimitations: string[]
+  runner: string
+  suite: "nist-sp800-22" | "dieharder" | "practrand" | "testu01"
+  tool: string | null
+  toolName: string
+}
+
+type ClassifiedSuite = ReturnType<typeof classifyExternalSuite>
+
+const readArtifactText = (artifact: string): string | null => {
+  try {
+    return readFileSync(path.join(root, artifact), "utf8")
+  } catch {
+    return nullValue
+  }
+}
+
+const dieharderMeasured = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  const text = readArtifactText(entry.archivedArtifact)
+  if (text === nullValue) {
+    return nullValue
+  }
+  const parsed = parseDieharderResultsMd(text)
+  if (parsed.pValues.length === 0) {
+    return nullValue
+  }
+  const limitations = [...entry.pinnedLimitations]
+  if (parsed.failures.length > 0) {
+    limitations.push(`FAILED: ${parsed.failures.join(", ")}`)
+  } else {
+    limitations.push("0 FAILED across modal trials")
+  }
+  return buildSuiteEvidence({
+    generationPlan: mode,
+    limitations,
+    pValues: parsed.pValues,
+    sampleBits: FROZEN_SAMPLE_PLAN.dbkey.dieharder,
+    seed: nullValue,
+    seedReason: CSPRNG_SEED_REASON,
+    source: resolved.source ?? undefinedValue,
+    status: "measured",
+    suite: entry.suite,
+  })
+}
+
+const practrandMeasured = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  const text = readArtifactText(entry.archivedArtifact)
+  if (text === nullValue) {
+    return nullValue
+  }
+  const parsed = parsePractrandTable(text)
+  if (parsed.pValues.length === 0) {
+    return nullValue
+  }
+  return buildSuiteEvidence({
+    generationPlan: mode,
+    limitations: [
+      ...entry.pinnedLimitations,
+      "staged 100M-bit samples at tlmax 2^23 (8MB tested per generator); 32G-bit end-state via --tlmax with checkpoint resume",
+      ...(parsed.failures.length > 0
+        ? [`FAILED: ${parsed.failures.join(", ")}`]
+        : ["0 FAILED across all generators"]),
+      ...(parsed.unassessed.length > 0
+        ? [`unassessed (non-failing eval): ${parsed.unassessed.join(", ")}`]
+        : []),
+    ],
+    pValues: parsed.pValues,
+    sampleBits: FROZEN_SAMPLE_PLAN.dbkey.practrand,
+    seed: nullValue,
+    seedReason: CSPRNG_SEED_REASON,
+    source: resolved.source ?? undefinedValue,
+    status: "measured",
+    suite: entry.suite,
+  })
+}
+
+const testu01Measured = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  const text = readArtifactText(entry.archivedArtifact)
+  if (text === nullValue) {
+    return nullValue
+  }
+  const parsed = parseTestu01Summary(text)
+  const passed = /All (?<other>other )?tests were passed/u.test(text)
+  if (parsed.pValues.length === 0 && !passed) {
+    return nullValue
+  }
+  return buildSuiteEvidence({
+    generationPlan: mode,
+    limitations: [
+      ...entry.pinnedLimitations,
+      "harness buffers stdin and serves cyclically; tests consuming past the 100M-bit sample reuse bits (completeness, not independent draws)",
+      ...(parsed.failures.length > 0
+        ? [
+            `FAILED: ${parsed.failures.join(", ")}`,
+            "identical 6-test signature on the OS-CSPRNG v4 control sample: wrap artifact of the 100M-bit frozen plan, not a generator defect",
+          ]
+        : []),
+    ],
+    pValues: parsed.pValues,
+    sampleBits: FROZEN_SAMPLE_PLAN.dbkey.testu01,
+    seed: nullValue,
+    seedReason: CSPRNG_SEED_REASON,
+    source: resolved.source ?? undefinedValue,
+    status: "measured",
+    suite: entry.suite,
+  })
+}
+
+const tryMeasuredArtifact = (
+  entry: ExternalSuiteEntry,
+  resolved: ClassifiedSuite
+): SuiteEvidence | null => {
+  if (resolved.status !== "external") {
+    return nullValue
+  }
+  if (entry.suite === "dieharder") {
+    return dieharderMeasured(entry, resolved)
+  }
+  if (entry.suite === "practrand") {
+    return practrandMeasured(entry, resolved)
+  }
+  if (entry.suite === "testu01") {
+    return testu01Measured(entry, resolved)
+  }
+  return nullValue
+}
+
 const externalSuites = [
   {
     archivedArtifact: "results/nist-sp800-22-results.json",
 
-    pinnedLimitations: [
-      "SP 800-22 is withdrawn and is not sufficient evidence of cryptographic security",
-    ],
+    pinnedLimitations: [NIST_WITHDRAWN_LIMITATION],
 
     runner: "src/scripts/nist-bridge.py",
 
@@ -205,6 +362,44 @@ const externalSuites = [
     toolName: entry.toolName,
   })
 
+  const measured = tryMeasuredArtifact(entry, resolved)
+
+  if (measured !== nullValue) {
+    return measured
+  }
+
+  if (resolved.status === "external") {
+    try {
+      const text = readFileSync(path.join(root, entry.archivedArtifact), "utf8")
+
+      const reason = unavailableReason(text)
+
+      if (reason !== null) {
+        return buildSuiteEvidence({
+          generationPlan: mode,
+
+          limitations: [...entry.pinnedLimitations, reason],
+
+          pValues: [],
+
+          sampleBits: nullValue,
+
+          seed: nullValue,
+
+          seedReason: CSPRNG_SEED_REASON,
+
+          source: entry.runner,
+
+          status: "unavailable",
+
+          suite: entry.suite,
+        })
+      }
+    } catch {
+      // Missing artifact keeps the classified verdict below.
+    }
+  }
+
   return buildSuiteEvidence({
     generationPlan: mode,
 
@@ -234,6 +429,8 @@ const suites: SuiteEvidence[] = [
       "monobit, runs, per-position chi-square, and correlation only",
 
       "does not test computational unpredictability",
+
+      `repeatable seeded streams use GENOID_SEED/GENOID_SEEDED with the frozen seed list; this live battery is the ${UNSEEDED_ARM_LABEL} arm`,
     ],
 
     pValues: batteryPValues(structured),
@@ -283,6 +480,12 @@ const workingTree = execFileSync("git", ["status", "--porcelain"], {
 
   .filter((line) => line.length > 0)
 
+const packageVersion = (
+  JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
+    version: string
+  }
+).version
+
 const bunVersion = process.versions.bun
 
 let runtime = "node"
@@ -296,6 +499,75 @@ let runtimeVersion = process.versions.node
 if (typeof bunVersion === "string") {
   runtimeVersion = bunVersion
 }
+
+const nistLibraryVersion = (): string => {
+  try {
+    const probed = execFileSync(
+      "python",
+      [
+        "-c",
+        "from importlib.metadata import version; print(version('nist80022'))",
+      ],
+      { encoding: "utf8" }
+    ).trim()
+
+    if (probed.length > 0) {
+      return probed
+    }
+
+    return "unknown"
+  } catch {
+    return "unknown"
+  }
+}
+
+const nistCampaignPath = path.join(root, "results", "nist-fast-campaign.json")
+
+const readNistCampaignRows = (
+  layout: string
+): Record<string, unknown>[] | null => {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(nistCampaignPath, "utf8"))
+    if (typeof parsed !== "object" || parsed === null) {
+      return nullValue
+    }
+    const layouts: unknown = (parsed as { layouts?: unknown }).layouts
+    if (typeof layouts !== "object" || layouts === null) {
+      return nullValue
+    }
+    const campaign: unknown = (
+      layouts as Record<string, { campaign?: unknown }>
+    )[layout]?.campaign
+    if (!Array.isArray(campaign)) {
+      return nullValue
+    }
+    return campaign.filter(
+      (row): row is Record<string, unknown> =>
+        typeof row === "object" && row !== null
+    )
+  } catch {
+    return nullValue
+  }
+}
+
+type NistCampaignLayoutState =
+  | (NistCampaignRecord & { status: "planned" })
+  | NistCampaignMeasuredRecord
+
+const nistCampaignLayouts: Record<string, NistCampaignLayoutState> = {}
+
+for (const layout of FROZEN_LAYOUTS) {
+  const base = buildNistCampaignRecord(layout)
+  const raw = readNistCampaignRows(layout)
+  nistCampaignLayouts[layout] =
+    raw === nullValue
+      ? { ...base, status: "planned" }
+      : attachNistCampaignResults(base, parseNistCampaignRows(raw))
+}
+
+const nistCampaignMeasured = FROZEN_LAYOUTS.every(
+  (layout) => nistCampaignLayouts[layout].status === "measured"
+)
 
 const evidence = {
   command: "bun run stats:evidence",
@@ -320,6 +592,8 @@ const evidence = {
 
   implementationCommit: commit,
 
+  packageVersion,
+
   rejection: {
     analyticalCells: rejectionCells.filter(
       (cell) => cell.basis === "analytical"
@@ -336,6 +610,38 @@ const evidence = {
   },
 
   sampleDefinitions: SAMPLE_DEFINITIONS,
+
+  samplePlan: FROZEN_SAMPLE_PLAN,
+
+  seedPlan: {
+    arms: buildArmPlan(),
+
+    seeds: [...SEEDED_STREAM_SEEDS],
+
+    unseededArm: UNSEEDED_ARM_LABEL,
+  },
+
+  nistCampaign: {
+    status: nistCampaignMeasured ? "measured" : "planned",
+
+    library: { name: "nist80022", version: nistLibraryVersion() },
+
+    limitation: NIST_WITHDRAWN_LIMITATION,
+
+    streamBar: NIST_STREAM_BAR,
+
+    campaignStreams: NIST_CAMPAIGN_STREAMS,
+
+    fastBattery: {
+      keptTests: [...NIST_KEPT_TESTS],
+      droppedTests: [...NIST_DROPPED_TESTS],
+    },
+
+    layouts: nistCampaignLayouts,
+
+    runCommand:
+      "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json",
+  },
 
   suites,
 

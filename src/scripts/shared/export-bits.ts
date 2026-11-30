@@ -6,6 +6,7 @@ import path from "node:path"
 // Other export script.
 import { pathToFileURL } from "node:url"
 
+import type { V8Layout } from "../../../dist/algo.js"
 import {
   andBits,
   orBits,
@@ -13,16 +14,30 @@ import {
   shiftRightBits,
 } from "../../shared/bitwise.ts"
 import { need } from "../../shared/need.ts"
+import { mulberry32 } from "./seeded.ts"
 
 const root = path.resolve(import.meta.dirname, "..", "..", "..")
 
 const algo = (await import(
   pathToFileURL(path.join(root, "dist", "algo.js")).href
 )) as {
+  composeStructured: (
+    layout: V8Layout,
+    parentA: Uint8Array,
+    parentB: Uint8Array,
+    fieldSelect: number
+  ) => Uint8Array
+
+  repairConstraints: (
+    layout: V8Layout,
+    bytes: Uint8Array,
+    nextInt?: (bound: number) => number
+  ) => number
+
   toUuidString: (b: Uint8Array) => string
 }
 
-const { toUuidString } = algo
+const { composeStructured, repairConstraints, toUuidString } = algo
 
 export const hexVal = (c: number): number => {
   if (c >= 48 && c <= 57) {
@@ -46,6 +61,78 @@ export const genRawV8 = (): string => {
   bytes[8] = orBits(andBits(bytes[8], 0x3f), 0x80)
 
   return toUuidString(bytes)
+}
+
+export const seededBoundedInt = (
+  rand: () => number
+): ((bound: number) => number) => {
+  const nextUint32 = (): number => Math.floor(rand() * 4_294_967_296)
+
+  return (bound: number): number => {
+    if (!Number.isInteger(bound) || bound < 1) {
+      throw new RangeError("seededBoundedInt bad bound")
+    }
+
+    if (bound === 1) {
+      return 0
+    }
+
+    const limit = Math.floor(4_294_967_296 / bound) * bound
+
+    for (;;) {
+      const v = nextUint32()
+
+      if (v < limit) {
+        return v % bound
+      }
+    }
+  }
+}
+
+export const genSeededStructured = (
+  layout: V8Layout,
+  seed: number
+): (() => string) => {
+  const rand = mulberry32(seed)
+
+  const nextByte = (): number => Math.floor(rand() * 256)
+
+  const nextInt = seededBoundedInt(rand)
+
+  return () => {
+    const parentA = new Uint8Array(16)
+
+    const parentB = new Uint8Array(16)
+
+    for (let i = 0; i < 16; i += 1) {
+      parentA[i] = nextByte()
+
+      parentB[i] = nextByte()
+    }
+
+    const fieldSelect = Math.floor(rand() * 4_294_967_296)
+
+    const child = composeStructured(layout, parentA, parentB, fieldSelect)
+
+    repairConstraints(layout, child, nextInt)
+
+    return toUuidString(child)
+  }
+}
+
+export const resolveStructuredGen = (
+  unseeded: () => string,
+  layout: V8Layout,
+  seed: number | undefined,
+  unseededLabel: string
+): { gen: () => string; label: string } => {
+  if (seed === undefined || Number.isNaN(seed)) {
+    return { gen: unseeded, label: `arm=${unseededLabel}` }
+  }
+
+  const seeded = genSeededStructured(layout, seed)
+
+  return { gen: (): string => seeded(), label: `seeded seed=${seed}` }
 }
 
 export const HEX_STARTS = [

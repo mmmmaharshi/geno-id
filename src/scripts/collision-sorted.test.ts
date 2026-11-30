@@ -50,6 +50,9 @@ void test("collisionTestSorted radix agrees with Set on pseudorandom dupes", () 
     let s = 305_419_896
     return (): string => {
       s = (Math.imul(s, 1_664_525) + 1_013_904_223) % 4_294_967_296
+      if (s < 0) {
+        s += 4_294_967_296
+      }
       const v = (s % 997).toString(16).padStart(8, "0")
       return `${v}-0000-8000-8000-000000000000`
     }
