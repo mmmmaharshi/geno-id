@@ -17,6 +17,9 @@ export type StatisticalSuite =
 
 export type SuiteStatus = "measured" | "external" | "unavailable"
 
+export const NIST_WITHDRAWN_LIMITATION =
+  "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
+
 export interface PValueEntry {
   name: string
 
