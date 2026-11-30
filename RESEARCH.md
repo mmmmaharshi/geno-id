@@ -1,64 +1,45 @@
-# NIST SP 800-22 run config: what counts as journal grade (ticket #63)
+# Local runners: dieharder / TestU01 / PractRand on this Windows box (#64)
 
-## Answer in one paragraph
-This box currently runs a single-stream sanity check, not a journal-grade
-NIST campaign: one ~10M-bit stream per layout through all 15 tests
-(`src/scripts/export-structured.ts` default TARGET_BITS=10M;
-`results/nist-sp800-22-results.json` holds 1 p-value/test/layout, 123 rows).
-Journal grade per SP 800-22 Rev 1a Sec 4 is >=100 streams of >=1M bits each
-per sample, reporting proportion-passing plus p-value uniformity, at fixed
-block sizes, pinned library, alpha=0.01. Paper already hedges correctly
-("sanity check only, not certification", five streams, withdrawn).
+Question (#64): which runners work local-only on this Windows box - binaries, WSL needs, time costs, what to rule out?
 
-## This box today (primary sources)
-- Export: `src/scripts/export-structured.ts`: TARGET_BITS default 10_000_000,
-  one file per layout (`dist/struct-<name>.bits.txt`), random-field bits only
-  via `uuidToRandomBits`. Multi-stream variant
-  `src/scripts/export-multi-stream.ts`: default 1M bits x 10 streams.
-- Battery: `src/scripts/nist-bridge.py::run_battery`: all 15 tests, alpha 0.01
-  (p >= 0.01 PASS). Serial m=8 skipped by default (weekly-only marker row).
-- Block sizes pinned in code: block_frequency m=128; non-overlapping B=000000001;
-  overlapping m=9, block 1032; serial m=8; approx_entropy m=2.
-- Library pins: `requirements.txt`: nist80022==0.2.0, numpy==2.5.2, scipy==1.18.1.
-- Committed result: `results/nist-sp800-22-results.json`: alpha 0.01, 123 rows
-  (3 layouts x ~41 rows), single p-value per test, no proportion/uniformity table.
-  `results/statistics-evidence.json` marks nist-sp800-22 suite "external" with
-  limitation "withdrawn and not sufficient evidence of cryptographic security".
-- Paper `paper/paper.tex` \label{sec:nist}: "Sanity check only, not
-  certification: SP 800-22 is withdrawn, five streams per layout (NIST prefers
-  >=100). Full battery ran on all three layouts (10^7-bit exports)."
+## Box (verified this session)
 
-## Journal-grade config (SP 800-22 Rev 1a Sec 4 + CSRC review page)
-- Streams x length: >=100 sequences, each >=1M bits (1M is the document's
-  recommended default input size; Universal/LinearComplexity need long inputs,
-  so keep the 10M-bit length and multiply streams, not shorten).
-  Target: 100 x 10M bits per layout = 1G bits/layout, or minimum 100 x 1M bits
-  if compute-bound. Report per-test: (a) proportion passing at alpha=0.01 with
-  confidence interval, (b) chi-square uniformity of the 100 p-values.
-- Block sizes to fix and report: m=128 (block frequency), B=000000001
-  (non-overlap), m=9/block 1032 (overlap), m=8 (serial, run it, don't skip),
-  m=2 (ApEn). Any deviation from these = new config, re-run.
-- Library: pin and cite nist80022==0.2.0 + numpy/scipy versions; note it is a
-  community port, not the NIST reference C code.
-- Withdrawn status (no overclaim): SP 800-22 Rev 1a is under NIST Crypto
-  Publication Review (CSRC "completed reviews / under review" pages list
-  Reaffirm/Revise/Withdraw decisions). Safe sentence: "SP 800-22 Rev 1a
-  statistical testing is reported as a legacy sanity check; the suite is dated
-  and, per the evidence manifest, is not sufficient evidence of cryptographic
-  security. Security rests on the OS CSPRNG; statistics only check for
-  implementation bias." Never write "NIST-certified / validated / compliant".
+- Windows, PowerShell. Python 3.14.7, gcc (MSYS2 UCRT64) 16.2.0, Bun 1.4.4, Node v26.13.1.
+- WSL2: Ubuntu-24.04 (Stopped; starts on demand), 4 cores, ~3 GB RAM.
+- Repo: src/scripts/nist-bridge.py (full 15-test NIST battery, nightly/weekly-gated), requirements.txt pins nist80022==0.2.0 numpy==2.5.2 scipy==1.18.1.
 
-## Cost note for this box
-Current single 10M-bit battery is weekly-gated for a reason (slow FFT/spectral
-+ serial). 100x that is a weekly/overnight job: reuse the pooled
-ProcessPoolExecutor + shared-memory path in nist-bridge.py, run per-stream
-batteries, aggregate proportions. In-house `stats.ts` stays the per-push gate.
+## Findings
+
+- NIST bridge: YES native Windows now. numpy 2.5.2 / scipy 1.18.1 / nist80022 0.2.0 installed and match pins (verified via pip show). No WSL needed.
+- dieharder: YES via WSL now. /usr/bin/dieharder 3.31.1 already installed in Ubuntu-24.04 (verified via dpkg -l). No native Windows binary on PATH.
+- TestU01: YES via WSL after one apt install. NOT installed (no headers, no utils). apt-cache shows testu01-bin + libtestu01-0-dev available. Needs sudo apt install plus a small C harness.
+- PractRand: YES after source build (WSL or MSYS2 gcc). Nowhere on box (no binary, no apt package - expected: ships as source zip, current PractRand_0.96.zip on SourceForge). Unzip + make, pipe bits into RNG_test stdin.
+
+## Time costs (primary sources; old-hardware baselines)
+
+- TestU01: SmallCrush ~2 min, Crush ~1.7 h, BigCrush ~4 h on 1.7 GHz P4 simple RNG; 2x+ for complex RNGs (Wikipedia TestU01, citing L Ecuyer/Simard guide). Treat SmallCrush as minutes, Crush overnight, BigCrush weekly.
+- dieharder: full dieharder -a is hours-scale (Duke docs; rurban fork notes). Run one test first (seconds), full suite nightly/weekly.
+- PractRand: streams with no upper limit; standard gates 1 GB quick to 32 GB deep (tools.txt). Deep runs are hours, throughput-bound - weekly.
+- NIST bridge: full 15-test already marked nightly/weekly-only in its docstring; PRs gate on stats.ts --quick.
+
+## Rule out
+
+- Native Windows dieharder/TestU01 binaries: ruled out. Upstream is POSIX-only; nothing on PATH. rurban/dieharder has Windows nightlies but unverified here - do not depend on it; WSL apt copy is verified.
+- apt/pip install practrand: ruled out. No such package; it is a SourceForge source zip + make.
+- Cygwin path: ruled out. Nothing installed; WSL2 Ubuntu already covers POSIX need with less setup.
+- Per-push BigCrush / dieharder -a / deep PractRand: ruled out. Hours-scale suites belong on nightly/weekly + workflow_dispatch, same as NIST bridge already does.
+- MSVC build of PractRand as first path: ruled out. MSYS2 gcc 16.2 is on PATH and matches the make-based build.
+
+## Suggested local order
+
+1. NIST bridge native now (zero setup). 2. dieharder via WSL now (zero setup). 3. sudo apt install testu01-bin libtestu01-0-dev, then SmallCrush (minutes). 4. Build PractRand 0.96 from source, then 1 GB gate. 5. Crush/BigCrush/deep PractRand as weekly jobs.
 
 ## Sources
-- src/scripts/nist-bridge.py (run_battery, block sizes, serial weekly-only)
-- src/scripts/export-structured.ts, export-multi-stream.ts (stream counts/sizes)
-- requirements.txt (nist80022/numpy/scipy pins)
-- results/nist-sp800-22-results.json, results/statistics-evidence.json
-- paper/paper.tex Sec NIST (label sec:nist)
-- NIST SP 800-22 Rev 1a Sec 4 (sequence-count guidance); CSRC Crypto Publication
-  Review Project pages (withdraw/review decision vocabulary).
+
+- Duke dieharder distribution (R. G. Brown): https://webhome.phy.duke.edu/~rgb/General/dieharder.php
+- rurban/dieharder releases (Windows nightlies noted, unverified): https://github.com/rurban/dieharder/releases
+- TestU01 user guide compact (L Ecuyer/Simard): https://simul.iro.umontreal.ca/testu01/guideshorttestu01.pdf
+- TestU01 battery times: https://en.wikipedia.org/wiki/TestU01
+- PractRand files (0.96 source zip): https://sourceforge.net/projects/pracrand/files/
+- PractRand docs/tools (RNG_test stdin piping): https://pracrand.sourceforge.net/tools.txt
+- This box: wsl --list, dpkg -l, apt-cache search testu01, pip show nist80022, requirements.txt, src/scripts/nist-bridge.py docstring.
