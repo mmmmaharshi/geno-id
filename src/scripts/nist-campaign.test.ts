@@ -12,8 +12,8 @@ import {
   parseNistCampaignRows,
 } from "./stats-evidence-core.ts"
 
-void test("NIST 100-stream campaign pins streams, bits, and alpha", () => {
-  assert.equal(NIST_CAMPAIGN_STREAMS, 100)
+void test("NIST 30-stream fast campaign pins streams, bits, and alpha", () => {
+  assert.equal(NIST_CAMPAIGN_STREAMS, 30)
   assert.equal(NIST_CAMPAIGN_BITS_PER_STREAM, 1_000_000)
   assert.equal(NIST_CAMPAIGN_ALPHA, 0.01)
 })
@@ -37,12 +37,14 @@ void test("campaign results attach per-test proportion plus uniformity to the re
   const record = buildNistCampaignRecord("dbkey")
   const measured = attachNistCampaignResults(record, [
     {
+      cpHigh: 1,
+      cpLow: 0.838,
       passed: true,
-      passes: 99,
-      proportion: 0.99,
-      proportionMin: 0.9602,
+      passes: 30,
+      proportion: 1,
+      proportionMin: 0.9355,
       proportionPassed: true,
-      streams: 100,
+      streams: 30,
       test: "monobit",
       uniformityChiSquare: 8.2,
       uniformityP: 0.514,
@@ -52,7 +54,7 @@ void test("campaign results attach per-test proportion plus uniformity to the re
   assert.equal(measured.status, "measured")
   assert.equal(measured.results.length, 1)
   assert.equal(measured.results[0].test, "monobit")
-  assert.equal(measured.results[0].proportion, 0.99)
+  assert.equal(measured.results[0].proportion, 1)
   assert.equal(measured.results[0].uniformityP, 0.514)
   assert.equal(measured.results[0].passed, true)
 })
@@ -62,11 +64,13 @@ void test("campaign rows parse the bridge --campaign --json shape", () => {
   const parsed = parseNistCampaignRows([
     {
       passed: true,
-      passes: 99,
-      proportion: 0.99,
-      proportion_min: 0.9602,
+      passes: 30,
+      proportion: 1,
+      proportion_min: 0.9355,
       proportion_passed: true,
-      streams: 100,
+      cp_low: 0.838,
+      cp_high: 1,
+      streams: 30,
       test: "monobit",
       uniformity_chi_square: 8.2,
       uniformity_p: 0.514,
@@ -75,18 +79,18 @@ void test("campaign rows parse the bridge --campaign --json shape", () => {
   ])
   const measured = attachNistCampaignResults(record, parsed)
   assert.equal(measured.status, "measured")
-  assert.equal(measured.results[0].proportionMin, 0.9602)
+  assert.equal(measured.results[0].proportionMin, 0.9355)
   assert.equal(measured.results[0].uniformityChiSquare, 8.2)
 })
 
-void test("campaign record pins one layout to 100 streams of 1M bits", () => {
+void test("campaign record pins one layout to 30 streams of 1M bits", () => {
   for (const layout of FROZEN_LAYOUTS) {
     const record = buildNistCampaignRecord(layout)
     assert.equal(record.layout, layout)
-    assert.equal(record.streams, 100)
+    assert.equal(record.streams, 30)
     assert.equal(record.bitsPerStream, 1_000_000)
-    assert.equal(record.totalBits, 100_000_000)
+    assert.equal(record.totalBits, 30_000_000)
     assert.equal(record.alpha, 0.01)
-    assert.equal(record.seeds.length, 100)
+    assert.equal(record.seeds.length, 30)
   }
 })

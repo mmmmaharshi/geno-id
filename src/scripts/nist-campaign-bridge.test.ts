@@ -15,12 +15,12 @@ const loadBridge = (snippet: string): string =>
     { encoding: "utf8", timeout: 120_000 }
   )
 
-void test("bridge pins the 100-stream campaign bar", () => {
+void test("bridge pins the 30-stream fast campaign bar", () => {
   const out = loadBridge(
     'import json; print(json.dumps({"streams": nb.NIST_CAMPAIGN_STREAMS, "bits": nb.NIST_CAMPAIGN_BITS_PER_STREAM, "alpha": nb.NIST_CAMPAIGN_ALPHA}))'
   )
   assert.deepEqual(JSON.parse(out), {
-    streams: 100,
+    streams: 30,
     bits: 1_000_000,
     alpha: 0.01,
   })

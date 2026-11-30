@@ -9,6 +9,8 @@ import {
   FROZEN_LAYOUTS,
   FROZEN_SAMPLE_PLAN,
   NIST_CAMPAIGN_STREAMS,
+  NIST_DROPPED_TESTS,
+  NIST_KEPT_TESTS,
   NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   SEEDED_STREAM_SEEDS,
@@ -601,10 +603,15 @@ const evidence = {
 
     streamBar: NIST_CAMPAIGN_STREAMS,
 
+    fastBattery: {
+      keptTests: [...NIST_KEPT_TESTS],
+      droppedTests: [...NIST_DROPPED_TESTS],
+    },
+
     layouts: nistCampaignLayouts,
 
     runCommand:
-      "GENOID_SEEDED=1 GENOID_STREAMS=100 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json",
+      "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json",
   },
 
   suites,

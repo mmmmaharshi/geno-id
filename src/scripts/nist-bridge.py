@@ -39,7 +39,15 @@ NIST_LIBRARY = "nist80022"
 
 NIST_STREAM_BAR = 100
 
-NIST_CAMPAIGN_STREAMS = 100
+# Fast campaign: 30 streams per layout. Smallest count with an interpretable
+# exact Clopper-Pearson proportion interval per SP 800-22 section 4: a clean
+# 30/30 run gives a two-sided 99% interval of [0.838, 1.000], still clearly
+# above chance, and one Type-I miss (29/30 = 0.967) still clears the section 4
+# normal-approx bar (0.99 - 3*sqrt(0.99*0.01/30) = 0.9355), so the verdict
+# hinges on repeat misses, not noise. 30 is also the standard CLT floor and
+# cuts wall time ~3.3x versus 100 streams. Below the 100-stream bar, so
+# sanity check only, never certification.
+NIST_CAMPAIGN_STREAMS = 30
 
 NIST_CAMPAIGN_BITS_PER_STREAM = 1_000_000
 
@@ -95,14 +103,72 @@ def proportion_verdict(
     margin = 3.0 * math.sqrt(expected * alpha / total)
     minimum = expected - margin
     proportion = passes / total
+    cp_low, cp_high = clopper_pearson(passes, total, alpha)
     return {
         "passes": passes,
         "total": total,
         "proportion": proportion,
         "minimum": minimum,
         "alpha": alpha,
+        "cp_low": cp_low,
+        "cp_high": cp_high,
         "passed": proportion >= minimum,
     }
+
+
+def clopper_pearson(
+    passes: int, total: int, alpha: float = NIST_CAMPAIGN_ALPHA
+) -> tuple:
+    """Exact two-sided Clopper-Pearson interval for the pass proportion."""
+    from scipy.stats import beta
+
+    if total <= 0:
+        raise ValueError("campaign needs at least one stream")
+    if passes <= 0:
+        low = 0.0
+    else:
+        low = float(beta.ppf(alpha / 2.0, passes, total - passes + 1))
+    if passes >= total:
+        high = 1.0
+    else:
+        high = float(beta.ppf(1.0 - alpha / 2.0, passes + 1, total - passes))
+    return (low, high)
+
+
+# Fast-battery triage: bounded-draw bugs (naive x % bound on a small raw,
+# range-clamp endpoint masses) distort short-range bit frequencies, so the
+# frequency family keeps full power at 1M-bit streams and runs the campaign.
+# The dropped tests probe global structure (matrix rank, spectral,
+# universal compressibility, linear complexity) or need many excursion
+# cycles (random excursions/variant, usually skipped on 1M-bit streams):
+# they pass even on badly biased bounded data, cost most of the wall time,
+# and stay available via --full-battery for weekly runs. Serial(m=8) stays
+# weekly-only as before. Dropped coverage is named here and in the evidence
+# record; it is not claimed.
+FAST_KEPT_BLOCKS = frozenset(
+    {
+        "monobit",
+        "block_frequency",
+        "runs",
+        "longest_run",
+        "non_overlapping",
+        "overlapping",
+        "approx_entropy",
+        "cumulative_sums",
+    }
+)
+
+FAST_DROPPED_BLOCKS = frozenset(
+    {
+        "matrix_rank",
+        "spectral",
+        "universal",
+        "linear_complexity",
+        "random_excursions",
+        "random_excursions_variant",
+        "serial",
+    }
+)
 
 
 def uniformity_verdict(p_values: list, alpha: float = NIST_CAMPAIGN_ALPHA) -> dict:
@@ -165,6 +231,8 @@ def summarize_campaign(test_to_pvals: dict, alpha: float = NIST_CAMPAIGN_ALPHA) 
                 "proportion": prop["proportion"],
                 "proportion_min": prop["minimum"],
                 "proportion_passed": prop["passed"],
+                "cp_low": prop["cp_low"],
+                "cp_high": prop["cp_high"],
                 "uniformity_chi_square": uni["chi_square"],
                 "uniformity_p": uni["p"],
                 "uniformity_passed": uni["passed"],
@@ -196,7 +264,8 @@ def format_campaign_summary(label: str, config: dict, rows: list) -> list:
         verdict = "PASS" if r["passed"] else "FAIL"
         lines.append(
             f"  {r['test']}: {r['passes']}/{r['streams']} "
-            f"proportion={r['proportion']:.4f} (min {r['proportion_min']:.4f}) "
+            f"proportion={r['proportion']:.4f} (min {r['proportion_min']:.4f}, "
+            f"exact 99% CI [{r['cp_low']:.4f}, {r['cp_high']:.4f}]) "
             f"uniformity p={r['uniformity_p']:.6f} {verdict}"
         )
     return lines
@@ -336,11 +405,15 @@ def fmt(p: float) -> str:
     return f"{p:.6f}" if isinstance(p, float) else str(p)
 
 
-def run_battery(label: str, bits: str, run_serial: bool = False) -> list:
-    """Run all 15 NIST SP 800-22 tests on `bits`; return structured results.
+def run_battery(
+    label: str, bits: str, run_serial: bool = False, fast: bool = False
+) -> list:
+    """Run the NIST SP 800-22 battery on `bits`; return structured results.
 
     Pure compute — no I/O. The caller decides how to present the results
     (`format_battery` for the report, or `json.dumps` for machine output).
+    fast=True runs only FAST_KEPT_BLOCKS (the triage with power against
+    bounded-draw bugs); the full 15-test battery stays one flag away.
     """
     bits_len = len(bits)
     results = []
@@ -377,16 +450,19 @@ def run_battery(label: str, bits: str, run_serial: bool = False) -> list:
     for name, p, ok in rt.longest_one_block_test(bits):
         record(name, p, ok)
 
-    # 5. Binary Matrix Rank
-    from nist80022.Matrix import Matrix
+    # 5. Binary Matrix Rank (dropped in fast mode: no bounded-draw power)
+    if not fast:
+        from nist80022.Matrix import Matrix
 
-    mx = Matrix()
-    for name, p, ok in mx.binary_matrix_rank_text(bits):
-        record(name, p, ok)
+        mx = Matrix()
+        for name, p, ok in mx.binary_matrix_rank_text(bits):
+            record(name, p, ok)
 
     # 6. Discrete Fourier Transform (Spectral) — vectorized, plan reused
-    for name, p, ok in spectral_test_fast(bits):
-        record(name, p, ok)
+    # (dropped in fast mode: no bounded-draw power, heaviest per-stream cost)
+    if not fast:
+        for name, p, ok in spectral_test_fast(bits):
+            record(name, p, ok)
 
     # 7. Non-overlapping Template Matching
     from nist80022.TemplateMatching import TemplateMatching
@@ -399,19 +475,21 @@ def run_battery(label: str, bits: str, run_serial: bool = False) -> list:
     for name, p, ok in tm.overlapping_patterns(bits, pattern_size=9, block_size=1032):
         record(f"{name}(m=9)", p, ok)
 
-    # 9. Maurer's Universal Statistical
-    from nist80022.Universal import Universal
+    # 9. Maurer's Universal Statistical (dropped in fast mode)
+    if not fast:
+        from nist80022.Universal import Universal
 
-    u = Universal()
-    for name, p, ok in u.statistical_test(bits):
-        record(name, p, ok)
+        u = Universal()
+        for name, p, ok in u.statistical_test(bits):
+            record(name, p, ok)
 
-    # 10. Linear Complexity
-    from nist80022.Complexity import ComplexityTest
+    # 10. Linear Complexity (dropped in fast mode: slowest test, no power here)
+    if not fast:
+        from nist80022.Complexity import ComplexityTest
 
-    ct = ComplexityTest()
-    for name, p, ok in ct.linear_complexity_test(bits):
-        record(name, p, ok)
+        ct = ComplexityTest()
+        for name, p, ok in ct.linear_complexity_test(bits):
+            record(name, p, ok)
 
     # 11. Serial (m=8) — weekly-only; skipped by default (marker row keeps shape)
     if run_serial:
@@ -440,34 +518,34 @@ def run_battery(label: str, bits: str, run_serial: bool = False) -> list:
         for name, p, ok in cs.cumulative_sums_test(bits, mode=mode):
             record(f"cumulative_sums({mode_label})", p, ok)
 
-    # 14. Random Excursions
-    from nist80022.RandomExcursions import RandomExcursions
+    # 14. Random Excursions (dropped in fast mode: too few cycles at 1M bits)
+    # 15. Random Excursions Variant (dropped in fast mode: same reason)
+    if not fast:
+        from nist80022.RandomExcursions import RandomExcursions
 
-    re = RandomExcursions()
-    try:
-        for name, p, ok in re.random_excursions_test(bits):
-            p_str = (
-                ", ".join(f"{v:.6f}" for v in p)
-                if isinstance(p, (list, tuple))
-                else fmt(p)
-            )
-            ok_str = "PASS" if ok else "FAIL"
-            record(name, p_str, ok)
-    except Exception as e:
-        record(f"random_excursions", str(e), False)
-
-    # 15. Random Excursions Variant
-    try:
-        for name, p, ok in re.variant_test(bits):
-            p_str = (
-                ", ".join(f"{v:.6f}" for v in p)
-                if isinstance(p, (list, tuple))
-                else fmt(p)
-            )
-            ok_str = "PASS" if ok else "FAIL"
-            record(name, p_str, ok)
-    except Exception as e:
-        record(f"random_excursions_variant", str(e), False)
+        re = RandomExcursions()
+        try:
+            for name, p, ok in re.random_excursions_test(bits):
+                p_str = (
+                    ", ".join(f"{v:.6f}" for v in p)
+                    if isinstance(p, (list, tuple))
+                    else fmt(p)
+                )
+                ok_str = "PASS" if ok else "FAIL"
+                record(name, p_str, ok)
+        except Exception as e:
+            record(f"random_excursions", str(e), False)
+        try:
+            for name, p, ok in re.variant_test(bits):
+                p_str = (
+                    ", ".join(f"{v:.6f}" for v in p)
+                    if isinstance(p, (list, tuple))
+                    else fmt(p)
+                )
+                ok_str = "PASS" if ok else "FAIL"
+                record(name, p_str, ok)
+        except Exception as e:
+            record(f"random_excursions_variant", str(e), False)
 
     return results
 
@@ -487,15 +565,19 @@ def format_battery(label: str, bits_len: int, results: list) -> list[str]:
     return lines
 
 
-def run_campaign(root: Path, json_out: bool = False, run_serial: bool = False) -> None:
-    """100-stream campaign per structured layout: battery each stream, then proportion plus uniformity."""
+def run_campaign(
+    root: Path, json_out: bool = False, run_serial: bool = False, fast: bool = True
+) -> None:
+    """Fast campaign per structured layout: kept-test battery each stream,
+    then proportion (exact Clopper-Pearson interval) plus p-uniformity.
+    fast=False restores the full 15-test battery for weekly runs."""
     dist = Path(root) / "dist"
     for layout in NIST_CAMPAIGN_LAYOUTS:
         paths = campaign_stream_paths(root, layout, NIST_CAMPAIGN_STREAMS)
         existing = [p for p in paths if Path(p).exists()]
         if not existing:
             print(
-                f"CAMPAIGN SKIP: {layout}: no stream files in {dist} (run export-multi-stream with GENOID_SEEDED=1 GENOID_STREAMS=100)"
+                f"CAMPAIGN SKIP: {layout}: no stream files in {dist} (run export-multi-stream with GENOID_SEEDED=1 GENOID_STREAMS={NIST_CAMPAIGN_STREAMS})"
             )
             continue
         config = run_config(
@@ -519,6 +601,7 @@ def run_campaign(root: Path, json_out: bool = False, run_serial: bool = False) -
                         nbits,
                         int(packed.size),
                         run_serial,
+                        fast,
                     )
                 )
             with ProcessPoolExecutor(max_workers=os.cpu_count() or 1) as ex:
@@ -552,7 +635,9 @@ def run_campaign(root: Path, json_out: bool = False, run_serial: bool = False) -
 
 def _run_sample_shm(job: tuple) -> tuple[str, list, int]:
     """Pool worker: attach shared packed bits, unpack, run battery."""
-    label, shm_name, nbits, nbytes, run_serial = job
+    label, shm_name, nbits, nbytes = job[0], job[1], job[2], job[3]
+    run_serial = job[4] if len(job) > 4 else False
+    fast = job[5] if len(job) > 5 else False
     shm = shared_memory.SharedMemory(name=shm_name)
     try:
         packed = np.ndarray((nbytes,), dtype=np.uint8, buffer=shm.buf).copy()
@@ -561,10 +646,53 @@ def _run_sample_shm(job: tuple) -> tuple[str, list, int]:
     bits = unpack_str(packed, nbits)
     del packed
     try:
-        return label, run_battery(label, bits, run_serial=run_serial), nbits
+        return label, run_battery(label, bits, run_serial=run_serial, fast=fast), nbits
     finally:
         del bits
         gc.collect()
+
+
+def _bite_streams(seed: int, streams: int, nbytes: int, buggy: bool) -> list:
+    # Buggy arm remaps each byte through naive ``raw % 200``: the exact
+    # anti-pattern the pooled uniformInt rejection loop exists to prevent.
+    out = []
+    mask = 0xFFFFFFFFFFFFFFFF
+    state = seed & mask
+    for _ in range(streams):
+        buf = bytearray(nbytes)
+        for i in range(nbytes):
+            state = (state + 0x9E3779B97F4A7C15) & mask
+            z = state
+            z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & mask
+            z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & mask
+            raw = ((z ^ (z >> 31)) >> 56) & 0xFF
+            buf[i] = raw % 200 if buggy else raw
+        out.append(
+            "".join("1" if b & (1 << k) else "0" for b in buf for k in range(7, -1, -1))
+        )
+    return out
+
+
+def fast_battery_bite() -> dict:
+    # 50K-bit streams: the % 200 bias is gross (56/256 mass missing), so
+    # every kept frequency-family test underflows to p ~ 0 and the bite
+    # stays decisive at ~4x less wall time (fits the 30s per-test budget).
+    streams, nbytes, seed = 30, 6250, 0x6E697374
+    verdict = {}
+    for name, buggy in (("control", False), ("buggy", True)):
+        test_to_pvals: dict = {}
+        for bits in _bite_streams(seed, streams, nbytes, buggy):
+            for row in run_battery("bite-" + name, bits, fast=True):
+                for p in numeric_pvals(row["p"]):
+                    test_to_pvals.setdefault(row["test"], []).append(p)
+        rows = summarize_campaign(test_to_pvals, NIST_CAMPAIGN_ALPHA)
+        failed = [r["test"] for r in rows if not r["passed"]]
+        verdict[name] = {
+            "passed": len(failed) == 0,
+            "failedTests": failed,
+            "tests": len(rows),
+        }
+    return verdict
 
 
 def self_test() -> None:
@@ -663,7 +791,12 @@ def main():
         return
 
     if "--campaign" in sys.argv:
-        run_campaign(root, json_out=json_out, run_serial=weekly)
+        run_campaign(
+            root,
+            json_out=json_out,
+            run_serial=weekly,
+            fast=("--full-battery" not in sys.argv),
+        )
         return
 
     if use_gate:

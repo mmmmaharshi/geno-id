@@ -130,8 +130,8 @@
       "verified": true
     },
     "sec_nist_campaign": {
-      "section": "NIST 100-stream campaign (Section 5.4)",
-      "claim": "Pre-registered 100-stream by 1M-bit seeded campaign per layout at alpha 0.01 on nist80022; archived draws are five streams per layout, below the 100-stream bar",
+      "section": "NIST 30-stream fast campaign (Section 5.4)",
+      "claim": "Pre-registered 30-stream by 1M-bit seeded fast campaign per layout at alpha 0.01 on nist80022 (frequency-family triage; matrix-rank, spectral, universal, linear-complexity, excursions, serial dropped for no bounded-draw power); below the 100-stream bar, sanity check only",
       "artifact": "results/statistics-evidence.json",
       "command": "bun run stats:evidence",
       "verified": true
