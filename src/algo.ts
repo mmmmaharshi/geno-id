@@ -3364,7 +3364,7 @@ const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
     }
 
     return {
-      expr: (index) => JSON.stringify(eff) + "[(" + index + ")]",
+      expr: (index) => `${JSON.stringify(eff)}[(${index})]`,
 
       field,
 
@@ -3386,7 +3386,7 @@ const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
     }
 
     return {
-      expr: (index) => lo + "+(" + index + ")",
+      expr: (index) => `${lo}+(${index})`,
 
       field,
 
@@ -3401,7 +3401,7 @@ const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
   return nullValue
 }
 
-const packBounded = (fields: readonly ReadonlyV8Field[]): BoundedSpec[][] => {
+const _packBounded = (fields: readonly ReadonlyV8Field[]): BoundedSpec[][] => {
   const groups: BoundedSpec[][] = []
 
   let current: BoundedSpec[] = []
@@ -3443,6 +3443,16 @@ const packBounded = (fields: readonly ReadonlyV8Field[]): BoundedSpec[][] => {
   flush()
 
   return groups
+}
+
+const pickFromAllowed = (allowed: readonly number[], byte: number): number => {
+  const n = allowed.length
+
+  if (n === 1) {
+    return need(allowed[0])
+  }
+
+  return need(allowed[byte % n])
 }
 
 /**
