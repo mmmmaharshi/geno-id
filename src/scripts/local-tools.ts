@@ -57,25 +57,27 @@ export interface ToolInvocation {
   stdin?: "pipe"
 }
 
-export const dieharderInvocation = (native: boolean): ToolInvocation => {
+const nativeOrWsl = (
+  native: boolean,
+  cmd: string,
+  args: readonly string[],
+  extra?: { stdin?: "pipe" }
+): ToolInvocation => {
   if (native) {
-    return { args: ["-V"], cmd: "dieharder" }
+    return { args: [...args], cmd, ...extra }
   }
 
-  return { args: ["dieharder", "-V"], cmd: "wsl" }
+  return { args: [cmd, ...args], cmd: "wsl", ...extra }
 }
+
+export const dieharderInvocation = (native: boolean): ToolInvocation =>
+  nativeOrWsl(native, "dieharder", ["-V"])
 
 export const practrandInvocation = (
   native: boolean,
   tool: string,
   toolArgs: readonly string[]
-): ToolInvocation => {
-  if (native) {
-    return { args: [...toolArgs], cmd: tool, stdin: "pipe" }
-  }
-
-  return { args: [tool, ...toolArgs], cmd: "wsl", stdin: "pipe" }
-}
+): ToolInvocation => nativeOrWsl(native, tool, toolArgs, { stdin: "pipe" })
 
 export const TESTU01_SUITE_ORDER = ["smallcrush", "crush", "bigcrush"] as const
 
@@ -85,21 +87,22 @@ export const testu01Invocation = (
   native: boolean,
   suite: TestU01Suite,
   sampleFile: string
-): ToolInvocation => {
-  if (native) {
-    return { args: [suite, sampleFile], cmd: suite, stdin: "pipe" }
-  }
+): ToolInvocation => nativeOrWsl(native, suite, [sampleFile], { stdin: "pipe" })
 
-  return { args: [suite, sampleFile], cmd: "wsl", stdin: "pipe" }
+export const dieharderFullInvocation = (native: boolean): ToolInvocation =>
+  nativeOrWsl(native, "dieharder", ["-a"])
+
+export interface HeavyGate {
+  gateClean: boolean
+
+  weekly: boolean
 }
 
-export const dieharderFullInvocation = (native: boolean): ToolInvocation => {
-  if (native) {
-    return { args: ["-a"], cmd: "dieharder" }
-  }
+export const parseHeavyGate = (argv: readonly string[]): HeavyGate => ({
+  gateClean: !argv.includes("--gate-fail"),
 
-  return { args: ["dieharder", "-a"], cmd: "wsl" }
-}
+  weekly: argv.includes("--weekly"),
+})
 
 export const PRACTRAND_WSL_BUILD = "~/genoid-suites/RNG_test"
 

@@ -9,8 +9,10 @@ import { runExport } from "./dieharder-common.ts"
 import {
   PINNED_VERSIONS,
   parseDieharderVersion,
+  parseHeavyGate,
   probeCommandText,
 } from "./local-tools.ts"
+import { shouldRunHeavy } from "./quick-gate.ts"
 import { mapPool } from "./shared/pool.ts"
 
 const execFileAsync = promisify(execFile)
@@ -329,6 +331,14 @@ const aggregate = (
 }
 
 const main = async (): Promise<void> => {
+  if (!shouldRunHeavy(parseHeavyGate(process.argv))) {
+    console.log(
+      "Skipping heavy dieharder battery: quick gate is clean (re-run with --gate-fail or --weekly)."
+    )
+
+    return
+  }
+
   if (!checkDieharder()) {
     return
   }

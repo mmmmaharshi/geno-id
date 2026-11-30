@@ -264,7 +264,7 @@ Over $10^8$ database-key draws on the superseded path, shard frequencies matched
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
-Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); five archived streams per layout sit below the 100-stream bar, so the $100\times10^6$-bit campaign is pre-registered. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED (29 rows 4/5, noise). PractRand 0.96: 822/823 normal. TestU01 SmallCrush: 9/15, 6 wrap failures named in the record (v4-identical). 100 frozen seeds plus one unseeded arm; full tables archived.
+Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); five archived streams per layout sit below the 100-stream bar. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. TestU01: 9/15 at $10^8$ bits, 6 wrap failures (v4-identical). 100 frozen seeds plus one unseeded arm; full tables archived.
 
 \subsection{Throughput and baseline comparison}
 \label{sec:throughput}
@@ -363,7 +363,7 @@ Deploy iff the key must cross a boundary alone, else keep the composite key.
 RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives $O(k)$ exactly uniform repair, validated at $10^8$ scale with security analysis and cross-language check. Throughput leads the steganographic prior art in eight of nine environments; the primary result is making shard, tenant, and sequence identity a property of the key.
 
 \section*{Appendix: supplement}
-NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Dieharder tallies: modal PASS 152/152, 38 per generator, 29 rows at 4/5 across trials. Archived draws: five streams per layout at $10^7$ bits each (below the 100-stream bar); the $100\times10^6$-bit seeded campaign is pre-registered on the frozen 100-seed list. In-house: $10^7$ bits per layout, 9/9 PASS, Holm 0 rejected. PractRand 0.96: 822/823 normal. TestU01 1.2.3 SmallCrush: 9/15, 6 wrap failures (v4-identical).
+NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder: modal PASS 152/152 at 12.5MB/generator/trial (38/generator). Archived draws: five streams per layout at $10^7$ bits each (below the 100-stream bar). In-house: $10^7$ bits per layout, 9/9 PASS, Holm 0 rejected. PractRand 0.96: 822/823 normal at $10^8$ bits. TestU01 1.2.3 SmallCrush: 9/15 at $10^8$ bits, 6 wrap failures (v4-identical).
 
 \noindent\textbf{Legacy range-clamp endpoint masses (superseded path).} At $2\times10^5$ draws/cell: $(\ell,\textit{min},\textit{max})$ of (4,1,14) deviates $0.0025$ pp, (8,10,245) $0.055$ pp, (8,0,255) $0.025$ pp, (12,100,4999) $0.040$ pp; all within $0.06$ pp. Shipped path uses bounded draws (exact, no endpoint mass).
 

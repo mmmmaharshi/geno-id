@@ -13,8 +13,12 @@ import {
   shiftLeftBits,
   shiftRightBits,
 } from "../../shared/bitwise.ts"
+import { makeBoundedInt } from "../../shared/bounded-int.ts"
+import { hexVal } from "../../shared/hex.ts"
 import { need } from "../../shared/need.ts"
 import { mulberry32 } from "./seeded.ts"
+
+export { hexVal } from "../../shared/hex.ts"
 
 const root = path.resolve(import.meta.dirname, "..", "..", "..")
 
@@ -39,18 +43,6 @@ const algo = (await import(
 
 const { composeStructured, repairConstraints, toUuidString } = algo
 
-export const hexVal = (c: number): number => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-
-  return 0
-}
-
 export const genRawV8 = (): string => {
   const bytes = new Uint8Array(16)
 
@@ -65,29 +57,8 @@ export const genRawV8 = (): string => {
 
 export const seededBoundedInt = (
   rand: () => number
-): ((bound: number) => number) => {
-  const nextUint32 = (): number => Math.floor(rand() * 4_294_967_296)
-
-  return (bound: number): number => {
-    if (!Number.isInteger(bound) || bound < 1) {
-      throw new RangeError("seededBoundedInt bad bound")
-    }
-
-    if (bound === 1) {
-      return 0
-    }
-
-    const limit = Math.floor(4_294_967_296 / bound) * bound
-
-    for (;;) {
-      const v = nextUint32()
-
-      if (v < limit) {
-        return v % bound
-      }
-    }
-  }
-}
+): ((bound: number) => number) =>
+  makeBoundedInt(() => Math.floor(rand() * 4_294_967_296))
 
 export const genSeededStructured = (
   layout: V8Layout,

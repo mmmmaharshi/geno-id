@@ -17,6 +17,8 @@ export function hexVal(c: number): number {
 
   if (c >= 97 && c <= 102) return c - 87
 
+  if (c >= 65 && c <= 70) return c - 55
+
   return 0
 }
 

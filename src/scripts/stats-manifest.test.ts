@@ -11,9 +11,12 @@ import {
   NIST_CAMPAIGN_ALPHA,
   NIST_CAMPAIGN_BITS_PER_STREAM,
   NIST_CAMPAIGN_STREAMS,
+  NIST_PROPORTION_MIN_AT_BAR,
+  NIST_PROPORTION_MIN_AT_CAMPAIGN,
   NIST_STREAM_BAR,
   SEEDED_STREAM_SEEDS,
   UNSEEDED_ARM_LABEL,
+  nistProportionMinimum,
   parseNistCampaignRows,
 } from "./stats-evidence-core.ts"
 import { verifyEvidenceTree } from "./verify-evidence-core.ts"
@@ -38,6 +41,11 @@ const evidence = JSON.parse(readFileSync(evidencePath, "utf8")) as {
     limitation: string
     streamBar: number
     campaignStreams: number
+    streamBarComparison?: {
+      atCampaignStreams: { streams: number; proportionMin: number }
+      atStreamBar: { streams: number; proportionMin: number }
+      note: string
+    }
     layouts: Record<
       string,
       {
@@ -154,6 +162,45 @@ void test("NIST campaign record pins 30 streams of 1M bits per layout", () => {
       assert.equal(row.passed, row.proportionPassed && row.uniformityPassed)
     }
   }
+})
+
+void test("nist campaign records the 30-vs-100 stream-bar comparison", () => {
+  const comparison = evidence.nistCampaign.streamBarComparison
+
+  assert.ok(comparison !== undefined, "evidence pins the stream-bar comparison")
+
+  assert.equal(comparison.atCampaignStreams.streams, NIST_CAMPAIGN_STREAMS)
+
+  assert.equal(comparison.atStreamBar.streams, NIST_STREAM_BAR)
+
+  assert.ok(
+    Math.abs(
+      comparison.atCampaignStreams.proportionMin -
+        NIST_PROPORTION_MIN_AT_CAMPAIGN
+    ) < 1e-12
+  )
+
+  assert.ok(
+    Math.abs(
+      comparison.atStreamBar.proportionMin - NIST_PROPORTION_MIN_AT_BAR
+    ) < 1e-12
+  )
+
+  assert.ok(
+    Math.abs(
+      comparison.atCampaignStreams.proportionMin -
+        nistProportionMinimum(30, NIST_CAMPAIGN_ALPHA)
+    ) < 1e-12
+  )
+
+  assert.ok(
+    comparison.atStreamBar.proportionMin >
+      comparison.atCampaignStreams.proportionMin
+  )
+
+  assert.match(evidence.nistCampaign.limitation, /withdrawn/iu)
+
+  assert.match(comparison.note, /withdrawn|below.*bar|sanity check/iu)
 })
 
 void test("fast-campaign raw rows back the evidence record", () => {

@@ -7,6 +7,7 @@ import {
   xor32,
   xorByte,
 } from "./shared/bitwise.js"
+import { makeBoundedInt } from "./shared/bounded-int.js"
 import {
   absentValue,
   isArray,
@@ -231,25 +232,7 @@ const nextUint32 = (): number => {
   return v
 }
 
-const uniformInt = (bound: number): number => {
-  if (!Number.isInteger(bound) || bound < 1) {
-    throw new RangeError("uniformInt bad bound")
-  }
-
-  if (bound === 1) {
-    return 0
-  }
-
-  const limit = Math.floor(2 ** 32 / bound) * bound
-
-  for (;;) {
-    const v = nextUint32()
-
-    if (v < limit) {
-      return v % bound
-    }
-  }
-}
+const uniformInt = makeBoundedInt(nextUint32)
 
 const _poolMonoTick = new Map<string, number>()
 

@@ -131,7 +131,7 @@
     },
     "sec_nist_campaign": {
       "section": "NIST 30-stream fast campaign (Section 5.4)",
-      "claim": "Measured 30-stream by 1M-bit seeded fast campaign per layout at alpha 0.01 on nist80022 (90 streams, 9 frequency-family kept tests; dbkey 9/9, multitenant 9/9, eventsourcing 8/9 with the run_test uniformity miss kept as-measured); SP 800-22 withdrawn legacy, below the 100-stream bar, sanity check only",
+      "claim": "Measured 30-stream by 1M-bit seeded fast campaign per layout at alpha 0.01 on nist80022 (90 streams, 9 frequency-family kept tests; dbkey 9/9, multitenant 9/9, eventsourcing 8/9 with the run_test uniformity miss kept as-measured); required minima pinned side-by-side in the record (n=30: 0.9355 vs n=100: 0.9602); SP 800-22 withdrawn legacy, below the 100-stream bar, sanity check only",
       "artifact": "results/statistics-evidence.json",
       "command": "bun run stats:evidence",
       "verified": true
@@ -140,6 +140,7 @@
       "section": "NIST fast-campaign raw rows (Section 5.4)",
       "claim": "Per-layout proportion plus uniformity rows backing sec_nist_campaign: 30 streams of 1M bits per layout (dbkey, multitenant, eventsourcing), 9 kept frequency-family tests",
       "artifact": "results/nist-fast-campaign.json",
+      "sha256": "b824302de9103f87f45a8ac0a84da8895c5ca5856a028e58aeb0e72c74328e4f",
       "command": "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json (per layout, merged under layouts)",
       "verified": true
     },
@@ -194,7 +195,7 @@
     },
     "sec_throughput_holm": {
       "section": "Throughput multiplicity (Table paired)",
-      "claim": "Holm-Bonferroni over all welchP in all-results.json; 113/126 significant at family-wise 0.05",
+      "claim": "Holm-Bonferroni over all welchP in all-results.json; 113/126 significant at family-wise 0.05; throughput records excluded from the randomness family by the assertRandomnessFamily guard (tested, no throughput artifacts in randomness suites)",
       "artifact": "results/throughput-holm.json",
       "command": "bun run src/scripts/throughput-holm.ts",
       "verified": true

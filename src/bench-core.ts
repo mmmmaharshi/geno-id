@@ -1,3 +1,5 @@
+import { hexVal } from "./shared/hex.js"
+
 export interface BenchResult {
   n: number
   elapsed: number
@@ -97,19 +99,6 @@ export const collisionTestAsync = async (
   return count
 }
 
-const hexValFast = (c: number): number => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return 0
-}
-
 export const uuidToKeyFast = (uuid: string): bigint => {
   let key = 0n
   for (let i = 0; i < uuid.length; i += 1) {
@@ -117,7 +106,7 @@ export const uuidToKeyFast = (uuid: string): bigint => {
     if (c === 45) {
       continue
     }
-    key = key * 16n + BigInt(hexValFast(c))
+    key = key * 16n + BigInt(hexVal(c))
   }
   return key
 }
@@ -145,7 +134,7 @@ export interface CollisionSortOptions {
 const parseSegment = (uuid: string, start: number, end: number): number => {
   let w = 0
   for (let j = start; j < end; j += 1) {
-    w = w * 16 + hexValFast(uuid.codePointAt(j) ?? 0)
+    w = w * 16 + hexVal(uuid.codePointAt(j) ?? 0)
   }
   return w
 }
@@ -170,7 +159,7 @@ const parseUuidRow = (uuid: string, words: Uint32Array, off: number): void => {
     if (c === 45) {
       continue
     }
-    const v = hexValFast(c)
+    const v = hexVal(c)
     const slot = Math.floor(nibbles / 8)
     if (slot === 0) {
       m0 = m0 * 16 + v

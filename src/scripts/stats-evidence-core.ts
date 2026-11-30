@@ -886,6 +886,29 @@ export const NIST_CAMPAIGN_BITS_PER_STREAM = 1_000_000
 
 export const NIST_CAMPAIGN_ALPHA = 0.01
 
+export const nistProportionMinimum = (
+  streams: number,
+  alpha = NIST_CAMPAIGN_ALPHA
+): number => {
+  if (!Number.isInteger(streams) || streams <= 0) {
+    throw new Error("campaign needs at least one stream")
+  }
+
+  const expected = 1 - alpha
+
+  return expected - 3 * Math.sqrt((expected * alpha) / streams)
+}
+
+export const NIST_PROPORTION_MIN_AT_CAMPAIGN = nistProportionMinimum(
+  NIST_CAMPAIGN_STREAMS,
+  NIST_CAMPAIGN_ALPHA
+)
+
+export const NIST_PROPORTION_MIN_AT_BAR = nistProportionMinimum(
+  NIST_STREAM_BAR,
+  NIST_CAMPAIGN_ALPHA
+)
+
 // Campaign intervals are computed once by the bridge (scipy beta quantiles)
 // and flow through parseNistCampaignRows; the TS side never recomputes
 // them, so the two sides cannot drift. nist-fast-battery.test.ts locks

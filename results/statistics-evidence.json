@@ -2,14 +2,14 @@
   "command": "bun run stats:evidence",
   "comparisons": {
     "v4": {
-      "monobitP": 0.39203451769840003,
+      "monobitP": 0.02765211851819581,
       "nBits": 24400000,
-      "runsP": 0.45979920014764597
+      "runsP": 0.12655838974723504
     },
     "v7": {
-      "monobitP": 0.9904597971587034,
+      "monobitP": 0.10226558935341853,
       "nBits": 14800000,
-      "runsP": 0.5705892280150594
+      "runsP": 0.0981134484908182
     }
   },
   "environment": {
@@ -19,8 +19,8 @@
     "runtimeVersion": "1.4.4"
   },
   "generationPlan": "compiled-direct-v8",
-  "implementationCommit": "09dd1b03c25cc372dc020e3d044e12d4ba943ea6",
-  "packageVersion": "1.30.4",
+  "implementationCommit": "79e4c8d096bc8b9f6b1f7a410a3fe6d55392b817",
+  "packageVersion": "1.31.0",
   "rejection": {
     "analyticalCells": 16,
     "cells": [
@@ -1207,6 +1207,17 @@
     "limitation": "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification.",
     "streamBar": 100,
     "campaignStreams": 30,
+    "streamBarComparison": {
+      "atCampaignStreams": {
+        "proportionMin": 0.9355022936262452,
+        "streams": 30
+      },
+      "atStreamBar": {
+        "proportionMin": 0.9601503768868014,
+        "streams": 100
+      },
+      "note": "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification. Campaign at 30 streams sits below the 100-stream bar, so the side-by-side minima judge the bar without a 100-stream run; sanity check only."
+    },
     "fastBattery": {
       "keptTests": [
         "monobit_test",
@@ -1748,64 +1759,64 @@
         "alpha": 0.05,
         "entries": [
           {
-            "name": "chi-square-byte-10",
-            "p": 0.05063488691043234,
-            "adjusted": 0.45571398219389103,
+            "name": "chi-square-byte-13",
+            "p": 0.09802596097585625,
+            "adjusted": 0.8822336487827063,
             "reject": false,
             "threshold": 0.005555555555555556
           },
           {
-            "name": "chi-square-byte-14",
-            "p": 0.26273860715609776,
-            "adjusted": 1,
+            "name": "chi-square-byte-10",
+            "p": 0.1072950762539286,
+            "adjusted": 0.8822336487827063,
             "reject": false,
             "threshold": 0.00625
           },
           {
             "name": "chi-square-byte-7",
-            "p": 0.2770843802823903,
+            "p": 0.5317333476279746,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.0071428571428571435
           },
           {
             "name": "monobit",
-            "p": 0.2862790168022823,
+            "p": 0.7389047831470646,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.008333333333333333
           },
           {
-            "name": "chi-square-byte-13",
-            "p": 0.40190103265312677,
+            "name": "chi-square-byte-14",
+            "p": 0.779650377735791,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.01
           },
           {
-            "name": "chi-square-byte-12",
-            "p": 0.518555967209652,
+            "name": "chi-square-byte-15",
+            "p": 0.811654264516708,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.0125
           },
           {
-            "name": "runs",
-            "p": 0.8182050418498953,
+            "name": "chi-square-byte-12",
+            "p": 0.822487693058096,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.016666666666666666
           },
           {
             "name": "chi-square-byte-11",
-            "p": 0.8508101191695825,
+            "p": 0.8477865212490334,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.025
           },
           {
-            "name": "chi-square-byte-15",
-            "p": 0.9653913158403905,
+            "name": "runs",
+            "p": 0.9450112033650155,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.05
@@ -1818,39 +1829,39 @@
       "pValues": [
         {
           "name": "monobit",
-          "p": 0.2862790168022823
+          "p": 0.7389047831470646
         },
         {
           "name": "runs",
-          "p": 0.8182050418498953
+          "p": 0.9450112033650155
         },
         {
           "name": "chi-square-byte-7",
-          "p": 0.2770843802823903
+          "p": 0.5317333476279746
         },
         {
           "name": "chi-square-byte-10",
-          "p": 0.05063488691043234
+          "p": 0.1072950762539286
         },
         {
           "name": "chi-square-byte-11",
-          "p": 0.8508101191695825
+          "p": 0.8477865212490334
         },
         {
           "name": "chi-square-byte-12",
-          "p": 0.518555967209652
+          "p": 0.822487693058096
         },
         {
           "name": "chi-square-byte-13",
-          "p": 0.40190103265312677
+          "p": 0.09802596097585625
         },
         {
           "name": "chi-square-byte-14",
-          "p": 0.26273860715609776
+          "p": 0.779650377735791
         },
         {
           "name": "chi-square-byte-15",
-          "p": 0.9653913158403905
+          "p": 0.811654264516708
         }
       ],
       "sampleBits": 10000000,

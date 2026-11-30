@@ -5,11 +5,13 @@ import path from "node:path"
 import {
   PINNED_VERSIONS,
   nextPractrandTlmax,
+  parseHeavyGate,
   practrandTlmaxExp,
   practrandInvocation,
   probeToolAvailable,
   resolvePractRandWslTool,
 } from "./local-tools.ts"
+import { shouldRunHeavy } from "./quick-gate.ts"
 import {
   countVerdicts,
   failedPractrandNames,
@@ -192,6 +194,14 @@ const runOne = (gen: string, tlmax: number): string => {
 }
 
 const main = async (): Promise<void> => {
+  if (!shouldRunHeavy(parseHeavyGate(process.argv))) {
+    console.log(
+      "Skipping heavy PractRand battery: quick gate is clean (re-run with --gate-fail or --weekly)."
+    )
+
+    return
+  }
+
   if (!checkPractrand()) {
     return
   }

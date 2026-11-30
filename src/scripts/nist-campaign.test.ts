@@ -83,6 +83,35 @@ void test("campaign rows parse the bridge --campaign --json shape", () => {
   assert.equal(measured.results[0].uniformityChiSquare, 8.2)
 })
 
+void test("stream-bar comparison states the required minimum at n=30 vs n=100", async () => {
+  const core = (await import("./stats-evidence-core.ts")) as unknown as Record<
+    string,
+    unknown
+  >
+  assert.ok(
+    typeof core.nistProportionMinimum === "function",
+    "stats-evidence-core exports nistProportionMinimum"
+  )
+  const at30 = (
+    core.nistProportionMinimum as (streams: number, alpha: number) => number
+  )(30, 0.01)
+  const at100 = (
+    core.nistProportionMinimum as (streams: number, alpha: number) => number
+  )(100, 0.01)
+  assert.ok(
+    Math.abs(at30 - 0.9355022936262452) < 1e-9,
+    `at n=30 got ${String(at30)}`
+  )
+  assert.ok(
+    Math.abs(at100 - 0.9601500000000001) < 1e-4,
+    `at n=100 got ${String(at100)}`
+  )
+  assert.ok(
+    at100 > at30,
+    "the 100-stream bar is stricter than the 30-stream bar"
+  )
+})
+
 void test("campaign record pins one layout to 30 streams of 1M bits", () => {
   for (const layout of FROZEN_LAYOUTS) {
     const record = buildNistCampaignRecord(layout)

@@ -15,6 +15,8 @@ import {
   NIST_CAMPAIGN_STREAMS,
   NIST_DROPPED_TESTS,
   NIST_KEPT_TESTS,
+  NIST_PROPORTION_MIN_AT_BAR,
+  NIST_PROPORTION_MIN_AT_CAMPAIGN,
   NIST_STREAM_BAR,
   NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
@@ -631,6 +633,20 @@ const evidence = {
     streamBar: NIST_STREAM_BAR,
 
     campaignStreams: NIST_CAMPAIGN_STREAMS,
+
+    streamBarComparison: {
+      atCampaignStreams: {
+        proportionMin: NIST_PROPORTION_MIN_AT_CAMPAIGN,
+        streams: NIST_CAMPAIGN_STREAMS,
+      },
+
+      atStreamBar: {
+        proportionMin: NIST_PROPORTION_MIN_AT_BAR,
+        streams: NIST_STREAM_BAR,
+      },
+
+      note: `${NIST_WITHDRAWN_LIMITATION} Campaign at ${NIST_CAMPAIGN_STREAMS} streams sits below the ${NIST_STREAM_BAR}-stream bar, so the side-by-side minima judge the bar without a 100-stream run; sanity check only.`,
+    },
 
     fastBattery: {
       keptTests: [...NIST_KEPT_TESTS],

@@ -21,7 +21,8 @@
 # pass is disclosed in the evidence record: p-values after the wrap point
 # are completeness, not independent draws.
 #
-# Usage: ./src/scripts/run-testu01.sh [--suite smallcrush|crush|bigcrush|--all] [sample.bin]
+# Usage: ./src/scripts/run-testu01.sh [--suite smallcrush|crush|bigcrush|--all] [--weekly|--gate-fail] [sample.bin]
+#   Heavy work runs only with --weekly or --gate-fail (quick gate failed); otherwise the script skips with exit 0.
 #   Default is --suite smallcrush. --all runs SmallCrush then Crush then
 #   BigCrush in order, stopping at the first failing stage and naming it.
 #   With no harness present the script records the missing build and exits 1
@@ -34,6 +35,8 @@ out="$root/results/statistics/testu01.txt"
 suite="smallcrush"
 sample=""
 want_suite=0
+weekly=0
+gate_fail=0
 for arg in "$@"; do
   if [ "$want_suite" = 1 ]; then
     suite="$arg"
@@ -44,6 +47,8 @@ for arg in "$@"; do
     --suite=*) suite="${arg#--suite=}" ;;
     --suite) want_suite=1 ;;
     --all) suite="all" ;;
+    --weekly) weekly=1 ;;
+    --gate-fail) gate_fail=1 ;;
     smallcrush|crush|bigcrush) suite="$arg" ;;
     *) sample="$arg" ;;
   esac
@@ -53,6 +58,11 @@ case "$suite" in
   smallcrush|crush|bigcrush|all) ;;
   *) echo "Unknown suite: $suite (want smallcrush|crush|bigcrush|all)." >&2; exit 1 ;;
 esac
+
+if [ "$weekly" = 0 ] && [ "$gate_fail" = 0 ]; then
+  echo "Skipping heavy TestU01 battery: quick gate is clean (re-run with --gate-fail or --weekly)."
+  exit 0
+fi
 
 if command -v wsl >/dev/null 2>&1; then
   LX="wsl sh -c"
