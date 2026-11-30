@@ -6,6 +6,7 @@ import { promisify } from "node:util"
 
 import { need } from "../shared/need.ts"
 import { runExport } from "./dieharder-common.ts"
+import { PINNED_VERSIONS, parseDieharderVersion } from "./local-tools.ts"
 import { mapPool } from "./shared/pool.ts"
 
 const execFileAsync = promisify(execFile)
@@ -104,31 +105,64 @@ const parseTrials = (argv: readonly string[]): number => {
 
 const TRIALS = parseTrials(process.argv)
 
-const checkDieharder = (): boolean => {
-  const r = spawnSync("which", ["dieharder"], { stdio: "pipe" })
+let dhVersion: string = PINNED_VERSIONS.dieharder
 
-  const stdout = r.stdout as Buffer | null
+let dhCmd = "dieharder"
 
-  if (
-    r.error ||
-    r.status !== 0 ||
-    !stdout ||
-    stdout.toString().trim().length === 0
-  ) {
-    console.error("dieharder not found. Install it on the host, then re-run:")
+let dhPrefix: readonly string[] = []
 
-    console.error(
-      "  macOS:  build from source (removed from Homebrew) — see sources/reproducibility.md §3"
-    )
+const probeVersion = (cmd: string, args: string[]): string | null => {
+  const r = spawnSync(cmd, args, { encoding: "utf8", stdio: "pipe" })
 
-    console.error("  Linux:  sudo apt-get install -y dieharder")
-
-    process.exitCode = 1
-
-    return false
+  if (r.error || r.status !== 0) {
+    return null
   }
 
-  return true
+  const text = r.stdout
+
+  if (typeof text !== "string") {
+    return null
+  }
+
+  return parseDieharderVersion(text)
+}
+
+const checkDieharder = (): boolean => {
+  const native = probeVersion("dieharder", ["-V"])
+
+  if (native !== null) {
+    dhVersion = native
+    dhCmd = "dieharder"
+    dhPrefix = []
+
+    return true
+  }
+
+  const viaWsl = probeVersion("wsl", ["dieharder", "-V"])
+
+  if (viaWsl !== null) {
+    dhVersion = viaWsl
+    dhCmd = "wsl"
+    dhPrefix = ["dieharder"]
+
+    return true
+  }
+
+  console.error("dieharder not found. Install it on the host, then re-run:")
+
+  console.error(
+    "  Windows: wsl --install, then sudo apt-get install -y dieharder"
+  )
+
+  console.error("  Linux:   sudo apt-get install -y dieharder")
+
+  console.error(
+    "  macOS:   build from source (removed from Homebrew) — see sources/reproducibility.md §3"
+  )
+
+  process.exitCode = 1
+
+  return false
 }
 
 const trialFileName = (gen: string, k: number): string =>
@@ -222,9 +256,9 @@ const runOneTest = async (
 
   try {
     const stdout = await execFileText(
-      "dieharder",
+      dhCmd,
 
-      ["-d", String(t), "-g", "201", "-f", file],
+      [...dhPrefix, "-d", String(t), "-g", "201", "-f", file],
 
       { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
     )
@@ -303,7 +337,7 @@ const main = async (): Promise<void> => {
 
   const outPath = path.resolve(root, "results", "dieharder-results.md")
 
-  let md = `## dieharder curated subset (${TRIALS} trials)\n\n`
+  let md = `## dieharder curated subset (${TRIALS} trials, dieharder ${dhVersion} via ${dhPrefix.length > 0 ? "WSL" : "native"})\n\n`
 
   md +=
     `12.5MB / 100M-bit sample per generator per trial. Curated diehard + STS subset (no file rewind at this size); see sources/reproducibility.md §3. ` +

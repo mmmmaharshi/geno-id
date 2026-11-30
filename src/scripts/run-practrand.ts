@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
+import { PINNED_VERSIONS, practrandInvocation } from "./local-tools.ts"
 import { countVerdicts, parsePractrandOutput } from "./practrand-core.ts"
 
 // Local driver for the PractRand randomness battery. PractRand is installed
@@ -52,38 +53,40 @@ const TL_MAX = arg("tlmax", 100_000_000)
 
 const GENERATORS = ["v4", "rawv8", "genoid", "struct-dbkey"]
 
-const checkPractrand = (): boolean => {
-  let command = "which"
+let prNative = true
 
-  if (process.platform === "win32") {
-    command = "where"
+const probeTool = (cmd: string, args: readonly string[]): boolean => {
+  try {
+    execFileSync(cmd, [...args], { stdio: "ignore" })
+
+    return true
+  } catch {
+    return false
   }
+}
 
-  const found = ((): boolean => {
-    try {
-      const probe = execFileSync(
-        command,
+const checkPractrand = (): boolean => {
+  if (probeTool("RNG_test", ["-h"])) {
+    prNative = true
 
-        ["practrand"],
-
-        { stdio: "pipe" }
-      )
-
-      return probe.toString().trim().length > 0
-    } catch {
-      return false
-    }
-  })()
-
-  if (found) {
     return true
   }
 
-  console.error("practrand not found. Install it on the host, then re-run:")
+  if (probeTool("wsl", ["RNG_test", "-h"])) {
+    prNative = false
+
+    return true
+  }
 
   console.error(
-    "  build from source: https://www.practrand.com/ (the repo has no binary release)"
+    "RNG_test (PractRand) not found. Build it on the host, then re-run:"
   )
+
+  console.error(
+    "  PractRand 0.96 source zip from https://sourceforge.net/projects/pracrand/files/, unzip + make;"
+  )
+
+  console.error("  Windows: run the build inside WSL, then re-run this script")
 
   process.exitCode = 1
 
@@ -112,15 +115,17 @@ const ensureSamples = async (): Promise<void> => {
 const runOne = (gen: string): string => {
   const file = sampleFile(gen)
 
-  // `-tl` sets the test length in bits; `-tlmax` caps the total bits read.
+  const bytes = fs.readFileSync(file)
 
-  return execFileSync(
-    "practrand",
+  const toolArgs = ["-tl", "32", "-tlmax", String(TL_MAX)]
 
-    ["-tl", "32", "-tlmax", String(TL_MAX), file],
+  const inv = practrandInvocation(prNative, "RNG_test", toolArgs)
 
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  )
+  return execFileSync(inv.cmd, inv.args, {
+    encoding: "utf8",
+    input: bytes,
+    maxBuffer: 64 * 1024 * 1024,
+  })
 }
 
 const main = async (): Promise<void> => {
@@ -130,7 +135,7 @@ const main = async (): Promise<void> => {
 
   await ensureSamples()
 
-  let out = `## PractRand (${(TL_MAX / 1e6).toFixed(0)}M bit cap per generator)\n\n`
+  let out = `## PractRand ${PINNED_VERSIONS.practrand} (${(TL_MAX / 1e6).toFixed(0)}M bit cap per generator)\n\n`
 
   out +=
     "Modern randomness suite run against the same packed random-field bit streams " +

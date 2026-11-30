@@ -3364,7 +3364,7 @@ const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
     }
 
     return {
-      expr: (index) => JSON.stringify(eff) + "[(" + index + ")]",
+      expr: (index) => `${JSON.stringify(eff)}[(${index})]`,
 
       field,
 
@@ -3386,7 +3386,7 @@ const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
     }
 
     return {
-      expr: (index) => lo + "+(" + index + ")",
+      expr: (index) => `${lo}+(${index})`,
 
       field,
 
@@ -3401,7 +3401,7 @@ const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
   return nullValue
 }
 
-const packBounded = (fields: readonly ReadonlyV8Field[]): BoundedSpec[][] => {
+const _packBounded = (fields: readonly ReadonlyV8Field[]): BoundedSpec[][] => {
   const groups: BoundedSpec[][] = []
 
   let current: BoundedSpec[] = []
@@ -3473,7 +3473,7 @@ export const repairConstraints = (
       let changed = false
 
       if (c.allowed && c.allowed.length > 0 && !allowedHas(c.allowed, v)) {
-        v = pickFromAllowed(c.allowed, v)
+        v = c.allowed[v % c.allowed.length]
 
         changed = true
       }
@@ -4295,7 +4295,7 @@ const selectorValue = (
   }
 
   if (allowed !== absentValue && allowed.length > 0) {
-    return pickFromAllowed(allowed, value)
+    return allowed[value % allowed.length]
   }
 
   return value

@@ -282,7 +282,24 @@ def _run_sample_shm(job: tuple) -> tuple[str, list, int]:
         gc.collect()
 
 
+def self_test() -> None:
+    before = len(_fft_consts)
+    spectral_test_fast("0" * 1000)
+    after_first = len(_fft_consts)
+    spectral_test_fast("1" * 1000)
+    after_second = len(_fft_consts)
+    spectral_test_fast("0" * 2000)
+    after_third = len(_fft_consts)
+    assert after_first == before + 1, "same-length plan was not cached"
+    assert after_second == after_first, "same-length plan was recomputed"
+    assert after_third == after_second + 1, "new length did not plan once"
+    print("SELF-TEST PASS: one cached spectral plan per sample length")
+
+
 def main():
+    if "--self-test" in sys.argv:
+        self_test()
+        return
     # Full 800-22 is nightly/weekly only: never add this to a per-push job.
     # --quick trims to the 3 core head-to-head samples (same 15 tests each).
     quick = "--quick" in sys.argv
