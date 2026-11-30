@@ -283,6 +283,12 @@ const workingTree = execFileSync("git", ["status", "--porcelain"], {
 
   .filter((line) => line.length > 0)
 
+const packageVersion = (
+  JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
+    version: string
+  }
+).version
+
 const bunVersion = process.versions.bun
 
 let runtime = "node"
@@ -319,6 +325,8 @@ const evidence = {
   generationPlan: mode,
 
   implementationCommit: commit,
+
+  packageVersion,
 
   rejection: {
     analyticalCells: rejectionCells.filter(
