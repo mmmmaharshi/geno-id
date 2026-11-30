@@ -409,3 +409,71 @@ void test("classifyExternalSuite reports a repo-relative source, not a machine-s
 
   assert.equal(result.source, "results/dieharder-results.md")
 })
+
+void test("holm stays in the in-house family: external p-values keep native verdicts", () => {
+  const external = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["curated subset, not the full battery"],
+
+    pValues: [
+      { name: "frequency", p: 0.001 },
+
+      { name: "runs", p: 0.4 },
+    ],
+
+    sampleBits: nullValue,
+
+    source: "results/nist-sp800-22-results.json",
+
+    status: "external",
+
+    suite: "nist-sp800-22",
+  })
+
+  assert.equal(external.multipleTesting, nullValue)
+
+  assert.equal(external.pValues.length, 2)
+})
+
+void test("throughput family stays separate: welch p-values get no in-house holm", () => {
+  const external = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["separate throughput family"],
+
+    pValues: [
+      { name: "geno-vs-v4", p: 0.0001 },
+
+      { name: "geno-vs-v7", p: 0.6 },
+    ],
+
+    sampleBits: nullValue,
+
+    source: "results/all-results.json",
+
+    status: "external",
+
+    suite: "dieharder",
+  })
+
+  assert.equal(external.multipleTesting, nullValue)
+
+  const inHouse = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    limitations: [],
+
+    pValues: [{ name: "monobit", p: 0.5 }],
+
+    sampleBits: 24_400_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(inHouse.multipleTesting?.alpha, 0.05)
+
+  assert.deepEqual(inHouse.multipleTesting?.rejected, [])
+})

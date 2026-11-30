@@ -337,7 +337,7 @@ export const buildSuiteEvidence = (
 
   let passed: number | null = nullValue
 
-  if (input.pValues.length > 0) {
+  if (input.suite === "in-house" && input.pValues.length > 0) {
     multipleTesting = holmBonferroni(input.pValues, input.alpha ?? 0.05)
 
     passed = input.pValues.length - multipleTesting.rejected.length
