@@ -507,17 +507,16 @@ const nistLibraryVersion = (): string => {
   }
 }
 
-const nistCampaignPath = path.join(root, "results", "nist-campaign.json")
+const nistCampaignPath = path.join(root, "results", "nist-fast-campaign.json")
 
 const readNistCampaignRows = (
   layout: string
 ): Record<string, unknown>[] | null => {
   try {
-    const raw = JSON.parse(readFileSync(nistCampaignPath, "utf8")) as Record<
-      string,
-      unknown
-    >
-    const rows = raw[layout]
+    const raw = JSON.parse(readFileSync(nistCampaignPath, "utf8")) as {
+      layouts?: Record<string, { campaign?: unknown }>
+    }
+    const rows = raw.layouts?.[layout]?.campaign
     if (!Array.isArray(rows)) {
       return nullValue
     }

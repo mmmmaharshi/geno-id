@@ -33,13 +33,27 @@ const evidence = JSON.parse(readFileSync(evidencePath, "utf8")) as {
   nistCampaign: {
     status: string
     library: { name: string; version: string }
+    limitation: string
     layouts: Record<
       string,
       {
+        status: string
         streams: number
         bitsPerStream: number
         alpha: number
         seeds: number[]
+        results: {
+          test: string
+          streams: number
+          passes: number
+          proportion: number
+          proportionMin: number
+          proportionPassed: boolean
+          uniformityChiSquare: number
+          uniformityP: number
+          uniformityPassed: boolean
+          passed: boolean
+        }[]
       }
     >
   }
@@ -108,17 +122,26 @@ void test("sample plan is frozen and identical across layouts", () => {
   }
 })
 
-void test("NIST campaign record pins 100 streams of 1M bits per layout", () => {
-  assert.equal(evidence.nistCampaign.status, "planned")
+void test("NIST campaign record pins 30 streams of 1M bits per layout", () => {
+  assert.equal(evidence.nistCampaign.status, "measured")
   assert.equal(evidence.nistCampaign.library.name, "nist80022")
   assert.ok(/^[0-9]+[.][0-9]+/u.test(evidence.nistCampaign.library.version))
+  assert.match(evidence.nistCampaign.limitation, /withdrawn/iu)
   for (const layout of FROZEN_LAYOUTS) {
     const record = evidence.nistCampaign.layouts[layout]
     assert.ok(record !== undefined, `campaign record covers ${layout}`)
+    assert.equal(record.status, "measured")
     assert.equal(record.streams, NIST_CAMPAIGN_STREAMS)
     assert.equal(record.bitsPerStream, NIST_CAMPAIGN_BITS_PER_STREAM)
     assert.equal(record.alpha, NIST_CAMPAIGN_ALPHA)
     assert.equal(record.seeds.length, NIST_CAMPAIGN_STREAMS)
+    assert.ok(record.results.length > 0, `${layout} reports per-test rows`)
+    for (const row of record.results) {
+      assert.equal(row.streams, NIST_CAMPAIGN_STREAMS)
+      assert.ok(row.proportion >= 0 && row.proportion <= 1)
+      assert.ok(row.uniformityP >= 0 && row.uniformityP <= 1)
+      assert.equal(row.passed, row.proportionPassed && row.uniformityPassed)
+    }
   }
 })
 

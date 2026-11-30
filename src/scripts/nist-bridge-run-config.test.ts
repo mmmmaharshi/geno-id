@@ -70,9 +70,9 @@ void test("nist-bridge weekly serial marker keeps its (test, p, passed) shape", 
 void test("nist-bridge --json envelope keeps results as a top-level array", () => {
   const out = loadBridge(
     "import json; print(json.dumps(nb.json_payload(nb.run_config(" +
-      String.fromCharCode(34) +
+      String.fromCodePoint(34) +
       "demo" +
-      String.fromCharCode(34) +
+      String.fromCodePoint(34) +
       ', 1000), [{"test": "monobit", "p": "0.5", "passed": True}])))'
   )
   const payload = JSON.parse(out) as {
