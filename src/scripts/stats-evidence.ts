@@ -11,6 +11,7 @@ import {
   NIST_CAMPAIGN_STREAMS,
   NIST_DROPPED_TESTS,
   NIST_KEPT_TESTS,
+  NIST_STREAM_BAR,
   NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   SEEDED_STREAM_SEEDS,
@@ -600,7 +601,9 @@ const evidence = {
 
     limitation: NIST_WITHDRAWN_LIMITATION,
 
-    streamBar: NIST_CAMPAIGN_STREAMS,
+    streamBar: NIST_STREAM_BAR,
+
+    campaignStreams: NIST_CAMPAIGN_STREAMS,
 
     fastBattery: {
       keptTests: [...NIST_KEPT_TESTS],

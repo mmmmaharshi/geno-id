@@ -2,14 +2,14 @@
   "command": "bun run stats:evidence",
   "comparisons": {
     "v4": {
-      "monobitP": 0.9299873007300229,
+      "monobitP": 0.39203451769840003,
       "nBits": 24400000,
-      "runsP": 0.9622154854050806
+      "runsP": 0.45979920014764597
     },
     "v7": {
-      "monobitP": 0.7797131706666217,
+      "monobitP": 0.9904597971587034,
       "nBits": 14800000,
-      "runsP": 0.44537003186841756
+      "runsP": 0.5705892280150594
     }
   },
   "environment": {
@@ -19,7 +19,7 @@
     "runtimeVersion": "1.4.4"
   },
   "generationPlan": "compiled-direct-v8",
-  "implementationCommit": "8c6feef5a44b3f44af9f3eb6b8c0f3c5630c342f",
+  "implementationCommit": "09dd1b03c25cc372dc020e3d044e12d4ba943ea6",
   "packageVersion": "1.30.4",
   "rejection": {
     "analyticalCells": 16,
@@ -1205,7 +1205,8 @@
       "version": "0.2.0"
     },
     "limitation": "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification.",
-    "streamBar": 30,
+    "streamBar": 100,
+    "campaignStreams": 30,
     "fastBattery": {
       "keptTests": [
         "monobit_test",
@@ -1224,8 +1225,7 @@
         "universal",
         "linear_complexity",
         "random_excursions",
-        "random_excursions_variant",
-        "serial(m=8)"
+        "random_excursions_variant"
       ]
     },
     "layouts": {
@@ -1269,130 +1269,130 @@
         "totalBits": 30000000,
         "results": [
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "approx_entropy(m=2)",
             "uniformityChiSquare": 8.666666666666666,
             "uniformityP": 0.4685950118243074,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "approx_entropy(m=2)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "block_frequency(m=128)",
             "uniformityChiSquare": 6,
             "uniformityP": 0.7399182920946538,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "block_frequency(m=128)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "cumulative_sums(backward)",
             "uniformityChiSquare": 12.666666666666666,
             "uniformityP": 0.17827831375773423,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "cumulative_sums(backward)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "cumulative_sums(forward)",
             "uniformityChiSquare": 8,
             "uniformityP": 0.5341462169096916,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "cumulative_sums(forward)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "longest_one_block_test",
             "uniformityChiSquare": 4.666666666666666,
             "uniformityP": 0.8623443844110087,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "longest_one_block_test"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "monobit_test",
             "uniformityChiSquare": 10.666666666666666,
             "uniformityP": 0.29925083045118206,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "monobit_test"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "non_overlapping_test(B=000000001)",
             "uniformityChiSquare": 16.666666666666668,
             "uniformityP": 0.05419912101503975,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "non_overlapping_test(B=000000001)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "overlapping_patterns_test(m=9)",
             "uniformityChiSquare": 14.666666666666666,
             "uniformityP": 0.10050848869177424,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "overlapping_patterns_test(m=9)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "run_test",
             "uniformityChiSquare": 12.666666666666666,
             "uniformityP": 0.17827831375773423,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "run_test"
           }
         ],
         "status": "measured"
@@ -1437,130 +1437,130 @@
         "totalBits": 30000000,
         "results": [
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "approx_entropy(m=2)",
             "uniformityChiSquare": 6.666666666666666,
             "uniformityP": 0.6717790228951865,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "approx_entropy(m=2)"
           },
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "block_frequency(m=128)",
             "uniformityChiSquare": 4.666666666666667,
             "uniformityP": 0.8623443844110087,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "block_frequency(m=128)"
           },
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "cumulative_sums(backward)",
             "uniformityChiSquare": 10.666666666666666,
             "uniformityP": 0.29925083045118206,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "cumulative_sums(backward)"
           },
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "cumulative_sums(forward)",
             "uniformityChiSquare": 15.333333333333334,
             "uniformityP": 0.08217746494748562,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "cumulative_sums(forward)"
           },
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "longest_one_block_test",
             "uniformityChiSquare": 12.666666666666668,
             "uniformityP": 0.17827831375773404,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "longest_one_block_test"
           },
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "monobit_test",
             "uniformityChiSquare": 5.333333333333333,
             "uniformityP": 0.80433676754883,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "monobit_test"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "non_overlapping_test(B=000000001)",
             "uniformityChiSquare": 13.333333333333334,
             "uniformityP": 0.14809419563191106,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "non_overlapping_test(B=000000001)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "overlapping_patterns_test(m=9)",
             "uniformityChiSquare": 4.666666666666666,
             "uniformityP": 0.8623443844110087,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "overlapping_patterns_test(m=9)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "run_test",
             "uniformityChiSquare": 6.666666666666666,
             "uniformityP": 0.6717790228951865,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "run_test"
           }
         ],
         "status": "measured"
@@ -1605,130 +1605,130 @@
         "totalBits": 30000000,
         "results": [
           {
-            "passed": true,
+            "cpHigh": 0.9998329292304242,
+            "cpLow": 0.7772489349755662,
             "passes": 29,
             "proportion": 0.9666666666666667,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.7772489349755662,
-            "cpHigh": 0.9998329292304242,
             "streams": 30,
-            "test": "approx_entropy(m=2)",
             "uniformityChiSquare": 9.333333333333332,
             "uniformityP": 0.40709083549058833,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "approx_entropy(m=2)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "block_frequency(m=128)",
             "uniformityChiSquare": 6.666666666666666,
             "uniformityP": 0.6717790228951865,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "block_frequency(m=128)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "cumulative_sums(backward)",
             "uniformityChiSquare": 4,
             "uniformityP": 0.9114125268316792,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "cumulative_sums(backward)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "cumulative_sums(forward)",
             "uniformityChiSquare": 8,
             "uniformityP": 0.5341462169096916,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "cumulative_sums(forward)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "longest_one_block_test",
             "uniformityChiSquare": 17.333333333333332,
             "uniformityP": 0.043744807301960835,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "longest_one_block_test"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "monobit_test",
             "uniformityChiSquare": 12,
             "uniformityP": 0.21330930508341653,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "monobit_test"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "non_overlapping_test(B=000000001)",
             "uniformityChiSquare": 6.666666666666666,
             "uniformityP": 0.6717790228951865,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "non_overlapping_test(B=000000001)"
           },
           {
-            "passed": true,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "overlapping_patterns_test(m=9)",
             "uniformityChiSquare": 6.666666666666666,
             "uniformityP": 0.6717790228951865,
-            "uniformityPassed": true
+            "uniformityPassed": true,
+            "passed": true,
+            "test": "overlapping_patterns_test(m=9)"
           },
           {
-            "passed": false,
+            "cpHigh": 1,
+            "cpLow": 0.8381060971932603,
             "passes": 30,
             "proportion": 1,
             "proportionMin": 0.9355022936262452,
             "proportionPassed": true,
-            "cpLow": 0.8381060971932603,
-            "cpHigh": 1,
             "streams": 30,
-            "test": "run_test",
             "uniformityChiSquare": 23.333333333333332,
             "uniformityP": 0.005489551103742315,
-            "uniformityPassed": false
+            "uniformityPassed": false,
+            "passed": false,
+            "test": "run_test"
           }
         ],
         "status": "measured"
@@ -1748,64 +1748,64 @@
         "alpha": 0.05,
         "entries": [
           {
-            "name": "chi-square-byte-14",
-            "p": 0.10323027711203707,
-            "adjusted": 0.9290724940083336,
+            "name": "chi-square-byte-10",
+            "p": 0.05063488691043234,
+            "adjusted": 0.45571398219389103,
             "reject": false,
             "threshold": 0.005555555555555556
           },
           {
-            "name": "chi-square-byte-15",
-            "p": 0.2715975298484417,
+            "name": "chi-square-byte-14",
+            "p": 0.26273860715609776,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.00625
           },
           {
-            "name": "runs",
-            "p": 0.37256483841727117,
+            "name": "chi-square-byte-7",
+            "p": 0.2770843802823903,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.0071428571428571435
           },
           {
-            "name": "chi-square-byte-10",
-            "p": 0.4189060809279001,
+            "name": "monobit",
+            "p": 0.2862790168022823,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.008333333333333333
           },
           {
-            "name": "chi-square-byte-11",
-            "p": 0.4981965416762053,
+            "name": "chi-square-byte-13",
+            "p": 0.40190103265312677,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.01
           },
           {
-            "name": "monobit",
-            "p": 0.6084487307296149,
+            "name": "chi-square-byte-12",
+            "p": 0.518555967209652,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.0125
           },
           {
-            "name": "chi-square-byte-13",
-            "p": 0.701603202108606,
+            "name": "runs",
+            "p": 0.8182050418498953,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.016666666666666666
           },
           {
-            "name": "chi-square-byte-7",
-            "p": 0.7078436125622597,
+            "name": "chi-square-byte-11",
+            "p": 0.8508101191695825,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.025
           },
           {
-            "name": "chi-square-byte-12",
-            "p": 0.8133946732139421,
+            "name": "chi-square-byte-15",
+            "p": 0.9653913158403905,
             "adjusted": 1,
             "reject": false,
             "threshold": 0.05
@@ -1818,39 +1818,39 @@
       "pValues": [
         {
           "name": "monobit",
-          "p": 0.6084487307296149
+          "p": 0.2862790168022823
         },
         {
           "name": "runs",
-          "p": 0.37256483841727117
+          "p": 0.8182050418498953
         },
         {
           "name": "chi-square-byte-7",
-          "p": 0.7078436125622597
+          "p": 0.2770843802823903
         },
         {
           "name": "chi-square-byte-10",
-          "p": 0.4189060809279001
+          "p": 0.05063488691043234
         },
         {
           "name": "chi-square-byte-11",
-          "p": 0.4981965416762053
+          "p": 0.8508101191695825
         },
         {
           "name": "chi-square-byte-12",
-          "p": 0.8133946732139421
+          "p": 0.518555967209652
         },
         {
           "name": "chi-square-byte-13",
-          "p": 0.701603202108606
+          "p": 0.40190103265312677
         },
         {
           "name": "chi-square-byte-14",
-          "p": 0.10323027711203707
+          "p": 0.26273860715609776
         },
         {
           "name": "chi-square-byte-15",
-          "p": 0.2715975298484417
+          "p": 0.9653913158403905
         }
       ],
       "sampleBits": 10000000,

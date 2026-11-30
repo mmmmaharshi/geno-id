@@ -135,30 +135,40 @@ def clopper_pearson(
     return (low, high)
 
 
-# Fast-battery triage: bounded-draw bugs (naive x % bound on a small raw,
-# range-clamp endpoint masses) distort short-range bit frequencies, so the
-# frequency family keeps full power at 1M-bit streams and runs the campaign.
-# The dropped tests probe global structure (matrix rank, spectral,
-# universal compressibility, linear complexity) or need many excursion
-# cycles (random excursions/variant, usually skipped on 1M-bit streams):
-# they pass even on badly biased bounded data, cost most of the wall time,
-# and stay available via --full-battery for weekly runs. Serial(m=8) stays
-# weekly-only as before. Dropped coverage is named here and in the evidence
-# record; it is not claimed.
-FAST_KEPT_BLOCKS = frozenset(
-    {
-        "monobit",
-        "block_frequency",
-        "runs",
-        "longest_run",
-        "non_overlapping",
-        "overlapping",
-        "approx_entropy",
-        "cumulative_sums",
-    }
+# Fast-battery triage (source of truth for the TS pinned copy in
+# stats-evidence-core.ts; nist-fast-battery.test.ts fails on drift).
+# Bounded-draw bugs (naive x % bound on a small raw, range-clamp endpoint
+# masses) distort short-range bit frequencies, so the frequency family
+# keeps full power at 1M-bit streams and runs the campaign. The dropped
+# tests probe global structure (matrix rank, spectral, universal
+# compressibility, linear complexity) or need many excursion cycles
+# (random excursions/variant, usually skipped on 1M-bit streams): they pass
+# even on badly biased bounded data, cost most of the wall time, and stay
+# available via --full-battery for weekly runs. Serial(m=8) is weekly-only
+# as before via run_serial, not triaged, so it is named in neither list.
+# Dropped coverage is named here and in the evidence record; it is not claimed.
+FAST_KEPT_TESTS = (
+    "monobit_test",
+    "block_frequency(m=128)",
+    "run_test",
+    "longest_one_block_test",
+    "non_overlapping_test(B=000000001)",
+    "overlapping_patterns_test(m=9)",
+    "approx_entropy(m=2)",
+    "cumulative_sums(forward)",
+    "cumulative_sums(backward)",
 )
 
-FAST_DROPPED_BLOCKS = frozenset(
+FAST_DROPPED_TESTS = (
+    "binary_matrix_rank",
+    "spectral_test",
+    "universal",
+    "linear_complexity",
+    "random_excursions",
+    "random_excursions_variant",
+)
+
+FAST_DROPPED_SECTIONS = frozenset(
     {
         "matrix_rank",
         "spectral",
@@ -166,9 +176,13 @@ FAST_DROPPED_BLOCKS = frozenset(
         "linear_complexity",
         "random_excursions",
         "random_excursions_variant",
-        "serial",
     }
 )
+
+
+def dropped(section: str, fast: bool) -> bool:
+    """True when a battery section is skipped in fast mode."""
+    return bool(fast) and section in FAST_DROPPED_SECTIONS
 
 
 def uniformity_verdict(p_values: list, alpha: float = NIST_CAMPAIGN_ALPHA) -> dict:
@@ -412,7 +426,7 @@ def run_battery(
 
     Pure compute — no I/O. The caller decides how to present the results
     (`format_battery` for the report, or `json.dumps` for machine output).
-    fast=True runs only FAST_KEPT_BLOCKS (the triage with power against
+    fast=True runs only FAST_KEPT_TESTS (the triage with power against
     bounded-draw bugs); the full 15-test battery stays one flag away.
     """
     bits_len = len(bits)
@@ -420,8 +434,6 @@ def run_battery(
 
     def record(name: str, p, ok):
         results.append({"test": name, "p": fmt(p), "passed": bool(ok)})
-
-    # 1. Frequency (Monobit)
 
     # 1. Frequency (Monobit)
     from nist80022.FrequencyTest import FrequencyTest
@@ -451,7 +463,7 @@ def run_battery(
         record(name, p, ok)
 
     # 5. Binary Matrix Rank (dropped in fast mode: no bounded-draw power)
-    if not fast:
+    if not dropped("matrix_rank", fast):
         from nist80022.Matrix import Matrix
 
         mx = Matrix()
@@ -460,7 +472,7 @@ def run_battery(
 
     # 6. Discrete Fourier Transform (Spectral) — vectorized, plan reused
     # (dropped in fast mode: no bounded-draw power, heaviest per-stream cost)
-    if not fast:
+    if not dropped("spectral", fast):
         for name, p, ok in spectral_test_fast(bits):
             record(name, p, ok)
 
@@ -476,7 +488,7 @@ def run_battery(
         record(f"{name}(m=9)", p, ok)
 
     # 9. Maurer's Universal Statistical (dropped in fast mode)
-    if not fast:
+    if not dropped("universal", fast):
         from nist80022.Universal import Universal
 
         u = Universal()
@@ -484,7 +496,7 @@ def run_battery(
             record(name, p, ok)
 
     # 10. Linear Complexity (dropped in fast mode: slowest test, no power here)
-    if not fast:
+    if not dropped("linear_complexity", fast):
         from nist80022.Complexity import ComplexityTest
 
         ct = ComplexityTest()
@@ -520,7 +532,7 @@ def run_battery(
 
     # 14. Random Excursions (dropped in fast mode: too few cycles at 1M bits)
     # 15. Random Excursions Variant (dropped in fast mode: same reason)
-    if not fast:
+    if not dropped("random_excursions", fast):
         from nist80022.RandomExcursions import RandomExcursions
 
         re = RandomExcursions()
@@ -652,7 +664,7 @@ def _run_sample_shm(job: tuple) -> tuple[str, list, int]:
         gc.collect()
 
 
-def _bite_streams(seed: int, streams: int, nbytes: int, buggy: bool) -> list:
+def bite_streams(seed: int, streams: int, nbytes: int, buggy: bool) -> list:
     # Buggy arm remaps each byte through naive ``raw % 200``: the exact
     # anti-pattern the pooled uniformInt rejection loop exists to prevent.
     out = []
@@ -673,19 +685,27 @@ def _bite_streams(seed: int, streams: int, nbytes: int, buggy: bool) -> list:
     return out
 
 
-def fast_battery_bite() -> dict:
-    # 50K-bit streams: the % 200 bias is gross (56/256 mass missing), so
-    # every kept frequency-family test underflows to p ~ 0 and the bite
-    # stays decisive at ~4x less wall time (fits the 30s per-test budget).
-    streams, nbytes, seed = 30, 6250, 0x6E697374
+def summarize_bite(bits_list: list) -> list:
+    """One campaign row per kept test over bite streams (serial: the kept
+    battery is GIL-bound pure Python, and Windows-spawn pool pickling needs
+    an importable module name the test harness does not provide)."""
+    test_to_pvals: dict = {}
+    for bits in bits_list:
+        for row in run_battery("bite", bits, fast=True):
+            for p in numeric_pvals(row["p"]):
+                test_to_pvals.setdefault(row["test"], []).append(p)
+    return summarize_campaign(test_to_pvals, NIST_CAMPAIGN_ALPHA)
+
+
+def battery_bite(streams: int = 30, nbytes: int = 3125, seed: int = 0x6E697374) -> dict:
+    # 25K-bit streams: the % 200 bias is gross (56/256 mass missing), so
+    # every kept frequency-family test underflows to p ~ 0 while the full
+    # 30-stream gate still runs in ~18s, inside the 30s per-test budget.
+    # The gate fails unless the buggy arm fails every kept test; the
+    # control arm must pass them all.
     verdict = {}
     for name, buggy in (("control", False), ("buggy", True)):
-        test_to_pvals: dict = {}
-        for bits in _bite_streams(seed, streams, nbytes, buggy):
-            for row in run_battery("bite-" + name, bits, fast=True):
-                for p in numeric_pvals(row["p"]):
-                    test_to_pvals.setdefault(row["test"], []).append(p)
-        rows = summarize_campaign(test_to_pvals, NIST_CAMPAIGN_ALPHA)
+        rows = summarize_bite(bite_streams(seed, streams, nbytes, buggy))
         failed = [r["test"] for r in rows if not r["passed"]]
         verdict[name] = {
             "passed": len(failed) == 0,
@@ -693,6 +713,23 @@ def fast_battery_bite() -> dict:
             "tests": len(rows),
         }
     return verdict
+
+
+def battery_sensitivity(
+    sizes: tuple = (5000, 10000, 25000), streams: int = 6, seed: int = 0x6E697374
+) -> dict:
+    # Measured bite curve (buggy arm only; the bias saturates every kept
+    # test to p ~ 0 at every size, so no control flake pollutes the tiny
+    # stream counts): justifies the 25K-bit default, already plateaued at 5K.
+    curve = {}
+    for bits in sizes:
+        rows = summarize_bite(bite_streams(seed, streams, bits // 8, True))
+        curve[bits] = {
+            "buggyFailed": sum(1 for r in rows if not r["passed"]),
+            "buggyTests": len(rows),
+            "buggyFailedTests": [r["test"] for r in rows if not r["passed"]],
+        }
+    return curve
 
 
 def self_test() -> None:

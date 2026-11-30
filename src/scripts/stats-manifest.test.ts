@@ -11,8 +11,10 @@ import {
   NIST_CAMPAIGN_ALPHA,
   NIST_CAMPAIGN_BITS_PER_STREAM,
   NIST_CAMPAIGN_STREAMS,
+  NIST_STREAM_BAR,
   SEEDED_STREAM_SEEDS,
   UNSEEDED_ARM_LABEL,
+  parseNistCampaignRows,
 } from "./stats-evidence-core.ts"
 import { verifyEvidenceTree } from "./verify-evidence-core.ts"
 
@@ -34,6 +36,8 @@ const evidence = JSON.parse(readFileSync(evidencePath, "utf8")) as {
     status: string
     library: { name: string; version: string }
     limitation: string
+    streamBar: number
+    campaignStreams: number
     layouts: Record<
       string,
       {
@@ -49,6 +53,8 @@ const evidence = JSON.parse(readFileSync(evidencePath, "utf8")) as {
           proportion: number
           proportionMin: number
           proportionPassed: boolean
+          cpLow: number
+          cpHigh: number
           uniformityChiSquare: number
           uniformityP: number
           uniformityPassed: boolean
@@ -70,6 +76,7 @@ const NEW_ENTRIES = [
   "sec_seed_plan",
   "sec_sample_plan",
   "sec_nist_campaign",
+  "sec_nist_fast_campaign",
   "sec_heavy_suites",
 ] as const
 
@@ -127,6 +134,8 @@ void test("NIST campaign record pins 30 streams of 1M bits per layout", () => {
   assert.equal(evidence.nistCampaign.library.name, "nist80022")
   assert.ok(/^[0-9]+[.][0-9]+/u.test(evidence.nistCampaign.library.version))
   assert.match(evidence.nistCampaign.limitation, /withdrawn/iu)
+  assert.equal(evidence.nistCampaign.streamBar, NIST_STREAM_BAR)
+  assert.equal(evidence.nistCampaign.campaignStreams, NIST_CAMPAIGN_STREAMS)
   for (const layout of FROZEN_LAYOUTS) {
     const record = evidence.nistCampaign.layouts[layout]
     assert.ok(record !== undefined, `campaign record covers ${layout}`)
@@ -139,9 +148,30 @@ void test("NIST campaign record pins 30 streams of 1M bits per layout", () => {
     for (const row of record.results) {
       assert.equal(row.streams, NIST_CAMPAIGN_STREAMS)
       assert.ok(row.proportion >= 0 && row.proportion <= 1)
+      assert.ok(row.cpLow <= row.proportion && row.proportion <= row.cpHigh)
+      assert.ok(row.cpLow >= 0 && row.cpHigh <= 1)
       assert.ok(row.uniformityP >= 0 && row.uniformityP <= 1)
       assert.equal(row.passed, row.proportionPassed && row.uniformityPassed)
     }
+  }
+})
+
+void test("fast-campaign raw rows back the evidence record", () => {
+  const fastPath = path.join(root, "results", "nist-fast-campaign.json")
+  const fast = JSON.parse(readFileSync(fastPath, "utf8")) as {
+    layouts: Record<string, { campaign: Record<string, unknown>[] }>
+  }
+  for (const layout of FROZEN_LAYOUTS) {
+    const campaign: unknown = fast.layouts[layout]?.campaign
+    assert.ok(Array.isArray(campaign), `${layout} has raw campaign rows`)
+    const rows = campaign as Record<string, unknown>[]
+    const expected = parseNistCampaignRows(rows).toSorted((a, b) =>
+      a.test < b.test ? -1 : 1
+    )
+    const actual = evidence.nistCampaign.layouts[layout].results.toSorted(
+      (a, b) => (a.test < b.test ? -1 : 1)
+    )
+    assert.deepEqual(actual, expected)
   }
 })
 

@@ -872,83 +872,35 @@ export const FROZEN_SAMPLE_PLAN: Readonly<
   multitenant: FROZEN_BITS_PER_SUITE,
 }
 
-// Fast campaign: 30 streams per layout. Smallest count with an interpretable
-// exact Clopper-Pearson proportion interval per SP 800-22 section 4: a clean
-// 30/30 run gives a two-sided 99% interval of [0.838, 1.000], and one Type-I
-// miss (29/30) still clears the section 4 bar (0.9355). 30 is the standard
-// CLT floor and cuts wall time ~3.3x versus 100. Below the 100-stream bar,
-// so sanity check only, never certification.
+// Fast campaign: 30 streams per layout against the 100-stream bar.
+// 30 is the smallest count with an interpretable exact Clopper-Pearson
+// proportion interval per SP 800-22 section 4: a clean 30/30 run gives a
+// two-sided 99% interval of [0.838, 1.000], and one Type-I miss (29/30)
+// still clears the section 4 bar (0.9355). Below the 100-stream bar, so
+// sanity check only, never certification.
+export const NIST_STREAM_BAR = 100
+
 export const NIST_CAMPAIGN_STREAMS = 30
 
 export const NIST_CAMPAIGN_BITS_PER_STREAM = 1_000_000
 
 export const NIST_CAMPAIGN_ALPHA = 0.01
 
-// Exact two-sided Clopper-Pearson interval for a campaign pass proportion.
-// Bisection on the binomial tail (100 rounds, far past double precision
-// for n = 30); no scipy needed on the TS side of the seam.
-const binomialCdf = (k: number, n: number, p: number): number => {
-  if (p <= 0) {
-    return 1
-  }
-  if (p >= 1) {
-    return k >= n ? 1 : 0
-  }
-  let term = (1 - p) ** n
-  let sum = term
-  for (let i = 1; i <= k; i += 1) {
-    term *= ((n - i + 1) / i) * (p / (1 - p))
-    sum += term
-  }
-  return Math.min(1, sum)
-}
+// Campaign intervals are computed once by the bridge (scipy beta quantiles)
+// and flow through parseNistCampaignRows; the TS side never recomputes
+// them, so the two sides cannot drift. nist-fast-battery.test.ts locks
+// the bridge vectors to the textbook 30/30 and 29/30 intervals.
 
-export const clopperPearson = (
-  passes: number,
-  total: number,
-  alpha: number = NIST_CAMPAIGN_ALPHA
-): { low: number; high: number; proportion: number } => {
-  if (!Number.isInteger(passes) || !Number.isInteger(total) || total <= 0) {
-    throw new RangeError("clopperPearson needs a positive integer total")
-  }
-  const proportion = passes / total
-  let low = 0
-  let high = 1
-  if (passes > 0) {
-    let lo = 0
-    let hi = 1
-    for (let i = 0; i < 100; i += 1) {
-      const mid = (lo + hi) / 2
-      if (1 - binomialCdf(passes - 1, total, mid) > alpha / 2) {
-        hi = mid
-      } else {
-        lo = mid
-      }
-    }
-    low = (lo + hi) / 2
-  }
-  if (passes < total) {
-    let lo = 0
-    let hi = 1
-    for (let i = 0; i < 100; i += 1) {
-      const mid = (lo + hi) / 2
-      if (binomialCdf(passes, total, mid) > alpha / 2) {
-        lo = mid
-      } else {
-        hi = mid
-      }
-    }
-    high = (lo + hi) / 2
-  }
-  return { high, low, proportion }
-}
-
-// Fast-battery triage. Bounded-draw bugs (naive x % bound, range-clamp
-// endpoint masses) distort short-range bit frequencies, so the frequency
-// family keeps full power at 1M-bit streams. The dropped tests probe
-// global structure or need many excursion cycles; they pass even on badly
-// biased bounded data, cost most of the wall time, and stay available via
-// --full-battery for weekly runs. Serial(m=8) stays weekly-only as before.
+// Fast-battery triage (pinned copy; the bridge FAST_KEPT_TESTS /
+// FAST_DROPPED_TESTS tuples are the source of truth and
+// nist-fast-battery.test.ts fails on drift). Bounded-draw bugs (naive
+// x % bound, range-clamp endpoint masses) distort short-range bit
+// frequencies, so the frequency family keeps full power at 1M-bit streams.
+// The dropped tests probe global structure or need many excursion cycles;
+// they pass even on badly biased bounded data, cost most of the wall time,
+// and stay available via --full-battery for weekly runs. Serial(m=8) is
+// weekly-only as before via run_serial, not triaged, so it is named in
+// neither list.
 export const NIST_KEPT_TESTS: readonly string[] = [
   "monobit_test",
   "block_frequency(m=128)",
@@ -968,7 +920,6 @@ export const NIST_DROPPED_TESTS: readonly string[] = [
   "linear_complexity",
   "random_excursions",
   "random_excursions_variant",
-  "serial(m=8)",
 ]
 
 export interface NistCampaignRecord {
@@ -997,8 +948,7 @@ export const buildNistCampaignRecord = (
   }
 }
 
-export interface NistCampaignTestRow {
-  test: string
+export interface NistProportion {
   streams: number
   passes: number
   proportion: number
@@ -1006,9 +956,16 @@ export interface NistCampaignTestRow {
   proportionPassed: boolean
   cpLow: number
   cpHigh: number
+}
+
+export interface NistUniformity {
   uniformityChiSquare: number
   uniformityP: number
   uniformityPassed: boolean
+}
+
+export interface NistCampaignTestRow extends NistProportion, NistUniformity {
+  test: string
   passed: boolean
 }
 
@@ -1056,19 +1013,25 @@ export const parseNistCampaignRows = (
       }
       return row[key] as boolean
     }
-    return {
-      passed: booleanAt("passed"),
+    const proportion: NistProportion = {
+      cpHigh: numberAt("cp_high"),
+      cpLow: numberAt("cp_low"),
       passes: numberAt("passes"),
       proportion: numberAt("proportion"),
       proportionMin: numberAt("proportion_min"),
       proportionPassed: booleanAt("proportion_passed"),
-      cpLow: numberAt("cp_low"),
-      cpHigh: numberAt("cp_high"),
       streams: numberAt("streams"),
-      test: stringAt("test"),
+    }
+    const uniformity: NistUniformity = {
       uniformityChiSquare: numberAt("uniformity_chi_square"),
       uniformityP: numberAt("uniformity_p"),
       uniformityPassed: booleanAt("uniformity_passed"),
+    }
+    return {
+      ...proportion,
+      ...uniformity,
+      passed: booleanAt("passed"),
+      test: stringAt("test"),
     }
   })
 }
