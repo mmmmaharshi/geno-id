@@ -3,6 +3,8 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import type { V8Layout } from "../../dist/algo.js"
+import { genSeededStructured } from "./shared/export-bits.ts"
+import { UNSEEDED_ARM_LABEL } from "./stats-evidence-core.ts"
 
 const __dirname = import.meta.dirname
 
@@ -40,7 +42,11 @@ const layouts: V8Layout[] = [
 
 const TARGET_BITS = Number(process.env.GENOID_TARGET_BITS ?? 10_000_000)
 
-for (const layout of layouts) {
+const SEED_ENV = process.env.GENOID_SEED
+
+const BASE_SEED = SEED_ENV === undefined ? Number.NaN : Number(SEED_ENV)
+
+for (const [index, layout] of layouts.entries()) {
   const randomBitsPerUuid = layout.fields
 
     .filter((f) => f.type === "random")
@@ -51,8 +57,24 @@ for (const layout of layouts) {
 
   const parts: string[] = Array.from({ length: n }, () => "")
 
+  let label = `arm=${UNSEEDED_ARM_LABEL}`
+
+  let gen = (): string => genStructuredGenoID(layout)
+
+  if (Number.isInteger(BASE_SEED)) {
+    const seed = BASE_SEED + index
+
+    label = `seeded seed=${seed}`
+
+    const seeded = genSeededStructured(layout, seed)
+
+    gen = (): string => seeded()
+  }
+
+  console.log(`layout=${layout.name} ${label}`)
+
   for (let i = 0; i < n; i += 1) {
-    parts[i] = uuidToRandomBits(genStructuredGenoID(layout), layout)
+    parts[i] = uuidToRandomBits(gen(), layout)
   }
 
   const all = parts.join("").slice(0, TARGET_BITS)

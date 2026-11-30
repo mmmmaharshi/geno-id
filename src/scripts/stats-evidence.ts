@@ -6,8 +6,12 @@ import { pathToFileURL } from "node:url"
 import { nullValue, undefinedValue } from "./shared/runtime-values.ts"
 import { STANDARD_FREE_MASK, V7_FREE_MASK, runBattery } from "./stats-core.ts"
 import {
+  FROZEN_SAMPLE_PLAN,
   NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
+  SEEDED_STREAM_SEEDS,
+  UNSEEDED_ARM_LABEL,
+  buildArmPlan,
   buildSuiteEvidence,
   classifyExternalSuite,
   classifyRejectionCell,
@@ -28,7 +32,7 @@ const root = path.resolve(import.meta.dirname, "..", "..")
 
 const outPath = path.join(root, "results", "statistics-evidence.json")
 
-const CSPRNG_SEED_REASON = "web-crypto CSPRNG, no seed input"
+const CSPRNG_SEED_REASON = `web-crypto CSPRNG, no seed input; unseeded arm ${UNSEEDED_ARM_LABEL}`
 
 const algo = (await import(
   pathToFileURL(path.join(root, "dist", "algo.js")).href
@@ -233,6 +237,8 @@ const suites: SuiteEvidence[] = [
       "monobit, runs, per-position chi-square, and correlation only",
 
       "does not test computational unpredictability",
+
+      `repeatable seeded streams use GENOID_SEED/GENOID_SEEDED with the frozen seed list; this live battery is the ${UNSEEDED_ARM_LABEL} arm`,
     ],
 
     pValues: batteryPValues(structured),
@@ -343,6 +349,16 @@ const evidence = {
   },
 
   sampleDefinitions: SAMPLE_DEFINITIONS,
+
+  samplePlan: FROZEN_SAMPLE_PLAN,
+
+  seedPlan: {
+    arms: buildArmPlan(),
+
+    seeds: [...SEEDED_STREAM_SEEDS],
+
+    unseededArm: UNSEEDED_ARM_LABEL,
+  },
 
   suites,
 
