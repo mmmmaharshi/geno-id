@@ -22,272 +22,272 @@
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 688734
+            "rowsPerSec": 664416
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 713189
+            "rowsPerSec": 673239
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 723494
+            "rowsPerSec": 720547
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 731383
+            "rowsPerSec": 756443
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 715881
+            "rowsPerSec": 729520
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            189698,
-            945018
+            268639,
+            981570
           ],
-          "mean": 567358
+          "mean": 625104
         },
-        "pageBytes": 52346880,
-        "pagesPerRow": 0.0256
+        "pageBytes": 52600832,
+        "pagesPerRow": 0.0128
       },
       "uuid_v4": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 14247
+            "rowsPerSec": 13961
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 13371
+            "rowsPerSec": 14581
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 12792
+            "rowsPerSec": 13779
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 12815
+            "rowsPerSec": 13063
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 12240
+            "rowsPerSec": 13058
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            1196,
-            23311
+            5685,
+            22007
           ],
-          "mean": 12254
+          "mean": 13846
         },
-        "pageBytes": 157294592,
-        "pagesPerRow": 0.0768
+        "pageBytes": 155467776,
+        "pagesPerRow": 0.038
       },
       "uuid_v7": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 169291
+            "rowsPerSec": 161203
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 170202
+            "rowsPerSec": 157494
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 179253
+            "rowsPerSec": 165618
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 156276
+            "rowsPerSec": 186444
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 163027
+            "rowsPerSec": 184055
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            154012,
-            172451
+            158906,
+            181187
           ],
-          "mean": 163232
+          "mean": 170046
         },
-        "pageBytes": 154451968,
-        "pagesPerRow": 0.0754
+        "pageBytes": 154492928,
+        "pagesPerRow": 0.0377
       },
       "pg_uuid_v8": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 98739
+            "rowsPerSec": 84816
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 109807
+            "rowsPerSec": 112364
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 103768
+            "rowsPerSec": 88376
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 101949
+            "rowsPerSec": 100865
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 100492
+            "rowsPerSec": 121981
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            98325,
-            111919
+            95751,
+            108551
           ],
-          "mean": 105122
+          "mean": 102151
         },
-        "pageBytes": 199081984,
-        "pagesPerRow": 0.0972
+        "pageBytes": 230178816,
+        "pagesPerRow": 0.0562
       },
       "ulid_v8": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 136125
+            "rowsPerSec": 171649
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 154216
+            "rowsPerSec": 94238
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 157348
+            "rowsPerSec": 150517
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 154733
+            "rowsPerSec": 176992
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 138551
+            "rowsPerSec": 144096
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            143916,
-            157520
+            124798,
+            181728
           ],
-          "mean": 150718
+          "mean": 153263
         },
-        "pageBytes": 154742784,
-        "pagesPerRow": 0.0756
+        "pageBytes": 155287552,
+        "pagesPerRow": 0.0379
       },
       "genoid_v8": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 12762
+            "rowsPerSec": 16322
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 12772
+            "rowsPerSec": 15317
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 12155
+            "rowsPerSec": 15395
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 12136
+            "rowsPerSec": 14773
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 11679
+            "rowsPerSec": 13963
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            6198,
-            18852
+            4335,
+            25419
           ],
-          "mean": 12525
+          "mean": 14877
         },
-        "pageBytes": 157155328,
-        "pagesPerRow": 0.0767
+        "pageBytes": 155312128,
+        "pagesPerRow": 0.0379
       },
       "genoid_structured": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 139126
+            "rowsPerSec": 170938
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 139490
+            "rowsPerSec": 130328
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 158851
+            "rowsPerSec": 138095
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 151608
+            "rowsPerSec": 146609
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 167997
+            "rowsPerSec": 156940
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            138540,
-            165361
+            127505,
+            195503
           ],
-          "mean": 151950
+          "mean": 161504
         },
-        "pageBytes": 154914816,
-        "pagesPerRow": 0.0756
+        "pageBytes": 153346048,
+        "pagesPerRow": 0.0374
       },
       "genoid_shardfirst": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 141976
+            "rowsPerSec": 143752
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 142791
+            "rowsPerSec": 133585
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 131754
+            "rowsPerSec": 145346
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 133991
+            "rowsPerSec": 105608
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 152298
+            "rowsPerSec": 146082
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            132855,
-            152896
+            117727,
+            174199
           ],
-          "mean": 142876
+          "mean": 145963
         },
-        "pageBytes": 151494656,
-        "pagesPerRow": 0.074
+        "pageBytes": 154714112,
+        "pagesPerRow": 0.0378
       }
     },
     "secondary": {
@@ -296,272 +296,272 @@
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 391514
+            "rowsPerSec": 406894
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 486129
+            "rowsPerSec": 512576
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 395432
+            "rowsPerSec": 405865
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 458101
+            "rowsPerSec": 541865
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 373877
+            "rowsPerSec": 571664
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            189739,
-            572433
+            266232,
+            582945
           ],
-          "mean": 381086
+          "mean": 424589
         },
-        "pageBytes": 63123456,
-        "pagesPerRow": 0.0308
+        "pageBytes": 62464000,
+        "pagesPerRow": 0.0152
       },
       "uuid_v4": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 22377
+            "rowsPerSec": 27127
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 21994
+            "rowsPerSec": 6225
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 20030
+            "rowsPerSec": 3791
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 19318
+            "rowsPerSec": 22909
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 19330
+            "rowsPerSec": 22300
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            -49399,
-            118146
+            -62373,
+            157115
           ],
-          "mean": 34374
+          "mean": 47371
         },
-        "pageBytes": 188006400,
-        "pagesPerRow": 0.0918
+        "pageBytes": 185786368,
+        "pagesPerRow": 0.0454
       },
       "uuid_v7": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 152638
+            "rowsPerSec": 167253
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 159449
+            "rowsPerSec": 167440
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 169551
+            "rowsPerSec": 147198
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 142127
+            "rowsPerSec": 150759
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 170044
+            "rowsPerSec": 168800
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            152635,
-            165324
+            153850,
+            173702
           ],
-          "mean": 158979
+          "mean": 163776
         },
-        "pageBytes": 189419520,
-        "pagesPerRow": 0.0925
+        "pageBytes": 187449344,
+        "pagesPerRow": 0.0458
       },
       "pg_uuid_v8": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 101980
+            "rowsPerSec": 83460
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 98474
+            "rowsPerSec": 106997
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 97437
+            "rowsPerSec": 91029
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 103042
+            "rowsPerSec": 94481
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 94274
+            "rowsPerSec": 98138
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            93429,
-            108791
+            85670,
+            100195
           ],
-          "mean": 101110
+          "mean": 92933
         },
-        "pageBytes": 217505792,
-        "pagesPerRow": 0.1062
+        "pageBytes": 212344832,
+        "pagesPerRow": 0.0518
       },
       "ulid_v8": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 140491
+            "rowsPerSec": 150049
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 141079
+            "rowsPerSec": 143598
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 135744
+            "rowsPerSec": 126098
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 146479
+            "rowsPerSec": 135601
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 141347
+            "rowsPerSec": 125147
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            135141,
-            143273
+            123855,
+            165295
           ],
-          "mean": 139207
+          "mean": 144575
         },
-        "pageBytes": 189419520,
-        "pagesPerRow": 0.0925
+        "pageBytes": 187449344,
+        "pagesPerRow": 0.0458
       },
       "genoid_v8": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 20862
+            "rowsPerSec": 26450
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 21409
+            "rowsPerSec": 24224
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 19626
+            "rowsPerSec": 23418
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 18947
+            "rowsPerSec": 22208
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 18264
+            "rowsPerSec": 20989
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            -43702,
-            107750
+            -65337,
+            147628
           ],
-          "mean": 32024
+          "mean": 41145
         },
-        "pageBytes": 188104704,
-        "pagesPerRow": 0.0918
+        "pageBytes": 185810944,
+        "pagesPerRow": 0.0454
       },
       "genoid_structured": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 151618
+            "rowsPerSec": 132856
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 131725
+            "rowsPerSec": 142656
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 151014
+            "rowsPerSec": 158079
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 139065
+            "rowsPerSec": 135794
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 147196
+            "rowsPerSec": 125461
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            132801,
-            147699
+            125480,
+            162474
           ],
-          "mean": 140250
+          "mean": 143977
         },
-        "pageBytes": 189419520,
-        "pagesPerRow": 0.0925
+        "pageBytes": 187449344,
+        "pagesPerRow": 0.0458
       },
       "genoid_shardfirst": {
         "freePages": 0,
         "insertSeries": [
           {
             "atRows": 100000,
-            "rowsPerSec": 147624
+            "rowsPerSec": 155927
           },
           {
             "atRows": 200000,
-            "rowsPerSec": 148048
+            "rowsPerSec": 150107
           },
           {
             "atRows": 300000,
-            "rowsPerSec": 141776
+            "rowsPerSec": 140640
           },
           {
             "atRows": 400000,
-            "rowsPerSec": 136096
+            "rowsPerSec": 131421
           },
           {
             "atRows": 500000,
-            "rowsPerSec": 135163
+            "rowsPerSec": 137254
           }
         ],
         "insertTotalRowsPerSec": {
           "ci95": [
-            129191,
-            148143
+            133423,
+            167271
           ],
-          "mean": 138667
+          "mean": 150347
         },
-        "pageBytes": 189386752,
-        "pagesPerRow": 0.0925
+        "pageBytes": 186916864,
+        "pagesPerRow": 0.0456
       }
     }
   },
@@ -571,69 +571,69 @@
     "pointLookup": {
       "genoid_shardfirst": {
         "ci95": [
-          59.89600016755264,
-          67.38339983244734
+          6.690986410276023,
+          7.6399415897239775
         ],
-        "mean": 63.63969999999999
+        "mean": 7.165464
       },
       "uuid_v7": {
         "ci95": [
-          57.040260110987774,
-          71.19566788901223
+          6.96903570664121,
+          9.645356293358791
         ],
-        "mean": 64.117964
+        "mean": 8.307196000000001
       },
       "genoid_structured": {
         "ci95": [
-          58.731753827618235,
-          73.60848617238176
+          6.710098996168773,
+          7.4058290038312276
         ],
-        "mean": 66.17012
+        "mean": 7.057964
       },
       "uuid_v4": {
         "ci95": [
-          55.72923520246032,
-          70.28886879753966
+          7.09245554120969,
+          11.624160458790312
         ],
-        "mean": 63.009052
+        "mean": 9.358308000000001
       }
     },
     "shard": {
-      "baselineExtraIndexBytes": 11489280,
+      "baselineExtraIndexBytes": 11452416,
       "baselineIndexedMs": {
         "ci95": [
-          2.7129231997710264,
-          5.428236800228973
+          2.403304747301419,
+          3.324335252698581
         ],
-        "mean": 4.07058
+        "mean": 2.86382
       },
       "baselineNoIndexMs": {
         "ci95": [
-          60.24025117163518,
-          87.97662882836482
+          46.241256187423744,
+          72.17954381257627
         ],
-        "mean": 74.10844
+        "mean": 59.21040000000001
       },
       "genoidExtraIndexBytes": 0,
       "genoidRangeMs": {
         "ci95": [
-          3.4068862313866326,
-          18.881833768613365
+          3.8415185985092926,
+          16.37324140149071
         ],
-        "mean": 11.144359999999999
+        "mean": 10.107380000000001
       },
-      "matched": 99435,
+      "matched": 99847,
       "reps": 5,
       "total": 500000
     }
   },
   "writeAmplification": {
-    "baselineNoIndexRowsPerSec": 173239,
-    "baselineWithIndexRowsPerSec": 142757,
+    "baselineNoIndexRowsPerSec": 185102,
+    "baselineWithIndexRowsPerSec": 148229,
     "genoidIndexBytes": 0,
-    "genoidRowsPerSec": 152382,
-    "indexBytes": 7262208,
-    "insertTaxPct": 17.6,
+    "genoidRowsPerSec": 147982,
+    "indexBytes": 8241152,
+    "insertTaxPct": 19.9,
     "rows": 300000
   }
 }
