@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.31.1] - 2026-11-30
+
+### Summary
+
+**Review fixes. No behavior change except heavy runners now skip by default.**
+
+### Highlights
+
+- 🔧 **Single-source helpers.** One bounded-draw loop and one hex parser shared by all callers; Deno mirrors keep parity.
+- 🧪 **Bloom exactness proven.** Adversarial sort tests show zero divergence from the comparator.
+- 🚦 **Heavy gate wired.** Dieharder, PractRand, and TestU01 skip unless the gate fails or weekly flag passes.
+- 🔒 **Manifest hash pinning.** Tamper-evident content hashes on stable campaign artifacts.
+
+### Breaking Changes
+
+- Heavy local runners now exit 0 with a skip message unless `--gate-fail` or `--weekly` passes. Pass the flag for a real run.
+
+### Upgrade Guide
+
+- Update to `1.31.1`. Re-run `stats:evidence` to pick up the barred comparison record.
+
+### Known Issues
+
+- Crush, BigCrush, and PractRand 32G remain runner-supported but not yet run.
+
+### Dependencies Updated
+
+- None.
+
 ## [1.31.0] - 2026-11-30
 
 ### Summary
