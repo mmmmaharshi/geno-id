@@ -5,6 +5,7 @@ import path from "node:path"
 import { test } from "node:test"
 
 import {
+  NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   buildSuiteEvidence,
   classifyExternalSuite,
@@ -408,4 +409,12 @@ void test("classifyExternalSuite reports a repo-relative source, not a machine-s
   assert.equal(result.status, "external")
 
   assert.equal(result.source, "results/dieharder-results.md")
+})
+
+void test("NIST withdrawn limitation is worded as legacy sanity check, not certification", () => {
+  assert.match(NIST_WITHDRAWN_LIMITATION, /withdrawn/iu)
+
+  assert.match(NIST_WITHDRAWN_LIMITATION, /legacy sanity check/iu)
+
+  assert.match(NIST_WITHDRAWN_LIMITATION, /not certification/iu)
 })
