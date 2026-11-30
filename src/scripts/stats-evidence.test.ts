@@ -5,6 +5,7 @@ import path from "node:path"
 import { test } from "node:test"
 
 import {
+  NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   buildSuiteEvidence,
   classifyExternalSuite,
@@ -328,6 +329,68 @@ void test("classifyExternalSuite names the missing tool instead of printing null
   )
 })
 
+void test("buildSuiteEvidence states pass counts beside the p-values", () => {
+  const mixed = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    pValues: [
+      { name: "monobit", p: 0.001 },
+
+      { name: "runs", p: 0.04 },
+
+      { name: "chi-square", p: 0.9 },
+    ],
+
+    sampleBits: 10_000_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(mixed.total, 3)
+
+  assert.equal(mixed.passed, 2)
+
+  const clean = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    pValues: [
+      { name: "monobit", p: 0.4 },
+
+      { name: "runs", p: 0.5 },
+    ],
+
+    sampleBits: 10_000_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(clean.total, 2)
+
+  assert.equal(clean.passed, 2)
+
+  const missing = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["practrand is not installed on this machine"],
+
+    pValues: [],
+
+    sampleBits: nullValue,
+
+    status: "unavailable",
+
+    suite: "practrand",
+  })
+
+  assert.equal(missing.total, 0)
+
+  assert.equal(missing.passed, nullValue)
+})
+
 void test("classifyExternalSuite reports a repo-relative source, not a machine-specific path", () => {
   const result = classifyExternalSuite({
     archivedArtifact: path.join(root, "results", "dieharder-results.md"),
@@ -346,4 +409,80 @@ void test("classifyExternalSuite reports a repo-relative source, not a machine-s
   assert.equal(result.status, "external")
 
   assert.equal(result.source, "results/dieharder-results.md")
+})
+
+void test("NIST withdrawn limitation is worded as legacy sanity check, not certification", () => {
+  assert.match(NIST_WITHDRAWN_LIMITATION, /withdrawn/iu)
+
+  assert.match(NIST_WITHDRAWN_LIMITATION, /legacy sanity check/iu)
+
+  assert.match(NIST_WITHDRAWN_LIMITATION, /not certification/iu)
+})
+
+void test("holm stays in the in-house family: external p-values keep native verdicts", () => {
+  const external = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["curated subset, not the full battery"],
+
+    pValues: [
+      { name: "frequency", p: 0.001 },
+
+      { name: "runs", p: 0.4 },
+    ],
+
+    sampleBits: nullValue,
+
+    source: "results/nist-sp800-22-results.json",
+
+    status: "external",
+
+    suite: "nist-sp800-22",
+  })
+
+  assert.equal(external.multipleTesting, nullValue)
+
+  assert.equal(external.pValues.length, 2)
+})
+
+void test("throughput family stays separate: welch p-values get no in-house holm", () => {
+  const external = buildSuiteEvidence({
+    generationPlan: nullValue,
+
+    limitations: ["separate throughput family"],
+
+    pValues: [
+      { name: "geno-vs-v4", p: 0.0001 },
+
+      { name: "geno-vs-v7", p: 0.6 },
+    ],
+
+    sampleBits: nullValue,
+
+    source: "results/all-results.json",
+
+    status: "external",
+
+    suite: "dieharder",
+  })
+
+  assert.equal(external.multipleTesting, nullValue)
+
+  const inHouse = buildSuiteEvidence({
+    generationPlan: "compiled-direct-v8",
+
+    limitations: [],
+
+    pValues: [{ name: "monobit", p: 0.5 }],
+
+    sampleBits: 24_400_000,
+
+    status: "measured",
+
+    suite: "in-house",
+  })
+
+  assert.equal(inHouse.multipleTesting?.alpha, 0.05)
+
+  assert.deepEqual(inHouse.multipleTesting?.rejected, [])
 })

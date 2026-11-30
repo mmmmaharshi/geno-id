@@ -7,6 +7,7 @@ import { nullValue, undefinedValue } from "./shared/runtime-values.ts"
 import { STANDARD_FREE_MASK, V7_FREE_MASK, runBattery } from "./stats-core.ts"
 import {
   FROZEN_SAMPLE_PLAN,
+  NIST_WITHDRAWN_LIMITATION,
   SAMPLE_DEFINITIONS,
   SEEDED_STREAM_SEEDS,
   UNSEEDED_ARM_LABEL,
@@ -134,9 +135,7 @@ const externalSuites = [
   {
     archivedArtifact: "results/nist-sp800-22-results.json",
 
-    pinnedLimitations: [
-      "SP 800-22 is withdrawn and is not sufficient evidence of cryptographic security",
-    ],
+    pinnedLimitations: [NIST_WITHDRAWN_LIMITATION],
 
     runner: "src/scripts/nist-bridge.py",
 
@@ -289,6 +288,12 @@ const workingTree = execFileSync("git", ["status", "--porcelain"], {
 
   .filter((line) => line.length > 0)
 
+const packageVersion = (
+  JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
+    version: string
+  }
+).version
+
 const bunVersion = process.versions.bun
 
 let runtime = "node"
@@ -325,6 +330,8 @@ const evidence = {
   generationPlan: mode,
 
   implementationCommit: commit,
+
+  packageVersion,
 
   rejection: {
     analyticalCells: rejectionCells.filter(

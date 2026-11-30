@@ -10,6 +10,12 @@ Flags: --quick trims to 3 samples; --gate runs the in-house --quick
 battery first and skips the full 15-test on a clean screen (full run only
 on screen failure, or with --weekly/--full); --file/--label run one sample
 (full, serial included); --json emits JSON.
+
+Every report states the run config: stream count and bits per stream per
+sample, the parameterized block sizes, and the nist80022 library version.
+SP 800-22 is withdrawn; results are a legacy sanity check only, not
+certification. Sample counts sit below the 100-stream bar, so no
+certification-level claim is possible from these runs.
 """
 
 import numpy as np
@@ -28,6 +34,77 @@ from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 
 CHUNK_BITS = 1_000_000
+
+NIST_LIBRARY = "nist80022"
+
+NIST_STREAM_BAR = 100
+
+WITHDRAWN_NOTE = (
+    "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
+)
+
+BLOCK_SIZES = {
+    "block_frequency": 128,
+    "non_overlapping_template": "000000001",
+    "overlapping_template": {"pattern_size": 9, "block_size": 1032},
+    "serial": {"pattern_length": 8, "weekly_only": True},
+    "approx_entropy": {"pattern_length": 2},
+}
+
+
+def library_version() -> str:
+    """Installed nist80022 version; stdlib only so the value is always stated."""
+    try:
+        from importlib.metadata import version
+
+        return version(NIST_LIBRARY)
+    except Exception:
+        return "unknown"
+
+
+def run_config(label: str, nbits: int, streams: int = 1) -> dict:
+    """State the run config for one sample: streams, bits, blocks, library."""
+    return {
+        "label": label,
+        "streams": streams,
+        "bits_per_stream": nbits,
+        "total_bits": streams * nbits,
+        "block_sizes": BLOCK_SIZES,
+        "library": {"name": NIST_LIBRARY, "version": library_version()},
+        "stream_bar": NIST_STREAM_BAR,
+        "meets_stream_bar": streams >= NIST_STREAM_BAR,
+        "status_note": WITHDRAWN_NOTE,
+    }
+
+
+def gate_decision(screen_passed: bool, weekly: bool) -> bool:
+    """True when the heavy 15-test battery must run: screen failure or weekly demand."""
+    return weekly or not screen_passed
+
+
+def format_run_header(configs: list) -> list:
+    """Render the run-config header: streams vs the 100-stream bar, blocks, library."""
+    lines = [
+        "NIST SP 800-22 run config (local only):",
+        f"  {WITHDRAWN_NOTE}",
+    ]
+    for cfg in configs:
+        lines.append(
+            f"  {cfg['label']}: streams: {cfg['streams']} "
+            f"(bar: >= {cfg['stream_bar']}; below bar, so sanity check only), "
+            f"bits per stream: {cfg['bits_per_stream']:,}"
+        )
+    overlap = BLOCK_SIZES["overlapping_template"]
+    serial = BLOCK_SIZES["serial"]
+    lines.append(
+        f"  block sizes: block_frequency m={BLOCK_SIZES['block_frequency']}; "
+        f"overlapping m={overlap['pattern_size']} block={overlap['block_size']}; "
+        f"serial m={serial['pattern_length']} (weekly-only); "
+        f"approx_entropy m={BLOCK_SIZES['approx_entropy']['pattern_length']}; "
+        f"non_overlapping B={BLOCK_SIZES['non_overlapping_template']}"
+    )
+    lines.append(f"  library: {NIST_LIBRARY} {library_version()}")
+    return lines
 
 
 def load_packed(path: str) -> tuple:
@@ -347,21 +424,34 @@ def main():
     if single_file:
         bits = load_bits(single_file)
         label = single_label if single_label else Path(single_file).stem
+        config = run_config(label, len(bits))
         results = run_battery(label, bits, run_serial=True)
         if json_out:
-            print(json.dumps(results, indent=2))
+            print(json.dumps({"run_config": config, "results": results}, indent=2))
         else:
-            print("\n".join(format_battery(label, len(bits), results)))
+            print(
+                "\n".join(
+                    format_run_header([config])
+                    + format_battery(label, len(bits), results)
+                )
+            )
         return
 
-    if use_gate and not weekly:
-        if gate_passed(root):
-            print("GATE PASS: in-house --quick battery clean; skipping full 15-test.")
+    if use_gate:
+        screen_passed = gate_passed(root) if not weekly else False
+        if not gate_decision(screen_passed, weekly):
             print(
-                "(Rerun with --weekly/--force-full for the full paper-artifact battery.)"
+                "GATE PASS: light battery (in-house --quick) ran first and is "
+                "clean; skipping full 15-test."
             )
+            print("(Rerun with --weekly/--full for the full paper-artifact battery.)")
             return
-        print("GATE FAIL: running full 15-test battery.")
+        if weekly:
+            print("Weekly demand: running full 15-test battery.")
+        else:
+            print(
+                "GATE FAIL: light battery screen failed; running full 15-test battery."
+            )
 
     # Fan every sample's battery out across all CPU cores. numpy/scipy release
     # the GIL during the heavy C-backed tests, so a process pool gives a near
@@ -379,6 +469,8 @@ def main():
             shm.buf[: packed.size] = packed.tobytes()
             shms.append(shm)
             jobs.append((label, shm.name, nbits, int(packed.size), weekly))
+        configs = [run_config(label, n) for label, _nm, n, _sz, _sr in jobs]
+        print("\n".join(format_run_header(configs)))
         with ProcessPoolExecutor(max_workers=max_workers) as ex:
             for _label, results, bits_len in ex.map(_run_sample_shm, jobs):
                 print("\n".join(format_battery(_label, bits_len, results)))

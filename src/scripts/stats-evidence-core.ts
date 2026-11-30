@@ -17,6 +17,9 @@ export type StatisticalSuite =
 
 export type SuiteStatus = "measured" | "external" | "unavailable"
 
+export const NIST_WITHDRAWN_LIMITATION =
+  "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
+
 export interface PValueEntry {
   name: string
 
@@ -301,6 +304,10 @@ export interface SuiteEvidence {
 
   multipleTesting: MultipleTestingResult | null
 
+  passed: number | null
+
+  total: number
+
   limitations: string[]
 }
 
@@ -331,8 +338,12 @@ export const buildSuiteEvidence = (
 
   let multipleTesting: MultipleTestingResult | null = nullValue
 
-  if (input.pValues.length > 0) {
+  let passed: number | null = nullValue
+
+  if (input.suite === "in-house" && input.pValues.length > 0) {
     multipleTesting = holmBonferroni(input.pValues, input.alpha ?? 0.05)
+
+    passed = input.pValues.length - multipleTesting.rejected.length
   }
 
   return {
@@ -342,11 +353,15 @@ export const buildSuiteEvidence = (
 
     multipleTesting,
 
+    passed,
+
     pValues: input.pValues,
 
     sampleBits: input.sampleBits,
 
     seed: input.seed ?? nullValue,
+
+    total: input.pValues.length,
 
     seedReason: input.seedReason ?? nullValue,
 
