@@ -40,6 +40,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/shared/bitwise.ts", "src/algo.ts"],
+      rules: {
+        "unicorn/prefer-bigint-literals": "off",
+      },
+    },
+    {
       files: ["src/**/*.test.ts"],
       rules: {
         "landmines-structure/colocated-tests": "off",
