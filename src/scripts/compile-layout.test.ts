@@ -280,37 +280,41 @@ void test("compileLayout applies deterministic CSPRNG bytes to every declared fi
   }
 })
 
-void test("compileLayout source exports valid JS", () => {
+void test("compileLayout honors every structured constraint on the compiled path", () => {
   for (const [name, layout] of layouts) {
-    const compiled = compileLayout(layout)
-
-    assert.ok(typeof compiled.source === "string")
-
-    assert.ok(
-      compiled.source.includes("cr.getRandomValues"),
-
-      `${name}: missing getRandomValues call in source`
-    )
-
-    assert.ok(
-      compiled.source.includes("b[6]=(b[6]&0x0f)|0x80"),
-
-      `${name}: missing version nibble in source`
-    )
-
-    assert.ok(
-      compiled.source.length < 20_000,
-
-      `${name}: source too long (${compiled.source.length})`
-    )
+    const run = compileLayout(layout).fn
+    for (let i = 0; i < 25; i += 1) {
+      const bytes = uuidToBytes(run())
+      for (const field of layout.fields) {
+        if (field.type === "random") {
+          continue
+        }
+        const v = Number(getFieldValue(bytes, field))
+        if (field.constraint?.allowed) {
+          assert.ok(
+            field.constraint.allowed.includes(v),
+            `${name}.${field.name}=${v} not allowed`
+          )
+        }
+        if (field.constraint?.min !== undefined) {
+          assert.ok(
+            v >= field.constraint.min,
+            `${name}.${field.name}=${v} below min`
+          )
+        }
+        if (field.constraint?.max !== undefined) {
+          assert.ok(
+            v <= field.constraint.max,
+            `${name}.${field.name}=${v} above max`
+          )
+        }
+      }
+    }
   }
-
   assert.match(
     compileLayout(DBKEY_LAYOUT, Number.NaN).fn(),
-
     /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
   )
-
   assert.throws(() => compileLayout(DBKEY_LAYOUT, 1.5), RangeError)
 })
 

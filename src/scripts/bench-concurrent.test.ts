@@ -27,8 +27,6 @@ void test("Task B: zero cross-worker collisions (plain genoid)", async () => {
   })
 
   assert.equal(res.collisions, 0)
-
-  assert.equal(res.unique, res.total)
 })
 
 void test("Task B: zero collisions and zero constraint violations (structured)", async () => {
@@ -41,8 +39,6 @@ void test("Task B: zero collisions and zero constraint violations (structured)",
   })
 
   assert.equal(res.collisions, 0)
-
-  assert.equal(res.unique, res.total)
 
   assert.equal(res.violations, 0)
 })

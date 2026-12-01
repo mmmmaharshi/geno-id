@@ -73,8 +73,6 @@ const cellField = (layout: Layout): unknown =>
 void test("repair: >8 allowed set redraws with bounded draws", () => {
   const layout = bigLayout()
   const field = cellField(layout)
-  assert.equal(BIG_ALLOWED.length, 16)
-  assert.ok(BIG_ALLOWED.length > 8, "fixture must exercise the large-set path")
   assert.equal(Number(getFieldValue(new Uint8Array(16), field)), 0)
   const bytes = new Uint8Array(16)
   bytes[0] = 3

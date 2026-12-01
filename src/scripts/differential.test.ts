@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url"
 
 import type { CompiledRawLayout, V8Field, V8Layout } from "../../dist/algo.js"
 import { andBits } from "../shared/bitwise.ts"
+import { mulberry32 } from "./shared/seeded.ts"
 
 interface ReadonlyV8Field {
   readonly name: string
@@ -78,11 +79,13 @@ const rawBytes = (v: readonly number[]): Uint8Array => {
   return b
 }
 
+const rawRand = mulberry32(0x12_34_56_78)
+
 const generateRaw = (): Uint8Array => {
   const b = new Uint8Array(16)
 
   for (let i = 0; i < 16; i += 1) {
-    b[i] = Math.trunc(Math.random() * 256)
+    b[i] = Math.trunc(rawRand() * 256)
   }
 
   return b
@@ -158,7 +161,7 @@ const LAYOUTS: LayoutCfg[] = [
     constraints: [
       { check: (v: number) => v >= 1 && v <= 5, field: "shard" },
 
-      { check: (_v: number) => true, field: "counter" },
+      { check: (v: number) => v >= 0 && v <= 65_535, field: "counter" },
     ],
 
     layout: DBKEY_LAYOUT,

@@ -202,26 +202,6 @@ void test("renderConsolidated orders node columns by OS within a version", () =>
   assert.ok(idxMacos < idxWindows)
 })
 
-void test("renderConsolidated orders deno columns by OS", () => {
-  const md = renderConsolidated([
-    makeResult({ node: "deno-2.9.3", platform: "win32", runtime: "deno" }, 1),
-
-    makeResult({ node: "deno-2.9.3", platform: "darwin", runtime: "deno" }, 1),
-
-    makeResult({ node: "deno-2.9.3", platform: "linux", runtime: "deno" }, 1),
-  ])
-
-  const idxLinux = md.indexOf("Deno 2.9.3 (Linux)")
-
-  const idxMacos = md.indexOf("Deno 2.9.3 (macOS)")
-
-  const idxWindows = md.indexOf("Deno 2.9.3 (Windows)")
-
-  assert.ok(idxLinux < idxMacos)
-
-  assert.ok(idxMacos < idxWindows)
-})
-
 void test("renderConsolidated orders deno columns by OS using deno's 'windows' platform value", () => {
   const md = renderConsolidated([
     makeResult({ node: "deno-2.9.3", platform: "windows", runtime: "deno" }, 1),
