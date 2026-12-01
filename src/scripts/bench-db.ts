@@ -295,9 +295,9 @@ const ddl = (mode: string): string => {
   return `CREATE TABLE IF NOT EXISTS t (id BLOB PRIMARY KEY, tenant INTEGER, ts INTEGER, payload BLOB)${suffix}`
 }
 
-// Bulk-load pragmas: WAL+NORMAL for insert throughput, MEMORY temp avoids file I/O, 8K pages fit ~16B keys + payload rows, cache sized from CLI.
+// Bulk-load pragmas: temp DBs are deleted after every arm, so fsync is pure overhead — synchronous OFF. Journal stays WAL: journal OFF deadlocks bun:sqlite on Windows (SQLITE_BUSY). Page size, cache, temp-store shape the B-tree physics and stay untouched.
 export const pragmaSetup = (cacheMb: number): string =>
-  `PRAGMA page_size=8192; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=${-cacheMb * 1024};`
+  `PRAGMA page_size=8192; PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF; PRAGMA locking_mode=EXCLUSIVE; PRAGMA temp_store=MEMORY; PRAGMA cache_size=${-cacheMb * 1024};`
 
 const runArm = (arm: Readonly<Arm>, mode: string, dir: string): ArmRun => {
   const file = path.join(dir, `${arm.name}-${mode}.db`)
