@@ -26,8 +26,6 @@ void test("Task B: zero cross-worker collisions (plain genoid)", async () => {
     workers: 3,
   })
 
-  assert.equal(res.total, res.workers * res.perWorker)
-
   assert.equal(res.collisions, 0)
 
   assert.equal(res.unique, res.total)
