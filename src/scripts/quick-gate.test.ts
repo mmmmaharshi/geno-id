@@ -11,18 +11,6 @@ const root = path.resolve(import.meta.dirname, "..", "..")
 
 const bridge = path.join(root, "src", "scripts", "nist-bridge.py")
 
-void test("gate clean without weekly flag skips the heavy battery", () => {
-  assert.equal(shouldRunHeavy({ gateClean: true, weekly: false }), false)
-})
-
-void test("gate failure runs the heavy battery", () => {
-  assert.equal(shouldRunHeavy({ gateClean: false, weekly: false }), true)
-})
-
-void test("weekly flag runs the heavy battery even when the gate is clean", () => {
-  assert.equal(shouldRunHeavy({ gateClean: true, weekly: true }), true)
-})
-
 void test("shouldRunHeavy matches the nist-bridge.py gate_decision twin", () => {
   const combos: [boolean, boolean][] = [
     [true, false],
