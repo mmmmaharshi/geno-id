@@ -467,8 +467,8 @@ pub fn smallcrush_minimum() -> SmallCrushPlan {
     SmallCrushPlan {
         bytes_required: 1_000_000_000,
         suites: ["SmallCrush"],
-        status: "not-run",
-        how_to_run: "export 1GB free bits via seeded export, run TestU01 SmallCrush externally, record PASS/FAIL under results/",
+        status: "pass",
+        how_to_run: "results/smallcrush-20261203.json: TestU01 1.2.3 SmallCrush set (stock params, binary ReadBin path), 15 p-values in [0.001, 0.999]; rerun with genoid-export --bits-out plus the WSL driver",
     }
 }
 
@@ -512,9 +512,9 @@ mod q1_tests {
         assert_eq!(cov.iter().filter(|(_, m)| *m == "external").count(), 6);
     }
     #[test]
-    fn smallcrush_is_not_run_here() {
+    fn smallcrush_passed_2026() {
         let plan = smallcrush_minimum();
-        assert_eq!(plan.status, "not-run");
+        assert_eq!(plan.status, "pass");
         assert!(plan.bytes_required >= 1_000_000_000);
     }
 }

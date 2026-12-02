@@ -1,0 +1,37 @@
+{
+  "experiment": "smallcrush-binary",
+  "date": "2026-12-03",
+  "stream": {
+    "source": "genoid pooled CSPRNG free bits (GenoPool::new(256), OS getrandom refill)",
+    "packing": "122 free bits per UUID (version/variant masked out), LSB-first within each byte, bytes in stream order, words little-endian",
+    "uuids": 70409300,
+    "bits": 8589934600,
+    "bytes": 1073741825,
+    "sha256": "169d99e9c4f5bd68ccb02ec4213256c2f505bfe4b7bae2381bb40f54c0dbd0e5",
+    "exportCommand": "cargo run -q -p genoid-export -- --bits-out=<path> --bits-gib=1"
+  },
+  "battery": {
+    "suite": "TestU01 1.2.3 SmallCrush test set, stock parameters",
+    "input": "binary file via ufile_CreateReadBin (stock bbattery_SmallCrushFile reads text doubles, so the identical 10 tests/params run on the binary stream; per-test rewind matches stock behavior)",
+    "driver": "wsl ~/smallcrush_bin.c (build: gcc -O2 against TestU01 .libs)",
+    "runCommand": "./smallcrush_bin geno-bits-1g.bin"
+  },
+  "tests": [
+    {"name": "BirthdaySpacings", "p": 0.3138},
+    {"name": "Collision", "p": 0.03925},
+    {"name": "Gap", "p": 0.129},
+    {"name": "SimpPoker", "p": 0.9951},
+    {"name": "CouponCollector", "p": 0.5083},
+    {"name": "MaxOft", "p": 0.4626},
+    {"name": "MaxOft AD", "p": 0.482},
+    {"name": "WeightDistrib", "p": 0.685},
+    {"name": "MatrixRank", "p": 0.2173},
+    {"name": "HammingIndep", "p": 0.6813},
+    {"name": "RandomWalk1 H", "p": 0.5128},
+    {"name": "RandomWalk1 M", "p": 0.8282},
+    {"name": "RandomWalk1 J", "p": 0.3028},
+    {"name": "RandomWalk1 R", "p": 0.9756},
+    {"name": "RandomWalk1 C", "p": 0.8978}
+  ],
+  "verdict": "PASS (15 p-values, all within [0.001, 0.999], none suspect)"
+}

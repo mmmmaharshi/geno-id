@@ -9,6 +9,22 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let bits_out = arg("bits-out", "");
+    if !bits_out.is_empty() {
+        let gib: f64 = arg("bits-gib", "1").parse().unwrap_or(1.0);
+        let want = (gib * 1073741824.0) as usize;
+        let mut n = want * 8 / 122 + 1;
+        n = n.div_ceil(4) * 4;
+        let file = std::fs::File::create(&bits_out).expect("bits-out: cannot create file");
+        let mut w = std::io::BufWriter::with_capacity(8 << 20, file);
+        let mut pool = genoid::GenoPool::new(256);
+        let t0 = Instant::now();
+        let bits = genoid_export::pack_stream(&mut || pool.next_id(), n, &mut w).unwrap();
+        drop(w);
+        println!("wrote {} ({} uuids, {} bits) in {:.1}s", bits_out, n, bits, t0.elapsed().as_secs_f64());
+        return;
+    }
+
     let rows: usize = arg("rows", "20000").parse().unwrap_or(20_000);
     let blob: usize = arg("blob-bytes", "64").parse().unwrap_or(64);
     let cache: i64 = arg("cache-mb", "16").parse().unwrap_or(16);

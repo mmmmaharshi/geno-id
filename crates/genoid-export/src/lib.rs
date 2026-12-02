@@ -143,6 +143,55 @@ pub fn bench_cluster(rows_per_shard: usize, n_shards: usize) -> ClusterResult {
     }
 }
 
+pub fn pack_stream(next_id: &mut impl FnMut() -> String, n: usize, out: &mut impl std::io::Write) -> Result<u64, String> {
+    let mut acc: u32 = 0;
+    let mut acc_n: u32 = 0;
+    let mut bits: u64 = 0;
+    for _ in 0..n {
+        let id = next_id();
+        let b = uuid_to_bytes(&id)?;
+        for i in 0..16 {
+            let mut m = STANDARD_FREE_MASK[i];
+            let mut v = b[i];
+            while m != 0 {
+                if m & 1 == 1 {
+                    acc |= ((v & 1) as u32) << acc_n;
+                    acc_n += 1;
+                    bits += 1;
+                    if acc_n == 8 {
+                        out.write_all(&[acc as u8]).map_err(|e| e.to_string())?;
+                        acc = 0;
+                        acc_n = 0;
+                    }
+                }
+                v >>= 1;
+                m >>= 1;
+            }
+        }
+    }
+    if acc_n > 0 {
+        out.write_all(&[acc as u8]).map_err(|e| e.to_string())?;
+    }
+    Ok(bits)
+}
+
+#[cfg(test)]
+mod bitstream_tests {
+    use super::*;
+    #[test]
+    fn packs_lsb_first_with_mask() {
+        let id = "01000000-0000-8b00-8100-000000000000".to_string();
+        let mut out = Vec::new();
+        let bits = pack_stream(&mut || id.clone(), 1, &mut out).unwrap();
+        assert_eq!(bits, 122);
+        assert_eq!(out.len(), 16);
+        assert_eq!(out[0], 0x01);
+        assert!(out[1..6].iter().all(|&x| x == 0));
+        assert_eq!(out[6], 0x0B);
+        assert_eq!(out[7], 0x10);
+        assert!(out[8..].iter().all(|&x| x == 0));
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
