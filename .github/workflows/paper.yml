@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: lockyer-labs/setup-eatmydata@v0.1.0
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo run -q -p genoid-tool -- check-paper paper/paper.tex
 
