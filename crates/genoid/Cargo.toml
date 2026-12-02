@@ -1,9 +1,9 @@
 [package]
 name = "genoid"
-version = "1.31.1"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 description = "GenoID — declarative RFC 9562 v8 UUID library (Rust port)"
-license = "MIT"
+license.workspace = true
 
 [dependencies]
 getrandom = "0.3"

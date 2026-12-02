@@ -1,9 +1,9 @@
 [package]
 name = "genoid-wasm"
-version = "1.31.1"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 description = "GenoID WebAssembly bridge: portable npm/browser API backed by the Rust engine"
-license = "MIT"
+license.workspace = true
 
 [lib]
 crate-type = ["cdylib"]

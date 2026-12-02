@@ -1,6 +1,6 @@
 [package]
 name = "genoid-shared"
-version = "1.31.1"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 
 [dependencies]

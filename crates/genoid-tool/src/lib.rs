@@ -36,6 +36,43 @@ pub fn lint_paper_text(text: &str) -> Vec<PaperViolation> {
 }
 
 #[cfg(test)]
+struct TestDir {
+    path: std::path::PathBuf,
+}
+
+#[cfg(test)]
+impl TestDir {
+    fn new(prefix: &str) -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let mut p = std::env::temp_dir();
+        p.push(format!(
+            "genoid-test-{}-{}-{}-{}",
+            prefix,
+            std::process::id(),
+            nanos,
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        Self { path: p }
+    }
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+#[cfg(test)]
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -252,7 +289,7 @@ mod tree_tests {
     use super::*;
     #[test]
     fn tree_detects_all() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TestDir::new("tree");
         let root = dir.path();
         std::fs::write(root.join("a.txt"), b"hello").unwrap();
         std::fs::write(root.join("m.json"), r#"{"a":{"b":42}}"#).unwrap();
@@ -300,7 +337,7 @@ mod tree_tests {
     }
     #[test]
     fn tree_version_error() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = TestDir::new("tree-version");
         let input = TreeInput {
             package_version: "1.0.0".into(),
             package_from_pkg: Some("2.0.0".into()),

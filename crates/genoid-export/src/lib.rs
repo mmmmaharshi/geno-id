@@ -460,6 +460,41 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
     }
 }
 
+/// Scoped temp dir (std-only `tempfile` replacement); removed on drop.
+struct TempDir {
+    path: std::path::PathBuf,
+}
+
+impl TempDir {
+    fn new(prefix: &str) -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let mut p = std::env::temp_dir();
+        p.push(format!(
+            "genoid-{}-{}-{}-{}",
+            prefix,
+            std::process::id(),
+            nanos,
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        Self { path: p }
+    }
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
 pub fn run_arm_sqlite(
     arm: &str,
     mode: &str,
@@ -467,7 +502,7 @@ pub fn run_arm_sqlite(
     blob_bytes: usize,
     cache_mb: i64,
 ) -> ArmRun {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = TempDir::new("sqlite");
     let file = dir.path().join(format!("{}-{}.db", arm, mode));
     let conn = Connection::open(&file).unwrap();
     conn.execute_batch(&pragma_setup(cache_mb)).unwrap();
