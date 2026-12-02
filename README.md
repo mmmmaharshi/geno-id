@@ -2,29 +2,28 @@
 
 [![CI bench](https://github.com/mmmmaharshi/geno-id/actions/workflows/bench.yml/badge.svg)](https://github.com/mmmmaharshi/geno-id/actions/workflows/bench.yml)
 [![Release](https://img.shi
-> **Rust port:** the Rust workspace in `crates/` is canonical. The TypeScript sources were removed; `bun`/`node`/`deno` commands below are historical. Use the `cargo` equivalents in `AGENTS.md`.elds.io/github/v/release/mmmmaharshi/genoid)](https://github.com/mmmmaharshi/geno-id/releases)
+> **Rust port:** the Rust workspace in `crates/` is canonical. The TypeScript sources were removed; `bun`/`node`/`deno` commands below are historical. elds.io/github/v/release/mmmmaharshi/genoid)](https://github.com/mmmmaharshi/geno-id/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+> **Rust port:** the Rust workspace in `crates/` is canonical. The TypeScript sources were removed; commands below are `cargo` unless noted.
 
 Create RFC 9562 v8 UUIDs that contain your data — a shard ID, a tenant, a timestamp, a monotonic counter — all inside a single standard identifier.
 
-```ts
-import { genGenoID } from "@manohar_maharshi/genoid"
+```rust
+use genoid::{gen_genoid, complete_layout, gen_structured_single, V8Field, FieldType, Constraint};
 
 // A simple v8 UUID
-console.log(genGenoID())
+println!("{}", gen_genoid());
 // → a7e2c8f1-3b5d-8a90-c6d4-2e1f0b3a9c87
 
 // A structured UUID with your fields
-import { completeLayout, genStructuredGenoID } from "@manohar_maharshi/genoid"
+let dbkey = complete_layout("dbkey", vec![
+    V8Field { name: "shard".into(), start: 52, length: 8, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some(vec![1, 2, 3, 4, 5]), ..Default::default() }), value: None },
+    V8Field { name: "counter".into(), start: 66, length: 16, ftype: FieldType::Counter,
+        constraint: Some(Constraint { monotonic: true, ..Default::default() }), value: None },
+]);
 
-const dbkey = completeLayout("dbkey", [
-  { name: "shard",   start: 52, length: 8, type: "shard",
-    constraint: { allowed: [1, 2, 3, 4, 5] } },
-  { name: "counter", start: 66, length: 16, type: "counter",
-    constraint: { monotonic: true } },
-])
-
-const id = genStructuredGenoID(dbkey)
+let id = gen_structured_single(&dbkey);
 // → 019f7aaf-3299-8017-8000-6a76e5d8a0f2
 //   shard=3, counter=14  ← readable from the hex string
 ```
@@ -63,18 +62,18 @@ Runs anywhere stable Rust runs (Linux/macOS/Windows CI matrix).
 
 You declare a layout. The library generates the UUID.
 
-```ts
-import { completeLayout, genStructuredGenoID } from "@manohar_maharshi/genoid"
+```rust
+use genoid::{complete_layout, gen_structured_single, read_structured_map, V8Field, FieldType, Constraint};
 
-const layout = completeLayout("myapp", [
-  { name: "tenant", start: 0, length: 12, type: "shard",
-    constraint: { allowed: [1, 2, 3] } },
-  { name: "seq",    start: 66, length: 16, type: "counter",
-    constraint: { monotonic: true } },
-])
+let layout = complete_layout("myapp", vec![
+    V8Field { name: "tenant".into(), start: 0, length: 12, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some(vec![1, 2, 3]), ..Default::default() }), value: None },
+    V8Field { name: "seq".into(), start: 66, length: 16, ftype: FieldType::Counter,
+        constraint: Some(Constraint { monotonic: true, ..Default::default() }), value: None },
+]);
 
-for (let i = 0; i < 5; i++) {
-  console.log(genStructuredGenoID(layout))
+for _ in 0..5 {
+    println!("{}", gen_structured_single(&layout));
 }
 // → 00123400-0000-8000-...  (tenant=1, seq=0)
 // → 00156700-0000-8001-...  (tenant=1, seq=1)
@@ -84,36 +83,24 @@ The output is a standard v8 UUID.
 Any RFC 9562 parser can read it.
 Your application also reads the embedded fields.
 
-```ts
-import { readStructured } from "@manohar_maharshi/genoid"
-
-const parsed = readStructured(id, layout)
-console.log(parsed.tenant)  // → 1
-console.log(parsed.seq)     // → 14
+```rust
+let parsed = read_structured_map(&id, &layout).unwrap();
+println!("{}", parsed["tenant"]); // → 1
+println!("{}", parsed["seq"]);    // → 14
 ```
-
 ## Compiled layout
 
-`genStructuredGenoID` compiles each layout lazily and caches the result internally.
-Use `compileLayout` when you need the generated source code or want explicit one-time compilation.
+`gen_structured_single` generates directly from the layout. Use `compile_layout` for an explicitly pooled, inspectable generator.
 
-```ts
-import { compileLayout, completeLayout } from "@manohar_maharshi/genoid"
+```rust
+use genoid::compile_layout;
 
-const layout = completeLayout("myapp", [
-  { name: "shard", start: 52, length: 8, type: "shard",
-    constraint: { allowed: [1, 2, 3, 4, 5] } },
-])
-
-const compiled = compileLayout(layout)
-const id = compiled.fn()               // same format as genStructuredGenoID
-console.log(compiled.source)           // inspect the generated code
+let mut compiled = compile_layout(layout, 1024); // pooled, 1024 IDs per refill
+let id = compiled.generate();                    // same format as gen_structured_single
+println!("{}", compiled.source_stub());          // inspect the generation plan
 ```
 
-The `compileLayout` call precomputes field write plans and builds a specialized generator closure.
-It does not evaluate generated JavaScript, so it also works under a restrictive Content Security Policy.
-`compiled.source` remains available for inspection.
-
+The `compile_layout` call precomputes field write plans and builds a specialized pooled generator. `source_stub` describes the plan for inspection.
 ## What you can embed
 
 | Field type | Example | Constraint types |
@@ -122,7 +109,8 @@ It does not evaluate generated JavaScript, so it also works under a restrictive 
 | `shard` | A server or partition ID | `allowed: [...set...]`, `range: { min, max }` |
 | `counter` | A monotonic sequence | `monotonic: true` |
 | `node` | A machine or process ID | None |
-| `custom` | Raw bits you control | `allowed`, `range`, `monotonic` |
+| `random` | Raw bits you control | `allowed: [...]`, `min`/`max` range, `monotonic` (counters use `monotonic: true`) |
+| `fixed` | A constant written at composition time | `value` (carries no entropy) |
 
 The `completeLayout` function validates your layout at declaration time.
 It reports overlapping fields, out-of-range offsets, and missing required fields.
@@ -132,54 +120,51 @@ The error message tells you what to fix.
 
 ### Sharded database
 
-Embed the shard ID in the primary key.
-Your router reads the shard directly from the key string.
-No lookup, no hash ring, no consistent hashing.
+Embed the shard ID in the primary key. Your router reads the shard directly from the key string. No lookup, no hash ring, no consistent hashing.
 
-```ts
-const shardLayout = completeLayout("sharded", [
-  { name: "shard", start: 52, length: 8, type: "shard",
-    constraint: { allowed: [1, 2, 3, 4, 5, 6, 7, 8] } },
-])
+```rust
+use genoid::{complete_layout, read_structured_map, V8Field, FieldType, Constraint};
 
-function route(uuid: string): number {
-  // Read the shard from the key directly
-  return readStructured(uuid, shardLayout).shard
+let shard_layout = complete_layout("sharded", vec![
+    V8Field { name: "shard".into(), start: 52, length: 8, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some((1..=8).collect()), ..Default::default() }), value: None },
+]);
+
+fn route(uuid: &str, layout: &genoid::V8Layout) -> u128 {
+    // Read the shard from the key directly
+    read_structured_map(uuid, layout).unwrap()["shard"]
 }
 ```
 
 ### Multi-tenant application
 
-Each tenant has a dedicated ID range.
-The storage layer enforces tenant isolation without a join.
+Each tenant has a dedicated ID range. The storage layer enforces tenant isolation without a join.
 
-```ts
-const tenantLayout = completeLayout("multitenant", [
-  { name: "tenant", start: 0, length: 12, type: "shard",
-    constraint: { allowed: [1, 2, 3, 4, 5, 6, 7, 8] } },
-  { name: "region", start: 52, length: 8, type: "shard",
-    constraint: { allowed: [1, 2, 3, 4] } },
-])
+```rust
+let tenant_layout = complete_layout("multitenant", vec![
+    V8Field { name: "tenant".into(), start: 0, length: 12, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some((1..=8).collect()), ..Default::default() }), value: None },
+    V8Field { name: "region".into(), start: 52, length: 8, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some((1..=4).collect()), ..Default::default() }), value: None },
+]);
 
-const id = genStructuredGenoID(tenantLayout)
+let id = genoid::gen_structured_single(&tenant_layout);
 // tenant=3, region=2 → readable from the first hex characters
 ```
 
 ### Event sourcing
 
-Events sort in creation order by their primary key.
-No sequence server, no coordination.
+Events sort in creation order by their primary key. No sequence server, no coordination.
 
-```ts
-const eventLayout = completeLayout("events", [
-  { name: "seq", start: 66, length: 24, type: "counter",
-    constraint: { monotonic: true } },
-])
+```rust
+let event_layout = complete_layout("events", vec![
+    V8Field { name: "seq".into(), start: 66, length: 24, ftype: FieldType::Counter,
+        constraint: Some(Constraint { monotonic: true, ..Default::default() }), value: None },
+]);
 
-const events = Array.from({ length: 100 }, () => genStructuredGenoID(eventLayout))
-// events.sort() is already in creation order
+let events: Vec<String> = (0..100).map(|_| genoid::gen_structured_single(&event_layout)).collect();
+// sorted(events) is already in creation order
 ```
-
 ## Performance
 
 Structured generation costs throughput against native v4.
@@ -195,138 +180,100 @@ Full table across 3 operating systems: run `cargo run -q -p genoid-bench -- ci`.
 
 ## API
 
-### `genGenoID(): string`
+All entry points live in the `genoid` crate (`crates/genoid`).
 
-Generate a standard v8 UUID with 122 random bits.
+### `gen_genoid() -> String` / `GenoPool::next_id()`
 
-```ts
-import { genGenoID } from "@manohar_maharshi/genoid"
-const id = genGenoID()
+Generate a standard v8 UUID with 122 random bits — pooled CSPRNG with byte-level crossover/mutation.
+
+```rust
+let id = genoid::gen_genoid();
+let mut pool = genoid::GenoPool::new(256);
+let id2 = pool.next_id();
 ```
 
-### `completeLayout(name, fields): Layout`
+### `complete_layout(name, fields) -> V8Layout` + `validate_layout`
 
-Declare a structured layout. The function validates the fields at declaration time.
+Declare a structured layout; `validate_layout` rejects overlaps, out-of-range fields, and duplicate names.
 
-```ts
-const layout = completeLayout("name", [
-  { name: "field1", start: bitOffset, length: bitCount, type: fieldType,
-    constraint?: { allowed?: number[], range?: { min, max }, monotonic?: boolean } },
-])
+```rust
+use genoid::{complete_layout, validate_layout, V8Field, FieldType, Constraint};
+let layout = complete_layout("myapp", vec![V8Field { name: "shard".into(), start: 52, length: 8,
+    ftype: FieldType::Shard,
+    constraint: Some(Constraint { allowed: Some(vec![1, 2, 3, 4, 5]), ..Default::default() }), value: None }]);
+validate_layout(&layout).unwrap();
 ```
 
-### `genStructuredGenoID(layout): string`
+### `gen_structured_single(&layout) -> String`
 
-Generate a UUID that follows the layout. All constraints are satisfied by repair.
+Generate a UUID that follows the layout. All constraints are satisfied by repair (O(k), no rejection).
 
-```ts
-const id = genStructuredGenoID(layout)
+```rust
+let id = genoid::gen_structured_single(&layout);
 ```
 
-### `compileLayout(layout): CompiledLayout`
+### `compile_layout(layout, pool_size) -> CompiledLayout`
 
-Compile the layout into a specialized generator function.
-Returns `{ source, fn }`.
-`source` is an inspectable JavaScript representation of the layout plan.
-`fn()` returns a UUID string.
+Pooled generator with precomputed write plans. `generate()` returns a UUID string; `source_stub()` describes the plan.
 
-```ts
-const compiled = compileLayout(layout)
-// compiled.source  → generated JS source
-const id = compiled.fn()
+```rust
+let mut compiled = genoid::compile_layout(layout, 1024);
+let id = compiled.generate();
 ```
 
-Use this to inspect the generated source code or control compilation timing.
-
-### `readStructured(uuid, layout): Record<string, number>`
+### `read_structured_map(uuid, &layout) -> HashMap<String, u128>`
 
 Read the declared fields from a UUID string.
 
-```ts
-const fields = readStructured(id, layout)
-console.log(fields.shard)   // → 3
-console.log(fields.counter) // → 14
+```rust
+let m = genoid::read_structured_map(&id, &layout).unwrap();
+println!("{} {}", m["shard"], m["counter"]); // → 3 14
 ```
 
-### `deriveWorkerId(ipv4): number`
+### `derive_worker_id(ipv4) -> Result<u16, String>`
 
-Derive a 16-bit node identity from the full text of a private IPv4 address (stateless Snowflake style, no coordinator).
+Derive a 16-bit node identity from an IPv4 address (stateless Snowflake style, no coordinator).
 
-```ts
-deriveWorkerId("10.0.3.4")  // → stable 16-bit id
+```rust
+let w = genoid::derive_worker_id("10.0.3.4").unwrap();
 ```
 
-### `splitMsFrac(floatMs): { ms, frac }`
+### `split_ms_frac(ms) -> Result<(u64, u16), String>`
 
-Split a millisecond timestamp into its integer part and a 12-bit sub-millisecond fraction (RFC 9562 section 6.2 method 3).
+Split a millisecond timestamp into its integer part and a 12-bit sub-millisecond fraction (RFC 9562 §6.2 method 3).
 
-```ts
-const { ms, frac } = splitMsFrac(1700000000000.5)
-```
-
-### `stegoSeal(ms, seed): Uint8Array` / `stegoOpen(sealed, seed): number`
+### `stego_seal(ms, seed)` / `stego_open(&sealed, seed)`
 
 Obfuscate a 48-bit timestamp with a keyed XOR keystream and recover it. Same seed round-trips; a wrong seed does not.
 
-```ts
-const sealed = stegoSeal(Date.now(), "deploy-secret")
-stegoOpen(sealed, "deploy-secret")  // → ms
-```
-
-### `experimentalIntegrityTag(data, key): number` / `experimentalIntegrityVerify(data, key, tag): boolean`
+### `experimental_integrity_tag(data, key)` / `experimental_integrity_verify(..)`
 
 Keyed 32-bit integrity tag for zero-lookup verification of embedded fields. Experimental: FNV-1a based, not a MAC replacement.
 
-### `configureRandom(fn)`
+Shipped layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
+Compiler helpers: `compile_database_layout`, `plan_bit_allocation`, `infer_workload`, `layout_uniformity_report`.
 
-Supply a CSPRNG for platforms without Web Crypto.
+Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (sizes are `GenoPool::new(n)` / `CompiledLayout::new(layout, n)` constructor arguments, checked by `validate_pool_sizes`).
+## Deterministic tests
 
-```ts
-configureRandom((buf) => platformFillRandom(buf))
+There is no embedded runtime: generation always draws from the OS CSPRNG. Tests use a seeded RNG instead.
+
+```rust
+use genoid::SeededRng;
+
+let mut rng = SeededRng::new(0xDEADBEEF, 0x4F15F00D);
+let mut buf = [0u8; 16];
+rng.fill(&mut buf); // deterministic bytes for tests; production always uses the OS CSPRNG
 ```
-
-### `configurePools(options)`
-
-Reduce memory for constrained hosts.
-
-```ts
-configurePools({ simplePoolSize: 16, structuredPoolSize: 8 })
-```
-
-### `configureFootprint(mode)`
-
-Trade throughput for memory.
-
-```ts
-configureFootprint("lean")  // 256-entry table, saves ~131 KB
-```
-
-## Run on a microcontroller
-
-GenoID works on ESP8266, ESP32, and similar platforms.
-
-```ts
-import { configureRandom, configurePools, configureFootprint,
-         genStructuredGenoID, DBKEY_LAYOUT } from "@manohar_maharshi/genoid"
-
-configureFootprint("lean")
-configurePools({ simplePoolSize: 16, structuredPoolSize: 8 })
-configureRandom((buf) => platformFillRandom(buf))
-
-const id = genStructuredGenoID(DBKEY_LAYOUT)
-```
-
-The output is identical to a desktop-generated UUID for the same layout.
-The invariant suite (INV-10) pins this property.
 
 ## Security
 
-GenoID uses the operating system CSPRNG (`crypto.getRandomValues`).
+GenoID uses the operating system CSPRNG (`getrandom`).
 Each pool refill draws fresh entropy.
 Minimum entropy is 122 bits (same as UUIDv4).
 
-**Pool forward secrecy.** The base pool refills every 256 UUIDs; structured pools hold up to 1024.
-An adversary who reads the process memory predicts at most 256 future UUIDs from the base pool (up to 1024 from a structured pool — lower it with `configurePools()` if that window is too large).
+**Pool forward secrecy.** The base pool refills every 256 UUIDs (`GenoPool::new(256)`); compiled layouts pool per their construction size (`CompiledLayout::new(layout, n)`).
+An adversary who reads the process memory predicts at most one refill window of future UUIDs — construct smaller pools if that window is too large.
 
 **Metadata leakage.** Structured layouts expose the timestamp, shard, counter, and tenant by design.
 This is consistent with RFC 9562 section 8.
@@ -339,7 +286,7 @@ GenoID passes the following checks.
 - **Dieharder.** 152 of 152 sub-tests PASS across v4, raw, pooled, and structured variants.
 - **100 million collisions.** Zero collisions across all generators.
 - **1.5 million field checks.** Zero constraint violations.
-- **Cross-language reproducibility.** Rust implementation is byte-identical to TypeScript for 3000 golden vectors.
+- **Cross-language reproducibility.** The independent Rust harness in `src/golden-check` reproduces all committed golden vectors byte-identically (plus negative controls that must detect tampering).
 
 Run the validation suite:
 

@@ -12,9 +12,8 @@
   Embedding structured fields (tenant, shard, timestamp) inside a 128-bit UUID
   via constraint-guided mutation-as-repair is novel relative to prior art.
 
-Internal evidence cited as ground truth: `src/scripts/export-ablation.ts`,
-`src/scripts/bench-structured.ts`, `src/bench-core.ts:33` (`birthdayBound50`), and the
-`AGENTS.md` findings table. External sources are marked `[n]`.
+Internal evidence cited as ground truth: `crates/genoid-export` (ablation variants), `cargo run -q -p genoid-bench -- structured` (E1–E6),
+`crates/genoid::birthday_bound50`, and the `AGENTS.md` findings table. External sources are marked `[n]`. (Paths updated for the Rust port; the TS originals live in git history.)
 
 ---
 
@@ -131,7 +130,7 @@ small-sample power limitation §2.3.1 predicts: Xorshill128+ is a strong
 become detectable at 100M+ bits, consistent with TestU01 guidance that Crush-class
 power needs tens of millions of bits [15][16]. GenoID's own dieharder export uses
 a 100M-bit (12.5 MB) sample precisely to escape this blind spot
-(`src/scripts/run-dieharder.ts:17`, `src/scripts/export-dieharder.ts:3`). The repo's
+(`src/scripts/run-dieharder.ts:17`, `src/scripts/export-dieharder.ts:3` — TS harnesses removed in the Rust port; bit-stream export is now covered by `cargo test -p genoid-export`). The repo's
 finding that raw-v8 (16B CSPRNG) shows an *occasional* NIST false-positive
 (binary_matrix_rank FAIL at p=0.001) while GenoID (34B) shows none is a
 sample-size/rank-distribution artifact, not a GA quality effect — larger draws

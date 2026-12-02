@@ -28,9 +28,9 @@ Research vocabulary is defined in `GLOSSARY.md`; use its terms in manuscripts an
 GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The proposed algorithm (`geno`) is a pooled CSPRNG with byte-level GA crossover/mutation. The research contribution is the **structured (declarative v8 layout) framework** — GA helps UUIDs through *composition*, not randomness (see Research findings).
 
 **Architecture — 5 algorithms in `crates/genoid`:**
-- `v4` — `crypto.randomUUID()` (native baseline)
+- `v4` — UUIDv4 (native OS CSPRNG baseline)
 - `v7` — RFC 9562 UUIDv7 (48-bit timestamp + 74 random bits)
-- `hash` — SHA-256 hash-derived (v5-style, async via SubtleCrypto)
+- `hash` — SHA-256 hash-derived (v5-style, sync)
 - `mr` — Math.random (Xorshift128+, insecure baseline)
 - `geno` — GenoID (pooled CSPRNG + byte-level GA crossover/mutation, RFC 9562 v8)
 
