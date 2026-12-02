@@ -8,7 +8,7 @@ Create RFC 9562 v8 UUIDs that contain your data — a shard ID, a tenant, a time
 
 ## Node.js bridge (npm package)
 
-The historical `import ... from "@manohar_maharshi/genoid"` API still works, backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.
+The `import ... from "@manohar_maharshi/genoid"` API is backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.
 
 ```js
 import { genGenoID, genStructuredGenoID, completeLayout } from "@manohar_maharshi/genoid";
@@ -173,8 +173,6 @@ println!("{} {}", m["shard"], m["counter"]); // → 3 14
 ```
 
 Shipped layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
-
-Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (pool size is the `GenoPool::new(n)` constructor argument).
 
 ## Deterministic tests
 
