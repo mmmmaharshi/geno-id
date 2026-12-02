@@ -1,6 +1,5 @@
-//! GenoID bench harness port (bench-core + significance + E1-E6).
-//! Faithful port of src/bench-core.ts (repeated trials, sorted collision,
-//! Welch t-test) and src/scripts/bench-structured.ts experiments E1/E2/E3/E6.
+//! GenoID bench harness: repeated trials, sorted collision, Welch t-test,
+//! and structured experiments E1-E6.
 
 use genoid::*;
 

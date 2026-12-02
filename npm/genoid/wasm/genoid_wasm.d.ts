@@ -37,7 +37,7 @@ export function genV4Native(): string;
 export function genV7(): string;
 
 /**
- * Generation-plan label; always compiled-direct-v8 on Rust.
+ * Generation-plan label; always structured-direct-v8 on Rust.
  */
 export function getStructuredGenerationMode(): string;
 

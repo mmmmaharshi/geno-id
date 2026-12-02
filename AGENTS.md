@@ -171,8 +171,8 @@ When a **worthy improvement** is completed and gates 1–7 are green, proactivel
 | **minor** | new feature, new public function, new baseline/experiment, or newly documented result |
 | **patch** | bug fix, documentation correction, or behavior-preserving refactor |
 
-1. `bun x changeset add` (or write `.changeset/<name>.md`) with type + one-line summary.
-2. `bun run version-packages` — bumps `package.json`, consumes the changeset (CHANGELOG generation disabled via `changelog: false`).
+1. `npx changeset add` (or write `.changeset/<name>.md`) with type + one-line summary.
+2. `npm run version-packages` — bumps `package.json`, consumes the changeset (CHANGELOG generation disabled via `changelog: false`).
 3. Add the `CHANGELOG.md` entry for `vX.Y.Z` in **Keep a Changelog** style: Summary, Highlights (emoji), Breaking Changes, Upgrade Guide, Known Issues, Dependencies Updated. Prepend above previous release.
 4. Commit the bump (`package.json`, `CHANGELOG.md`, `.changeset/`).
 5. Tag locally: `git tag -a vX.Y.Z -m "genoid X.Y.Z"`.
@@ -262,8 +262,8 @@ GenoID uses [changesets](https://github.com/changesets/changesets) for version m
 
 | Command | What |
 |---|---|
-| `bun x changeset add` | Describe a change → writes a file in `.changeset/` |
-| `bun run version-packages` | Bumps `package.json`, consumes the changeset |
+| `npx changeset add` | Describe a change → writes a file in `.changeset/` |
+| `npm run version-packages` | Bumps `package.json`, consumes the changeset |
 | `git tag -a vX.Y.Z -m "genoid X.Y.Z"` | Tag locally (skip `changeset publish`) |
 
 Workflow: add changeset → `version-packages` → write `CHANGELOG.md` entry manually (Keep a Changelog) → commit bump → tag. `commit: false` in `.changeset/config.json`, so changesets never auto-commits.

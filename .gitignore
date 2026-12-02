@@ -25,14 +25,7 @@ paper.pdf
 # generated live-panel exports (spec lives in TEMP per AGENTS.md)
 out/
 
-# playwright/bun test artifacts
-test-results/
-playwright-report/
-src/scripts/__pycache__/
-
 # Rust build artifacts (workspace + golden-check)
-# NAPI bridge binaries (built on demand by npm/genoid/smoke.js)
-npm/genoid/*.node
 /target/
 src/golden-check/target/
 

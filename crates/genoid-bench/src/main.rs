@@ -1,5 +1,8 @@
-//! genoid-bench CLI: Rust port of bun run bench-ci + bench-structured (E1-E6).
-use genoid::{dbkey_layout, gen_hash_uuid, gen_math_random, gen_structured_single, gen_v4_native, gen_v7, GenoPool};
+//! genoid-bench CLI: CI/full/structured/browser/rejection/repair-grid/scaled runs.
+use genoid::{
+    dbkey_layout, gen_hash_uuid, gen_math_random, gen_structured_single, gen_v4_native, gen_v7,
+    GenoPool,
+};
 use genoid_bench::{
     bench_repeated, collision_test, collision_test_sorted, compare_bench, e1_composition,
     e2_repair_vs_rejection, e3_collision_uniformity, e6_throughput,
@@ -110,10 +113,21 @@ fn run_browser() {
     let hash = genoid_bench::bench_repeated(gen_hash_uuid, 5_000, 3);
     let mr = genoid_bench::bench_repeated(gen_math_random, n_sync, trials);
     let base = genoid_bench::bench_repeated(|| pool.next_id(), n_sync, trials);
-    let structured = genoid_bench::bench_repeated(|| gen_structured_single(&layout), 10_000, trials);
-    let rows = [("v4", v4), ("v7", v7), ("hash", hash), ("mr", mr), ("geno", base), ("geno-struct", structured)];
+    let structured =
+        genoid_bench::bench_repeated(|| gen_structured_single(&layout), 10_000, trials);
+    let rows = [
+        ("v4", v4),
+        ("v7", v7),
+        ("hash", hash),
+        ("mr", mr),
+        ("geno", base),
+        ("geno-struct", structured),
+    ];
     for (name, s) in &rows {
-        println!("  {:12} {:>10.0} ops/s mean±{:.0} CI[{:.0}-{:.0}]", name, s.mean, s.std, s.ci95.0, s.ci95.1);
+        println!(
+            "  {:12} {:>10.0} ops/s mean±{:.0} CI[{:.0}-{:.0}]",
+            name, s.mean, s.std, s.ci95.0, s.ci95.1
+        );
     }
     let n_coll = 20_000;
     let mut p2 = GenoPool::new(64);
@@ -122,17 +136,29 @@ fn run_browser() {
         ("v7", genoid_bench::collision_test(gen_v7, n_coll)),
         ("hash", genoid_bench::collision_test(gen_hash_uuid, 2_000)),
         ("mr", genoid_bench::collision_test(gen_math_random, n_coll)),
-        ("geno", genoid_bench::collision_test_sorted(|| p2.next_id(), n_coll)),
-        ("geno-struct", genoid_bench::collision_test(|| gen_structured_single(&layout), n_coll)),
+        (
+            "geno",
+            genoid_bench::collision_test_sorted(|| p2.next_id(), n_coll),
+        ),
+        (
+            "geno-struct",
+            genoid_bench::collision_test(|| gen_structured_single(&layout), n_coll),
+        ),
     ];
     for (name, c) in cases {
         println!("  coll {:12} n={} -> {} PASS={}", name, n_coll, c, c == 0);
-        if c != 0 { std::process::exit(1); }
+        if c != 0 {
+            std::process::exit(1);
+        }
     }
 }
 
 fn run_full() {
-    for (u, v) in [(genoid::gen_v4_native(), '4'), (genoid::gen_v7(), '7'), (genoid::gen_math_random(), '4')] {
+    for (u, v) in [
+        (genoid::gen_v4_native(), '4'),
+        (genoid::gen_v7(), '7'),
+        (genoid::gen_math_random(), '4'),
+    ] {
         assert!(genoid_bench::validate_format(&u, v));
     }
     assert!(genoid_bench::validate_format(&genoid::gen_hash_uuid(), '5'));
@@ -142,37 +168,69 @@ fn run_full() {
     run_browser();
     let ids: Vec<String> = (0..2000).map(|_| genoid::gen_v4_native()).collect();
     let u = genoid_bench::uniformity_test(&ids);
-    println!("uniformity v4: balance={:.5} chi2={:.2} pass={}", u.bit_balance, u.chi_sq, u.pass);
-    if !u.pass { std::process::exit(1); }
+    println!(
+        "uniformity v4: balance={:.5} chi2={:.2} pass={}",
+        u.bit_balance, u.chi_sq, u.pass
+    );
+    if !u.pass {
+        std::process::exit(1);
+    }
 }
 
 fn run_rejection() {
     let cells = genoid_bench::rejection_sweep(10_000);
-    let rows: Vec<serde_json::Value> = cells.iter().map(|c| serde_json::json!({
-        "k": c.k,
-        "allowedSize": c.allowed_size,
-        "density": c.density,
-        "genoRepairsPerId": c.geno_repairs_per_id,
-        "genoNsPerId": c.geno_ns_per_id,
-        "rejectionTrialsPerId": c.rejection_trials_per_id,
-        "rejectionTrialsMeasured": c.rejection_measured,
-        "speedupVsGeno": c.speedup,
-    })).collect();
-    let bad = cells.iter().filter(|c| !c.geno_repairs_per_id.is_finite() || !c.rejection_trials_per_id.is_finite()).count();
+    let rows: Vec<serde_json::Value> = cells
+        .iter()
+        .map(|c| {
+            serde_json::json!({
+                "k": c.k,
+                "allowedSize": c.allowed_size,
+                "density": c.density,
+                "genoRepairsPerId": c.geno_repairs_per_id,
+                "genoNsPerId": c.geno_ns_per_id,
+                "rejectionTrialsPerId": c.rejection_trials_per_id,
+                "rejectionTrialsMeasured": c.rejection_measured,
+                "speedupVsGeno": c.speedup,
+            })
+        })
+        .collect();
+    let bad = cells
+        .iter()
+        .filter(|c| !c.geno_repairs_per_id.is_finite() || !c.rejection_trials_per_id.is_finite())
+        .count();
     std::fs::create_dir_all("results").ok();
-    std::fs::write("results/rejection-sweep.json", serde_json::to_string_pretty(&rows).unwrap() + "\n").unwrap();
-    println!("wrote results/rejection-sweep.json ({} cells, {} bad)", cells.len(), bad);
-    if bad > 0 { std::process::exit(1); }
+    std::fs::write(
+        "results/rejection-sweep.json",
+        serde_json::to_string_pretty(&rows).unwrap() + "\n",
+    )
+    .unwrap();
+    println!(
+        "wrote results/rejection-sweep.json ({} cells, {} bad)",
+        cells.len(),
+        bad
+    );
+    if bad > 0 {
+        std::process::exit(1);
+    }
 }
 
 fn run_repair_grid() {
     let cells = genoid_bench::repair_grid(200_000, 0x9E3779B9);
     let failed = cells.iter().filter(|c| !c.pass).count();
     for c in &cells {
-        println!("  m={} l={}: maxDev {:.4}pp {}", c.m, c.ell, c.max_dev_pp, if c.pass { "PASS" } else { "FAIL" });
+        println!(
+            "  m={} l={}: maxDev {:.4}pp {}",
+            c.m,
+            c.ell,
+            c.max_dev_pp,
+            if c.pass { "PASS" } else { "FAIL" }
+        );
     }
     let (pmin, pmax, pinned) = genoid_bench::range_clamp_mass(8, 10, 245);
-    println!("  range(8,10,245): pMin={:.4} pMax={:.4} pinned={:.4}", pmin, pmax, pinned);
+    println!(
+        "  range(8,10,245): pMin={:.4} pMax={:.4} pinned={:.4}",
+        pmin, pmax, pinned
+    );
     if failed > 0 {
         eprintln!("{} grid cells failed", failed);
         std::process::exit(1);
@@ -180,9 +238,17 @@ fn run_repair_grid() {
 }
 
 fn run_scaled() {
-    let n: usize = std::env::var("GENOID_N").ok().and_then(|s| s.parse().ok()).unwrap_or(200_000);
+    let n: usize = std::env::var("GENOID_N")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(200_000);
     let mut pool = genoid::GenoPool::new(64);
     let r = genoid_bench::collision_test_scaled(|| pool.next_id(), n);
-    println!("scaled: n={} collisions={} {:.0} ops/s table={:.1}MiB", r.n, r.collisions, r.ops_per_sec, r.table_mb);
-    if r.collisions != 0 { std::process::exit(1); }
+    println!(
+        "scaled: n={} collisions={} {:.0} ops/s table={:.1}MiB",
+        r.n, r.collisions, r.ops_per_sec, r.table_mb
+    );
+    if r.collisions != 0 {
+        std::process::exit(1);
+    }
 }

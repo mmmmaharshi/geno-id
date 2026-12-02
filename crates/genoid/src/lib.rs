@@ -1,5 +1,4 @@
-//! GenoID Rust port — core UUID generation + structured v8 composition.
-//! Faithful port of src/algo.ts (base generators + structured framework).
+//! GenoID — core UUID generation + structured v8 composition.
 #![deny(missing_docs)]
 
 pub mod baselines;

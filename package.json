@@ -28,7 +28,7 @@
     "export-golden": "cargo test -p genoid-export golden",
     "test:stats": "cargo test -p genoid-stats",
     "stats:evidence": "cargo test -p genoid-stats evidence",
-    "playwright": "cargo run -q -p genoid-bench -- browser",
+    "browser": "cargo run -q -p genoid-bench -- browser",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "prepare": "husky",

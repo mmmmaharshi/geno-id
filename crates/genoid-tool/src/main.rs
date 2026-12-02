@@ -156,34 +156,75 @@ fn main() {
                         let p = e.path();
                         if p.is_dir() {
                             stack.push(p);
-                        } else if p.file_name().and_then(|s| s.to_str()) == Some("bench-ci-results.json") {
+                        } else if p.file_name().and_then(|s| s.to_str())
+                            == Some("bench-ci-results.json")
+                        {
                             if let Ok(text) = std::fs::read_to_string(&p) {
                                 if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
                                     let env = v.get("environment");
                                     let e = genoid_tool::EnvInfo {
-                                        runtime: env.and_then(|e| e.get("runtime")).and_then(|s| s.as_str()).unwrap_or("rust").to_string(),
-                                        node: env.and_then(|e| e.get("node")).and_then(|s| s.as_str()).unwrap_or("").to_string(),
-                                        platform: env.and_then(|e| e.get("platform")).and_then(|s| s.as_str()).unwrap_or("").to_string(),
+                                        runtime: env
+                                            .and_then(|e| e.get("runtime"))
+                                            .and_then(|s| s.as_str())
+                                            .unwrap_or("rust")
+                                            .to_string(),
+                                        node: env
+                                            .and_then(|e| e.get("node"))
+                                            .and_then(|s| s.as_str())
+                                            .unwrap_or("")
+                                            .to_string(),
+                                        platform: env
+                                            .and_then(|e| e.get("platform"))
+                                            .and_then(|s| s.as_str())
+                                            .unwrap_or("")
+                                            .to_string(),
                                     };
-                                    let benches = v.get("benchmarks").and_then(|b| b.as_array()).map(|arr| {
-                                        arr.iter().filter_map(|b| {
-                                            Some(genoid_tool::BenchEntry {
-                                                name: b.get("name")?.as_str()?.to_string(),
-                                                ops_per_sec: b.get("opsPerSec")?.as_u64()?,
-                                                trials: b.get("trials").and_then(|t| t.as_u64()).unwrap_or(0) as u32,
-                                            })
-                                        }).collect()
-                                    }).unwrap_or_default();
-                                    let colls = v.get("collisions").and_then(|c| c.as_array()).map(|arr| {
-                                        arr.iter().filter_map(|c| {
-                                            Some(genoid_tool::CollisionEntry {
-                                                name: c.get("name")?.as_str()?.to_string(),
-                                                n: c.get("n").and_then(|n| n.as_u64()).unwrap_or(0),
-                                                collisions: c.get("collisions").and_then(|n| n.as_u64()).unwrap_or(0),
-                                            })
-                                        }).collect()
-                                    }).unwrap_or_default();
-                                    results.push(genoid_tool::CiResult { env: e, benchmarks: benches, collisions: colls });
+                                    let benches = v
+                                        .get("benchmarks")
+                                        .and_then(|b| b.as_array())
+                                        .map(|arr| {
+                                            arr.iter()
+                                                .filter_map(|b| {
+                                                    Some(genoid_tool::BenchEntry {
+                                                        name: b.get("name")?.as_str()?.to_string(),
+                                                        ops_per_sec: b
+                                                            .get("opsPerSec")?
+                                                            .as_u64()?,
+                                                        trials: b
+                                                            .get("trials")
+                                                            .and_then(|t| t.as_u64())
+                                                            .unwrap_or(0)
+                                                            as u32,
+                                                    })
+                                                })
+                                                .collect()
+                                        })
+                                        .unwrap_or_default();
+                                    let colls = v
+                                        .get("collisions")
+                                        .and_then(|c| c.as_array())
+                                        .map(|arr| {
+                                            arr.iter()
+                                                .filter_map(|c| {
+                                                    Some(genoid_tool::CollisionEntry {
+                                                        name: c.get("name")?.as_str()?.to_string(),
+                                                        n: c.get("n")
+                                                            .and_then(|n| n.as_u64())
+                                                            .unwrap_or(0),
+                                                        collisions: c
+                                                            .get("collisions")
+                                                            .and_then(|n| n.as_u64())
+                                                            .unwrap_or(0),
+                                                    })
+                                                })
+                                                .collect()
+                                        })
+                                        .unwrap_or_default();
+                                    results.push(genoid_tool::CiResult {
+                                        env: e,
+                                        benchmarks: benches,
+                                        collisions: colls,
+                                    });
                                 } else {
                                     eprintln!("failed to parse {}, skipping", p.display());
                                 }
@@ -194,7 +235,7 @@ fn main() {
             }
             let md = genoid_tool::render_consolidated(&results);
             std::fs::create_dir_all("dist").ok();
-            std::fs::write("dist/all-summary.md", &md).unwrap();
+            std::fs::write("results/all-summary.md", &md).unwrap();
             println!("{}", md);
         }
         _ => {

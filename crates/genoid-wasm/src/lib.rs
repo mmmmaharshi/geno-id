@@ -257,7 +257,7 @@ pub fn complete_layout(name: String, fields: JsValue) -> Result<JsValue, JsValue
     serde_wasm_bindgen::to_value(&from_layout(&out)).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
-/// Generation-plan label; always compiled-direct-v8 on Rust.
+/// Generation-plan label; always structured-direct-v8 on Rust.
 #[wasm_bindgen(js_name = getStructuredGenerationMode)]
 pub fn get_structured_generation_mode() -> String {
     genoid::get_structured_generation_mode().into()

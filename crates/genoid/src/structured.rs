@@ -543,9 +543,9 @@ pub fn conformance_layout() -> V8Layout {
     )
 }
 
-/// Generation-plan label used by evidence records; always compiled-direct-v8 on Rust.
+/// Generation-plan label used by evidence records; always structured-direct-v8 on Rust.
 pub fn get_structured_generation_mode() -> &'static str {
-    "compiled-direct-v8"
+    "structured-direct-v8"
 }
 /// Read every declared field of a UUID into name → value; rejects malformed UUID text.
 pub fn read_structured_map(

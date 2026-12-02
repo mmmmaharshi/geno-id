@@ -1,6 +1,4 @@
-//! Exporters + DB-locality + cluster port.
-//! Ports src/scripts/export-*.ts (free-bit streams), bench-db.ts (index
-//! locality: BTree proxy for unit-scale checks, real SQLite in the CLI), bench-cluster.ts (shard scan).
+//! Exporters + DB-locality + cluster proxies (BTree for unit-scale checks, real SQLite in the CLI).
 
 use genoid::{uuid_to_bytes, FieldType, V8Field, V8Layout};
 use std::collections::BTreeMap;
