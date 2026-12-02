@@ -229,7 +229,7 @@ enum Mutation {
     Counter,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "harness mirrors the TS repair signature field-for-field")]
 fn repair_constraints(
     buf: &mut [u8; 16],
     fields: &[Field],

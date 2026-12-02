@@ -138,7 +138,9 @@ name = "genoid-bench"
 version = "1.31.1"
 dependencies = [
  "genoid",
+ "genoid-shared",
  "getrandom 0.3.4",
+ "serde_json",
 ]
 
 [[package]]

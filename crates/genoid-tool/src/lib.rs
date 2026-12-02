@@ -2,9 +2,7 @@
 //! Ports src/scripts/check-paper.ts, src/evidence-manifest.ts (+core verify),
 //! and the readStructured consumer path from src/index.ts.
 
-use genoid::{get_field_value, V8Layout};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaperViolation {
@@ -175,15 +173,7 @@ pub fn verify_artifacts(
 }
 
 // --- readStructured consumer path ---
-pub fn read_structured(uuid: &str, layout: &V8Layout) -> Result<HashMap<String, u128>, String> {
-    let b = genoid::uuid_to_bytes(uuid)?;
-    let mut map = HashMap::new();
-    for f in &layout.fields {
-        map.insert(f.name.clone(), get_field_value(&b, f));
-    }
-    Ok(map)
-}
-
+pub use genoid::read_structured_map as read_structured;
 #[cfg(test)]
 mod tests {
     use super::*;

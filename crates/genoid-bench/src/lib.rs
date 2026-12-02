@@ -297,7 +297,7 @@ pub fn e1_composition(n: usize) -> E1Result {
         for parent in [&mut ra, &mut rb] {
             for f in &layout.fields {
                 if f.ftype == FieldType::Fixed {
-                    write_field_via_copy(parent, f, f.value.unwrap_or(0));
+                    write_field_value(parent, f, f.value.unwrap_or(0));
                 }
             }
             let mut st = 0x12345678u32;
@@ -321,7 +321,7 @@ pub fn e1_composition(n: usize) -> E1Result {
                 fail += 1;
             }
             if let Some(c) = &f.constraint {
-                if !allowed_ok(c, read_u64(&child, f)) {
+                if !allowed_ok(c, read_field_u64(&child, f)) {
                     violations += 1;
                 }
             }
@@ -336,28 +336,8 @@ pub fn e1_composition(n: usize) -> E1Result {
     }
 }
 
-fn write_field_via_copy(bytes: &mut [u8], f: &V8Field, mut v: u64) {
-    for i in (0..f.length).rev() {
-        let pos = f.start + i;
-        let bit = (v & 1) as u8;
-        v >>= 1;
-        let byte = pos / 8;
-        let mask = 1u8 << (7 - (pos % 8));
-        if bit == 1 {
-            bytes[byte] |= mask;
-        } else {
-            bytes[byte] &= !mask;
-        }
-    }
-}
-
-fn read_u64(bytes: &[u8], f: &V8Field) -> u64 {
-    let mut v = 0u64;
-    for i in 0..f.length {
-        v = (v << 1) | (((bytes[(f.start + i) / 8] >> (7 - ((f.start + i) % 8))) & 1) as u64);
-    }
-    v
-}
+// Bit-level field access lives in genoid (write_field_value / read_field_u64);
+// this module uses the canonical implementations directly.
 
 pub struct E2Row {
     pub k: usize,
@@ -503,6 +483,13 @@ mod tests {
         let r = compare_bench(&s, &s);
         assert!((r.p - 1.0).abs() < 1e-9);
         assert!(r.t.abs() < 1e-9);
+    }
+
+    #[test]
+    fn no_collisions_small() {
+        // Moved with collision_test from the genoid lib: harness behavior belongs here.
+        let mut pool = genoid::GenoPool::new(16);
+        assert_eq!(collision_test(|| pool.next_id(), 2000), 0);
     }
 
     #[test]
@@ -791,9 +778,14 @@ pub fn concurrent_layout() -> genoid::V8Layout {
 pub struct ConcurrentResult { pub mode: String, pub workers: usize, pub per_worker: usize, pub total: usize, pub collisions: usize, pub violations: usize }
 
 pub fn bench_concurrent(mode: &str, workers: usize, per_worker: usize) -> ConcurrentResult {
-    let handles: Vec<_> = (0..workers).map(|_| {
-        let mode = mode.to_string();
-        std::thread::spawn(move || {
+    // Fan out with the canonical shared pool: order-preserving, one slot per worker.
+    let idx: Vec<usize> = (0..workers).collect();
+    // Owned captures so the worker closure satisfies the HRTB Fn bound.
+    let parts: Vec<(Vec<String>, usize)> = genoid_shared::map_pool(
+        &idx,
+        {
+            let mode = mode.to_string();
+            move |_, _| {
             let mut ids = Vec::with_capacity(per_worker);
             let mut viol = 0usize;
             if mode == "genoid-structured" {
@@ -820,12 +812,13 @@ pub fn bench_concurrent(mode: &str, workers: usize, per_worker: usize) -> Concur
                 }
             }
             (ids, viol)
-        })
-    }).collect();
+            }
+        },
+        workers.max(1),
+    );
     let mut all = Vec::new();
     let mut violations = 0usize;
-    for h in handles {
-        let (ids, v) = h.join().unwrap();
+    for (ids, v) in parts {
         violations += v;
         all.extend(ids);
     }
@@ -929,4 +922,56 @@ mod full_tests {
         let u2 = uniformity_test(&ids2);
         assert!(u2.pass, "balance={} chi={}", u2.bit_balance, u2.chi_sq);
     }
+}
+
+// ---- bench-core (moved from genoid lib: harness belongs with the bench crate) ----
+pub struct BenchResult {
+    pub n: usize,
+    pub elapsed_secs: f64,
+    pub ops_per_sec: f64,
+}
+
+pub fn bench_sync(mut f: impl FnMut() -> String, n: usize) -> BenchResult {
+    use std::time::Instant;
+    if n == 0 {
+        return BenchResult {
+            n,
+            elapsed_secs: 0.0,
+            ops_per_sec: 0.0,
+        };
+    }
+    let mut sink: usize = 0;
+    let start = Instant::now();
+    for _ in 0..n {
+        sink += f().bytes().next().unwrap_or(0) as usize;
+    }
+    let e = start.elapsed().as_secs_f64();
+    if sink == usize::MAX {
+        panic!("unreachable");
+    }
+    BenchResult {
+        n,
+        elapsed_secs: e,
+        ops_per_sec: n as f64 / e,
+    }
+}
+
+pub fn birthday_bound50(entropy_bits: f64) -> f64 {
+    if entropy_bits <= 0.0 {
+        return 0.0;
+    }
+    1.1774 * (2f64.powf(entropy_bits)).sqrt()
+}
+
+pub fn collision_test(mut f: impl FnMut() -> String, n: usize) -> usize {
+    use std::collections::HashSet;
+    let mut set = HashSet::with_capacity(n.min(100_000));
+    let mut collisions = 0;
+    for _ in 0..n {
+        let v = f();
+        if !set.insert(v) {
+            collisions += 1;
+        }
+    }
+    collisions
 }

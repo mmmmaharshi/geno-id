@@ -1,16 +1,12 @@
 //! Comparison baselines port (src/scripts/baselines.ts).
 //! pg_uuid_v8, ULID, ULID-v8, KSUID, Snowflake + random-bit extraction.
 
-use crate::uuid_to_bytes;
+use crate::{to_uuid_string, uuid_to_bytes};
 
 fn random_bytes(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
     getrandom::fill(&mut b).expect("OS RNG unavailable");
     b
-}
-
-pub fn bytes_to_uuid(b: &[u8]) -> String {
-    crate::to_uuid_string(b)
 }
 
 fn force_v8(b: &mut [u8]) {
@@ -56,7 +52,7 @@ pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
     }
     b[6] = (b[6] % 16) + 0x40;
     b[8] = (b[8] % 64) + 0x80;
-    bytes_to_uuid(&b)
+    to_uuid_string(&b)
 }
 
 pub fn extract_pg_uuid_v8_timestamp(uuid: &str) -> Result<u64, String> {
@@ -101,7 +97,7 @@ pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
         *slot = ((now >> (8 * (5 - i))) & 0xFF) as u8;
     }
     force_v8(&mut b);
-    bytes_to_uuid(&b)
+    to_uuid_string(&b)
 }
 
 const BASE62: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";

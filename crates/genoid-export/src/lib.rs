@@ -215,7 +215,7 @@ pub fn gen_raw_v8() -> String {
     genoid::to_uuid_string(&b)
 }
 
-fn compose_entry_noscramble(entry: &[u8], crossover: bool, mutate: bool) -> [u8; 16] {
+fn compose_entry(entry: &[u8], crossover: bool, mutate: bool) -> [u8; 16] {
     debug_assert!(entry.len() >= 34);
     let cut = (entry[32] % 16) as usize;
     let mut_pos = (entry[33] % 16) as usize;
@@ -238,19 +238,19 @@ fn compose_entry_noscramble(entry: &[u8], crossover: bool, mutate: bool) -> [u8;
 pub fn gen_ablation_full_noscramble() -> String {
     let mut e = [0u8; 34];
     getrandom::fill(&mut e).unwrap();
-    genoid::to_uuid_string(&compose_entry_noscramble(&e, true, true))
+    genoid::to_uuid_string(&compose_entry(&e, true, true))
 }
 
 pub fn gen_xonly() -> String {
     let mut e = [0u8; 34];
     getrandom::fill(&mut e).unwrap();
-    genoid::to_uuid_string(&compose_entry_noscramble(&e, true, false))
+    genoid::to_uuid_string(&compose_entry(&e, true, false))
 }
 
 pub fn gen_monly() -> String {
     let mut e = [0u8; 34];
     getrandom::fill(&mut e).unwrap();
-    genoid::to_uuid_string(&compose_entry_noscramble(&e, false, true))
+    genoid::to_uuid_string(&compose_entry(&e, false, true))
 }
 
 // ---- degraded sources (export-degraded.ts parity, compact) ----
@@ -477,24 +477,9 @@ impl XorShift128Plus {
     }
 }
 
-fn mr_compose(entry: &[u8], crossover: bool, mutate: bool) -> [u8; 16] {
-    let cut = (entry[32] % 16) as usize;
-    let mut_pos = (entry[33] % 16) as usize;
-    let mut child = [0u8; 16];
-    if !crossover {
-        child.copy_from_slice(&entry[0..16]);
-    } else {
-        child[..cut].copy_from_slice(&entry[..cut]);
-        child[cut..].copy_from_slice(&entry[16 + cut..16 + 16]);
-    }
-    if mutate {
-        let mix = entry[(mut_pos + 1) % 16];
-        child[mut_pos] ^= mix;
-    }
-    child[6] = (child[6] & 0x0F) | 0x80;
-    child[8] = (child[8] & 0x3F) | 0x80;
-    child
-}
+// Single 34-byte entry composer shared by the ablation and weak-entropy
+// variants (crossover and/or mutation); the two call sites used to carry
+// byte-identical copies of this function.
 
 pub fn gen_mr_raw_v8(rng: &mut XorShift128Plus) -> String {
     let mut b = [0u8; 16];
@@ -507,19 +492,19 @@ pub fn gen_mr_raw_v8(rng: &mut XorShift128Plus) -> String {
 pub fn gen_mr_genoid(rng: &mut XorShift128Plus) -> String {
     let mut e = [0u8; 34];
     rng.fill(&mut e);
-    genoid::to_uuid_string(&mr_compose(&e, true, true))
+    genoid::to_uuid_string(&compose_entry(&e, true, true))
 }
 
 pub fn gen_mr_xonly(rng: &mut XorShift128Plus) -> String {
     let mut e = [0u8; 34];
     rng.fill(&mut e);
-    genoid::to_uuid_string(&mr_compose(&e, true, false))
+    genoid::to_uuid_string(&compose_entry(&e, true, false))
 }
 
 pub fn gen_mr_monly(rng: &mut XorShift128Plus) -> String {
     let mut e = [0u8; 34];
     rng.fill(&mut e);
-    genoid::to_uuid_string(&mr_compose(&e, false, true))
+    genoid::to_uuid_string(&compose_entry(&e, false, true))
 }
 
 #[cfg(test)]

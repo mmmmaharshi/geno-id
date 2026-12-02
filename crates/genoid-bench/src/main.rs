@@ -1,7 +1,7 @@
 //! genoid-bench CLI: Rust port of bun run bench-ci + bench-structured (E1-E6).
-use genoid::{collision_test, dbkey_layout, gen_hash_uuid, gen_math_random, gen_structured_single, gen_v4_native, gen_v7, GenoPool};
+use genoid::{dbkey_layout, gen_hash_uuid, gen_math_random, gen_structured_single, gen_v4_native, gen_v7, GenoPool};
 use genoid_bench::{
-    bench_repeated, collision_test_sorted, compare_bench, e1_composition,
+    bench_repeated, collision_test, collision_test_sorted, compare_bench, e1_composition,
     e2_repair_vs_rejection, e3_collision_uniformity, e6_throughput,
 };
 
@@ -119,12 +119,12 @@ fn run_browser() {
     let n_coll = 20_000;
     let mut p2 = GenoPool::new(64);
     let cases: Vec<(&str, usize)> = vec![
-        ("v4", genoid::collision_test(gen_v4_native, n_coll)),
-        ("v7", genoid::collision_test(gen_v7, n_coll)),
-        ("hash", genoid::collision_test(gen_hash_uuid, 2_000)),
-        ("mr", genoid::collision_test(gen_math_random, n_coll)),
+        ("v4", genoid_bench::collision_test(gen_v4_native, n_coll)),
+        ("v7", genoid_bench::collision_test(gen_v7, n_coll)),
+        ("hash", genoid_bench::collision_test(gen_hash_uuid, 2_000)),
+        ("mr", genoid_bench::collision_test(gen_math_random, n_coll)),
         ("geno", genoid_bench::collision_test_sorted(|| p2.next_id(), n_coll)),
-        ("geno-struct", genoid::collision_test(|| gen_structured_single(&layout), n_coll)),
+        ("geno-struct", genoid_bench::collision_test(|| gen_structured_single(&layout), n_coll)),
     ];
     for (name, c) in cases {
         println!("  coll {:12} n={} -> {} PASS={}", name, n_coll, c, c == 0);
@@ -151,44 +151,21 @@ fn run_full() {
 fn run_rejection() {
     // Rust port of bun run bench-rejection: O(k) repair vs O((1/d)^k) rejection.
     let cells = genoid_bench::rejection_sweep(10_000);
-    let rows: Vec<serde_json_like::Json> = cells.iter().map(|c| serde_json_like::Json::Obj(vec![
-        ("k".into(), serde_json_like::Json::Num(c.k as f64)),
-        ("allowedSize".into(), serde_json_like::Json::Num(c.allowed_size as f64)),
-        ("density".into(), serde_json_like::Json::Num(c.density)),
-        ("genoRepairsPerId".into(), serde_json_like::Json::Num(c.geno_repairs_per_id)),
-        ("genoNsPerId".into(), serde_json_like::Json::Num(c.geno_ns_per_id)),
-        ("rejectionTrialsPerId".into(), serde_json_like::Json::Num(c.rejection_trials_per_id)),
-        ("rejectionTrialsMeasured".into(), serde_json_like::Json::Bool(c.rejection_measured)),
-        ("speedupVsGeno".into(), serde_json_like::Json::Num(c.speedup)),
-    ])).collect();
+    let rows: Vec<serde_json::Value> = cells.iter().map(|c| serde_json::json!({
+        "k": c.k,
+        "allowedSize": c.allowed_size,
+        "density": c.density,
+        "genoRepairsPerId": c.geno_repairs_per_id,
+        "genoNsPerId": c.geno_ns_per_id,
+        "rejectionTrialsPerId": c.rejection_trials_per_id,
+        "rejectionTrialsMeasured": c.rejection_measured,
+        "speedupVsGeno": c.speedup,
+    })).collect();
     let bad = cells.iter().filter(|c| !c.geno_repairs_per_id.is_finite() || !c.rejection_trials_per_id.is_finite()).count();
     std::fs::create_dir_all("results").ok();
-    let mut out = String::from("[\n");
-    for (i, r) in rows.iter().enumerate() {
-        out.push_str(&format!("  {}{}\n", json_str(r), if i + 1 < rows.len() { "," } else { "" }));
-    }
-    out.push_str("]\n");
-    std::fs::write("results/rejection-sweep.json", out).unwrap();
+    std::fs::write("results/rejection-sweep.json", serde_json::to_string_pretty(&rows).unwrap() + "\n").unwrap();
     println!("wrote results/rejection-sweep.json ({} cells, {} bad)", cells.len(), bad);
     if bad > 0 { std::process::exit(1); }
-}
-
-fn json_str(j: &serde_json_like::Json) -> String {
-    match j {
-        serde_json_like::Json::Num(n) => format!("{}", n),
-        serde_json_like::Json::Bool(b) => format!("{}", b),
-        serde_json_like::Json::Str(s) => format!("\"{}\"", s),
-        serde_json_like::Json::Obj(kv) => {
-            let inner: Vec<String> = kv.iter().map(|(k, v)| format!("\"{}\": {}", k, json_str(v))).collect();
-            format!("{{{}}}", inner.join(", "))
-        }
-        _ => "null".into(),
-    }
-}
-
-mod serde_json_like {
-    #[allow(dead_code)]
-    pub enum Json { Num(f64), Bool(bool), Str(String), Obj(Vec<(String, Json)>), Null }
 }
 
 fn run_repair_grid() {

@@ -1,0 +1,506 @@
+//! Structured (declarative v8 layout) composition framework.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::generators::now_ms;
+use crate::rng::fill_random;
+use crate::{to_uuid_string, uuid_to_bytes};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FieldType {
+    TimestampMs,
+    TimestampUs,
+    Counter,
+    Shard,
+    Node,
+    Process,
+    Fixed,
+    Random,
+}
+
+impl std::str::FromStr for FieldType {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "timestamp-ms" => Ok(Self::TimestampMs),
+            "timestamp-us" => Ok(Self::TimestampUs),
+            "counter" => Ok(Self::Counter),
+            "shard" => Ok(Self::Shard),
+            "node" => Ok(Self::Node),
+            "process" => Ok(Self::Process),
+            "fixed" => Ok(Self::Fixed),
+            "random" => Ok(Self::Random),
+            _ => Err(()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Constraint {
+    pub allowed: Option<Vec<u64>>,
+    pub min: Option<u64>,
+    pub max: Option<u64>,
+    pub monotonic: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct V8Field {
+    pub name: String,
+    pub start: usize,
+    pub length: usize,
+    pub ftype: FieldType,
+    pub constraint: Option<Constraint>,
+    pub value: Option<u64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct V8Layout {
+    pub name: String,
+    pub fields: Vec<V8Field>,
+}
+
+fn read_bit(bytes: &[u8], pos: usize) -> u8 {
+    (bytes[pos / 8] >> (7 - (pos % 8))) & 1
+}
+fn write_bit(bytes: &mut [u8], pos: usize, v: u8) {
+    let cur = read_bit(bytes, pos);
+    if cur == v {
+        return;
+    }
+    let byte = pos / 8;
+    let w = 1u8 << (7 - (pos % 8));
+    if v == 1 {
+        bytes[byte] |= w;
+    } else {
+        bytes[byte] &= !w;
+    }
+}
+
+pub fn get_field_value(bytes: &[u8], f: &V8Field) -> u128 {
+    assert!(
+        f.start + f.length <= 128,
+        "field {} exceeds 128-bit UUID",
+        f.name
+    );
+    let mut v: u128 = 0;
+    for i in 0..f.length {
+        v = (v << 1) | read_bit(bytes, f.start + i) as u128;
+    }
+    v
+}
+
+pub fn read_field_u64(bytes: &[u8], f: &V8Field) -> u64 {
+    let mut v: u64 = 0;
+    for i in 0..f.length {
+        v = (v << 1) | read_bit(bytes, f.start + i) as u64;
+    }
+    v
+}
+
+pub fn write_field_value(bytes: &mut [u8], f: &V8Field, mut value: u64) {
+    assert!(f.start + f.length <= 128);
+    // write MSB-first
+    for i in (0..f.length).rev() {
+        write_bit(bytes, f.start + i, (value & 1) as u8);
+        value >>= 1;
+    }
+}
+
+pub fn copy_field(dst: &mut [u8], src: &[u8], f: &V8Field) {
+    assert!(f.start + f.length <= 128);
+    for i in 0..f.length {
+        write_bit(dst, f.start + i, read_bit(src, f.start + i));
+    }
+}
+
+pub fn force_version_variant(bytes: &mut [u8]) {
+    assert!(bytes.len() >= 9);
+    bytes[6] = (bytes[6] % 16) + 0x80;
+    bytes[8] = (bytes[8] % 64) + 0x80;
+}
+
+pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for f in &layout.fields {
+        if f.name.is_empty() {
+            return Err("field name must be non-empty".into());
+        }
+        if !seen.insert(f.name.clone()) {
+            return Err(format!("duplicate field {}", f.name));
+        }
+        if f.length == 0 {
+            return Err(format!("field {} has zero length", f.name));
+        }
+        if f.start + f.length > 128 {
+            return Err(format!("field {} exceeds 128-bit UUID", f.name));
+        }
+        if let Some(c) = &f.constraint {
+            if let (Some(mn), Some(mx)) = (c.min, c.max) {
+                if mn > mx {
+                    return Err(format!("field {} min>max", f.name));
+                }
+            }
+        }
+        if f.ftype == FieldType::Fixed && f.value.is_none() {
+            return Err(format!("fixed field {} needs value", f.name));
+        }
+    }
+    // overlap check
+    let mut covered = [false; 128];
+    for f in &layout.fields {
+        for i in 0..f.length {
+            if covered[f.start + i] {
+                return Err(format!("overlapping field {}", f.name));
+            }
+            covered[f.start + i] = true;
+        }
+    }
+    Ok(())
+}
+
+const NIBBLE_BITS: [usize; 8] = [48, 49, 50, 51, 64, 65, 66, 67];
+
+pub fn complete_layout(name: &str, mut fields: Vec<V8Field>) -> V8Layout {
+    let mut covered = [false; 128];
+    for f in &fields {
+        for i in 0..f.length {
+            covered[f.start + i] = true;
+        }
+    }
+    for &i in &NIBBLE_BITS {
+        covered[i] = true;
+    }
+    let mut used: HashSet<String> = fields.iter().map(|f| f.name.clone()).collect();
+    let mut i = 0;
+    while i < 128 {
+        if covered[i] {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < 128 && !covered[j] {
+            j += 1;
+        }
+        let mut nm = format!("rand_{}", i);
+        let mut s = 0;
+        while used.contains(&nm) {
+            s += 1;
+            nm = format!("rand_{}_{}", i, s);
+        }
+        used.insert(nm.clone());
+        fields.push(V8Field {
+            name: nm,
+            start: i,
+            length: j - i,
+            ftype: FieldType::Random,
+            constraint: None,
+            value: None,
+        });
+        i = j;
+    }
+    // keep declared order first, generated appended (matches TS push order)
+    V8Layout {
+        name: name.into(),
+        fields,
+    }
+}
+
+pub fn allowed_ok(c: &Constraint, v: u64) -> bool {
+    if let Some(a) = &c.allowed {
+        if !a.is_empty() && !a.contains(&v) {
+            return false;
+        }
+    }
+    if let Some(mn) = c.min {
+        if v < mn {
+            return false;
+        }
+    }
+    if let Some(mx) = c.max {
+        if v > mx {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn repair_constraints(
+    layout: &V8Layout,
+    bytes: &mut [u8],
+    mut next_int: impl FnMut(u32) -> u32,
+) -> usize {
+    let mut repairs = 0;
+    for f in &layout.fields {
+        let Some(c) = &f.constraint else { continue };
+        if c.monotonic {
+            continue;
+        }
+        if f.ftype == FieldType::Fixed {
+            let want = f.value.unwrap_or(0);
+            if read_field_u64(bytes, f) != want {
+                write_field_value(bytes, f, want);
+                repairs += 1;
+            }
+            continue;
+        }
+        let mut v = read_field_u64(bytes, f);
+        let mut changed = false;
+        if let Some(a) = &c.allowed {
+            if !a.is_empty() && !a.contains(&v) {
+                // joint-draw packing omitted for single-field case: uniform pick
+                let idx = next_int(a.len() as u32) as usize % a.len();
+                v = a[idx];
+                changed = true;
+            }
+        }
+        if let Some(mn) = c.min {
+            if v < mn {
+                v = mn;
+                changed = true;
+            }
+        }
+        if let Some(mx) = c.max {
+            if v > mx {
+                v = mx;
+                changed = true;
+            }
+        }
+        if changed {
+            write_field_value(bytes, f, v);
+            repairs += 1;
+        }
+    }
+    repairs
+}
+
+pub fn compose_structured(
+    layout: &V8Layout,
+    parent_a: &[u8],
+    parent_b: &[u8],
+    field_select: u64,
+) -> [u8; 16] {
+    validate_layout(layout).expect("invalid layout");
+    let mut child = [0u8; 16];
+    for (fi, f) in layout.fields.iter().enumerate() {
+        let take_a = ((field_select >> fi) & 1) == 1;
+        let parent = if take_a { parent_a } else { parent_b };
+        copy_field(&mut child, parent, f);
+    }
+    force_version_variant(&mut child);
+    child
+}
+
+fn apply_timestamp(bytes: &mut [u8], f: &V8Field, now_ms: u64) {
+    // 48-bit ms big-endian clamped into field width
+    let space: u128 = 1u128 << f.length.min(64);
+    let mut v = (now_ms as u128) % space;
+    for i in (0..f.length).rev() {
+        write_bit(bytes, f.start + i, (v & 1) as u8);
+        v >>= 1;
+    }
+}
+
+pub fn gen_structured_single(layout: &V8Layout) -> String {
+    gen_structured_many(layout, 1).pop().unwrap()
+}
+
+pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
+    validate_layout(layout).expect("invalid layout");
+    let now = now_ms();
+    let mut out = Vec::with_capacity(n);
+    let mut ctr_state: HashMap<String, u64> = HashMap::new();
+    for _ in 0..n {
+        let mut a = [0u8; 16];
+        let mut b = [0u8; 16];
+        fill_random(&mut a);
+        fill_random(&mut b);
+        // populate typed fields in BOTH parents (fixes single-parent bug)
+        for parent in [&mut a, &mut b] {
+            for f in &layout.fields {
+                match f.ftype {
+                    FieldType::TimestampMs => apply_timestamp(parent, f, now),
+                    FieldType::Fixed => write_field_value(parent, f, f.value.unwrap_or(0)),
+                    FieldType::Counter if f.constraint.as_ref().is_some_and(|c| c.monotonic) => {
+                        let key = format!("{}:{}", layout.name, f.name);
+                        let max = if f.length >= 64 {
+                            u64::MAX
+                        } else {
+                            (1u64 << f.length) - 1
+                        };
+                        let e = ctr_state
+                            .entry(key)
+                            .or_insert_with(|| read_field_u64(parent, f) % (max / 2 + 1));
+                        *e = (*e + 1) % (max + 1);
+                        write_field_value(parent, f, *e);
+                    }
+                    _ => {}
+                }
+            }
+            let mut tmp = *parent;
+            let mut rng_state = (now as u32) ^ 0x9E3779B9;
+            let draw = |bound: u32| -> u32 {
+                rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);
+                rng_state % bound.max(1)
+            };
+            repair_constraints(layout, &mut tmp, draw);
+            *parent = tmp;
+        }
+        let mut sel = [0u8; 8];
+        fill_random(&mut sel);
+        let field_select = u64::from_le_bytes(sel);
+        let mut child = compose_structured(layout, &a, &b, field_select);
+        let mut rng_state = field_select as u32 ^ 0x85EBCA6B;
+        let draw = |bound: u32| -> u32 {
+            rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);
+            rng_state % bound.max(1)
+        };
+        repair_constraints(layout, &mut child, draw);
+        force_version_variant(&mut child);
+        out.push(to_uuid_string(&child));
+    }
+    out
+}
+
+pub fn dbkey_layout() -> V8Layout {
+    complete_layout(
+        "dbkey",
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "shard".into(),
+                start: 52,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some(vec![1, 2, 3, 4, 5]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "counter".into(),
+                start: 66,
+                length: 16,
+                ftype: FieldType::Counter,
+                constraint: Some(Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+pub fn multitenant_layout() -> V8Layout {
+    complete_layout(
+        "multitenant",
+        vec![
+            V8Field {
+                name: "tenant".into(),
+                start: 0,
+                length: 12,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some((1..=8).collect()),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "region".into(),
+                start: 52,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some(vec![1, 2, 3, 4]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+pub fn eventsourcing_layout() -> V8Layout {
+    complete_layout(
+        "eventsourcing",
+        vec![
+            V8Field {
+                name: "stream".into(),
+                start: 0,
+                length: 16,
+                ftype: FieldType::Node,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "seq".into(),
+                start: 66,
+                length: 24,
+                ftype: FieldType::Counter,
+                constraint: Some(Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+pub fn conformance_layout() -> V8Layout {
+    complete_layout(
+        "conformance",
+        vec![
+            V8Field {
+                name: "window".into(),
+                start: 0,
+                length: 12,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    min: Some(100),
+                    max: Some(4999),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "kind".into(),
+                start: 12,
+                length: 4,
+                ftype: FieldType::Fixed,
+                constraint: None,
+                value: Some(9),
+            },
+            V8Field {
+                name: "wide".into(),
+                start: 66,
+                length: 40,
+                ftype: FieldType::Random,
+                constraint: None,
+                value: None,
+            },
+        ],
+    )
+}
+
+
+pub fn get_structured_generation_mode() -> &'static str {
+    "compiled-direct-v8"
+}
+pub fn read_structured_map(uuid: &str, layout: &V8Layout) -> Result<std::collections::HashMap<String, u128>, String> {
+    let b = uuid_to_bytes(uuid)?;
+    let mut map = std::collections::HashMap::new();
+    for f in &layout.fields {
+        map.insert(f.name.clone(), get_field_value(&b, f));
+    }
+    Ok(map)
+}
