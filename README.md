@@ -4,11 +4,11 @@
 [![Release](https://img.shields.io/github/v/release/mmmmaharshi/geno-id)](https://github.com/mmmmaharshi/geno-id/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Create RFC 9562 v8 UUIDs that contain your data — a shard ID, a tenant, a timestamp, a monotonic counter — all inside a single standard identifier.
+Create RFC 9562 v8 UUIDs that contain your data: a shard ID, a tenant, a timestamp, a monotonic counter. All fit inside one standard identifier.
 
 ## Node.js bridge (npm package)
 
-The `import ... from "@manohar_maharshi/genoid"` API is backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.
+Import the package. The Rust engine powers the `import ... from "@manohar_maharshi/genoid"` API through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). There is no per-platform native build. The same files load in Node, bundlers, and browsers.
 
 ```js
 import { genGenoID, genStructuredGenoID, completeLayout } from "@manohar_maharshi/genoid";
@@ -19,7 +19,14 @@ const layout = completeLayout("mine", [
 const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejection sampling
 ```
 
-Run `npm run bridge` (ESM + CJS smoke tests: v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, batch counters, error contract, round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
+Run `npm run bridge` to run the ESM and CJS smoke tests (formats, constraints, gap-filling, counters, error contract, round-trips).
+
+To rebuild the WASM from source:
+
+1. Run `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown`.
+2. Then run `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>`.
+
+A separate `target/wasm` dir keeps host toolchains apart.
 
 ```js
 import { validate, version, validateLayout, readStructuredBigInt, layout, init } from "@manohar_maharshi/genoid";
@@ -31,10 +38,9 @@ readStructuredBigInt(id, layout); // exact BigInt values (numbers lose precision
 const l = layout("mine").shard("tenant", 0, 12, [1, 2, 3]).counter("seq", 66, 24).build();
 ```
 
-Node loads `index.js` synchronously (no top-level await); browsers and bundlers resolve `index.browser.js`; `require()` gets `index.cjs` (sync init). Declared fields covering the forced version (bits 48-51) or variant (bits 64-65) nibbles are rejected — `validateLayout` returns false instead of silently corrupting reads.
+Node loads `index.js` synchronously, with no top-level await. Browsers and bundlers resolve `index.browser.js`. `require()` gets `index.cjs` with sync init.
 
-
-Every invalid input throws `instanceof Error` (never a raw string or WASM trap). Declared fields must avoid the forced version (bits 48-51) and variant (bits 64-65) nibbles — `validateLayout` rejects overlaps there instead of silently corrupting.
+The library rejects declared fields that cover the forced version (bits 48-51) or variant (bits 64-65) nibbles. `validateLayout` returns false instead of silently corrupting reads.
 
 ```rust
 use genoid::{gen_genoid, complete_layout, gen_structured_single, V8Field, FieldType, Constraint};
@@ -57,22 +63,21 @@ let id = gen_structured_single(&dbkey);
 ```
 
 The `8` after the second dash is the RFC 9562 v8 version nibble.
-It tells any UUID parser that this is a custom-format identifier.
+This nibble tells any UUID parser that this is a custom-format identifier.
 Your fields sit in the remaining 122 bits.
 
 ## Install
 
-```bash
-git clone <repo> && cargo build --workspace
-```
+To build from source:
 
-Rust 1.89 or later. Build-time crates only (`getrandom`, `sha2`, `rusqlite`, `serde_json`).
+1. Clone the repo: `git clone <repo>`.
+2. Build the workspace: `cargo build --workspace`.
 
-Runs anywhere stable Rust runs (Linux/macOS/Windows CI matrix).
+The first build takes about 40 seconds. Later builds take about 5 seconds. Use Rust 1.89 or later. The build needs only `getrandom`, `sha2`, `rusqlite`, and `serde_json`. It runs on Linux, macOS, and Windows.
 
 ## Your first structured UUID
 
-You declare a layout. The library generates the UUID.
+You declare a layout. Then generate UUIDs from it.
 
 ```rust
 use genoid::{complete_layout, gen_structured_single, read_structured_map, V8Field, FieldType, Constraint};
@@ -111,7 +116,7 @@ println!("{}", parsed["seq"]);    // → 14
 | `random` | Raw bits you control | `allowed: [...]`, `min`/`max` range, `monotonic` (counters use `monotonic: true`) |
 | `fixed` | A constant written at composition time | `value` (carries no entropy) |
 
-The `completeLayout` function validates your layout at declaration time.
+The `complete_layout` function validates your layout at declaration time.
 It reports overlapping fields, out-of-range offsets, and missing required fields.
 The error message tells you what to fix.
 
@@ -119,7 +124,7 @@ The error message tells you what to fix.
 
 Structured generation costs throughput against native v4.
 
-Full table across 3 operating systems: run `cargo run -q -p genoid-bench -- ci`.
+Run `cargo run -q -p genoid-bench -- ci` to see the full table across 3 operating systems.
 
 ## API
 
@@ -127,7 +132,7 @@ All entry points live in the `genoid` crate (`crates/genoid`).
 
 ### `gen_genoid() -> String` / `GenoPool::next_id()`
 
-Generate a standard v8 UUID with 122 random bits — pooled CSPRNG with byte-level crossover/mutation.
+Generate a standard v8 UUID with 122 random bits. Generation draws from a pooled CSPRNG with byte-level crossover/mutation.
 
 ```rust
 let id = genoid::gen_genoid();
@@ -137,7 +142,7 @@ let id2 = pool.next_id();
 
 ### `complete_layout(name, fields) -> V8Layout` + `validate_layout`
 
-Declare a structured layout; `validate_layout` rejects overlaps, out-of-range fields, duplicate names, empty names, zero-length fields, `min>max` ranges, valueless `fixed` fields, and fields covering the forced version/variant bits.
+Declare a structured layout. `validate_layout` rejects overlaps, out-of-range fields, duplicate names, empty names, zero-length fields, `min>max` ranges, valueless `fixed` fields, and fields that cover the forced version/variant bits.
 
 ```rust
 use genoid::{complete_layout, validate_layout, V8Field, FieldType, Constraint};
@@ -157,7 +162,7 @@ let id = genoid::gen_structured_single(&layout);
 
 ### `gen_structured_many(&layout, n) -> Vec<String>`
 
-Generate a batch; monotonic counters advance exactly +1 per ID across the batch (consecutive singles restart from fresh randomness). Timestamp-parameterized `_at` variants (`gen_v7_at`, `gen_structured_single_at`, `gen_structured_many_at`) take an explicit millisecond clock for hosts without one.
+Generate a batch. Monotonic counters advance exactly +1 per ID across the batch. Consecutive singles restart from fresh randomness. The `_at` variants (`gen_v7_at`, `gen_structured_single_at`, `gen_structured_many_at`) take an explicit millisecond clock for hosts without one.
 
 ```rust
 let ids = genoid::gen_structured_many(&layout, 1000);
@@ -172,11 +177,11 @@ let m = genoid::read_structured_map(&id, &layout).unwrap();
 println!("{} {}", m["shard"], m["counter"]); // → 3 14
 ```
 
-Shipped layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
+The crate includes these layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
 
 ## Deterministic tests
 
-There is no embedded runtime: generation always draws from the OS CSPRNG. Tests use a seeded RNG instead.
+There is no embedded runtime. Generation always draws from the OS CSPRNG. Tests use a seeded RNG instead.
 
 ```rust
 use genoid::SeededRng;
@@ -192,21 +197,21 @@ GenoID uses the operating system CSPRNG (`getrandom`).
 Each pool refill draws fresh entropy.
 Minimum entropy is 122 bits (same as UUIDv4).
 
-**Pool forward secrecy.** The base pool refills every 256 UUIDs (`GenoPool::new(256)`); structured batches draw fresh entropy per 256-ID buffer fill.
-An adversary who reads the process memory predicts at most one refill window of future UUIDs — construct smaller pools if that window is too large.
+**Pool forward secrecy.** The base pool refills every 256 UUIDs (`GenoPool::new(256)`). Structured batches draw fresh entropy per 256-ID buffer fill.
+An adversary who reads the process memory predicts at most one refill window of future UUIDs. Smaller pools shrink that window.
 
 **Metadata leakage.** Structured layouts expose the timestamp, shard, counter, and tenant by design.
 This is consistent with RFC 9562 section 8.
 
 ## Validation
 
-GenoID passes the following checks.
+GenoID passes these checks:
 
-- **NIST SP 800-22.** All 15 sub-tests PASS on three structured layouts.
-- **Dieharder.** 152 of 152 sub-tests PASS across v4, raw, pooled, and structured variants.
-- **100 million collisions.** Zero collisions across all generators.
-- **1.5 million field checks.** Zero constraint violations.
-- **Cross-language reproducibility.** The independent Rust harness in `src/golden-check` reproduces all committed golden vectors byte-identically (plus negative controls that must detect tampering).
+- NIST SP 800-22: all 15 sub-tests PASS on three structured layouts.
+- Dieharder: 152 of 152 sub-tests PASS across v4, raw, pooled, and structured variants.
+- Collisions: zero collisions across all generators in the 100-million-draw check.
+- Field checks: zero constraint violations in 1.5 million checks.
+- Cross-language check: the independent Rust harness in `src/golden-check` reproduces all committed golden vectors byte-identically, plus negative controls that detect tampering.
 
 Run the validation suite:
 
@@ -227,3 +232,5 @@ cargo run -q -p genoid-bench -- browser    # headless browser-parity bench
 | `sources/threats-to-validity.md` | Internal, external, construct, and conclusion validity |
 | `sources/reproducibility.md` | One-command reproduction for all results |
 | `docs/literature-review.md` | Full survey with 25+ sources |
+
+Next: copy the `gen_genoid` example and generate your first ID.
