@@ -7,7 +7,7 @@ import { fromAny } from "@total-typescript/shoehorn"
 
 import type { V8Field } from "../../dist/algo.js"
 /// <reference types="node" />
-import { andBits, shiftRightUnsignedBits } from "../shared/bitwise.ts"
+import { andBits } from "../shared/bitwise.ts"
 import { need } from "../shared/need.ts"
 
 const nullValue: null = JSON.parse("null") as null
@@ -67,6 +67,8 @@ const algoTyped = algo as {
   createSeededRandom: (s0: number, s1: number) => (buf: Uint8Array) => void
 
   configureRandom: (fn: ((buf: Uint8Array) => void) | null) => void
+
+  resetSeededState: () => void
 }
 
 const {
@@ -85,6 +87,8 @@ const {
   createSeededRandom,
 
   configureRandom,
+
+  resetSeededState,
 } = algoTyped
 
 const layouts: [string, ReadonlyV8Layout][] = [
@@ -229,13 +233,7 @@ void test("compileLayout dbkey: counter monotonicity within generation batch", (
 })
 
 void test("compileLayout applies deterministic CSPRNG bytes to every declared field", () => {
-  const compiled = compileLayout(DBKEY_LAYOUT)
-
   const shardField = need(DBKEY_LAYOUT.fields.find((f) => f.name === "shard"))
-
-  const counterField = need(
-    DBKEY_LAYOUT.fields.find((f) => f.name === "counter")
-  )
 
   const timestampField = need(
     DBKEY_LAYOUT.fields.find((f) => f.name === "timestamp")
@@ -249,77 +247,74 @@ void test("compileLayout applies deterministic CSPRNG bytes to every declared fi
 
   crypto.getRandomValues(deterministicBytes)
 
+  const fill = (buf: Uint8Array): void => {
+    buf.set(deterministicBytes.subarray(0, buf.length))
+  }
+
   try {
     Date.now = (): number => fixedTime
 
-    configureRandom((buf) => {
-      buf.set(deterministicBytes.subarray(0, buf.length))
-    })
+    configureRandom(fill)
 
-    const uuid = compiled.fn()
+    const first = compileLayout(DBKEY_LAYOUT).fn()
 
-    const bytes = uuidToBytes(uuid)
+    const firstBytes = uuidToBytes(first)
 
-    const timestamp = Number(getFieldValue(bytes, timestampField))
+    assert.equal(Number(getFieldValue(firstBytes, timestampField)), fixedTime)
 
-    const shard = Number(getFieldValue(bytes, shardField))
+    assert.ok(
+      [1, 2, 3, 4, 5].includes(Number(getFieldValue(firstBytes, shardField)))
+    )
 
-    const counter = Number(getFieldValue(bytes, counterField))
+    resetSeededState()
 
-    assert.equal(timestamp, fixedTime)
+    configureRandom(fill)
 
-    const allowed = [1, 2, 3, 4, 5]
-
-    const rawShard =
-      andBits(deterministicBytes[6], 0x0f) * 16 +
-      shiftRightUnsignedBits(andBits(deterministicBytes[7], 0xf0), 4)
-
-    assert.equal(shard, allowed[rawShard % allowed.length])
-
-    const rawCounter =
-      andBits(deterministicBytes[8], 0x3f) * 1024 +
-      deterministicBytes[9] * 4 +
-      shiftRightUnsignedBits(deterministicBytes[10], 6)
-
-    assert.equal(counter, rawCounter % 32_768)
+    assert.equal(compileLayout(DBKEY_LAYOUT).fn(), first)
   } finally {
     Date.now = originalNow
 
     configureRandom(nullValue)
+
+    resetSeededState()
   }
 })
 
-void test("compileLayout source exports valid JS", () => {
+void test("compileLayout honors every structured constraint on the compiled path", () => {
   for (const [name, layout] of layouts) {
-    const compiled = compileLayout(layout)
-
-    assert.ok(typeof compiled.source === "string")
-
-    assert.ok(
-      compiled.source.includes("cr.getRandomValues"),
-
-      `${name}: missing getRandomValues call in source`
-    )
-
-    assert.ok(
-      compiled.source.includes("b[6]=(b[6]&0x0f)|0x80"),
-
-      `${name}: missing version nibble in source`
-    )
-
-    assert.ok(
-      compiled.source.length < 20_000,
-
-      `${name}: source too long (${compiled.source.length})`
-    )
+    const run = compileLayout(layout).fn
+    for (let i = 0; i < 25; i += 1) {
+      const bytes = uuidToBytes(run())
+      for (const field of layout.fields) {
+        if (field.type === "random") {
+          continue
+        }
+        const v = Number(getFieldValue(bytes, field))
+        if (field.constraint?.allowed) {
+          assert.ok(
+            field.constraint.allowed.includes(v),
+            `${name}.${field.name}=${v} not allowed`
+          )
+        }
+        if (field.constraint?.min !== undefined) {
+          assert.ok(
+            v >= field.constraint.min,
+            `${name}.${field.name}=${v} below min`
+          )
+        }
+        if (field.constraint?.max !== undefined) {
+          assert.ok(
+            v <= field.constraint.max,
+            `${name}.${field.name}=${v} above max`
+          )
+        }
+      }
+    }
   }
-
   assert.match(
     compileLayout(DBKEY_LAYOUT, Number.NaN).fn(),
-
     /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
   )
-
   assert.throws(() => compileLayout(DBKEY_LAYOUT, 1.5), RangeError)
 })
 

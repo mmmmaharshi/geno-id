@@ -1,9 +1,22 @@
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
-import { PINNED_VERSIONS, practrandInvocation } from "./local-tools.ts"
-import { countVerdicts, parsePractrandOutput } from "./practrand-core.ts"
+import {
+  PINNED_VERSIONS,
+  nextPractrandTlmax,
+  parseHeavyGate,
+  practrandTlmaxExp,
+  practrandInvocation,
+  probeToolAvailable,
+  resolvePractRandWslTool,
+} from "./local-tools.ts"
+import { shouldRunHeavy } from "./quick-gate.ts"
+import {
+  countVerdicts,
+  failedPractrandNames,
+  parsePractrandOutput,
+} from "./practrand-core.ts"
 
 // Local driver for the PractRand randomness battery. PractRand is installed
 
@@ -51,29 +64,53 @@ const TARGET_BITS = arg("bits", 100_000_000)
 
 const TL_MAX = arg("tlmax", 100_000_000)
 
-const GENERATORS = ["v4", "rawv8", "genoid", "struct-dbkey"]
+const GENERATORS = [
+  "v4",
+  "rawv8",
+  "genoid",
+  "struct-dbkey",
+  "struct-multitenant",
+  "struct-eventsourcing",
+]
 
-let prNative = true
+const CHECKPOINT = path.resolve(root, "dist", "practrand-checkpoint.json")
 
-const probeTool = (cmd: string, args: readonly string[]): boolean => {
+const readCheckpoint = (): Record<string, number[]> => {
   try {
-    execFileSync(cmd, [...args], { stdio: "ignore" })
-
-    return true
+    return JSON.parse(fs.readFileSync(CHECKPOINT, "utf8")) as Record<
+      string,
+      number[]
+    >
   } catch {
-    return false
+    return {}
   }
 }
 
+const writeCheckpoint = (state: Record<string, number[]>): void => {
+  fs.mkdirSync(path.dirname(CHECKPOINT), { recursive: true })
+
+  fs.writeFileSync(CHECKPOINT, JSON.stringify(state, null, 2))
+}
+
+let prNative = true
+
+let prWslTool = "RNG_test"
+
 const checkPractrand = (): boolean => {
-  if (probeTool("RNG_test", ["-h"])) {
+  if (probeToolAvailable("RNG_test", ["-h"])) {
     prNative = true
 
     return true
   }
 
-  if (probeTool("wsl", ["RNG_test", "-h"])) {
+  const wslTool = resolvePractRandWslTool((args) =>
+    probeToolAvailable("wsl", args)
+  )
+
+  if (wslTool !== null) {
     prNative = false
+
+    prWslTool = wslTool
 
     return true
   }
@@ -83,7 +120,7 @@ const checkPractrand = (): boolean => {
   )
 
   console.error(
-    "  PractRand 0.96 source zip from https://sourceforge.net/projects/pracrand/files/, unzip + make;"
+    "  PractRand_0.96.zip from https://sourceforge.net/projects/pracrand/files/, unzip + make;"
   )
 
   console.error("  Windows: run the build inside WSL, then re-run this script")
@@ -112,34 +149,71 @@ const ensureSamples = async (): Promise<void> => {
   await runExport(TARGET_BITS)
 }
 
-const runOne = (gen: string): string => {
+const runOne = (gen: string, tlmax: number): string => {
   const file = sampleFile(gen)
 
-  const bytes = fs.readFileSync(file)
+  const exp = practrandTlmaxExp(tlmax, fs.statSync(file).size)
 
-  const toolArgs = ["-tl", "32", "-tlmax", String(TL_MAX)]
+  const toolArgs = ["stdin", "-a", "-tlmax", String(exp), "-multithreaded"]
 
   const inv = practrandInvocation(prNative, "RNG_test", toolArgs)
 
-  return execFileSync(inv.cmd, inv.args, {
-    encoding: "utf8",
-    input: bytes,
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  if (prNative) {
+    const bytes = fs.readFileSync(file)
+
+    return execFileSync(inv.cmd, inv.args, {
+      encoding: "utf8",
+      input: bytes,
+      maxBuffer: 64 * 1024 * 1024,
+    })
+  }
+
+  const drive = /^(?<letter>[A-Za-z]):/u.exec(file)
+
+  const letter = drive?.groups?.letter
+
+  const rooted =
+    letter === undefined ? file : `/mnt/${letter.toLowerCase()}${file.slice(2)}`
+
+  const wslFile = rooted.replaceAll("\\", "/")
+
+  const r = spawnSync(
+    "wsl",
+    ["sh", "-c", `cat "${wslFile}" | ${prWslTool} ${toolArgs.join(" ")}`],
+    {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    }
+  )
+
+  if (r.error) {
+    throw r.error
+  }
+
+  return r.stdout ?? ""
 }
 
 const main = async (): Promise<void> => {
+  if (!shouldRunHeavy(parseHeavyGate(process.argv))) {
+    console.log(
+      "Skipping heavy PractRand battery: quick gate is clean (re-run with --gate-fail or --weekly)."
+    )
+
+    return
+  }
+
   if (!checkPractrand()) {
     return
   }
 
   await ensureSamples()
 
-  let out = `## PractRand ${PINNED_VERSIONS.practrand} (${(TL_MAX / 1e6).toFixed(0)}M bit cap per generator)\n\n`
+  let out = `## PractRand ${PINNED_VERSIONS.practrand} (${(TL_MAX / 1e6).toFixed(0)}M bit cap per generator, 32G-bit end-state via --tlmax=34359738368 with checkpoint resume)\n\n`
 
   out +=
     "Modern randomness suite run against the same packed random-field bit streams " +
-    "as the dieharder battery. PractRand is installed on the host, not in CI.\n\n"
+    "as the dieharder battery. PractRand is installed on the host, not in CI. " +
+    "Completed stages resume from dist/practrand-checkpoint.json.\n\n"
 
   out +=
     "| Generator | Test | p-value | Assessed p-value | Verdict |\n|---|---|---:|---:|---|\n"
@@ -152,8 +226,14 @@ const main = async (): Promise<void> => {
 
   let emptyRuns = 0
 
+  const checkpoint = readCheckpoint()
+
   for (const gen of GENERATORS) {
-    const rows = parsePractrandOutput(runOne(gen))
+    const completed = checkpoint[gen] ?? []
+
+    const tlmax = nextPractrandTlmax(completed, TL_MAX) ?? TL_MAX
+
+    const rows = parsePractrandOutput(runOne(gen, tlmax))
 
     if (rows.length > 0) {
       const counts = countVerdicts(rows)
@@ -164,9 +244,19 @@ const main = async (): Promise<void> => {
 
       totalUnassessed += counts.unassessed
 
+      for (const fail of failedPractrandNames(rows)) {
+        out += `| ${gen} | ${fail} | — | — | FAILED (named) |\n`
+      }
+
       for (const row of rows) {
         out += `| ${gen} | ${row.name} | ${row.p} | ${row.assessedP} | ${row.verdict ?? "—"} |\n`
       }
+
+      checkpoint[gen] = [...completed, tlmax].filter(
+        (v, i, a) => a.indexOf(v) === i
+      )
+
+      writeCheckpoint(checkpoint)
     } else {
       // A run whose output yields no rows means the tool's output did not
 

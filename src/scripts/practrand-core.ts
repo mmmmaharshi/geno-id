@@ -1,16 +1,18 @@
 import { nullValue } from "./shared/runtime-values.ts"
 
-// Output parsing for the PractRand battery.
+// Output parsing for the PractRand battery (`RNG_test stdin -a` table).
 
 //
 
-// PractRand writes a line per test, with the test name, the unassessed
+// Each result row carries the test name, the raw sigma, one p-value, and
 
-// P-value, and the assessed p-value in parentheses:
+// PractRand's own evaluation word:
 
 //
 
-//   B3 bias corrected      : 0.02 (0.03)
+//   BCFN(2+0,13-7U)    R=  +2.4  p = 0.149     normal
+
+//   Gap-16:C           R=  -0.6  p~= 0.331     normal
 
 //
 
@@ -41,10 +43,7 @@ export interface PractRandRow {
 }
 
 const ROW_RE =
-  /^\s*(?<name>.+?)\s*:\s*(?<value>[0-9]*\.?[0-9]+(?:[eE][+-]?\d+)?)\s*\(\s*(?<pct>[0-9]*\.?[0-9]+(?:[eE][+-]?\d+)?)\s*\)\s*(?<rest>.*)$/u
-
-const VERDICT_RE =
-  /\[(?<verdict>unusual|very unusual|extremely unusual|FAILED|failed|PASSED|passed)\]/u
+  /^\s*(?<name>.+?)\s+R=\s*[+-]?\d+(?:\.\d+)?\s+p\s*~?=\s*(?<p>\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s+(?<eval>[A-Za-z][A-Za-z !]*?)\s*$/u
 
 export const parsePractrandOutput = (output: string): PractRandRow[] => {
   const rows: PractRandRow[] = []
@@ -52,36 +51,18 @@ export const parsePractrandOutput = (output: string): PractRandRow[] => {
   for (const line of output.split("\n")) {
     const match = ROW_RE.exec(line)
 
-    if (match) {
-      const p = Number(match[2])
+    if (match?.groups) {
+      const p = Number(match.groups.p)
 
-      const assessedP = Number(match[3])
-
-      if (
-        Number.isFinite(p) &&
-        Number.isFinite(assessedP) &&
-        p >= 0 &&
-        p <= 1 &&
-        assessedP >= 0 &&
-        assessedP <= 1
-      ) {
-        const verdictMatch = VERDICT_RE.exec(match[4])
-
-        let verdict: string | null = nullValue
-
-        if (verdictMatch) {
-          const [, text] = verdictMatch
-          verdict = text
-        }
-
+      if (Number.isFinite(p) && p >= 0 && p <= 1) {
         rows.push({
-          assessedP,
+          assessedP: p,
 
-          name: match[1].trim(),
+          name: match.groups.name.trim(),
 
           p,
 
-          verdict,
+          verdict: match.groups.eval.trim(),
         })
       }
     }
@@ -98,6 +79,15 @@ export const parsePractrandOutput = (output: string): PractRandRow[] => {
  * @param {readonly PractRandRow[]} rows Parsed PractRand rows.
  * @returns {{ passed: number; failed: number; unassessed: number }} Counts of passed, failed, and unassessed rows.
  */
+
+const FAIL_RE = /unusual|suspicious|fail/iu
+
+const PASS_RE = /\bnormal\b|\bpass\b/iu
+
+export const failedPractrandNames = (rows: readonly PractRandRow[]): string[] =>
+  rows
+    .filter((row) => row.verdict !== nullValue && FAIL_RE.test(row.verdict))
+    .map((row) => row.name)
 
 export const countVerdicts = (
   rows: readonly PractRandRow[]
@@ -117,10 +107,12 @@ export const countVerdicts = (
   for (const row of rows) {
     if (row.verdict === nullValue) {
       unassessed += 1
-    } else if (/unusual|failed/iu.test(row.verdict)) {
+    } else if (FAIL_RE.test(row.verdict)) {
       failed += 1
-    } else {
+    } else if (PASS_RE.test(row.verdict)) {
       passed += 1
+    } else {
+      unassessed += 1
     }
   }
 

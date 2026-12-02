@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 
@@ -37,6 +38,16 @@ export interface MissingArtifact {
   spec: string
 }
 
+export interface HashMismatch {
+  id: string
+
+  spec: string
+
+  expected: string
+
+  actual: string
+}
+
 export interface EvidenceTreeInput {
   package_version: string
 
@@ -48,7 +59,7 @@ export interface EvidenceTreeInput {
 
   releaseIdentityVersion?: string
 
-  artifacts: Record<string, { artifact: string }>
+  artifacts: Record<string, { artifact: string; sha256?: string }>
 
   /** Machine-readable numeric claims pinned to fields in their artifacts. */
 
@@ -67,6 +78,10 @@ export interface EvidenceTreeResult {
   /** Metric expectations whose artifact value no longer matches the claim. */
 
   metricMismatches: MetricMismatch[]
+
+  /** Pinned-content artifacts whose bytes no longer match their sha256. */
+
+  hashMismatches: HashMismatch[]
 }
 
 // A mapped artifact is a comma-separated list of paths; a glob means "every
@@ -128,6 +143,8 @@ export const verifyEvidenceTree = (
 
   const missing: MissingArtifact[] = []
 
+  const hashMismatches: HashMismatch[] = []
+
   for (const [id, entry] of Object.entries(input.artifacts)) {
     const specs = entry.artifact
 
@@ -140,8 +157,28 @@ export const verifyEvidenceTree = (
     for (const spec of specs) {
       checked += 1
 
-      if (resolveArtifact(spec, root).length === 0) {
+      const resolved = resolveArtifact(spec, root)
+
+      if (resolved.length === 0) {
         missing.push({ id, spec })
+
+        continue
+      }
+
+      if (
+        typeof entry.sha256 === "string" &&
+        entry.sha256.length > 0 &&
+        specs.length === 1 &&
+        resolved.length === 1 &&
+        !spec.includes("*")
+      ) {
+        const actual = createHash("sha256")
+          .update(readFileSync(resolved[0]))
+          .digest("hex")
+
+        if (actual !== entry.sha256) {
+          hashMismatches.push({ actual, expected: entry.sha256, id, spec })
+        }
       }
     }
   }
@@ -190,5 +227,5 @@ export const verifyEvidenceTree = (
     }
   }
 
-  return { checked, metricMismatches, missing, versionError }
+  return { checked, hashMismatches, metricMismatches, missing, versionError }
 }

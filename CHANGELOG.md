@@ -5,6 +5,65 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.31.1] - 2026-11-30
+
+### Summary
+
+**Review fixes. No behavior change except heavy runners now skip by default.**
+
+### Highlights
+
+- 🔧 **Single-source helpers.** One bounded-draw loop and one hex parser shared by all callers; Deno mirrors keep parity.
+- 🧪 **Bloom exactness proven.** Adversarial sort tests show zero divergence from the comparator.
+- 🚦 **Heavy gate wired.** Dieharder, PractRand, and TestU01 skip unless the gate fails or weekly flag passes.
+- 🔒 **Manifest hash pinning.** Tamper-evident content hashes on stable campaign artifacts.
+
+### Breaking Changes
+
+- Heavy local runners now exit 0 with a skip message unless `--gate-fail` or `--weekly` passes. Pass the flag for a real run.
+
+### Upgrade Guide
+
+- Update to `1.31.1`. Re-run `stats:evidence` to pick up the barred comparison record.
+
+### Known Issues
+
+- Crush, BigCrush, and PractRand 32G remain runner-supported but not yet run.
+
+### Dependencies Updated
+
+- None.
+
+## [1.31.0] - 2026-11-30
+
+### Summary
+
+**Research-grade local statistics package. New evidence surface, no production behavior change.**
+
+### Highlights
+
+- 🧪 **Frozen seed plan.** 100 seeded streams plus one labeled unseeded OS arm, recorded in the evidence record.
+- 📊 **NIST fast campaign.** 30 streams of 1M bits per layout with exact Clopper-Pearson intervals and p-uniformity, bug-injection proven.
+- 🏃 **Local heavy runners.** Dieharder, PractRand, and TestU01 measured on this box with versions pinned.
+- 🧹 **Redraw contract.** Differential suite now pins validity plus coverage on raw paths; lint debt cleared.
+
+### Breaking Changes
+
+- None.
+
+### Upgrade Guide
+
+- Update to `1.31.0`. Regenerate `statistics-evidence.json` to pick up the new record shape.
+
+### Known Issues
+
+- Crush, BigCrush, and PractRand 32G remain runner-supported but not yet run; recorded as not-run in the evidence record.
+- NIST `nist-sp800-22` suite stays external (archived 123-row battery); the local fast campaign is the measured arm.
+
+### Dependencies Updated
+
+- None.
+
 ## [1.30.4] - 2026-11-28
 
 ### Summary

@@ -44,6 +44,10 @@ const algo = (await import(
   uuidToBytes: (uuid: string) => Uint8Array
 
   DBKEY_LAYOUT: V8Layout
+
+  MULTITENANT_LAYOUT: V8Layout
+
+  EVENTSOURCING_LAYOUT: V8Layout
 }
 
 const {
@@ -52,6 +56,8 @@ const {
   genStructuredGenoID,
   uuidToBytes,
   DBKEY_LAYOUT,
+  MULTITENANT_LAYOUT,
+  EVENTSOURCING_LAYOUT,
 } = algo
 
 const HEX_STARTS = [0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34]
@@ -225,6 +231,15 @@ export const runExport = async (
   const dbkey = DBKEY_LAYOUT
 
   exportStructured("struct-dbkey", dbkey, targetBits, suffix)
+
+  exportStructured("struct-multitenant", MULTITENANT_LAYOUT, targetBits, suffix)
+
+  exportStructured(
+    "struct-eventsourcing",
+    EVENTSOURCING_LAYOUT,
+    targetBits,
+    suffix
+  )
 
   console.log("Done.")
 

@@ -7,6 +7,7 @@ import { test } from "node:test"
 
 import {
   SERVER_ENV,
+  isServerReachable,
   serverTarget,
   unreachableMessage,
 } from "./bench-db-native-core.ts"
@@ -133,54 +134,11 @@ const listen = async (): Promise<{
   }
 }
 
-const probe = async (
-  host: string,
-  port: number,
-  timeoutMs = 4000
-): Promise<boolean> => {
-  const socket = net.connect(port, host)
-
-  socket.setTimeout(timeoutMs)
-
-  try {
-    return await Promise.race([
-      (async () => {
-        try {
-          await once(socket, "connect")
-          return true
-        } catch {
-          return false
-        }
-      })(),
-
-      (async () => {
-        try {
-          await once(socket, "error")
-          return false
-        } catch {
-          return false
-        }
-      })(),
-
-      (async () => {
-        try {
-          await once(socket, "timeout")
-          return false
-        } catch {
-          return false
-        }
-      })(),
-    ])
-  } finally {
-    socket.destroy()
-  }
-}
-
 void test("a listening server is reported reachable, so a present server is never blocked", async () => {
   const listener = await listen()
 
   try {
-    assert.equal(await probe("127.0.0.1", listener.port), true)
+    assert.equal(await isServerReachable("127.0.0.1", listener.port), true)
   } finally {
     await listener.close()
   }
@@ -191,7 +149,7 @@ void test("a closed port is reported unreachable and turns into exit code 2", as
 
   // Than hang or report a false positive.
 
-  assert.equal(await probe("127.0.0.1", 1), false)
+  assert.equal(await isServerReachable("127.0.0.1", 1), false)
 })
 
 void test("a closed listener stops being reachable once it goes away", async () => {
@@ -199,7 +157,7 @@ void test("a closed listener stops being reachable once it goes away", async () 
 
   const listener = await listen()
 
-  assert.equal(await probe("127.0.0.1", listener.port), true)
+  assert.equal(await isServerReachable("127.0.0.1", listener.port), true)
 
   await listener.close()
 
@@ -208,7 +166,7 @@ void test("a closed listener stops being reachable once it goes away", async () 
   const again = await listen()
 
   try {
-    assert.equal(await probe("127.0.0.1", again.port), true)
+    assert.equal(await isServerReachable("127.0.0.1", again.port), true)
   } finally {
     await again.close()
   }

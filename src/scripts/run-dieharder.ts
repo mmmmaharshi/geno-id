@@ -1,4 +1,4 @@
-import { execFile, spawnSync } from "node:child_process"
+import { execFile } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -6,7 +6,13 @@ import { promisify } from "node:util"
 
 import { need } from "../shared/need.ts"
 import { runExport } from "./dieharder-common.ts"
-import { PINNED_VERSIONS, parseDieharderVersion } from "./local-tools.ts"
+import {
+  PINNED_VERSIONS,
+  parseDieharderVersion,
+  parseHeavyGate,
+  probeCommandText,
+} from "./local-tools.ts"
+import { shouldRunHeavy } from "./quick-gate.ts"
 import { mapPool } from "./shared/pool.ts"
 
 const execFileAsync = promisify(execFile)
@@ -65,6 +71,8 @@ const MAX_CONCURRENCY = Math.max(1, os.cpus().length)
 
 //
 
+// Pass `--full` for the no-compromise full battery (`-a`, all sub-tests).
+//
 // Multi-trial: each generator is sampled N times (`--trials N`, default 5) with
 
 // Independent random bitstreams. dieharder reads each file from position 0, so
@@ -105,6 +113,8 @@ const parseTrials = (argv: readonly string[]): number => {
 
 const TRIALS = parseTrials(process.argv)
 
+const FULL = process.argv.includes("--full") || process.argv.includes("full")
+
 let dhVersion: string = PINNED_VERSIONS.dieharder
 
 let dhCmd = "dieharder"
@@ -112,15 +122,9 @@ let dhCmd = "dieharder"
 let dhPrefix: readonly string[] = []
 
 const probeVersion = (cmd: string, args: string[]): string | null => {
-  const r = spawnSync(cmd, args, { encoding: "utf8", stdio: "pipe" })
+  const text = probeCommandText(cmd, args)
 
-  if (r.error || r.status !== 0) {
-    return null
-  }
-
-  const text = r.stdout
-
-  if (typeof text !== "string") {
+  if (text === null) {
     return null
   }
 
@@ -255,10 +259,14 @@ const runOneTest = async (
   const file = trialFileName(gen, k)
 
   try {
+    const args = FULL
+      ? [...dhPrefix, "-a", "-g", "201", "-f", file]
+      : [...dhPrefix, "-d", String(t), "-g", "201", "-f", file]
+
     const stdout = await execFileText(
       dhCmd,
 
-      [...dhPrefix, "-d", String(t), "-g", "201", "-f", file],
+      args,
 
       { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
     )
@@ -323,6 +331,14 @@ const aggregate = (
 }
 
 const main = async (): Promise<void> => {
+  if (!shouldRunHeavy(parseHeavyGate(process.argv))) {
+    console.log(
+      "Skipping heavy dieharder battery: quick gate is clean (re-run with --gate-fail or --weekly)."
+    )
+
+    return
+  }
+
   if (!checkDieharder()) {
     return
   }
@@ -337,11 +353,14 @@ const main = async (): Promise<void> => {
 
   const outPath = path.resolve(root, "results", "dieharder-results.md")
 
-  let md = `## dieharder curated subset (${TRIALS} trials, dieharder ${dhVersion} via ${dhPrefix.length > 0 ? "WSL" : "native"})\n\n`
+  const battery = FULL ? "full battery (-a)" : "curated subset"
+
+  let md = `## dieharder ${battery} (${TRIALS} trials, dieharder ${dhVersion} via ${dhPrefix.length > 0 ? "WSL" : "native"})\n\n`
 
   md +=
     `12.5MB / 100M-bit sample per generator per trial. Curated diehard + STS subset (no file rewind at this size); see sources/reproducibility.md §3. ` +
-    `Each sub-test's modal assessment across ${TRIALS} independent trials is reported (NIST-style multiple P-values); a single test that flips between PASSED/WEAK/FAILED is statistical noise.\n\n`
+    `Each sub-test's modal assessment across ${TRIALS} independent trials is reported (NIST-style multiple P-values); a single test that flips between PASSED/WEAK/FAILED is statistical noise. ` +
+    `Pass --full for the no-compromise full battery.\n\n`
 
   md +=
     "| Generator | Test | p-value (trial 0) | Assessment | Trials |\n|---|---|---:|---|---|\n"
@@ -367,7 +386,9 @@ const main = async (): Promise<void> => {
 
       const jobs: [string, number, number][] = []
 
-      for (const t of CURATED_TESTS) {
+      const tests = FULL ? [-1] : CURATED_TESTS
+
+      for (const t of tests) {
         for (let k = 0; k < TRIALS; k += 1) {
           jobs.push([g, t, k])
         }
@@ -397,7 +418,7 @@ const main = async (): Promise<void> => {
         }
       }
 
-      for (const t of CURATED_TESTS) {
+      for (const t of tests) {
         const rowsPerTrial = byTest.get(t) ?? []
 
         let maxRows = 0

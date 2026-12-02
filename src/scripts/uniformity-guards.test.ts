@@ -37,14 +37,12 @@ const algo = (await import(
   pathToFileURL(path.resolve(root, "dist/algo.js")).href
 )) as GuardsAlgo
 
-void test("dbkey shard flags non-exact allowed-set", () => {
+void test("dbkey shard reports exactly uniform bounded draws", () => {
   const rows = algo.layoutUniformityReport(algo.DBKEY_LAYOUT)
 
   const shard = rows.find((row) => row.name === "shard")
 
-  assert.equal(shard?.kind, "allowed-set")
-  assert.equal(shard?.uniform, false)
-  assert.match(shard?.detail ?? "", /divides/u)
+  assert.equal(shard?.uniform, true)
 })
 
 void test("power-of-two allowed-set reports exact", () => {
@@ -63,7 +61,7 @@ void test("power-of-two allowed-set reports exact", () => {
   assert.equal(rows.find((row) => row.name === "s")?.uniform, true)
 })
 
-void test("range branch flags non-uniform clamp", () => {
+void test("range branch reports exactly uniform bounded draws", () => {
   const layout = algo.completeLayout("rng", [
     {
       constraint: { max: 5, min: 1 },
@@ -78,8 +76,7 @@ void test("range branch flags non-uniform clamp", () => {
 
   const row = rows.find((item) => item.name === "r")
 
-  assert.equal(row?.kind, "range")
-  assert.equal(row?.uniform, false)
+  assert.equal(row?.uniform, true)
 })
 
 void test("multitenant exact fields report exact", () => {

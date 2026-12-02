@@ -1,43 +1,11 @@
 import { writeBitsFile } from "./deno-io.ts"
-import { hexVal } from "./export-bits.ts"
+import { uuidToFreeBits } from "./export-bits.ts"
 
 const algo = (await import("../../../dist/algo.js")) as {
   toUuidString: (b: Uint8Array) => string
 }
 
 const { toUuidString } = algo
-
-const HEX_STARTS = [0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34]
-
-const FREE_MASK = [
-  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff,
-
-  0xff, 0xff, 0xff, 0xff,
-]
-
-function uuidToFreeBits(uuid: string): string {
-  let bits = ""
-
-  for (let i = 0; i < 16; i += 1) {
-    const idx = HEX_STARTS[i]
-
-    const hi = hexVal(uuid.codePointAt(idx)!)
-
-    const lo = hexVal(uuid.codePointAt(idx + 1)!)
-
-    const v = (hi << 4) | lo
-
-    const free = v & FREE_MASK[i]
-
-    for (let b = 0; b < 8; b += 1) {
-      if (FREE_MASK[i] & (1 << b)) {
-        bits += (free >> b) & 1 ? "1" : "0"
-      }
-    }
-  }
-
-  return bits
-}
 
 function mrByte(): number {
   return Math.floor(Math.random() * 256)

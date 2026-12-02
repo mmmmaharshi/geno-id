@@ -15,6 +15,10 @@ function hexVal(c: number): number {
     return c - 87
   }
 
+  if (c >= 65 && c <= 70) {
+    return c - 55
+  }
+
   return 0
 }
 

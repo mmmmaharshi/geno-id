@@ -3,70 +3,75 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { countVerdicts, parsePractrandOutput } from "./practrand-core.ts"
+import {
+  countVerdicts,
+  failedPractrandNames,
+  parsePractrandOutput,
+} from "./practrand-core.ts"
 
-const nullValue: null = JSON.parse("null") as null
-
-void test("parsePractrandOutput reads the name and both p-values from a result line", () => {
-  const rows = parsePractrandOutput("b3 bias corrected      : 0.02 (0.03)")
-
-  assert.equal(rows.length, 1)
-
-  assert.equal(rows[0].name, "b3 bias corrected")
-
-  assert.equal(rows[0].p, 0.02)
-
-  assert.equal(rows[0].assessedP, 0.03)
-
-  assert.equal(rows[0].verdict, nullValue)
-})
-
-void test("parsePractrandOutput reads a verdict when the line carries one", () => {
+void test("parsePractrandOutput reads the name, p-value, and evaluation from a result row", () => {
   const rows = parsePractrandOutput(
-    "bc bias corrected      : 0.001 (0.002) [unusual]"
+    "BCFN(2+0,13-7U)                   R=  +2.4  p = 0.149     normal"
   )
 
   assert.equal(rows.length, 1)
 
-  assert.equal(rows[0].verdict, "unusual")
+  assert.equal(rows[0].name, "BCFN(2+0,13-7U)")
+
+  assert.equal(rows[0].p, 0.149)
+
+  assert.equal(rows[0].verdict, "normal")
 })
 
-void test("parsePractrandOutput ignores lines with no p-value", () => {
+void test("parsePractrandOutput reads approximate p-values", () => {
   const rows = parsePractrandOutput(
-    ["Testing 1G bits...", "seed = 1234", "b3 bias corrected : 0.5 (0.5)"].join(
-      "\n"
-    )
+    "Gap-16:C                          R=  -0.6  p~= 0.331     normal"
   )
 
   assert.equal(rows.length, 1)
 
-  assert.equal(rows[0].name, "b3 bias corrected")
+  assert.equal(rows[0].p, 0.331)
+})
+
+void test("parsePractrandOutput ignores header and summary lines", () => {
+  const rows = parsePractrandOutput(
+    [
+      "RNG_test using PractRand version 0.96",
+      "  Test Name                         Raw       Processed     Evaluation",
+      "  BCFN(2+0,13-7U)                   R=  +2.4  p = 0.149     normal",
+      "  no anomalies in 138 test result(s)",
+    ].join("\n")
+  )
+
+  assert.equal(rows.length, 1)
+
+  assert.equal(rows[0].name, "BCFN(2+0,13-7U)")
 })
 
 void test("parsePractrandOutput rejects a p-value outside the unit interval", () => {
-  const rows = parsePractrandOutput("bad test : 1.5 (2.5)")
+  const rows = parsePractrandOutput("bad test   R=  +9.9  p = 1.5     FAIL")
 
   assert.equal(rows.length, 0)
 })
 
 void test("parsePractrandOutput reads scientific-notation p-values", () => {
-  const rows = parsePractrandOutput("rare test : 1.2e-05 (3.4e-05)")
+  const rows = parsePractrandOutput(
+    "rare test   R=  +5.0  p = 1.2e-05   unusual"
+  )
 
   assert.equal(rows.length, 1)
 
   assert.equal(rows[0].p, 1.2e-5)
 
-  assert.equal(rows[0].assessedP, 3.4e-5)
+  assert.equal(rows[0].verdict, "unusual")
 })
 
 void test("countVerdicts separates passes, failures, and unassessed rows", () => {
   const rows = parsePractrandOutput(
     [
-      "ok test      : 0.5 (0.5) [passed]",
-
-      "odd test     : 0.001 (0.002) [unusual]",
-
-      "quiet test   : 0.4 (0.4)",
+      "ok test     R=  +0.1  p = 0.5       normal",
+      "odd test    R=  +4.0  p = 0.001     unusual",
+      "mystery     R=  +1.0  p = 0.4       inconclusive",
     ].join("\n")
   )
 
@@ -83,4 +88,15 @@ void test("parsePractrandOutput returns no rows for output that carries no resul
   assert.deepEqual(parsePractrandOutput("practrand: command not found"), [])
 
   assert.deepEqual(parsePractrandOutput(""), [])
+})
+
+void test("failedPractrandNames lists every unusual test by name", () => {
+  const rows = parsePractrandOutput(
+    [
+      "ok test     R=  +0.1  p = 0.5       normal",
+      "odd test    R=  +4.0  p = 0.001     unusual",
+    ].join("\n")
+  )
+
+  assert.deepEqual(failedPractrandNames(rows), ["odd test"])
 })
