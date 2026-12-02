@@ -14,7 +14,8 @@ impl Mulberry32 {
         t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t));
         ((t ^ (t >> 14)) as f64) / 4_294_967_296.0
     }
-    pub fn next_u32_via_f64(&mut self) -> u32 {
+    #[cfg(test)]
+    fn next_u32_via_f64(&mut self) -> u32 {
         (self.next_f64() * 4_294_967_296.0) as u32
     }
 }
