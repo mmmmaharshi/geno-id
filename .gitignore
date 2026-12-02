@@ -30,7 +30,8 @@ test-results/
 playwright-report/
 src/scripts/__pycache__/
 
-# Rust build artifacts (golden-check)
+# Rust build artifacts (workspace + golden-check)
+/target/
 src/golden-check/target/
 
 # Agent configuration (opencode, claude, cursor)
