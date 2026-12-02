@@ -140,7 +140,7 @@
       "section": "NIST fast-campaign raw rows (Section 5.4)",
       "claim": "Per-layout proportion plus uniformity rows backing sec_nist_campaign: 30 streams of 1M bits per layout (dbkey, multitenant, eventsourcing), 9 kept frequency-family tests",
       "artifact": "results/nist-fast-campaign.json",
-      "sha256": "b824302de9103f87f45a8ac0a84da8895c5ca5856a028e58aeb0e72c74328e4f",
+      "sha256": "516d7acc8867d8dc8fe5f61e65c1830a0a51ba2523409e49cad0e4e12a0dfaf7",
       "command": "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json (per layout, merged under layouts)",
       "verified": true
     },

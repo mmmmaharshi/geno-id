@@ -107,7 +107,114 @@ fn to_uuid_string(buf: &[u8; 16]) -> String {
     )
 }
 
-// === Repair (matches TypeScript repairConstraints — index-modulo + §6.2 counter) ===
+// === Seeded bounded draws (matches TypeScript uniformInt/makeBoundedInt) ===
+//
+// The TypeScript repair path draws from a 1024-byte uniform pool refilled
+// from the seeded stream on demand. The pool, the little-endian u32
+// assembly, and the Lemire rejection loop below reproduce that byte
+// consumption exactly, so joint-redraw picks agree with TypeScript.
+struct UniformPool {
+    buf: [u8; 1024],
+    pos: usize,
+}
+
+impl UniformPool {
+    fn new() -> Self {
+        Self {
+            buf: [0; 1024],
+            pos: 1024,
+        }
+    }
+    fn next_u32(&mut self, rng: &mut SplitMix32) -> u32 {
+        if self.pos + 4 > 1024 {
+            rng.fill_bytes(&mut self.buf);
+            self.pos = 0;
+        }
+        let v = u32::from_le_bytes([
+            self.buf[self.pos],
+            self.buf[self.pos + 1],
+            self.buf[self.pos + 2],
+            self.buf[self.pos + 3],
+        ]);
+        self.pos += 4;
+        v
+    }
+    fn bounded(&mut self, rng: &mut SplitMix32, bound: u64) -> u64 {
+        assert!(bound >= 1);
+        if bound == 1 {
+            return 0;
+        }
+        let limit = (0x1_0000_0000u64 / bound) * bound;
+        loop {
+            let v = self.next_u32(rng) as u64;
+            if v < limit {
+                return v % bound;
+            }
+        }
+    }
+}
+
+// A bounded view of one field: n equally likely values, an validity check,
+// and an index-to-value pick. Mirrors TypeScript boundedSpec: fixed,
+// timestamp, counter, and monotonic fields are never bounded; an allowed
+// list is intersected with [min, max]; otherwise a [min, max] range with
+// n = hi - lo + 1 is used.
+struct BoundedSpec<'a> {
+    field: &'a Field,
+    n: u64,
+    pick: Box<dyn Fn(u64) -> u64 + 'a>,
+    ok: Box<dyn Fn(u64) -> bool + 'a>,
+}
+
+fn bounded_spec(f: &Field) -> Option<BoundedSpec<'_>> {
+    let c = f.constraint.as_ref()?;
+    if c.monotonic {
+        return None;
+    }
+    match f.ftype {
+        FieldType::Fixed(_) | FieldType::TimestampMs | FieldType::Counter => return None,
+        _ => {}
+    }
+    let space: u64 = 1u64 << f.length;
+    if let Some(allowed) = &c.allowed {
+        if allowed.is_empty() {
+            return None;
+        }
+        let lo = c.min.unwrap_or(0);
+        let hi = c.max.unwrap_or(space - 1);
+        let eff: Vec<u64> = allowed
+            .iter()
+            .map(|&a| a as u64)
+            .filter(|&a| a >= lo && a <= hi)
+            .collect();
+        if eff.is_empty() || eff.len() as u64 > 0xffff_ffff {
+            return None;
+        }
+        let n = eff.len() as u64;
+        let eff_pick = eff.clone();
+        return Some(BoundedSpec {
+            field: f,
+            n,
+            pick: Box::new(move |index| eff_pick[index as usize]),
+            ok: Box::new(move |value| eff.iter().any(|&a| a == value)),
+        });
+    }
+    if c.min.is_some() || c.max.is_some() {
+        let lo = c.min.unwrap_or(0).max(0);
+        let hi = c.max.unwrap_or(space - 1).min(space - 1);
+        if hi < lo || hi - lo + 1 > 0xffff_ffff {
+            return None;
+        }
+        let n = hi - lo + 1;
+        return Some(BoundedSpec {
+            field: f,
+            n,
+            pick: Box::new(move |index| lo + index),
+            ok: Box::new(move |value| value >= lo && value <= hi),
+        });
+    }
+    None
+}
 //
 // The `mutate` argument enables a negative control: it deliberately breaks
 // the repair or counter semantics so the comparison against the committed
@@ -129,8 +236,69 @@ fn repair_constraints(
     layout_name: &str,
     now: u64,
     mutate: Mutation,
+    rng: &mut SplitMix32,
+    upool: &mut UniformPool,
 ) {
+    // Bounded groups (matches TypeScript packBounded): adjacent fields with
+    // bounded specs whose combined outcome space fits in 2^32 are repaired
+    // with one joint uniform redraw instead of per-field rejection.
+    let mut groups: Vec<Vec<BoundedSpec>> = Vec::new();
+    let mut current: Vec<BoundedSpec> = Vec::new();
+    let mut prod: u64 = 1;
+    let mut grouped: Vec<*const Field> = Vec::new();
     for f in fields {
+        match bounded_spec(f) {
+            None => {
+                if !current.is_empty() {
+                    groups.push(std::mem::take(&mut current));
+                    prod = 1;
+                }
+            }
+            Some(spec) => {
+                if !current.is_empty() {
+                    let prev = current.last().unwrap().field;
+                    if f.start != prev.start + prev.length
+                        || prod.saturating_mul(spec.n) > 0xffff_ffff
+                    {
+                        groups.push(std::mem::take(&mut current));
+                        prod = 1;
+                    }
+                }
+                prod = prod.saturating_mul(spec.n);
+                grouped.push(spec.field as *const Field);
+                current.push(spec);
+            }
+        }
+    }
+    if !current.is_empty() {
+        groups.push(current);
+    }
+
+    for group in &groups {
+        let bad: Vec<&BoundedSpec> = group
+            .iter()
+            .filter(|spec| !(spec.ok)(read_bits(buf, spec.field.start, spec.field.length)))
+            .collect();
+        if bad.is_empty() {
+            continue;
+        }
+        // Decode order matches TypeScript (group order, no re-sorting).
+        let total: u64 = bad.iter().map(|spec| spec.n).product();
+        let mut joint = upool.bounded(rng, total);
+        for spec in &bad {
+            let mut index = joint % spec.n;
+            joint /= spec.n;
+            if mutate == Mutation::Repair {
+                index = (index + 1) % spec.n;
+            }
+            write_bits(buf, spec.field.start, spec.field.length, (spec.pick)(index));
+        }
+    }
+
+    for f in fields {
+        if grouped.iter().any(|&p| p == f as *const Field) {
+            continue;
+        }
         let c = match &f.constraint {
             Some(c) => c,
             None => continue,
@@ -139,20 +307,20 @@ fn repair_constraints(
         let mut v = raw;
         let mut changed = false;
 
-        // allowed: idempotent index-modulo — only pick when v not already valid (algo.ts:691-693)
+        // allowed: joint-redraw fallback for specs too wide to pack —
+        // only pick when v not already valid.
         if let Some(allowed) = &c.allowed {
-            if !allowed.is_empty() && !allowed.contains(&(v as u32)) {
-                let index = match mutate {
-                    Mutation::Repair => (v as usize + 1) % allowed.len(),
-                    _ => v as usize % allowed.len(),
-                };
-                let picked = allowed[index] as u64;
-                v = picked;
+            if !allowed.is_empty() && !allowed.iter().any(|&a| a as u64 == v) {
+                let mut index = upool.bounded(rng, allowed.len() as u64);
+                if mutate == Mutation::Repair {
+                    index = (index + 1) % allowed.len() as u64;
+                }
+                v = allowed[index as usize] as u64;
                 changed = true;
             }
         }
 
-        // min/max: clamp (algo.ts:701-702)
+        // min/max: clamp
         if let Some(min) = c.min {
             if v < min {
                 v = min;
@@ -220,6 +388,9 @@ fn generate_batch(
     // Separate from `counters`: mirrors _poolMonoTick vs _counterStates.
     let mut pool_mono: HashMap<String, u64> = HashMap::new();
 
+    // Fresh per layout emit, mirrors TypeScript resetSeededState.
+    let mut upool = UniformPool::new();
+
     let mut strings = Vec::with_capacity(POOL_SIZE);
     for n in 0..POOL_SIZE {
         let off = n * STRUCT_ENTRY;
@@ -280,6 +451,8 @@ fn generate_batch(
             layout_name,
             TIMESTAMP_MS,
             mutate,
+            rng,
+            &mut upool,
         );
         strings.push(to_uuid_string(&buf));
     }
@@ -368,8 +541,9 @@ fn eventsourcing_layout() -> Vec<Field> {
 }
 
 // The conformance layout covers the constraint kinds the three shipped
-// layouts do not declare: a range constraint (clamped, not remapped) and a
-// fixed field (a constant written at composition time).
+// layouts do not declare: a range constraint (joint uniform redraw, like
+// every other bounded field) and a fixed field (a constant written at
+// composition time).
 fn conformance_layout() -> Vec<Field> {
     vec![
         Field {
