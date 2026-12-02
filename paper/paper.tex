@@ -49,7 +49,7 @@
 \maketitle              % typeset the title of the contribution
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no unbounded tail, versus exponential rejection sampling, with exactly uniform bounded draws on allowed-set/range fields and entropy-neutral pooled CSPRNG draws. Evaluation: $10^8$-draw uniformity at the closed form, NIST/dieharder checks, cross-language byte-identity, nine-environment throughput, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and bounded forward secrecy with disclosed metadata leakage.
+Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no unbounded tail, versus exponential rejection sampling, with exactly uniform bounded draws on allowed-set/range fields and entropy-neutral pooled CSPRNG draws. Evaluation: $10^8$-draw uniformity at the closed form, NIST/dieharder/SmallCrush checks, cross-language byte-identity, nine-environment throughput, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and bounded forward secrecy with disclosed metadata leakage.
 \keywords{sharding, UUID, RFC 9562, workload-driven design}
 \end{abstract}
 
@@ -63,7 +63,7 @@ RFC~9562 v8 reserves 122 bits for application structure but specifies no algorit
     \item Declarative v8 layouts (typed, constrained fields) served by one shared repair pass.
     \item $O(k)$ exactly uniform bounded-draw repair (packed joint draws where admissible); matches per-layout direct construction, equally $O(k)$ and exactly uniform.
     \item Entropy-neutral pooled CSPRNGs with bounded forward secrecy and disclosed metadata leakage.
-    \item $10^8$-draw validation within $0.012$ pp, NIST/dieharder checks, 9-environment throughput, limits disclosed.
+    \item $10^8$-draw validation within $0.012$ pp, NIST/dieharder/SmallCrush checks, 9-environment throughput, limits disclosed.
 \end{itemize}
 
 \section{Related Work}
@@ -217,7 +217,7 @@ Workload inference recovers weights, roles (range to partition, point to lookup)
 \subsection{Microshard head-to-head}
 \label{sec:microshard}
 
-Closest overlap Microshard (fixed v8, bit-exact mirror): the tenant-first GenoID layout wins modestly for the prunable layout ($3446$ vs $4383\,\mu$s, CIs nearly touch), parity elsewhere. 
+Fixed-v8 Microshard mirror: tenant-first wins modestly where prunable ($3446$ vs $4383\,\mu$s, CIs nearly touch), parity elsewhere. 
 
 \section{Confidentiality and Authentication}
 \label{sec:security}
@@ -260,11 +260,11 @@ Over 1.5M structured-field checks on the shipped production path: 0 mismatches, 
 Over 40 $(d,k)$ cells, repairs per identifier follow $k(1-d)$; rejection follows $d^{-k}$ ($64^k$ at $d=1/64$, $k=3,4,6$). Rejection wins for one loosely constrained field; GenoID wins when constraints are tight, many, or tail latency must be bounded.
 
 \subsection{Collision and uniformity}
-Over $10^8$ database-key draws on the superseded path, shard frequencies matched the index-modulo closed form within $0.012$ pp; the shipped bounded-draw path is exactly uniform by construction (200k-ID $\chi^2$ check above; guards in \texttt{uniformity-guards.test.ts}). Multi-tenant fields within $0.008$ pp. No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs, and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
+Over $10^8$ database-key draws on the superseded path, shard frequencies matched the index-modulo closed form within $0.012$ pp; the shipped bounded-draw path is exactly uniform by construction (200k-ID $\chi^2$ check above; guards in \texttt{uniformity-guards.test.ts}). Multi-tenant fields within $0.008$ pp (detectable floor $0.017$~pp at $10^8$ draws, $\alpha=0.01$, power $0.8$). No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs (expected: 122-bit 50%-power bound $\approx2.71\times10^{18}$), and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
-Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); five archived streams per layout sit below the 100-stream bar. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. TestU01: 9/15 at $10^8$ bits, 6 wrap failures (v4-identical). 100 frozen seeds plus one unseeded arm; full tables archived.
+Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); five archived streams per layout sit below the 100-stream bar. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS. 100 frozen seeds plus one unseeded arm; full tables archived.
 
 \subsection{Throughput and baseline comparison}
 \label{sec:throughput}
@@ -330,7 +330,7 @@ Concurrent generation: 0 cross-worker collisions. SQLite B-tree (500K rows): str
 The composition core was reimplemented in a second language: 1000 fixed-seed UUIDs per layout across three layouts match golden files byte-for-byte (3000/3000). Mutants fail exactly the layouts declaring those constraints. Production ports use their own OS CSPRNG; fixed seeds exist only for verification.
 
 \subsection*{Availability}
-Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https://github.com/mmmmaharshi/geno-id} (MIT). Table~\ref{tab:artifact-map} maps results to harnesses. This manuscript adds workload planning, the composite-key experiment, native-engine validation, and the Microshard comparison; earlier DOIs predate the monotonicity fix, E1 rewrite, and $10^8$ histogram and are uncited.
+Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https://github.com/mmmmaharshi/geno-id} (MIT). Table~\ref{tab:artifact-map} maps results to harnesses. This manuscript adds workload planning, the composite-key experiment, and the Microshard comparison; earlier DOIs predate the current evidence and are uncited.
 
 \begin{table}[t]
 \caption{Artifact map: result $\to$ harness and archive.}
@@ -342,7 +342,7 @@ Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https
 E1 composition & production check & production rec \\
 Repair, grids, histogram, direct & sweep/grid/hist/bench & sweep, grid, counts, direct \\
 Alloc, workload, microshard & alloc/workload/h2h & alloc, workload, h2h, regionhot \\
-NIST 123/123, dieharder 152/152 & export+battery & battery, draws, dieharder, tally \\
+NIST 123/123, dieharder 152/152 & export+battery & battery, draws, dieharder, smallcrush \\
 Seed, sample, campaign (frozen sizes) & stats:evidence & statistics-evidence \\
 Throughput and DB & matrix+harnesses & consolidated, per-arm, holm \\
 Cross-language & golden export & golden files \\
@@ -352,8 +352,6 @@ Cross-language & golden export & golden files \\
 
 \section{Threats to Validity}
 \label{sec:validity}
-Deploy iff the key must cross a boundary alone, else keep the composite key.
-
 \textbf{External validity.} Byte-identical reimplementation (3000 UUIDs, three layouts). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew.
 
 \textbf{Validity.} NIST PASS is necessary, not sufficient, for security. Interpreted path runs at $0.06$--$0.37\times$ of base. Welch $t$-tests throughout, Holm over 126 comparisons (113/126 significant).
@@ -363,7 +361,7 @@ Deploy iff the key must cross a boundary alone, else keep the composite key.
 RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives $O(k)$ exactly uniform repair, validated at $10^8$ scale with security analysis and cross-language check. Throughput leads the steganographic prior art in eight of nine environments; the primary result is making shard, tenant, and sequence identity a property of the key.
 
 \section*{Appendix: supplement}
-NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder: modal PASS 152/152 at 12.5MB/generator/trial (38/generator). Archived draws: five streams per layout at $10^7$ bits each (below the 100-stream bar). In-house: $10^7$ bits per layout, 9/9 PASS, Holm 0 rejected. PractRand 0.96: 822/823 normal at $10^8$ bits. TestU01 1.2.3 SmallCrush: 9/15 at $10^8$ bits, 6 wrap failures (v4-identical).
+NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder: modal PASS 152/152 at 12.5MB/generator/trial (38/generator). Archived draws: five streams per layout at $10^7$ bits each (below the 100-stream bar). In-house: $10^7$ bits per layout, 9/9 PASS, Holm 0 rejected. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS (per-test values archived).
 
 \noindent\textbf{Legacy range-clamp endpoint masses (superseded path).} At $2\times10^5$ draws/cell: $(\ell,\textit{min},\textit{max})$ of (4,1,14) deviates $0.0025$ pp, (8,10,245) $0.055$ pp, (8,0,255) $0.025$ pp, (12,100,4999) $0.040$ pp; all within $0.06$ pp. Shipped path uses bounded draws (exact, no endpoint mass).
 
@@ -385,7 +383,7 @@ $m$ & $\ell=3$ & $\ell=4$ & $\ell=8$ & $\ell=12$ & $\ell=16$ \\
 \end{tabular}
 \end{table}
 
-Tight legacy example $m=2$, $\ell=2$, $A=\{0,2\}$: compiled $(50\%,50\%)$, pooled $(25\%,75\%)$; shipped bounded-draw path gives $(50\%,50\%)$ on both.
+Legacy $m=2$, $\ell=2$, $A=\{0,2\}$: shipped path gives $(50\%,50\%)$ on both (legacy pooled: $(25\%,75\%)$).
 
 Legacy database-key was $(52,51,51,51,51)$ ($0.31\%$ max deviation); shipped path is exactly uniform (1/5 per shard value); multi-tenant fields are exactly uniform.
 

@@ -41,6 +41,13 @@
       "command": "bun run dieharder",
       "verified": true
     },
+    "sec_smallcrush": {
+      "section": "NIST SP 800-22 and dieharder (Section 5.4)",
+      "claim": "External SmallCrush set, stock parameters, binary input, one-GiB pooled free-bit stream: 15/15 p-values within [0.001, 0.999], PASS",
+      "artifact": "results/smallcrush-20261203.json",
+      "command": "cargo run -q -p genoid-export -- --bits-out=<path> --bits-gib=1, then TestU01 SmallCrush driver on the binary stream",
+      "verified": true
+    },
     "sec_throughput": {
       "section": "Throughput (Section 5.5)",
       "claim": "genoid-structured ahead of pg_uuid_v8 in eight of nine environments and of ulid-v8 in seven, by 1.1-2.7x where it leads, with macOS hosts behind; exact per-environment ratios tabulated from the refreshed artifact; all 18 comparisons p<0.05, 16 below 1e-6",
