@@ -6,6 +6,36 @@
 
 Create RFC 9562 v8 UUIDs that contain your data — a shard ID, a tenant, a timestamp, a monotonic counter — all inside a single standard identifier.
 
+## Node.js bridge (npm package)
+
+The historical `import ... from "@manohar_maharshi/genoid"` API still works, backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.
+
+```js
+import { genGenoID, genStructuredGenoID, completeLayout } from "@manohar_maharshi/genoid";
+const id = genGenoID(); // v8 UUID from the Rust pooled CSPRNG
+const layout = completeLayout("mine", [
+  { name: "tenant", start: 0, length: 12, type: "shard", constraint: { allowed: [1, 2, 3] } },
+]);
+const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejection sampling
+```
+
+Run `npm run bridge` (ESM + CJS smoke tests: v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, batch counters, error contract, round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
+
+```js
+import { validate, version, validateLayout, readStructuredBigInt, layout, init } from "@manohar_maharshi/genoid";
+await init(); // no-op in Node (sync init), required once in browsers before first call
+validate(id); // boolean, never throws
+validateLayout(myLayout); // boolean: bounds, overlaps, forced-bit reservation
+version(id); // 4 | 5 | 7 | 8
+readStructuredBigInt(id, layout); // exact BigInt values (numbers lose precision past 2^53)
+const l = layout("mine").shard("tenant", 0, 12, [1, 2, 3]).counter("seq", 66, 24).build();
+```
+
+Node loads `index.js` synchronously (no top-level await); browsers and bundlers resolve `index.browser.js`; `require()` gets `index.cjs` (sync init). Declared fields covering the forced version (bits 48-51) or variant (bits 64-65) nibbles are rejected — `validateLayout` returns false instead of silently corrupting reads.
+
+
+Every invalid input throws `instanceof Error` (never a raw string or WASM trap). Declared fields must avoid the forced version (bits 48-51) and variant (bits 64-65) nibbles — `validateLayout` rejects overlaps there instead of silently corrupting.
+
 ```rust
 use genoid::{gen_genoid, complete_layout, gen_structured_single, V8Field, FieldType, Constraint};
 
@@ -215,35 +245,6 @@ println!("{} {}", m["shard"], m["counter"]); // → 3 14
 Shipped layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
 
 Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (pool size is the `GenoPool::new(n)` constructor argument).
-## Node.js bridge (npm package)
-
-The historical `import ... from "@manohar_maharshi/genoid"` API still works, backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.
-
-```js
-import { genGenoID, genStructuredGenoID, completeLayout } from "@manohar_maharshi/genoid";
-const id = genGenoID(); // v8 UUID from the Rust pooled CSPRNG
-const layout = completeLayout("mine", [
-  { name: "tenant", start: 0, length: 12, type: "shard", constraint: { allowed: [1, 2, 3] } },
-]);
-const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejection sampling
-```
-
-Run `npm run bridge` (ESM + CJS smoke tests: v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, batch counters, error contract, round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
-
-```js
-import { validate, version, validateLayout, readStructuredBigInt, layout, init } from "@manohar_maharshi/genoid";
-await init(); // no-op in Node (sync init), required once in browsers before first call
-validate(id); // boolean, never throws
-validateLayout(myLayout); // boolean: bounds, overlaps, forced-bit reservation
-version(id); // 4 | 5 | 7 | 8
-readStructuredBigInt(id, layout); // exact BigInt values (numbers lose precision past 2^53)
-const l = layout("mine").shard("tenant", 0, 12, [1, 2, 3]).counter("seq", 66, 24).build();
-```
-
-Node loads `index.js` synchronously (no top-level await); browsers and bundlers resolve `index.browser.js`; `require()` gets `index.cjs` (sync init). Declared fields covering the forced version (bits 48-51) or variant (bits 64-65) nibbles are rejected — `validateLayout` returns false instead of silently corrupting reads.
-
-
-Every invalid input throws `instanceof Error` (never a raw string or WASM trap). Declared fields must avoid the forced version (bits 48-51) and variant (bits 64-65) nibbles — `validateLayout` rejects overlaps there instead of silently corrupting.
 
 ## Deterministic tests
 
