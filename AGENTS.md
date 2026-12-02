@@ -36,13 +36,13 @@ GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity bench
 
 Benchmark variants (Fast v1–v3) live in git history under the deleted `src/scripts/bench.ts`; the headless browser-parity report is `cargo run -q -p genoid-bench -- browser` (static HTML via `genoid-browser`).
 
-**Key tech:** Rust workspace (7 crates: genoid, genoid-bench, genoid-stats, genoid-export, genoid-tool, genoid-shared, genoid-browser), Cargo (build/test/lint), changesets.
+**Key tech:** Rust workspace (8 crates: genoid, genoid-bench, genoid-stats, genoid-export, genoid-tool, genoid-shared, genoid-browser, genoid-napi), Cargo (build/test/lint), changesets.
 
 ## Setup Commands
 
 - Rust (`src/golden-check` only): Run Cargo through cargo gc: `cargo gc build`, `cargo gc test`, `cargo gc clippy`, and so on.
 - Build workspace: `cargo build --workspace` (~40s cold, ~5s incremental)
-- Test all crates: `cargo test --workspace` (~1min, 96 tests)
+- Test all crates: `cargo test --workspace` (~1min, 99 tests)
 - Lint: `cargo clippy --workspace -- -D warnings`
 - Paper gate: `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` (~5s)
 - Evidence gate: `cargo run -q -p genoid-tool -- verify-evidence .` (~5s)
@@ -54,7 +54,7 @@ Benchmark variants (Fast v1–v3) live in git history under the deleted `src/scr
 |---|---|---|
 | `cargo build --workspace` | Compile all crates | ~40s cold |
 | `cargo clippy --workspace -- -D warnings` | Lint all crates | ~1min |
-| `cargo test --workspace` | All unit tests (96 across 7 crates) | ~1min |
+| `cargo test --workspace` | All unit tests (99 across 8 crates, incl. NAPI bridge) | ~1min |
 | `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` | Dash gate for `paper/paper.tex` | ~5s |
 | `cargo run -q -p genoid-tool -- verify-evidence .` | Manifest claims vs committed artifacts | ~5s |
 | `cargo run -q -p genoid-bench -- rejection` | O(k) vs (1/d)^k repair sweep → `results/rejection-sweep.json` | ~1min |
@@ -79,14 +79,15 @@ Benchmark variants (Fast v1–v3) live in git history under the deleted `src/scr
 | `crates/genoid-tool` | `check-paper`, `verify-evidence-tree`, CI consolidate |
 | `crates/genoid-shared` | Bitwise/bounded-int/hex/need/seeded/sequence/cli/pool helpers |
 | `crates/genoid-browser` | Static HTML benchmark report (same 6 ALGOS/tables as the old live page) |
+| `crates/genoid-napi` | NAPI bridge: the npm package's JS API backed by the Rust engine (`npm/genoid`, `npm run bridge`) |
 
 ## Testing Instructions
 
-- Run all tests: `cargo test --workspace` (~1min; 96 tests across 7 crates, includes browser-parity headless run)
-- Run a subset: `cargo test -p genoid` (or `-p genoid-bench`, `-p genoid-stats`, `-p genoid-export`, `-p genoid-tool`, `-p genoid-shared`, `-p genoid-browser`)
+- Run all tests: `cargo test --workspace` (~1min; 99 tests across 8 crates, includes browser-parity headless run)
+- Run a subset: `cargo test -p genoid` (or `-p genoid-bench`, `-p genoid-stats`, `-p genoid-export`, `-p genoid-tool`, `-p genoid-shared`, `-p genoid-browser`, `-p genoid-napi`)
 - Lint (not a test but a gate): `cargo clippy --workspace -- -D warnings`
 - Browser-parity: `cargo run -q -p genoid-bench -- browser` — asserts `GenoID-structured` present, 0 collisions
-- Coverage expectation: **96 pass, 0 fail** before continuing.
+- Coverage expectation: **99 pass, 0 fail** before continuing.
 
 **TDD discipline:** follow [`mattpocock/skills@tdd`](https://skills.sh/mattpocock/skills/tdd) — write the failing test first (red), then only enough implementation to pass (green). Confirm the public seam under test; tests verify behavior through public interfaces, never implementation details.
 

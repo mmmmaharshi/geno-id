@@ -254,6 +254,18 @@ Shipped layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout
 Compiler helpers: `compile_database_layout`, `plan_bit_allocation`, `infer_workload`, `layout_uniformity_report`.
 
 Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (sizes are `GenoPool::new(n)` / `CompiledLayout::new(layout, n)` constructor arguments, checked by `validate_pool_sizes`).
+## Node.js bridge (npm package)
+
+The historical `require("@manohar_maharshi/genoid")` API still works, backed by the Rust engine through a NAPI addon (`crates/genoid-napi`, published file layout under `npm/genoid`).
+
+```js
+const genoid = require("@manohar_maharshi/genoid"); // resolves to npm/genoid in this repo
+const id = genoid.genGenoID();                      // v8 UUID from the Rust pooled CSPRNG
+const fields = genoid.readStructured(id, genoid.DBKEY_LAYOUT); // { timestamp, shard, counter }
+```
+
+Run `npm run bridge` (self-bootstrapping smoke test: builds the NAPI binary with cargo if missing, then asserts v4/v7/hash formats, structured constraints, and round-trips). The prebuilt `*.node` binary is gitignored; CI builds it from source.
+
 ## Deterministic tests
 
 There is no embedded runtime: generation always draws from the OS CSPRNG. Tests use a seeded RNG instead.

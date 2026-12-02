@@ -34,7 +34,8 @@
     "verify-playwright": "cargo test -p genoid-browser",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "prepare": "husky"
+    "prepare": "husky",
+    "bridge": "node npm/genoid/smoke.js"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.1",
