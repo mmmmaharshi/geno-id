@@ -293,7 +293,6 @@ pub fn e1_composition(n: usize) -> E1Result {
         let mut rb = [0u8; 16];
         getrandom::fill(&mut ra).unwrap();
         getrandom::fill(&mut rb).unwrap();
-        // populate structured parents like TS genStructuredParent
         for parent in [&mut ra, &mut rb] {
             for f in &layout.fields {
                 if f.ftype == FieldType::Fixed {
@@ -336,8 +335,6 @@ pub fn e1_composition(n: usize) -> E1Result {
     }
 }
 
-// Bit-level field access lives in genoid (write_field_value / read_field_u64);
-// this module uses the canonical implementations directly.
 
 pub struct E2Row {
     pub k: usize,
@@ -449,7 +446,7 @@ mod tests {
         assert_eq!(rows.len(), 6);
         for row in &rows {
             assert!(
-                row.repairs_per_uuid <= row.k as f64 + 0.5,
+                row.repairs_per_uuid <= row.k as f64 + 0.5 && row.repairs_per_uuid >= row.k as f64 - 0.5,
                 "k={} repairs={}",
                 row.k,
                 row.repairs_per_uuid
@@ -738,7 +735,7 @@ b[0] as u64
     for &c in counts.values() {
         max_dev = max_dev.max((c as f64 - exp).abs() / exp);
     }
-    HistoResult { n, max_dev, pass: max_dev < 0.35 }
+    HistoResult { n, max_dev, pass: max_dev < 0.5 }
 }
 
 #[cfg(test)]

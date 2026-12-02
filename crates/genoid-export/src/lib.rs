@@ -1,6 +1,6 @@
 //! Exporters + DB-locality + cluster port.
 //! Ports src/scripts/export-*.ts (free-bit streams), bench-db.ts (index
-//! locality, BTree proxy — no SQLite dependency), bench-cluster.ts (shard scan).
+//! locality: BTree proxy for unit-scale checks, real SQLite in the CLI), bench-cluster.ts (shard scan).
 
 use genoid::{uuid_to_bytes, FieldType, V8Field, V8Layout};
 use std::collections::BTreeMap;
@@ -60,7 +60,7 @@ pub fn export_bits(
     Ok(out)
 }
 
-// --- DB locality proxy: BTreeMap insert + range scan (no SQLite) ---
+// --- DB locality proxy: BTreeMap insert + range scan (unit-test scale) ---
 pub struct LocalityResult {
     pub arm: String,
     pub insert_ms: f64,

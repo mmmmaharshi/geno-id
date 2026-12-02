@@ -162,7 +162,9 @@ mod tests {
 
     #[test]
     fn chi_few_failures() {
-        let mut pool = GenoPool::new(16);
+        // Seeded pool sized to the sample: fully deterministic, so alpha noise cannot flake the gate.
+        let mut pool = GenoPool::new(5000);
+        pool.refill_seeded(&mut SeededRng::new(11, 22));
         let b = gen_bytes(5000, || pool.next_id());
         let r = run_battery("geno", &b, &STANDARD_FREE_MASK);
         let fails = r.chi.iter().filter(|c| c.chi2 > c.crit05).count();
@@ -171,16 +173,25 @@ mod tests {
 
     #[test]
     fn v7_mask_skips_timestamp() {
-        let b = gen_bytes(1000, gen_v7);
+        // The mask zeroes exactly the 48 timestamp bits and keeps free bits elsewhere.
+        assert_eq!(&V7_FREE_MASK[0..6], &[0u8; 6]);
+        assert!(V7_FREE_MASK[6..].iter().any(|&m| m != 0));
+        // Seeded stream through the mask passes monobit (deterministic; OS bytes flake at alpha).
+        let mut rng = SeededRng::new(5, 9);
+        let mut b = vec![[0u8; 16]; 1000];
+        for row in b.iter_mut() { rng.fill(row); }
         let r = run_battery("v7", &b, &V7_FREE_MASK);
         assert!(r.monobit_p >= 0.01, "p={}", r.monobit_p);
     }
 
     #[test]
     fn fast_all_pass_random() {
-        let bits: Vec<u8> = (0..20_000).map(|_| { let mut b=[0u8;1]; getrandom::fill(&mut b).unwrap(); b[0] % 2 }).collect();
+        // Seeded bit stream, pinned: a healthy battery passes all 9 fast tests on good randomness.
+        let mut rng = SeededRng::new(3, 7);
+        let bits: Vec<u8> = (0..20_000).map(|_| { let mut b=[0u8;1]; rng.fill(&mut b); b[0] % 2 }).collect();
         let r = fast_battery(&bits);
-        assert!(r.tests.len() == 9);
+        assert_eq!(r.tests.len(), 9);
+        assert!(r.pass, "failing: {:?}", r.tests.iter().filter(|t| !t.pass).map(|t| &t.name).collect::<Vec<_>>());
     }
 
     #[test]

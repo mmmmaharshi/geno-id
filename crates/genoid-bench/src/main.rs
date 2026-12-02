@@ -91,7 +91,6 @@ fn run_ci() {
 }
 
 fn run_browser() {
-    // Rust port of src/benchmark.ts browser table: same 6 algos, speed + collisions.
     println!("=== GenoID browser benchmark (Rust headless) ===");
     let trials = 5;
     let n_sync = 50_000;
@@ -133,7 +132,6 @@ fn run_browser() {
 }
 
 fn run_full() {
-    // Rust port of bun run bench.ts: format validation + speed + collision + uniformity.
     for (u, v) in [(genoid::gen_v4_native(), '4'), (genoid::gen_v7(), '7'), (genoid::gen_math_random(), '4')] {
         assert!(genoid_bench::validate_format(&u, v));
     }
@@ -149,7 +147,6 @@ fn run_full() {
 }
 
 fn run_rejection() {
-    // Rust port of bun run bench-rejection: O(k) repair vs O((1/d)^k) rejection.
     let cells = genoid_bench::rejection_sweep(10_000);
     let rows: Vec<serde_json::Value> = cells.iter().map(|c| serde_json::json!({
         "k": c.k,
@@ -169,7 +166,6 @@ fn run_rejection() {
 }
 
 fn run_repair_grid() {
-    // Rust port of bench-repair-grid.ts: measured vs closed-form deviation < 0.5pp.
     let cells = genoid_bench::repair_grid(200_000, 0x9E3779B9);
     let failed = cells.iter().filter(|c| !c.pass).count();
     for c in &cells {
@@ -184,7 +180,6 @@ fn run_repair_grid() {
 }
 
 fn run_scaled() {
-    // Rust port of the weekly 100M collision gate at smoke scale (override via GENOID_N).
     let n: usize = std::env::var("GENOID_N").ok().and_then(|s| s.parse().ok()).unwrap_or(200_000);
     let mut pool = genoid::GenoPool::new(64);
     let r = genoid_bench::collision_test_scaled(|| pool.next_id(), n);

@@ -13,7 +13,6 @@ pub struct SeededRng {
 impl SeededRng {
     /// Combine two seed words as `imul(seed0, 0x9E3779B9) + seed1` (wrapping `u32`).
     pub fn new(seed0: u32, seed1: u32) -> Self {
-        // TS: (imul(seed0,0x9E3779B9)+seed1) mod 2^32
         let s = seed0.wrapping_mul(0x9E3779B9).wrapping_add(seed1);
         Self { s }
     }

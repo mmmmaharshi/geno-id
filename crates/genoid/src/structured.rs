@@ -126,7 +126,6 @@ pub fn read_field_u64(bytes: &[u8], f: &V8Field) -> u64 {
 /// Write a u64 into a field, MSB-first; panics if the field runs past bit 128.
 pub fn write_field_value(bytes: &mut [u8], f: &V8Field, mut value: u64) {
     assert!(f.start + f.length <= 128);
-    // write MSB-first
     for i in (0..f.length).rev() {
         write_bit(bytes, f.start + i, (value & 1) as u8);
         value >>= 1;
@@ -175,7 +174,6 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
             return Err(format!("fixed field {} needs value", f.name));
         }
     }
-    // overlap check
     let mut covered = [false; 128];
     for f in &layout.fields {
         for i in 0..f.length {
@@ -229,7 +227,6 @@ pub fn complete_layout(name: &str, mut fields: Vec<V8Field>) -> V8Layout {
         });
         i = j;
     }
-    // keep declared order first, generated appended (matches TS push order)
     V8Layout {
         name: name.into(),
         fields,
@@ -280,7 +277,6 @@ pub fn repair_constraints(
         let mut changed = false;
         if let Some(a) = &c.allowed {
             if !a.is_empty() && !a.contains(&v) {
-                // joint-draw packing omitted for single-field case: uniform pick
                 let idx = next_int(a.len() as u32) as usize % a.len();
                 v = a[idx];
                 changed = true;
@@ -325,7 +321,6 @@ pub fn compose_structured(
 }
 
 fn apply_timestamp(bytes: &mut [u8], f: &V8Field, now_ms: u64) {
-    // 48-bit ms big-endian clamped into field width
     let space: u128 = 1u128 << f.length.min(64);
     let mut v = (now_ms as u128) % space;
     for i in (0..f.length).rev() {
