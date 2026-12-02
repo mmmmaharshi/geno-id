@@ -27,6 +27,11 @@ export function genMathRandom(): string;
 export function genStructuredGenoID(layout: any): string;
 
 /**
+ * Generate `n` structured UUIDs in one call; monotonic counters advance across the batch.
+ */
+export function genStructuredMany(layout: any, n: number): any;
+
+/**
  * Random v4 UUID from the host CSPRNG.
  */
 export function genV4Native(): string;
@@ -65,6 +70,7 @@ export interface InitOutput {
     readonly genHashUUID: () => [number, number];
     readonly genMathRandom: () => [number, number];
     readonly genStructuredGenoID: (a: any) => [number, number, number, number];
+    readonly genStructuredMany: (a: any, b: number) => [number, number, number];
     readonly genV4Native: () => [number, number];
     readonly genV7: () => [number, number];
     readonly getStructuredGenerationMode: () => [number, number];

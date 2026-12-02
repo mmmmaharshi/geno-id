@@ -9,6 +9,7 @@ import {
   toUuidString,
   uuidToBytes,
   genStructuredGenoID,
+  genStructuredMany,
   readStructured,
   completeLayout,
   DBKEY_LAYOUT,
@@ -50,5 +51,17 @@ assert.match(cid, V8, "completed layout generates v8");
 assert.ok([1, 2, 3].includes(readStructured(cid, completed).tenant), "tenant constraint holds");
 
 assert.throws(() => readStructured("not-a-uuid", DBKEY_LAYOUT), /./, "bad uuid rejected");
+
+const batch = genStructuredMany(DBKEY_LAYOUT, 1000);
+assert.equal(batch.length, 1000);
+for (const s of batch) assert.match(s, V8, "batch v8");
+const counters = batch.map((s) => readStructured(s, DBKEY_LAYOUT).counter);
+for (let i = 1; i < counters.length; i++) {
+  assert.equal(counters[i], (counters[i - 1] + 1) % 65536, "counters advance +1 across batch");
+}
+assert.deepEqual(genStructuredMany(DBKEY_LAYOUT, 0), [], "empty batch");
+assert.equal(genStructuredMany(JSON.stringify(DBKEY_LAYOUT), 5).length, 5, "JSON string layout");
+assert.equal(genStructuredMany({ layout: DBKEY_LAYOUT }, 5).length, 5, "{layout} wrapper");
+assert.throws(() => genStructuredMany(DBKEY_LAYOUT, 1_000_001), /too large/, "batch cap");
 
 console.log("wasm bridge smoke: all assertions passed");

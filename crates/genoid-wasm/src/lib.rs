@@ -227,6 +227,20 @@ pub fn gen_structured_genoid(layout: JsValue) -> Result<String, JsValue> {
     Ok(genoid::gen_structured_single_at(&l, now_ms()))
 }
 
+/// Generate `n` structured UUIDs in one call; monotonic counters advance across the batch.
+#[wasm_bindgen(js_name = genStructuredMany)]
+pub fn gen_structured_many(layout: JsValue, n: u32) -> Result<JsValue, JsValue> {
+    if n > 1_000_000 {
+        return Err(JsValue::from_str(
+            "genStructuredMany: n too large (max 1000000)",
+        ));
+    }
+    let l = parse_layout_value(&layout)?;
+    genoid::validate_layout(&l).map_err(|e| JsValue::from_str(&e))?;
+    let ids = genoid::gen_structured_many_at(&l, n as usize, now_ms());
+    serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
 /// Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).
 #[wasm_bindgen(js_name = readStructured)]
 pub fn read_structured(uuid: String, layout: JsValue) -> Result<JsValue, JsValue> {

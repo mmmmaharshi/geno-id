@@ -92,6 +92,20 @@ export function genStructuredGenoID(layout) {
 }
 
 /**
+ * Generate `n` structured UUIDs in one call; monotonic counters advance across the batch.
+ * @param {any} layout
+ * @param {number} n
+ * @returns {any}
+ */
+export function genStructuredMany(layout, n) {
+    const ret = wasm.genStructuredMany(layout, n);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Random v4 UUID from the host CSPRNG.
  * @returns {string}
  */

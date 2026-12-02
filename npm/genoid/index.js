@@ -9,6 +9,7 @@ import init, {
   toUuidString as wasmToUuidString,
   uuidToBytes as wasmUuidToBytes,
   genStructuredGenoID as wasmGenStructuredGenoID,
+  genStructuredMany as wasmGenStructuredMany,
   readStructured as wasmReadStructured,
   completeLayout as wasmCompleteLayout,
   getStructuredGenerationMode as wasmGetMode,
@@ -29,6 +30,7 @@ export const genMathRandom = () => wasmGenMathRandom();
 export const toUuidString = (bytes) => wasmToUuidString(bytes);
 export const uuidToBytes = (uuid) => wasmUuidToBytes(uuid);
 export const genStructuredGenoID = (layout) => wasmGenStructuredGenoID(layout);
+export const genStructuredMany = (layout, n) => wasmGenStructuredMany(layout, n);
 export const readStructured = (id, layout) => wasmReadStructured(id, layout);
 export const completeLayout = (name, fields) => wasmCompleteLayout(name, fields);
 export const getStructuredGenerationMode = () => wasmGetMode();

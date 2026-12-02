@@ -6,6 +6,7 @@ export const genGenoID: () => [number, number];
 export const genHashUUID: () => [number, number];
 export const genMathRandom: () => [number, number];
 export const genStructuredGenoID: (a: any) => [number, number, number, number];
+export const genStructuredMany: (a: any, b: number) => [number, number, number];
 export const genV4Native: () => [number, number];
 export const genV7: () => [number, number];
 export const getStructuredGenerationMode: () => [number, number];
