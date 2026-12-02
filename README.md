@@ -1,8 +1,7 @@
 # GenoID
 
 [![CI bench](https://github.com/mmmmaharshi/geno-id/actions/workflows/bench.yml/badge.svg)](https://github.com/mmmmaharshi/geno-id/actions/workflows/bench.yml)
-[![Release](https://img.shi
-> **Rust port:** the Rust workspace in `crates/` is canonical. The TypeScript sources were removed; `bun`/`node`/`deno` commands below are historical. elds.io/github/v/release/mmmmaharshi/genoid)](https://github.com/mmmmaharshi/geno-id/releases)
+[![Release](https://img.shields.io/github/v/release/mmmmaharshi/geno-id)](https://github.com/mmmmaharshi/geno-id/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 > **Rust port:** the Rust workspace in `crates/` is canonical. The TypeScript sources were removed; commands below are `cargo` unless noted.
 
