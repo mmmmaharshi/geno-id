@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-03
+
+### Summary
+
+**Major: portable WASM npm engine plus the Q1 rigor core. First external-battery PASS.**
+
+### Highlights
+
+- Portable WASM package. One WebAssembly engine replaces the per-platform NAPI addon, so `npm i` + `import` works on every platform and in browsers with no native build. ESM-only entry with a sync CJS entry plus browser-conditional exports, BigInt reads, and a fluent `layout()` builder.
+- Q1 rigor core. Chi-square goodness-of-fit, minimum-detectable-bias power analysis, birthday collision expectation with 50%-power bound, and pinned 30-rep throughput with median/IQR.
+- SmallCrush PASS. TestU01 1.2.3 SmallCrush set (stock parameters, binary ReadBin path) on 1 GiB of pooled free bits: 15 p-values, all within [0.001, 0.999] (`results/smallcrush-20261203.json`). The raw-bits exporter (`--bits-out`) feeds any external battery.
+- Stricter validation. The engine rejects declared fields overlapping forced version/variant bits, strict `n`/byte-length checks, and every invalid input raises `instanceof Error` (no raw strings or WASM traps).
+
+### Breaking Changes
+
+- NAPI addon removed; the npm entry is ESM-only (`index.js`) with a sync CJS entry (`index.cjs`). Native per-platform builds no longer ship.
+- Monotonic counters advance once per emitted ID instead of once per pooled parent; timestamp-parameterized variants added (`genV7At`, `genStructuredSingleAt`, `genStructuredManyAt`). Counter sequences differ from 1.x.
+- Layouts overlapping forced version/variant bits are now rejected instead of silently coerced; invalid inputs throw `Error` instances instead of raw strings.
+
+### Upgrade Guide
+
+- Update to `2.0.0`. Replace NAPI imports with the WASM entry; browser builds use the conditional export.
+- Regenerate pinned vectors if needed (`cargo test -p genoid-export golden`); counter sequences shift to one-per-ID.
+
+### Known Issues
+
+- Crush, BigCrush, and PractRand 32G remain runner-supported but not yet run.
+- The SmallCrush PASS covers the pooled free-bit stream only; structured timestamp/counter fields are non-random by design and out of scope.
+
+### Dependencies Updated
+
+- None.
 ## [1.31.1] - 2026-11-30
 
 ### Summary
