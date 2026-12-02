@@ -12,6 +12,8 @@ pub struct BenchStats {
     pub cv: f64,
     pub min: f64,
     pub max: f64,
+    pub median: f64,
+    pub iqr: f64,
     pub ci95: (f64, f64),
     pub samples: Vec<f64>,
 }
@@ -57,9 +59,53 @@ fn summarize(samples: Vec<f64>, n: usize) -> BenchStats {
         cv,
         min,
         max,
+        median: median_of(&samples),
+        iqr: iqr_of(&samples),
         ci95: (mean - m, mean + m),
         samples,
     }
+}
+
+pub fn median_of(xs: &[f64]) -> f64 {
+    if xs.is_empty() {
+        return 0.0;
+    }
+    let mut s = xs.to_vec();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let m = s.len() / 2;
+    if s.len() % 2 == 1 {
+        s[m]
+    } else {
+        (s[m - 1] + s[m]) / 2.0
+    }
+}
+
+pub fn iqr_of(xs: &[f64]) -> f64 {
+    if xs.len() < 2 {
+        return 0.0;
+    }
+    let mut s = xs.to_vec();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let mid = s.len() / 2;
+    let (lo, hi) = if s.len() % 2 == 1 {
+        (&s[..mid], &s[mid + 1..])
+    } else {
+        (&s[..mid], &s[mid..])
+    };
+    median_of(hi) - median_of(lo)
+}
+
+pub const Q1_REPS: usize = 30;
+
+pub fn bench_repeated_q1(mut f: impl FnMut() -> String, n: usize) -> BenchStats {
+    for _ in 0..3 {
+        bench_sync(&mut f, n);
+    }
+    let mut samples = Vec::with_capacity(Q1_REPS);
+    for _ in 0..Q1_REPS {
+        samples.push(bench_sync(&mut f, n).ops_per_sec);
+    }
+    summarize(samples, n)
 }
 
 pub fn bench_repeated(mut f: impl FnMut() -> String, n: usize, trials: usize) -> BenchStats {
@@ -474,6 +520,8 @@ mod tests {
             cv: 0.0,
             min: 0.0,
             max: 0.0,
+            median: 1e6,
+            iqr: 0.0,
             ci95: (0.0, 0.0),
             samples: vec![1e6, 1e6 + 5.0, 1e6 - 5.0, 1e6 + 2.0, 1e6 - 2.0],
         };
@@ -1130,4 +1178,23 @@ pub fn collision_test(mut f: impl FnMut() -> String, n: usize) -> usize {
         }
     }
     collisions
+}
+
+#[cfg(test)]
+mod q1_throughput_tests {
+    use super::*;
+    #[test]
+    fn median_iqr_known() {
+        let xs = vec![1.0, 2.0, 3.0, 4.0, 5.0];
+        assert!((median_of(&xs) - 3.0).abs() < 1e-9);
+        assert!((iqr_of(&xs) - 3.0).abs() < 1e-9);
+    }
+    #[test]
+    fn q1_uses_30_reps_with_median_iqr() {
+        let mut pool = genoid::GenoPool::new(8);
+        let s = bench_repeated_q1(|| pool.next_id(), 500);
+        assert_eq!(s.trials, 30);
+        assert!(s.median >= s.min && s.median <= s.max);
+        assert!(s.iqr >= 0.0);
+    }
 }

@@ -389,6 +389,136 @@ pub fn classify_rejection_cell(c: &RejectionCellInput) -> Result<RejectionCellEv
     }
 }
 
+pub fn chi_square_gof(observed: &[u64]) -> (f64, usize, f64) {
+    if observed.is_empty() {
+        return (0.0, 0, 1.0);
+    }
+    let total: u64 = observed.iter().sum();
+    if total == 0 {
+        return (0.0, 0, 1.0);
+    }
+    let k = observed.len();
+    let expected = total as f64 / k as f64;
+    let mut chi2 = 0.0;
+    for &o in observed {
+        let d = o as f64 - expected;
+        chi2 += d * d / expected;
+    }
+    let df = k - 1;
+    (chi2, df, chi_p(chi2, df))
+}
+
+pub fn min_detectable_pp(n_draws: u64, alpha: f64, power: f64) -> Result<f64, String> {
+    let za = if (alpha - 0.05).abs() < 1e-12 {
+        1.96
+    } else if (alpha - 0.01).abs() < 1e-12 {
+        2.5758
+    } else {
+        return Err("alpha must be 0.05 or 0.01".into());
+    };
+    let zb = if (power - 0.8).abs() < 1e-12 {
+        0.8416
+    } else if (power - 0.9).abs() < 1e-12 {
+        1.2816
+    } else {
+        return Err("power must be 0.8 or 0.9".into());
+    };
+    if n_draws == 0 {
+        return Err("n_draws must be > 0".into());
+    }
+    Ok((za + zb) * 0.5 / (n_draws as f64).sqrt() * 100.0)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct BirthdayStats {
+    pub expected: f64,
+    pub p_at_least_one: f64,
+    pub n50: f64,
+}
+
+pub fn birthday_stats(n: f64, bits: f64) -> BirthdayStats {
+    if n <= 1.0 || bits <= 0.0 {
+        return BirthdayStats { expected: 0.0, p_at_least_one: 0.0, n50: 0.0 };
+    }
+    let expected = n * (n - 1.0) / 2f64.powf(bits + 1.0);
+    BirthdayStats { expected, p_at_least_one: 1.0 - (-expected).exp(), n50: 1.1774 * 2f64.powf(bits / 2.0) }
+}
+
+pub fn nist15_coverage() -> Vec<(&'static str, &'static str)> {
+    let mut out = Vec::with_capacity(15);
+    for name in NIST_KEPT_TESTS {
+        out.push((name, "in-house"));
+    }
+    for name in NIST_DROPPED_TESTS {
+        out.push((name, "external"));
+    }
+    out
+}
+
+#[derive(Debug, Clone)]
+pub struct SmallCrushPlan {
+    pub bytes_required: u64,
+    pub suites: [&'static str; 1],
+    pub status: &'static str,
+    pub how_to_run: &'static str,
+}
+
+pub fn smallcrush_minimum() -> SmallCrushPlan {
+    SmallCrushPlan {
+        bytes_required: 1_000_000_000,
+        suites: ["SmallCrush"],
+        status: "not-run",
+        how_to_run: "export 1GB free bits via seeded export, run TestU01 SmallCrush externally, record PASS/FAIL under results/",
+    }
+}
+
+#[cfg(test)]
+mod q1_tests {
+    use super::*;
+    #[test]
+    fn chi_gof_uniform_passes() {
+        let obs = vec![100u64; 16];
+        let (chi2, df, p) = chi_square_gof(&obs);
+        assert_eq!(df, 15);
+        assert!(chi2 < 30.0, "chi2={}", chi2);
+        assert!(p >= 0.01, "p={}", p);
+    }
+    #[test]
+    fn chi_gof_degenerate_fails() {
+        let mut obs = vec![0u64; 16];
+        obs[0] = 1600;
+        let (_, _, p) = chi_square_gof(&obs);
+        assert!(p < 0.01, "p={}", p);
+    }
+    #[test]
+    fn detectable_pp_shrinks_with_n() {
+        let small = min_detectable_pp(1_000_000, 0.01, 0.8).unwrap();
+        let big = min_detectable_pp(100_000_000, 0.01, 0.8).unwrap();
+        assert!(big < small, "big={} small={}", big, small);
+        assert!(big < 0.03 && big > 0.005, "big={}", big);
+    }
+    #[test]
+    fn birthday_2m_at_122_is_vacuous() {
+        let s = birthday_stats(2_000_000.0, 122.0);
+        assert!(s.expected < 1e-18, "exp={}", s.expected);
+        assert!(s.p_at_least_one < 1e-18, "p={}", s.p_at_least_one);
+        assert!((s.n50 - 2.71e18).abs() / 2.71e18 < 0.05, "n50={}", s.n50);
+    }
+    #[test]
+    fn nist15_maps_9_plus_6() {
+        let cov = nist15_coverage();
+        assert_eq!(cov.len(), 15);
+        assert_eq!(cov.iter().filter(|(_, m)| *m == "in-house").count(), 9);
+        assert_eq!(cov.iter().filter(|(_, m)| *m == "external").count(), 6);
+    }
+    #[test]
+    fn smallcrush_is_not_run_here() {
+        let plan = smallcrush_minimum();
+        assert_eq!(plan.status, "not-run");
+        assert!(plan.bytes_required >= 1_000_000_000);
+    }
+}
+
 #[cfg(test)]
 mod evidence_tests {
     use super::*;
