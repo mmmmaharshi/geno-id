@@ -52,6 +52,11 @@ export function getStructuredGenerationMode(): string;
 export function readStructured(uuid: string, layout: any): any;
 
 /**
+ * Declared field values as decimal strings (exact for any width); JS converts to BigInt.
+ */
+export function readStructuredBigInt(uuid: string, layout: any): string;
+
+/**
  * Format 16 bytes as hyphenated lowercase UUID text.
  */
 export function toUuidString(bytes: Uint8Array): string;
@@ -80,6 +85,7 @@ export interface InitOutput {
     readonly genV7: () => [number, number];
     readonly getStructuredGenerationMode: () => [number, number];
     readonly readStructured: (a: number, b: number, c: any) => [number, number, number];
+    readonly readStructuredBigInt: (a: number, b: number, c: any) => [number, number, number, number];
     readonly toUuidString: (a: any) => [number, number, number, number];
     readonly uuidToBytes: (a: number, b: number) => [number, number, number];
     readonly validateLayout: (a: any) => number;

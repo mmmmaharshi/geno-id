@@ -285,6 +285,17 @@ pub fn validate_layout_js(layout: JsValue) -> bool {
         .is_some()
 }
 
+/// Declared field values as decimal strings (exact for any width); JS converts to BigInt.
+#[wasm_bindgen(js_name = readStructuredBigInt)]
+pub fn read_structured_bigint(uuid: String, layout: JsValue) -> Result<String, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let map = genoid::read_structured_map(&uuid, &l).map_err(|e| JsValue::from_str(&e))?;
+    let strs: std::collections::BTreeMap<&str, String> = map
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.to_string()))
+        .collect();
+    serde_json::to_string(&strs).map_err(|e| JsValue::from_str(&e.to_string()))
+}
 /// Generation-plan label; always structured-direct-v8 on Rust.
 #[wasm_bindgen(js_name = getStructuredGenerationMode)]
 pub fn get_structured_generation_mode() -> String {

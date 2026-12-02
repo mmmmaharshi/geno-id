@@ -9,11 +9,15 @@
   "exports": {
     ".": {
       "types": "./index.d.ts",
-      "import": "./index.js",
-      "require": "./index.cjs",
+      "node": {
+        "import": "./index.js",
+        "require": "./index.cjs"
+      },
+      "browser": "./index.browser.js",
+      "workerd": "./index.browser.js",
       "default": "./index.js"
     },
     "./package.json": "./package.json"
   },
-  "files": ["index.js", "index.cjs", "index.d.ts", "wasm/"]
+  "files": ["index.js", "index.browser.js", "index.cjs", "index.d.ts", "builder.js", "wasm/"]
 }

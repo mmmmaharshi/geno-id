@@ -24,5 +24,13 @@ assert.equal(g.NIL, "00000000-0000-0000-0000-000000000000");
   }
   const fns = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","readStructured","completeLayout","validateLayout","getStructuredGenerationMode","validate","version"];
   for (const f of fns) assert.equal(typeof g[f], "function", `cjs missing ${f}`);
+  // parity: CJS builder matches ESM builder output
+  const esm2 = await import("./index.js");
+  const a = g.layout("t").timestamp("ts", 0, 48).shard("s", 52, 8, [1, 2]).build();
+  const b = esm2.layout("t").timestamp("ts", 0, 48).shard("s", 52, 8, [1, 2]).build();
+  assert.deepEqual(a, b);
+  const big = g.readStructuredBigInt(g.genStructuredGenoID(g.DBKEY_LAYOUT), g.DBKEY_LAYOUT);
+  assert.equal(typeof big.shard, "bigint");
+  assert.equal(await g.init(), true);
   console.log("cjs bridge smoke: all assertions passed");
 })().catch((e) => { console.error(e); process.exit(1); });

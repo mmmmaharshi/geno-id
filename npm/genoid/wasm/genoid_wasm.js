@@ -173,6 +173,33 @@ export function readStructured(uuid, layout) {
 }
 
 /**
+ * Declared field values as decimal strings (exact for any width); JS converts to BigInt.
+ * @param {string} uuid
+ * @param {any} layout
+ * @returns {string}
+ */
+export function readStructuredBigInt(uuid, layout) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(uuid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.readStructuredBigInt(ptr0, len0, layout);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Format 16 bytes as hyphenated lowercase UUID text.
  * @param {Uint8Array} bytes
  * @returns {string}

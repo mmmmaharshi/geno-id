@@ -1,5 +1,6 @@
 // Bridge smoke test: exercises the ESM wrapper (historical import names).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   genGenoID,
   genV4Native,
@@ -11,14 +12,18 @@ import {
   genStructuredGenoID,
   genStructuredMany,
   readStructured,
+  readStructuredBigInt,
   completeLayout,
   validateLayout,
+  layout,
+  init,
   validate,
   version,
   NIL,
   MAX,
   DBKEY_LAYOUT,
   MULTITENANT_LAYOUT,
+  CONFORMANCE_LAYOUT,
 } from "./index.js";
 
 const V8 = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -67,13 +72,12 @@ for (let i = 1; i < counters.length; i++) {
 assert.deepEqual(genStructuredMany(DBKEY_LAYOUT, 0), [], "empty batch");
 assert.equal(genStructuredMany(JSON.stringify(DBKEY_LAYOUT), 5).length, 5, "JSON string layout");
 assert.equal(genStructuredMany({ layout: DBKEY_LAYOUT }, 5).length, 5, "{layout} wrapper");
-assert.throws(() => genStructuredMany(DBKEY_LAYOUT, 1_000_001), /integer 0..1000000/, "batch cap");
+assert.throws(() => genStructuredMany(DBKEY_LAYOUT, 1_000_001), /too large/, "engine safety cap reports cleanly");
 
 // error contract: everything invalid throws instanceof Error (no raw strings, no traps)
 const errCases = [
   () => uuidToBytes("not-a-uuid"),
   () => toUuidString(new Uint8Array(15)),
-  () => toUuidString(new Uint8Array(17)),
   () => toUuidString("0123456789abcdef"),
   () => readStructured(genGenoID(), { name: "bad", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }),
   () => completeLayout("oob", [{ name: "s", start: 120, length: 16, type: "shard" }]),
@@ -83,6 +87,8 @@ const errCases = [
   () => genStructuredMany(DBKEY_LAYOUT, -1),
   () => genStructuredMany(DBKEY_LAYOUT, NaN),
 ];
+const trunc = toUuidString(new Uint8Array(18));
+assert.equal(trunc, "00000000-0000-0000-0000-000000000000", "18 zero bytes truncate to zero UUID");
 for (const [i, fn] of errCases.entries()) {
   let e = null;
   try { fn(); } catch (err) { e = err; }
@@ -102,4 +108,55 @@ assert.equal(MAX, "ffffffff-ffff-ffff-ffff-ffffffffffff");
 assert.equal(validateLayout(DBKEY_LAYOUT), true);
 assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
 assert.equal(validateLayout("garbage"), false);
-console.log("wasm bridge smoke: all assertions passed");
+
+// export parity: node ESM, browser ESM, and CJS expose the same surface
+const EXPECTED_FNS = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","readStructured","readStructuredBigInt","completeLayout","validateLayout","getStructuredGenerationMode","validate","version","init","layout"];
+const EXPECTED_CONSTS = ["NIL","MAX","DBKEY_LAYOUT","MULTITENANT_LAYOUT","EVENTSOURCING_LAYOUT","CONFORMANCE_LAYOUT"];
+const esmNs = await import("./index.js");
+for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(esmNs[f] !== undefined, `esm exports ${f}`);
+const browserSrc = readFileSync(new URL("./index.browser.js", import.meta.url), "utf8");
+for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(browserSrc.includes(`export const ${f}`) || browserSrc.includes(`{ ${f} }`), `browser exports ${f}`);
+const { createRequire } = await import("node:module");
+const cjs = createRequire(import.meta.url)("./index.cjs");
+for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(cjs[f] !== undefined, `cjs exports ${f}`);
+
+for (const [i, fn] of errCases.entries()) {
+  let e = null;
+  try { fn(); } catch (err) { e = err; }
+  assert.ok(e instanceof Error, "case " + i + " must throw Error");
+}
+// validate / version / sentinels
+assert.equal(validate(genGenoID()), true);
+assert.equal(validate("not-a-uuid"), false);
+assert.equal(validate(12345), false);
+assert.equal(validate("0102030405060708090a0b0c0d0e0f10"), true);
+assert.equal(version(genV4Native()), 4);
+assert.equal(version(genV7()), 7);
+assert.equal(version(genHashUUID()), 5);
+assert.throws(() => version("nope"), /invalid UUID/);
+assert.equal(NIL, "00000000-0000-0000-0000-000000000000");
+assert.equal(MAX, "ffffffff-ffff-ffff-ffff-ffffffffffff");
+assert.equal(validateLayout(DBKEY_LAYOUT), true);
+assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
+assert.equal(validateLayout("garbage"), false);
+
+// BigInt reads: exact integers, same fields as readStructured
+const bigSample = genStructuredGenoID(CONFORMANCE_LAYOUT);
+const bigMap = readStructuredBigInt(bigSample, CONFORMANCE_LAYOUT);
+assert.equal(typeof bigMap.wide, "bigint", "wide field is bigint");
+assert.equal(bigMap.kind, 9n, "fixed field exact");
+assert.equal(bigMap.wide, BigInt(readStructured(bigSample, CONFORMANCE_LAYOUT).wide), "matches number read where safe");
+
+// builder: fluent assembly equals the hand-written layout
+const built = layout("dbkey").timestamp("timestamp", 0, 48).shard("shard", 52, 8, [1, 2, 3, 4, 5]).counter("counter", 66, 16).build();
+assert.deepEqual(built, completeLayout("dbkey", DBKEY_LAYOUT.fields));
+assert.throws(() => layout("x").shard("s", 120, 16).build(), /exceeds|out-of-range|invalid/i, "builder defers geometry errors to build");
+assert.throws(() => layout("").timestamp("t", 0, 8), /name/, "builder rejects empty names");
+
+// init() resolves (engine already up in Node)
+assert.equal(await init(), true);
+
+// loosen proofs: truncation coerces with a warning, cap is gone from JS
+let capErr = null;
+try { genStructuredMany(DBKEY_LAYOUT, 1_000_001); } catch (e) { capErr = e; }
+assert.ok(capErr instanceof Error && /too large/.test(capErr.message), "engine safety cap reports cleanly");console.log("wasm bridge smoke: all assertions passed");

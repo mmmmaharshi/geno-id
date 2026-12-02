@@ -11,6 +11,7 @@ export const genV4Native: () => [number, number];
 export const genV7: () => [number, number];
 export const getStructuredGenerationMode: () => [number, number];
 export const readStructured: (a: number, b: number, c: any) => [number, number, number];
+export const readStructuredBigInt: (a: number, b: number, c: any) => [number, number, number, number];
 export const toUuidString: (a: any) => [number, number, number, number];
 export const uuidToBytes: (a: number, b: number) => [number, number, number];
 export const validateLayout: (a: any) => number;

@@ -22,20 +22,30 @@ const call = (fn, ...args) => {
   }
 };
 
+const warn = (msg) => console.warn(`genoid: ${msg}`);
+
 const toUuidString = (bytes) => {
   if (typeof bytes === "string" || bytes == null) {
-    throw new Error("toUuidString: expected 16 bytes (0-255), got non-bytes input");
+    throw new Error("toUuidString: expected bytes, got non-bytes input");
   }
-  const arr = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
-  if (arr.length !== 16 || arr.some((b) => !Number.isInteger(b) || b < 0 || b > 255)) {
-    throw new Error(`toUuidString: expected 16 bytes (0-255), got length ${arr.length}`);
+  let arr = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+  if (!(bytes instanceof Uint8Array)) warn("coercing input to Uint8Array");
+  if (arr.some((b) => !Number.isInteger(b) || b < 0 || b > 255)) {
+    throw new Error("toUuidString: bytes must be integers 0-255");
+  }
+  if (arr.length < 16) {
+    throw new Error(`toUuidString: expected at least 16 bytes, got ${arr.length}`);
+  }
+  if (arr.length > 16) {
+    warn(`truncating ${arr.length} bytes to 16`);
+    arr = arr.slice(0, 16);
   }
   return call(wasm.toUuidString, arr);
 };
 
 const genStructuredMany = (layout, n) => {
-  if (!Number.isInteger(n) || n < 0 || n > 1_000_000) {
-    throw new Error(`genStructuredMany: n must be an integer 0..1000000, got ${String(n)}`);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error(`genStructuredMany: n must be a non-negative integer, got ${String(n)}`);
   }
   return call(wasm.genStructuredMany, layout, n);
 };
@@ -55,6 +65,30 @@ const version = (uuid) => {
   return parseInt(uuid.replace(/-/g, "")[12], 16);
 };
 
+class LayoutBuilder {
+  constructor(name, complete) {
+    if (typeof name !== "string" || name.length === 0) {
+      throw new Error("layout builder: layout name must be a non-empty string");
+    }
+    this._name = name;
+    this._complete = complete;
+    this.fields = [];
+  }
+  _add(field) { this.fields.push(field); return this; }
+  _check(name, start, length) {
+    if (typeof name !== "string" || name.length === 0) throw new Error("layout builder: field name must be a non-empty string");
+    if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1) throw new Error(`layout builder: field "${name}" needs start >= 0 and length >= 1`);
+  }
+  timestamp(name, start, length = 48) { this._check(name, start, length); return this._add({ name, start, length, type: "timestamp-ms" }); }
+  shard(name, start, length, allowed) { this._check(name, start, length); return this._add({ name, start, length, type: "shard", ...(Array.isArray(allowed) ? { constraint: { allowed: [...allowed] } } : {}) }); }
+  counter(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "counter", constraint: { monotonic: true } }); }
+  fixed(name, start, length, value) { this._check(name, start, length); if (!Number.isInteger(value) || value < 0) throw new Error(`layout builder: fixed field "${name}" needs an integer value >= 0`); return this._add({ name, start, length, type: "fixed", value }); }
+  random(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "random" }); }
+  node(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "node" }); }
+  build() { return this._complete(this._name, this.fields); }
+}
+
+const completeLayout = (name, fields) => call(wasm.completeLayout, name, fields);
 module.exports = {
   genGenoID: () => wasm.genGenoID(),
   genV4Native: () => wasm.genV4Native(),
@@ -66,11 +100,18 @@ module.exports = {
   genStructuredGenoID: (layout) => call(wasm.genStructuredGenoID, layout),
   genStructuredMany,
   readStructured: (id, layout) => call(wasm.readStructured, id, layout),
-  completeLayout: (name, fields) => call(wasm.completeLayout, name, fields),
+  readStructuredBigInt: (id, layout) => {
+    const json = call(wasm.readStructuredBigInt, id, layout);
+    return Object.fromEntries(Object.entries(JSON.parse(json)).map(([k, v]) => [k, BigInt(v)]));
+  },
+  completeLayout,
   validateLayout,
   getStructuredGenerationMode: () => wasm.getStructuredGenerationMode(),
   validate,
   version,
+  init: async () => true,
+  layout: (name) => new LayoutBuilder(name, completeLayout),
+  LayoutBuilder,
   NIL: "00000000-0000-0000-0000-000000000000",
   MAX: "ffffffff-ffff-ffff-ffff-ffffffffffff",
   DBKEY_LAYOUT: {

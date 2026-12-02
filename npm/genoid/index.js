@@ -1,6 +1,8 @@
-// Portable GenoID npm entry: WebAssembly engine, no per-platform native build.
-// Works in Node (>=16, top-level await), bundlers, and browsers served over http.
-import init, {
+// GenoID npm entry for Node (ESM): synchronous init via initSync, no top-level await.
+// Bundlers and browsers resolve index.browser.js through the "browser" export condition.
+import { readFileSync } from "node:fs";
+import {
+  initSync as wasmInitSync,
   genGenoID as wasmGenGenoID,
   genV4Native as wasmGenV4Native,
   genV7 as wasmGenV7,
@@ -11,17 +13,15 @@ import init, {
   genStructuredGenoID as wasmGenStructuredGenoID,
   genStructuredMany as wasmGenStructuredMany,
   readStructured as wasmReadStructured,
+  readStructuredBigInt as wasmReadStructuredBigInt,
   completeLayout as wasmCompleteLayout,
   validateLayout as wasmValidateLayout,
   getStructuredGenerationMode as wasmGetMode,
 } from "./wasm/genoid_wasm.js";
+import { createLayoutBuilder } from "./builder.js";
 
-let wasmBytes = undefined;
-if (typeof process !== "undefined" && process.versions && process.versions.node) {
-  const { readFileSync } = await import("node:fs");
-  wasmBytes = readFileSync(new URL("./wasm/genoid_wasm_bg.wasm", import.meta.url));
-}
-await init(wasmBytes === undefined ? undefined : { module_or_path: wasmBytes });
+wasmInitSync({ module: readFileSync(new URL("./wasm/genoid_wasm_bg.wasm", import.meta.url)) });
+export const init = async () => true;
 
 const asError = (e) => {
   if (e instanceof Error) return e;
@@ -37,6 +37,8 @@ const call = (fn, ...args) => {
   }
 };
 
+const warn = (msg) => console.warn(`genoid: ${msg}`);
+
 export const genGenoID = () => wasmGenGenoID();
 export const genV4Native = () => wasmGenV4Native();
 export const genV7 = () => wasmGenV7();
@@ -45,11 +47,19 @@ export const genMathRandom = () => wasmGenMathRandom();
 
 export const toUuidString = (bytes) => {
   if (typeof bytes === "string" || bytes == null) {
-    throw new Error("toUuidString: expected 16 bytes (0-255), got non-bytes input");
+    throw new Error("toUuidString: expected bytes, got non-bytes input");
   }
-  const arr = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
-  if (arr.length !== 16 || arr.some((b) => !Number.isInteger(b) || b < 0 || b > 255)) {
-    throw new Error(`toUuidString: expected 16 bytes (0-255), got length ${arr.length}`);
+  let arr = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+  if (!(bytes instanceof Uint8Array)) warn("coercing input to Uint8Array");
+  if (arr.some((b) => !Number.isInteger(b) || b < 0 || b > 255)) {
+    throw new Error("toUuidString: bytes must be integers 0-255");
+  }
+  if (arr.length < 16) {
+    throw new Error(`toUuidString: expected at least 16 bytes, got ${arr.length}`);
+  }
+  if (arr.length > 16) {
+    warn(`truncating ${arr.length} bytes to 16`);
+    arr = arr.slice(0, 16);
   }
   return call(wasmToUuidString, arr);
 };
@@ -58,13 +68,19 @@ export const uuidToBytes = (uuid) => call(wasmUuidToBytes, uuid);
 export const genStructuredGenoID = (layout) => call(wasmGenStructuredGenoID, layout);
 
 export const genStructuredMany = (layout, n) => {
-  if (!Number.isInteger(n) || n < 0 || n > 1_000_000) {
-    throw new Error(`genStructuredMany: n must be an integer 0..1000000, got ${String(n)}`);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error(`genStructuredMany: n must be a non-negative integer, got ${String(n)}`);
   }
   return call(wasmGenStructuredMany, layout, n);
 };
 
 export const readStructured = (id, layout) => call(wasmReadStructured, id, layout);
+
+export const readStructuredBigInt = (id, layout) => {
+  const json = call(wasmReadStructuredBigInt, id, layout);
+  return Object.fromEntries(Object.entries(JSON.parse(json)).map(([k, v]) => [k, BigInt(v)]));
+};
+
 export const completeLayout = (name, fields) => call(wasmCompleteLayout, name, fields);
 export const getStructuredGenerationMode = () => wasmGetMode();
 
@@ -87,6 +103,8 @@ export const version = (uuid) => {
 
 export const NIL = "00000000-0000-0000-0000-000000000000";
 export const MAX = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+
+export const { layout } = createLayoutBuilder(completeLayout);
 
 export const DBKEY_LAYOUT = {
   name: "dbkey",

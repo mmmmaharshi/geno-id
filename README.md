@@ -225,6 +225,18 @@ const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejecti
 Run `npm run bridge` (ESM + CJS smoke tests: v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, batch counters, error contract, round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
 
 ```js
+import { validate, version, validateLayout, readStructuredBigInt, layout, init } from "@manohar_maharshi/genoid";
+await init(); // no-op in Node (sync init), required once in browsers before first call
+validate(id); // boolean, never throws
+validateLayout(myLayout); // boolean: bounds, overlaps, forced-bit reservation
+version(id); // 4 | 5 | 7 | 8
+readStructuredBigInt(id, layout); // exact BigInt values (numbers lose precision past 2^53)
+const l = layout("mine").shard("tenant", 0, 12, [1, 2, 3]).counter("seq", 66, 24).build();
+```
+
+Node loads `index.js` synchronously (no top-level await); browsers and bundlers resolve `index.browser.js`; `require()` gets `index.cjs` (sync init). Declared fields covering the forced version (bits 48-51) or variant (bits 64-65) nibbles are rejected — `validateLayout` returns false instead of silently corrupting reads.
+
+```js
 import { validate, version, validateLayout, NIL } from "@manohar_maharshi/genoid";
 validate(id); // boolean, never throws
 version(id); // 4 | 5 | 7 | 8, throws Error on invalid input
