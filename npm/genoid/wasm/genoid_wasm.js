@@ -210,6 +210,16 @@ export function uuidToBytes(uuid) {
     }
     return takeFromExternrefTable0(ret[0]);
 }
+
+/**
+ * Validate a layout object (or `{ layout }`, or JSON): true when generation would accept it.
+ * @param {any} layout
+ * @returns {boolean}
+ */
+export function validateLayout(layout) {
+    const ret = wasm.validateLayout(layout);
+    return ret !== 0;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

@@ -12,6 +12,11 @@ export function genStructuredGenoID(layout: V8Layout | { layout: V8Layout } | st
 export function genStructuredMany(layout: V8Layout | { layout: V8Layout } | string, n: number): string[];
 export function readStructured(id: string, layout: V8Layout | { layout: V8Layout } | string): Record<string, number>;
 export function completeLayout(name: string, fields: V8Field[] | string): V8Layout;
+export function validateLayout(layout: V8Layout | { layout: V8Layout } | string): boolean;
+export function validate(uuid: unknown): boolean;
+export function version(uuid: string): number;
+export const NIL: string;
+export const MAX: string;
 export function getStructuredGenerationMode(): string;
 export const DBKEY_LAYOUT: V8Layout;
 export const MULTITENANT_LAYOUT: V8Layout;

@@ -222,7 +222,17 @@ const layout = completeLayout("mine", [
 const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejection sampling
 ```
 
-Run `npm run bridge` (smoke test: asserts v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, and round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
+Run `npm run bridge` (ESM + CJS smoke tests: v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, batch counters, error contract, round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
+
+```js
+import { validate, version, validateLayout, NIL } from "@manohar_maharshi/genoid";
+validate(id); // boolean, never throws
+version(id); // 4 | 5 | 7 | 8, throws Error on invalid input
+validateLayout(layout); // boolean: bounds, overlaps, forced-bit reservation
+const gen = require("@manohar_maharshi/genoid"); // CJS works too (sync init)
+```
+
+Every invalid input throws `instanceof Error` (never a raw string or WASM trap). Declared fields must avoid the forced version (bits 48-51) and variant (bits 64-65) nibbles — `validateLayout` rejects overlaps there instead of silently corrupting.
 
 ## Deterministic tests
 

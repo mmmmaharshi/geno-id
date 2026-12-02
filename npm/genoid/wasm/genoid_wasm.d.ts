@@ -61,6 +61,11 @@ export function toUuidString(bytes: Uint8Array): string;
  */
 export function uuidToBytes(uuid: string): Uint8Array;
 
+/**
+ * Validate a layout object (or `{ layout }`, or JSON): true when generation would accept it.
+ */
+export function validateLayout(layout: any): boolean;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -77,6 +82,7 @@ export interface InitOutput {
     readonly readStructured: (a: number, b: number, c: any) => [number, number, number];
     readonly toUuidString: (a: any) => [number, number, number, number];
     readonly uuidToBytes: (a: number, b: number) => [number, number, number];
+    readonly validateLayout: (a: any) => number;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

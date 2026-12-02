@@ -267,8 +267,22 @@ pub fn complete_layout(name: String, fields: JsValue) -> Result<JsValue, JsValue
         .into_iter()
         .map(to_layout)
         .collect::<Result<Vec<_>, _>>()?;
+    genoid::validate_layout(&genoid::V8Layout {
+        name: name.clone(),
+        fields: fs.clone(),
+    })
+    .map_err(|e| JsValue::from_str(&e))?;
     let out = genoid::complete_layout(&name, fs);
     serde_wasm_bindgen::to_value(&from_layout(&out)).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// Validate a layout object (or `{ layout }`, or JSON): true when generation would accept it.
+#[wasm_bindgen(js_name = validateLayout)]
+pub fn validate_layout_js(layout: JsValue) -> bool {
+    parse_layout_value(&layout)
+        .ok()
+        .and_then(|l| genoid::validate_layout(&l).ok().map(|_| l))
+        .is_some()
 }
 
 /// Generation-plan label; always structured-direct-v8 on Rust.

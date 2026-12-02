@@ -183,6 +183,19 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
             covered[f.start + i] = true;
         }
     }
+    // version (48..52) and variant (64..66) bits are forced at composition;
+    // a declared field covering them would read back corrupted.
+    const FORCED_BITS: [usize; 6] = [48, 49, 50, 51, 64, 65];
+    for f in &layout.fields {
+        for &i in &FORCED_BITS {
+            if i >= f.start && i < f.start + f.length {
+                return Err(format!(
+                    "field {} covers forced version/variant bit {}",
+                    f.name, i
+                ));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -631,6 +644,7 @@ pub fn read_structured_map(
     uuid: &str,
     layout: &V8Layout,
 ) -> Result<std::collections::HashMap<String, u128>, String> {
+    validate_layout(layout)?;
     let b = uuid_to_bytes(uuid)?;
     let mut map = std::collections::HashMap::new();
     for f in &layout.fields {

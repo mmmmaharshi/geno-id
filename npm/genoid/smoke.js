@@ -12,6 +12,11 @@ import {
   genStructuredMany,
   readStructured,
   completeLayout,
+  validateLayout,
+  validate,
+  version,
+  NIL,
+  MAX,
   DBKEY_LAYOUT,
   MULTITENANT_LAYOUT,
 } from "./index.js";
@@ -62,6 +67,39 @@ for (let i = 1; i < counters.length; i++) {
 assert.deepEqual(genStructuredMany(DBKEY_LAYOUT, 0), [], "empty batch");
 assert.equal(genStructuredMany(JSON.stringify(DBKEY_LAYOUT), 5).length, 5, "JSON string layout");
 assert.equal(genStructuredMany({ layout: DBKEY_LAYOUT }, 5).length, 5, "{layout} wrapper");
-assert.throws(() => genStructuredMany(DBKEY_LAYOUT, 1_000_001), /too large/, "batch cap");
+assert.throws(() => genStructuredMany(DBKEY_LAYOUT, 1_000_001), /integer 0..1000000/, "batch cap");
 
+// error contract: everything invalid throws instanceof Error (no raw strings, no traps)
+const errCases = [
+  () => uuidToBytes("not-a-uuid"),
+  () => toUuidString(new Uint8Array(15)),
+  () => toUuidString(new Uint8Array(17)),
+  () => toUuidString("0123456789abcdef"),
+  () => readStructured(genGenoID(), { name: "bad", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }),
+  () => completeLayout("oob", [{ name: "s", start: 120, length: 16, type: "shard" }]),
+  () => completeLayout("overlap", [{ name: "a", start: 0, length: 16, type: "random" }, { name: "b", start: 8, length: 16, type: "random" }]),
+  () => completeLayout("nibble", [{ name: "v", start: 48, length: 4, type: "fixed", value: 15 }]),
+  () => genStructuredMany(DBKEY_LAYOUT, 2.5),
+  () => genStructuredMany(DBKEY_LAYOUT, -1),
+  () => genStructuredMany(DBKEY_LAYOUT, NaN),
+];
+for (const [i, fn] of errCases.entries()) {
+  let e = null;
+  try { fn(); } catch (err) { e = err; }
+  assert.ok(e instanceof Error, "case " + i + " must throw Error");
+}
+// validate / version / sentinels
+assert.equal(validate(genGenoID()), true);
+assert.equal(validate("not-a-uuid"), false);
+assert.equal(validate(12345), false);
+assert.equal(validate("0102030405060708090a0b0c0d0e0f10"), true);
+assert.equal(version(genV4Native()), 4);
+assert.equal(version(genV7()), 7);
+assert.equal(version(genHashUUID()), 5);
+assert.throws(() => version("nope"), /invalid UUID/);
+assert.equal(NIL, "00000000-0000-0000-0000-000000000000");
+assert.equal(MAX, "ffffffff-ffff-ffff-ffff-ffffffffffff");
+assert.equal(validateLayout(DBKEY_LAYOUT), true);
+assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
+assert.equal(validateLayout("garbage"), false);
 console.log("wasm bridge smoke: all assertions passed");
