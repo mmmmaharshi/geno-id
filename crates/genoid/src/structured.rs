@@ -1,6 +1,6 @@
 //! Structured (declarative v8 layout) composition framework.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::generators::now_ms;
 use crate::rng::fill_random;
@@ -259,21 +259,27 @@ pub fn repair_constraints(
     bytes: &mut [u8],
     mut next_int: impl FnMut(u32) -> u32,
 ) -> usize {
+    let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("repair needs 16 bytes"));
     let mut repairs = 0;
+    let mut dirty = false;
     for f in &layout.fields {
         let Some(c) = &f.constraint else { continue };
         if c.monotonic {
             continue;
         }
+        let m = mask_u128(f.length);
+        let s = shift_u128(f.start, f.length);
+        let get = (w >> s) & m;
         if f.ftype == FieldType::Fixed {
-            let want = f.value.unwrap_or(0);
-            if read_field_u64(bytes, f) != want {
-                write_field_value(bytes, f, want);
+            let want = f.value.unwrap_or(0) as u128 & m;
+            if get != want {
+                w = (w & !(m << s)) | (want << s);
                 repairs += 1;
+                dirty = true;
             }
             continue;
         }
-        let mut v = read_field_u64(bytes, f);
+        let mut v = get as u64;
         let mut changed = false;
         if let Some(a) = &c.allowed {
             if !a.is_empty() && !a.contains(&v) {
@@ -295,9 +301,13 @@ pub fn repair_constraints(
             }
         }
         if changed {
-            write_field_value(bytes, f, v);
+            w = (w & !(m << s)) | ((v as u128 & m) << s);
             repairs += 1;
+            dirty = true;
         }
+    }
+    if dirty {
+        bytes[..16].copy_from_slice(&w.to_be_bytes());
     }
     repairs
 }
@@ -310,23 +320,29 @@ pub fn compose_structured(
     field_select: u64,
 ) -> [u8; 16] {
     validate_layout(layout).expect("invalid layout");
-    let mut child = [0u8; 16];
-    for (fi, f) in layout.fields.iter().enumerate() {
-        let take_a = ((field_select >> fi) & 1) == 1;
-        let parent = if take_a { parent_a } else { parent_b };
-        copy_field(&mut child, parent, f);
-    }
-    force_version_variant(&mut child);
-    child
+    compose_structured_unchecked(layout, parent_a, parent_b, field_select)
 }
 
-fn apply_timestamp(bytes: &mut [u8], f: &V8Field, now_ms: u64) {
-    let space: u128 = 1u128 << f.length.min(64);
-    let mut v = (now_ms as u128) % space;
-    for i in (0..f.length).rev() {
-        write_bit(bytes, f.start + i, (v & 1) as u8);
-        v >>= 1;
+/// Compose without revalidating; caller must have validated the layout.
+fn compose_structured_unchecked(
+    layout: &V8Layout,
+    parent_a: &[u8],
+    parent_b: &[u8],
+    field_select: u64,
+) -> [u8; 16] {
+    let wa = u128::from_be_bytes(parent_a.try_into().expect("compose needs 16-byte parents"));
+    let wb = u128::from_be_bytes(parent_b.try_into().expect("compose needs 16-byte parents"));
+    let mut child = 0u128;
+    for (fi, f) in layout.fields.iter().enumerate() {
+        let take_a = ((field_select >> fi) & 1) == 1;
+        let w = if take_a { wa } else { wb };
+        let m = mask_u128(f.length);
+        let s = shift_u128(f.start, f.length);
+        child |= ((w >> s) & m) << s;
     }
+    let mut out = child.to_be_bytes();
+    force_version_variant(&mut out);
+    out
 }
 
 /// Generate one structured UUID from fresh CSPRNG parents with repair.
@@ -344,45 +360,108 @@ pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
     gen_structured_many_at(layout, n, now_ms())
 }
 
+/// Bit mask with the low `len` bits set; saturates for full-width fields.
+fn mask_u128(len: usize) -> u128 {
+    if len >= 128 {
+        u128::MAX
+    } else {
+        (1u128 << len) - 1
+    }
+}
+
+/// Right-shift placing an MSB-first field at `start` of width `len` in a u128 word.
+fn shift_u128(start: usize, len: usize) -> u32 {
+    (128 - (start + len)) as u32
+}
+
+/// Batched OS randomness: one syscall per 256 IDs instead of three per ID.
+struct RandBuf {
+    buf: Vec<u8>,
+    pos: usize,
+}
+
+impl RandBuf {
+    fn new(cap_ids: usize) -> Self {
+        let mut buf = vec![0u8; 40 * cap_ids.clamp(1, 256)];
+        fill_random(&mut buf);
+        Self { buf, pos: 0 }
+    }
+    fn take(&mut self, n: usize) -> &[u8] {
+        if self.pos + n > self.buf.len() {
+            fill_random(&mut self.buf);
+            self.pos = 0;
+        }
+        let s = self.pos;
+        self.pos += n;
+        &self.buf[s..s + n]
+    }
+}
+
 /// Generate `n` structured UUIDs with a caller-supplied timestamp; monotonic counters advance across the batch.
 pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<String> {
     validate_layout(layout).expect("invalid layout");
     let mut out = Vec::with_capacity(n);
-    let mut ctr_state: HashMap<String, u64> = HashMap::new();
+    // counter plan: field index + rollover max, state in a plain vec (no hash/format per ID).
+    let mut ctr_plan: Vec<(usize, u64)> = Vec::new();
+    let mut ctr_slot: Vec<Option<usize>> = vec![None; layout.fields.len()];
+    for (i, f) in layout.fields.iter().enumerate() {
+        if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
+            let max = if f.length >= 64 {
+                u64::MAX
+            } else {
+                (1u64 << f.length) - 1
+            };
+            ctr_slot[i] = Some(ctr_plan.len());
+            ctr_plan.push((i, max));
+        }
+    }
+    let mut ctr_state: Vec<u64> = vec![0; ctr_plan.len()];
+    let mut ctr_init = false;
+    let mut rand = RandBuf::new(n);
     for _ in 0..n {
         let mut a = [0u8; 16];
         let mut b = [0u8; 16];
-        fill_random(&mut a);
-        fill_random(&mut b);
+        a.copy_from_slice(rand.take(16));
+        b.copy_from_slice(rand.take(16));
         // monotonic counters advance once per emitted ID (not per parent),
         // so composition from either parent yields the same sequence value.
-        for f in &layout.fields {
-            if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
-                let key = format!("{}:{}", layout.name, f.name);
-                let max = if f.length >= 64 {
-                    u64::MAX
-                } else {
-                    (1u64 << f.length) - 1
-                };
-                let e = ctr_state
-                    .entry(key)
-                    .or_insert_with(|| read_field_u64(&a, f) % (max / 2 + 1));
-                *e = (*e + 1) % (max + 1);
+        if !ctr_plan.is_empty() {
+            if !ctr_init {
+                for (k, &(fi, max)) in ctr_plan.iter().enumerate() {
+                    ctr_state[k] = read_field_u64(&a, &layout.fields[fi]) % (max / 2 + 1);
+                }
+                ctr_init = true;
+            }
+            for (k, &(_, max)) in ctr_plan.iter().enumerate() {
+                ctr_state[k] = (ctr_state[k] + 1) % (max + 1);
             }
         }
         // populate typed fields in BOTH parents (fixes single-parent bug)
         for parent in [&mut a, &mut b] {
-            for f in &layout.fields {
+            let mut w = u128::from_be_bytes(*parent);
+            for (fi, f) in layout.fields.iter().enumerate() {
                 match f.ftype {
-                    FieldType::TimestampMs => apply_timestamp(parent, f, now),
-                    FieldType::Fixed => write_field_value(parent, f, f.value.unwrap_or(0)),
-                    FieldType::Counter if f.constraint.as_ref().is_some_and(|c| c.monotonic) => {
-                        let key = format!("{}:{}", layout.name, f.name);
-                        write_field_value(parent, f, ctr_state[&key]);
+                    FieldType::TimestampMs => {
+                        let m = mask_u128(f.length);
+                        let s = shift_u128(f.start, f.length);
+                        w = (w & !(m << s)) | ((now as u128 & m) << s);
+                    }
+                    FieldType::Fixed => {
+                        let m = mask_u128(f.length);
+                        let s = shift_u128(f.start, f.length);
+                        w = (w & !(m << s)) | ((f.value.unwrap_or(0) as u128 & m) << s);
+                    }
+                    FieldType::Counter => {
+                        if let Some(k) = ctr_slot[fi] {
+                            let m = mask_u128(f.length);
+                            let s = shift_u128(f.start, f.length);
+                            w = (w & !(m << s)) | ((ctr_state[k] as u128 & m) << s);
+                        }
                     }
                     _ => {}
                 }
             }
+            *parent = w.to_be_bytes();
             let mut tmp = *parent;
             let mut rng_state = (now as u32) ^ 0x9E3779B9;
             let draw = |bound: u32| -> u32 {
@@ -393,9 +472,9 @@ pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<Stri
             *parent = tmp;
         }
         let mut sel = [0u8; 8];
-        fill_random(&mut sel);
+        sel.copy_from_slice(rand.take(8));
         let field_select = u64::from_le_bytes(sel);
-        let mut child = compose_structured(layout, &a, &b, field_select);
+        let mut child = compose_structured_unchecked(layout, &a, &b, field_select);
         let mut rng_state = field_select as u32 ^ 0x85EBCA6B;
         let draw = |bound: u32| -> u32 {
             rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);

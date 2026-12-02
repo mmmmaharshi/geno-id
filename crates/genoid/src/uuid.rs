@@ -19,15 +19,18 @@ pub fn to_uuid_string(b: &[u8]) -> String {
         "toUuidString: expected 16 bytes, got {}",
         b.len()
     );
-    let mut s = String::with_capacity(36);
-    for (i, byte) in b.iter().take(16).enumerate() {
+    let mut out = [0u8; 36];
+    let mut o = 0;
+    for (i, &byte) in b.iter().take(16).enumerate() {
         if matches!(i, 4 | 6 | 8 | 10) {
-            s.push('-');
+            out[o] = b'-';
+            o += 1;
         }
-        s.push(HEX[(byte >> 4) as usize] as char);
-        s.push(HEX[(byte & 15) as usize] as char);
+        out[o] = HEX[(byte >> 4) as usize];
+        out[o + 1] = HEX[(byte & 15) as usize];
+        o += 2;
     }
-    s
+    String::from_utf8(out.to_vec()).expect("hex and dashes are valid UTF-8")
 }
 
 /// Parse hyphenated or plain UUID text into 16 bytes; rejects anything that is not 32 hex digits.
