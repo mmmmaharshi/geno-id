@@ -7,6 +7,8 @@ edition = "2021"
 genoid = { path = "../genoid" }
 sha2 = "0.10"
 serde_json = "1"
+
+[dev-dependencies]
 tempfile = "3"
 
 [[bin]]

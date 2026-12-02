@@ -36,18 +36,4 @@ impl SeededRng {
             }
         }
     }
-    /// Uniform draw below `bound` via Lemire rejection; panics on a zero bound.
-    pub fn next_bounded(&mut self, bound: u32) -> u32 {
-        assert!(bound >= 1);
-        if bound == 1 {
-            return 0;
-        }
-        let limit = (u32::MAX / bound) * bound;
-        loop {
-            let v = self.next_u32();
-            if v < limit {
-                return v % bound;
-            }
-        }
-    }
 }

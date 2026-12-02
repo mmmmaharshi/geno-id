@@ -1,6 +1,0 @@
-[package]
-name = "genoid-browser"
-version = "1.31.1"
-edition = "2021"
-
-[dependencies]

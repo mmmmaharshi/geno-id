@@ -88,19 +88,6 @@ let parsed = read_structured_map(&id, &layout).unwrap();
 println!("{}", parsed["tenant"]); // → 1
 println!("{}", parsed["seq"]);    // → 14
 ```
-## Compiled layout
-
-`gen_structured_single` generates directly from the layout. Use `compile_layout` for an explicitly pooled, inspectable generator.
-
-```rust
-use genoid::compile_layout;
-
-let mut compiled = compile_layout(layout, 1024); // pooled, 1024 IDs per refill
-let id = compiled.generate();                    // same format as gen_structured_single
-println!("{}", compiled.source_stub());          // inspect the generation plan
-```
-
-The `compile_layout` call precomputes field write plans and builds a specialized pooled generator. `source_stub` describes the plan for inspection.
 ## What you can embed
 
 | Field type | Example | Constraint types |
@@ -168,13 +155,11 @@ let events: Vec<String> = (0..100).map(|_| genoid::gen_structured_single(&event_
 ## Performance
 
 Structured generation costs throughput against native v4.
-The compiled variant stays close to the structured path.
 
 | Generator | Ops/sec (Bun, macOS CI) | Collisions (n=1M) | NIST |
 |---|---|---|---|
 | v4-native | 18.03 M | 0 | — |
 | genoid-v8 (unstructured) | 2.93 M | 0 | — |
-| **genoid-compiled (dbkey)** | **1.02 M** | **0** | **15/15** |
 
 Full table across 3 operating systems: run `cargo run -q -p genoid-bench -- ci`.
 
@@ -212,15 +197,6 @@ Generate a UUID that follows the layout. All constraints are satisfied by repair
 let id = genoid::gen_structured_single(&layout);
 ```
 
-### `compile_layout(layout, pool_size) -> CompiledLayout`
-
-Pooled generator with precomputed write plans. `generate()` returns a UUID string; `source_stub()` describes the plan.
-
-```rust
-let mut compiled = genoid::compile_layout(layout, 1024);
-let id = compiled.generate();
-```
-
 ### `read_structured_map(uuid, &layout) -> HashMap<String, u128>`
 
 Read the declared fields from a UUID string.
@@ -230,30 +206,9 @@ let m = genoid::read_structured_map(&id, &layout).unwrap();
 println!("{} {}", m["shard"], m["counter"]); // → 3 14
 ```
 
-### `derive_worker_id(ipv4) -> Result<u16, String>`
-
-Derive a 16-bit node identity from an IPv4 address (stateless Snowflake style, no coordinator).
-
-```rust
-let w = genoid::derive_worker_id("10.0.3.4").unwrap();
-```
-
-### `split_ms_frac(ms) -> Result<(u64, u16), String>`
-
-Split a millisecond timestamp into its integer part and a 12-bit sub-millisecond fraction (RFC 9562 §6.2 method 3).
-
-### `stego_seal(ms, seed)` / `stego_open(&sealed, seed)`
-
-Obfuscate a 48-bit timestamp with a keyed XOR keystream and recover it. Same seed round-trips; a wrong seed does not.
-
-### `experimental_integrity_tag(data, key)` / `experimental_integrity_verify(..)`
-
-Keyed 32-bit integrity tag for zero-lookup verification of embedded fields. Experimental: FNV-1a based, not a MAC replacement.
-
 Shipped layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
-Compiler helpers: `compile_database_layout`, `plan_bit_allocation`, `infer_workload`, `layout_uniformity_report`.
 
-Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (sizes are `GenoPool::new(n)` / `CompiledLayout::new(layout, n)` constructor arguments, checked by `validate_pool_sizes`).
+Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (pool size is the `GenoPool::new(n)` constructor argument).
 ## Node.js bridge (npm package)
 
 The historical `import ... from "@manohar_maharshi/genoid"` API still works, backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.

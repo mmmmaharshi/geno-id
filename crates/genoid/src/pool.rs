@@ -92,57 +92,10 @@ fn global_pool() -> &'static Mutex<GenoPool> {
 pub fn gen_genoid() -> String {
     global_pool().lock().unwrap().next_id()
 }
-#[derive(Debug, Clone, Copy)]
-/// Validated pool-size pair.
-pub struct PoolSizes {
-    /// IDs per simple-pool refill.
-    pub simple_pool_size: usize,
-    /// IDs per structured-pool refill.
-    pub structured_pool_size: usize,
-}
-
-/// Reject non-positive sizes and pools over the 64KB quota.
-pub fn validate_pool_sizes(simple: usize, structured: usize) -> Result<PoolSizes, String> {
-    if simple < 1 {
-        return Err(format!(
-            "configurePools: simplePoolSize must be a positive integer, got {}",
-            simple
-        ));
-    }
-    if structured < 1 {
-        return Err(format!(
-            "configurePools: structuredPoolSize must be a positive integer, got {}",
-            structured
-        ));
-    }
-    if simple * GENO_ENTRY_BYTES > 65536 {
-        return Err(format!(
-            "configurePools: simplePoolSize {} exceeds the 64KB pool quota",
-            simple
-        ));
-    }
-    if structured * 34 > 65536 {
-        return Err(format!(
-            "configurePools: structuredPoolSize {} exceeds the 64KB pool quota",
-            structured
-        ));
-    }
-    Ok(PoolSizes {
-        simple_pool_size: simple,
-        structured_pool_size: structured,
-    })
-}
-
 #[cfg(test)]
 mod pool_tests {
     use super::*;
     use crate::uuid_to_bytes;
-    #[test]
-    fn pool_validation() {
-        assert!(validate_pool_sizes(256, 1024).is_ok());
-        assert!(validate_pool_sizes(0, 1024).is_err());
-        assert!(validate_pool_sizes(100000, 1024).is_err());
-    }
     #[test]
     fn global_genoid_nibbles() {
         for _ in 0..50 {

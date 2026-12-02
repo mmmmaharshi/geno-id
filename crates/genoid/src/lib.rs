@@ -3,28 +3,14 @@
 #![deny(missing_docs)]
 
 pub mod baselines;
-mod compiled;
-mod db;
 mod generators;
 mod pool;
 mod rng;
 mod structured;
-mod util;
 mod uuid;
-mod workload;
-
-pub use compiled::{
-    compile_layout, gen_structured_direct, layout_structure_key, layout_uniformity_report,
-    CompiledLayout, UniformityRow,
-};
-pub use db::{
-    collision_probability_upper_bound, compile_database_layout, min_bits_for_cardinality,
-    min_random_bits_for_collision_budget, plan_bit_allocation, AllocField, AllocPlan, DbCostReport,
-};
 pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};
 pub use pool::{
-    gen_genoid, mutate_child, scramble_byte, validate_pool_sizes, GenoPool, PoolSizes,
-    GENO_ENTRY_BYTES, GENO_POOL_DEFAULT,
+    gen_genoid, mutate_child, scramble_byte, GenoPool, GENO_ENTRY_BYTES, GENO_POOL_DEFAULT,
 };
 pub use rng::SeededRng;
 pub use structured::{
@@ -35,14 +21,7 @@ pub use structured::{
     repair_constraints, validate_layout, write_field_value, Constraint, FieldType, V8Field,
     V8Layout,
 };
-pub use util::{
-    derive_worker_id, experimental_integrity_tag, experimental_integrity_verify, split_ms_frac,
-    stego_open, stego_seal,
-};
 pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
-pub use workload::{
-    infer_workload, FieldProfile, InferredWorkload, TraceEvent, WorkloadProfile, WorkloadRole,
-};
 
 #[cfg(test)]
 mod tests {

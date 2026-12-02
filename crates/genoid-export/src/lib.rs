@@ -6,7 +6,9 @@ use genoid::{uuid_to_bytes, FieldType, V8Field, V8Layout};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-pub const STANDARD_FREE_MASK: [u8; 16] = [0xff,0xff,0xff,0xff,0xff,0xff,0x0f,0xff,0x3f,0xff,0xff,0xff,0xff,0xff,0xff,0xff];
+pub const STANDARD_FREE_MASK: [u8; 16] = [
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+];
 
 pub fn uuid_to_free_bits(uuid: &str) -> Result<String, String> {
     // Canonical TS parity (export-bits.ts): LSB-first within each byte,
@@ -175,6 +177,7 @@ mod tests {
         let ids: Vec<String> = (0..10).map(|_| gen_v4_native()).collect();
         let bits = export_bits("v4", &ids, true, None).unwrap();
         assert_eq!(bits.len(), 10 * 122);
+        assert!(bits.bytes().all(|c| c == b'0' || c == b'1'));
     }
 
     #[test]
@@ -182,7 +185,7 @@ mod tests {
         let keys = seq_keys(2000);
         let r = bench_locality("seq", keys);
         assert_eq!(r.rows, 2000);
-        assert!(r.insert_ms >= 0.0 && r.scan_ms >= 0.0);
+        assert!(r.insert_ms.is_finite() && r.scan_ms.is_finite());
     }
 
     #[test]
@@ -203,6 +206,7 @@ mod tests {
         let r = bench_cluster(500, 4);
         assert_eq!(r.rows, 2000);
         assert_eq!(r.shards, 4);
+        assert!(r.scan_ms.is_finite() && r.pruned_ms.is_finite());
     }
 }
 
@@ -260,9 +264,13 @@ pub fn degraded_biased_bytes(n: usize, p_one: f64, seed: u64) -> Vec<u8> {
     for byte in out.iter_mut() {
         let mut v = 0u8;
         for j in 0..8 {
-            st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            st = st
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let r = ((st >> 33) as f64) / (u32::MAX as f64);
-            if r < p_one { v |= 1 << j; }
+            if r < p_one {
+                v |= 1 << j;
+            }
         }
         *byte = v;
     }
@@ -275,7 +283,12 @@ pub fn degraded_periodic_bytes(n: usize, period: usize) -> Vec<u8> {
 
 pub fn degraded_lcg_bytes(n: usize, seed: u32) -> Vec<u8> {
     let mut s = seed;
-    (0..n).map(|_| { s = s.wrapping_mul(1103515245).wrapping_add(12345); (s >> 16) as u8 }).collect()
+    (0..n)
+        .map(|_| {
+            s = s.wrapping_mul(1103515245).wrapping_add(12345);
+            (s >> 16) as u8
+        })
+        .collect()
 }
 
 pub fn v8_format(mut b: [u8; 16]) -> String {
@@ -307,7 +320,10 @@ pub fn golden_seeded(layout_name: &str, n: usize, seed0: u32, seed1: u32) -> Vec
         let sel = u64::from_le_bytes(sb);
         let mut child = genoid::compose_structured(&layout, &a, &b, sel);
         let mut st = sel as u32 ^ 0x85EBCA6B;
-        let draw = |bound: u32| { st = st.wrapping_mul(1664525).wrapping_add(1013904223); st % bound.max(1) };
+        let draw = |bound: u32| {
+            st = st.wrapping_mul(1664525).wrapping_add(1013904223);
+            st % bound.max(1)
+        };
         genoid::repair_constraints(&layout, &mut child, draw);
         genoid::force_version_variant(&mut child);
         out.push(genoid::to_uuid_string(&child));
@@ -320,7 +336,12 @@ mod ablation_tests {
     use super::*;
     #[test]
     fn ablation_variants_valid() {
-        for f in [gen_raw_v8, gen_ablation_full_noscramble, gen_xonly, gen_monly] {
+        for f in [
+            gen_raw_v8,
+            gen_ablation_full_noscramble,
+            gen_xonly,
+            gen_monly,
+        ] {
             for _ in 0..50 {
                 let id = f();
                 let b = genoid::uuid_to_bytes(&id).unwrap();
@@ -354,7 +375,11 @@ mod ablation_tests {
 use rusqlite::{params, Connection};
 
 pub fn ddl(mode: &str) -> String {
-    let suffix = if mode == "clustered" { " WITHOUT ROWID" } else { "" };
+    let suffix = if mode == "clustered" {
+        " WITHOUT ROWID"
+    } else {
+        ""
+    };
     format!("CREATE TABLE IF NOT EXISTS t (id BLOB PRIMARY KEY, tenant INTEGER, ts INTEGER, payload BLOB){}", suffix)
 }
 
@@ -371,11 +396,41 @@ pub struct ArmRun {
 }
 
 pub fn shard_first_layout() -> genoid::V8Layout {
-    genoid::complete_layout("shardfirst", vec![
-        genoid::V8Field { name: "shard".into(), start: 0, length: 8, ftype: genoid::FieldType::Shard, constraint: Some(genoid::Constraint { allowed: Some(vec![1,2,3,4,5]), ..Default::default() }), value: None },
-        genoid::V8Field { name: "timestamp".into(), start: 8, length: 40, ftype: genoid::FieldType::TimestampMs, constraint: None, value: None },
-        genoid::V8Field { name: "counter".into(), start: 66, length: 16, ftype: genoid::FieldType::Counter, constraint: Some(genoid::Constraint { monotonic: true, ..Default::default() }), value: None },
-    ])
+    genoid::complete_layout(
+        "shardfirst",
+        vec![
+            genoid::V8Field {
+                name: "shard".into(),
+                start: 0,
+                length: 8,
+                ftype: genoid::FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some(vec![1, 2, 3, 4, 5]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            genoid::V8Field {
+                name: "timestamp".into(),
+                start: 8,
+                length: 40,
+                ftype: genoid::FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            genoid::V8Field {
+                name: "counter".into(),
+                start: 66,
+                length: 16,
+                ftype: genoid::FieldType::Counter,
+                constraint: Some(genoid::Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
 }
 
 fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
@@ -384,14 +439,21 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
             *seq += 1;
             let mut b = [0u8; 16];
             let mut x = *seq;
-            for j in (8..16).rev() { b[j] = (x & 0xFF) as u8; x >>= 8; }
+            for j in (8..16).rev() {
+                b[j] = (x & 0xFF) as u8;
+                x >>= 8;
+            }
             b
         }
         "uuid_v7" => genoid::uuid_to_bytes(&genoid::gen_v7()).unwrap(),
         "pg_uuid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_pg_uuid_v8(None)).unwrap(),
         "ulid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_ulid_v8(None)).unwrap(),
-        "genoid_structured" => genoid::uuid_to_bytes(&genoid::gen_structured_single(&genoid::dbkey_layout())).unwrap(),
-        "genoid_shardfirst" => genoid::uuid_to_bytes(&genoid::gen_structured_single(&shard_first_layout())).unwrap(),
+        "genoid_structured" => {
+            genoid::uuid_to_bytes(&genoid::gen_structured_single(&genoid::dbkey_layout())).unwrap()
+        }
+        "genoid_shardfirst" => {
+            genoid::uuid_to_bytes(&genoid::gen_structured_single(&shard_first_layout())).unwrap()
+        }
         "uuid_v4" => genoid::uuid_to_bytes(&genoid::gen_v4_native()).unwrap(),
         _ => {
             let s = pool.next_id();
@@ -400,7 +462,13 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
     }
 }
 
-pub fn run_arm_sqlite(arm: &str, mode: &str, rows: usize, blob_bytes: usize, cache_mb: i64) -> ArmRun {
+pub fn run_arm_sqlite(
+    arm: &str,
+    mode: &str,
+    rows: usize,
+    blob_bytes: usize,
+    cache_mb: i64,
+) -> ArmRun {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join(format!("{}-{}.db", arm, mode));
     let conn = Connection::open(&file).unwrap();
@@ -411,19 +479,33 @@ pub fn run_arm_sqlite(arm: &str, mode: &str, rows: usize, blob_bytes: usize, cac
     let mut seq = 0u64;
     let t0 = std::time::Instant::now();
     {
-        let mut stmt = conn.prepare("INSERT OR IGNORE INTO t (id, tenant, ts, payload) VALUES (?, ?, ?, ?)").unwrap();
+        let mut stmt = conn
+            .prepare("INSERT OR IGNORE INTO t (id, tenant, ts, payload) VALUES (?, ?, ?, ?)")
+            .unwrap();
         // single transaction for speed at small scale
         for i in 0..rows {
             let id = arm_key(arm, &mut pool, &mut seq);
             let tenant = (i % 5 + 1) as i64;
-            stmt.execute(params![id.to_vec(), tenant, i as i64, payload]).unwrap();
+            stmt.execute(params![id.to_vec(), tenant, i as i64, payload])
+                .unwrap();
         }
     }
     let rows_per_sec = rows as f64 / t0.elapsed().as_secs_f64().max(1e-9);
-    let page_count: i64 = conn.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
-    let page_size: i64 = conn.query_row("PRAGMA page_size", [], |r| r.get(0)).unwrap();
-    let free_pages: i64 = conn.query_row("PRAGMA freelist_count", [], |r| r.get(0)).unwrap_or(0);
-    ArmRun { rows_per_sec, page_count, page_bytes: page_size, free_pages }
+    let page_count: i64 = conn
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .unwrap();
+    let page_size: i64 = conn
+        .query_row("PRAGMA page_size", [], |r| r.get(0))
+        .unwrap();
+    let free_pages: i64 = conn
+        .query_row("PRAGMA freelist_count", [], |r| r.get(0))
+        .unwrap_or(0);
+    ArmRun {
+        rows_per_sec,
+        page_count,
+        page_bytes: page_size,
+        free_pages,
+    }
 }
 
 #[cfg(test)]
@@ -439,7 +521,12 @@ mod db_tests {
     fn sqlite_arms_run() {
         for arm in ["bigint_seq", "uuid_v4", "genoid_structured"] {
             let r = run_arm_sqlite(arm, "secondary", 300, 16, 4);
-            assert!(r.rows_per_sec > 100.0, "{} too slow: {}", arm, r.rows_per_sec);
+            assert!(
+                r.rows_per_sec > 100.0,
+                "{} too slow: {}",
+                arm,
+                r.rows_per_sec
+            );
             assert!(r.page_count > 0);
         }
     }
@@ -451,11 +538,18 @@ mod db_tests {
 }
 
 // ---- weak-entropy variants (export-weak-entropy.ts parity, Xorshift128+) ----
-pub struct XorShift128Plus { s0: u64, s1: u64 }
+pub struct XorShift128Plus {
+    s0: u64,
+    s1: u64,
+}
 
 impl XorShift128Plus {
     pub fn new(seed0: u64, seed1: u64) -> Self {
-        let (a, b) = if seed0 == 0 && seed1 == 0 { (0x12345678abcdef01, 0x87654321fedcba09) } else { (seed0, seed1) };
+        let (a, b) = if seed0 == 0 && seed1 == 0 {
+            (0x12345678abcdef01, 0x87654321fedcba09)
+        } else {
+            (seed0, seed1)
+        };
         Self { s0: a, s1: b }
     }
     pub fn next_u64(&mut self) -> u64 {
@@ -471,7 +565,10 @@ impl XorShift128Plus {
         while i < out.len() {
             let v = self.next_u64();
             for k in 0..8 {
-                if i < out.len() { out[i] = ((v >> (8 * k)) & 0xFF) as u8; i += 1; }
+                if i < out.len() {
+                    out[i] = ((v >> (8 * k)) & 0xFF) as u8;
+                    i += 1;
+                }
             }
         }
     }
@@ -514,7 +611,12 @@ mod weak_tests {
     fn weak_variants_valid() {
         let mut rng = XorShift128Plus::new(0x1234, 0x5678);
         for _ in 0..50 {
-            for id in [gen_mr_raw_v8(&mut rng), gen_mr_genoid(&mut rng), gen_mr_xonly(&mut rng), gen_mr_monly(&mut rng)] {
+            for id in [
+                gen_mr_raw_v8(&mut rng),
+                gen_mr_genoid(&mut rng),
+                gen_mr_xonly(&mut rng),
+                gen_mr_monly(&mut rng),
+            ] {
                 let b = genoid::uuid_to_bytes(&id).unwrap();
                 assert_eq!(b[6] >> 4, 0x8, "{}", id);
                 assert_eq!(uuid_to_free_bits(&id).unwrap().len(), 122);
@@ -525,7 +627,9 @@ mod weak_tests {
     fn xorshift_deterministic() {
         let mut a = XorShift128Plus::new(11, 22);
         let mut b = XorShift128Plus::new(11, 22);
-        for _ in 0..10 { assert_eq!(a.next_u64(), b.next_u64()); }
+        for _ in 0..10 {
+            assert_eq!(a.next_u64(), b.next_u64());
+        }
     }
 }
 
@@ -543,7 +647,10 @@ pub fn gen_seeded_structured(layout: &genoid::V8Layout, seed: u32) -> impl FnMut
         let sel = (rng.next_f64() * 4_294_967_296.0).floor() as u64;
         let mut child = genoid::compose_structured(layout, &a, &b, sel);
         let mut st = (rng.next_f64() * 4_294_967_296.0).floor() as u32;
-        let draw = |bound: u32| { st = st.wrapping_mul(1664525).wrapping_add(1013904223); st % bound.max(1) };
+        let draw = |bound: u32| {
+            st = st.wrapping_mul(1664525).wrapping_add(1013904223);
+            st % bound.max(1)
+        };
         genoid::repair_constraints(layout, &mut child, draw);
         genoid::force_version_variant(&mut child);
         genoid::to_uuid_string(&child)
@@ -558,7 +665,11 @@ mod parity_tests {
         // Vectors computed from TS export-bits.ts (LSB-first).
         let v = uuid_to_free_bits("123e4567-e89b-12d3-a456-426614174000").unwrap();
         assert_eq!(v.len(), 122);
-        assert!(v.starts_with("0100100001111100101000101110011000010111110110010100110010110010"), "got {}", &v[0..64]);
+        assert!(
+            v.starts_with("0100100001111100101000101110011000010111110110010100110010110010"),
+            "got {}",
+            &v[0..64]
+        );
         let z = uuid_to_free_bits("00000000-0000-8000-8000-000000000000").unwrap();
         assert_eq!(z.len(), 122);
         assert!(z.bytes().all(|c| c == b'0'), "got {}", &z[0..32]);
@@ -568,6 +679,8 @@ mod parity_tests {
         let layout = genoid::dbkey_layout();
         let mut g1 = gen_seeded_structured(&layout, 42);
         let mut g2 = gen_seeded_structured(&layout, 42);
-        for _ in 0..10 { assert_eq!(g1(), g2()); }
+        for _ in 0..10 {
+            assert_eq!(g1(), g2());
+        }
     }
 }

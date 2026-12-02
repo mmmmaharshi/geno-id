@@ -168,16 +168,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "genoid-browser"
-version = "1.31.1"
-
-[[package]]
 name = "genoid-export"
 version = "1.31.1"
 dependencies = [
  "genoid",
  "genoid-shared",
- "genoid-stats",
  "getrandom 0.3.4",
  "rusqlite",
  "tempfile",
@@ -192,7 +187,6 @@ name = "genoid-stats"
 version = "1.31.1"
 dependencies = [
  "genoid",
- "getrandom 0.3.4",
 ]
 
 [[package]]

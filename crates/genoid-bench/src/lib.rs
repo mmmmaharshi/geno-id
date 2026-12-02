@@ -220,7 +220,8 @@ fn radix_sort_rows(cur: &mut [u32], aux: &mut [u32], n: usize) {
     for word in 0..4 {
         for pass in 0..2 {
             let div = if pass == 0 { 1u32 } else { 65536u32 };
-            let (src, dst): (&mut [u32], &mut [u32]) = if src_is_cur { (cur, aux) } else { (aux, cur) };
+            let (src, dst): (&mut [u32], &mut [u32]) =
+                if src_is_cur { (cur, aux) } else { (aux, cur) };
             counts.fill(0);
             for i in 0..n {
                 counts[((src[i * 4 + word] / div) % 65536) as usize] += 1;
@@ -335,7 +336,6 @@ pub fn e1_composition(n: usize) -> E1Result {
     }
 }
 
-
 pub struct E2Row {
     pub k: usize,
     pub repairs_per_uuid: f64,
@@ -446,7 +446,8 @@ mod tests {
         assert_eq!(rows.len(), 6);
         for row in &rows {
             assert!(
-                row.repairs_per_uuid <= row.k as f64 + 0.5 && row.repairs_per_uuid >= row.k as f64 - 0.5,
+                row.repairs_per_uuid <= row.k as f64 + 0.5
+                    && row.repairs_per_uuid >= row.k as f64 - 0.5,
                 "k={} repairs={}",
                 row.k,
                 row.repairs_per_uuid
@@ -496,16 +497,22 @@ mod tests {
         assert_eq!(s.trials, 5);
         assert!(s.mean > 0.0);
         assert!(s.ci95.0 <= s.mean && s.mean <= s.ci95.1);
+        assert!(s.ci95.1 > s.ci95.0, "CI must have positive width");
     }
 }
 
 // ---- rejection sweep (bench-rejection.ts parity) ----
 #[derive(Debug, Clone)]
 pub struct RejectionCell {
-    pub k: usize, pub allowed_size: usize, pub density: f64,
-    pub geno_repairs_per_id: f64, pub geno_ns_per_id: f64,
-    pub rejection_trials_per_id: f64, pub rejection_measured: bool,
-    pub rejection_ns_per_id: Option<f64>, pub speedup: f64,
+    pub k: usize,
+    pub allowed_size: usize,
+    pub density: f64,
+    pub geno_repairs_per_id: f64,
+    pub geno_ns_per_id: f64,
+    pub rejection_trials_per_id: f64,
+    pub rejection_measured: bool,
+    pub rejection_ns_per_id: Option<f64>,
+    pub speedup: f64,
 }
 
 pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
@@ -515,10 +522,19 @@ pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
     for &k in &ks {
         for &m in &sizes {
             let density = m as f64 / 256.0;
-            let fields: Vec<genoid::V8Field> = (0..k).map(|i| genoid::V8Field {
-                name: format!("f{}", i), start: i * 8, length: 8, ftype: genoid::FieldType::Shard,
-                constraint: Some(genoid::Constraint { allowed: Some((0..m as u64).collect()), ..Default::default() }), value: None,
-            }).collect();
+            let fields: Vec<genoid::V8Field> = (0..k)
+                .map(|i| genoid::V8Field {
+                    name: format!("f{}", i),
+                    start: i * 8,
+                    length: 8,
+                    ftype: genoid::FieldType::Shard,
+                    constraint: Some(genoid::Constraint {
+                        allowed: Some((0..m as u64).collect()),
+                        ..Default::default()
+                    }),
+                    value: None,
+                })
+                .collect();
             let layout = genoid::complete_layout(&format!("rej_k{}_m{}", k, m), fields);
             // geno repairs
             let mut repairs = 0usize;
@@ -528,7 +544,10 @@ pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
                 getrandom::fill(&mut b).unwrap();
                 genoid::force_version_variant(&mut b);
                 let mut st = 0x9E3779B9u32;
-                let draw = |bd: u32| { st = st.wrapping_mul(1664525).wrapping_add(1013904223); st % bd.max(1) };
+                let draw = |bd: u32| {
+                    st = st.wrapping_mul(1664525).wrapping_add(1013904223);
+                    st % bd.max(1)
+                };
                 repairs += genoid::repair_constraints(&layout, &mut b, draw);
             }
             let geno_ns = t0.elapsed().as_nanos() as f64 / ids as f64;
@@ -546,12 +565,23 @@ pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
                         total += 1;
                         let mut ok = true;
                         for _ in 0..k {
-                            if pi >= pool.len() { getrandom::fill(&mut pool).unwrap(); pi = 0; }
-                            let v = pool[pi]; pi += 1;
-                            if !allowed.contains(&v) { ok = false; break; }
+                            if pi >= pool.len() {
+                                getrandom::fill(&mut pool).unwrap();
+                                pi = 0;
+                            }
+                            let v = pool[pi];
+                            pi += 1;
+                            if !allowed.contains(&v) {
+                                ok = false;
+                                break;
+                            }
                         }
-                        if ok { break; }
-                        if total > samples * 20000 { break; }
+                        if ok {
+                            break;
+                        }
+                        if total > samples * 20000 {
+                            break;
+                        }
                     }
                 }
                 let ns2 = t1.elapsed().as_nanos() as f64 / samples as f64;
@@ -560,7 +590,17 @@ pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
                 (analytic, None, false)
             };
             let speedup = trials / geno_repairs_per_id_fallback(repairs, ids);
-            cells.push(RejectionCell { k, allowed_size: m, density, geno_repairs_per_id: repairs as f64 / ids as f64, geno_ns_per_id: geno_ns, rejection_trials_per_id: trials, rejection_measured: measured, rejection_ns_per_id: ns, speedup });
+            cells.push(RejectionCell {
+                k,
+                allowed_size: m,
+                density,
+                geno_repairs_per_id: repairs as f64 / ids as f64,
+                geno_ns_per_id: geno_ns,
+                rejection_trials_per_id: trials,
+                rejection_measured: measured,
+                rejection_ns_per_id: ns,
+                speedup,
+            });
         }
     }
     cells
@@ -568,7 +608,11 @@ pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
 
 fn geno_repairs_per_id_fallback(repairs: usize, ids: usize) -> f64 {
     let r = repairs as f64 / ids as f64;
-    if r < 1e-9 { 1e-9 } else { r }
+    if r < 1e-9 {
+        1e-9
+    } else {
+        r
+    }
 }
 
 pub fn range_clamp_mass(ell: u32, min: i64, max: i64) -> (f64, f64, f64) {
@@ -583,17 +627,29 @@ pub fn range_clamp_mass(ell: u32, min: i64, max: i64) -> (f64, f64, f64) {
 
 // ---- repair grid (bench-repair-grid.ts parity) ----
 #[derive(Debug, Clone)]
-pub struct GridCell { pub ell: u32, pub m: u32, pub max_dev_pp: f64, pub pass: bool }
+pub struct GridCell {
+    pub ell: u32,
+    pub m: u32,
+    pub max_dev_pp: f64,
+    pub pass: bool,
+}
 
 pub fn repair_grid(n: usize, seed: u32) -> Vec<GridCell> {
     let mut st = seed;
-    let mut next = || { st = st.wrapping_mul(1664525).wrapping_add(1013904223); (st >> 16) as f64 / 65536.0 };
+    let mut next = || {
+        st = st.wrapping_mul(1664525).wrapping_add(1013904223);
+        (st >> 16) as f64 / 65536.0
+    };
     let mut cells = Vec::new();
     for &ell in &[3u32, 4, 8, 12, 16] {
         let space = 1usize << ell;
         for &m in &[2u32, 3, 4, 5, 8] {
-            if m as usize >= space { continue; }
-            let fibres: Vec<f64> = (0..m).map(|i| ((space - 1 - i as usize) / m as usize + 1) as f64 / space as f64).collect();
+            if m as usize >= space {
+                continue;
+            }
+            let fibres: Vec<f64> = (0..m)
+                .map(|i| ((space - 1 - i as usize) / m as usize + 1) as f64 / space as f64)
+                .collect();
             let mut counts = vec![0usize; m as usize];
             for _ in 0..n {
                 let v = (next() * space as f64).floor() as usize;
@@ -604,7 +660,12 @@ pub fn repair_grid(n: usize, seed: u32) -> Vec<GridCell> {
                 let meas = counts[i] as f64 / n as f64;
                 max_dev = max_dev.max((meas - fibres[i]).abs() * 100.0);
             }
-            cells.push(GridCell { ell, m, max_dev_pp: max_dev, pass: max_dev < 0.5 });
+            cells.push(GridCell {
+                ell,
+                m,
+                max_dev_pp: max_dev,
+                pass: max_dev < 0.5,
+            });
         }
     }
     cells
@@ -624,7 +685,10 @@ mod rejection_tests {
             assert!(c.speedup.is_finite());
         }
         // spot: k=6,m=4 analytic = 64^6
-        let cell = cells.iter().find(|c| c.k == 6 && c.allowed_size == 4).unwrap();
+        let cell = cells
+            .iter()
+            .find(|c| c.k == 6 && c.allowed_size == 4)
+            .unwrap();
         assert!((cell.rejection_trials_per_id - 64f64.powi(6)).abs() < 1.0);
         assert!(!cell.rejection_measured);
     }
@@ -635,7 +699,8 @@ mod rejection_tests {
         let fails = cells.iter().filter(|c| !c.pass).count();
         assert!(fails <= 2, "fails={}", fails);
         let (pmin, pmax, pinned) = range_clamp_mass(8, 10, 245);
-        assert!((pmin + pmax - pinned).abs() < 1e-12 || pinned >= 0.0);
+        // pinned double-counts the overlap: pmin + pmax - pinned == 2/space exactly
+        assert!(((pmin + pmax - pinned) - 2.0 / 256.0).abs() < 1e-12);
         assert!(pmin > 0.0 && pmax > 0.0);
     }
 }
@@ -659,10 +724,19 @@ impl Uuid128Set {
     pub fn new(n: usize, load: f64) -> Self {
         let mut cap = ((n as f64 / load).ceil() as usize).max(16);
         cap = cap.next_power_of_two();
-        Self { cap, hi: vec![0; cap], lo: vec![0; cap], occ: vec![false; cap] }
+        Self {
+            cap,
+            hi: vec![0; cap],
+            lo: vec![0; cap],
+            occ: vec![false; cap],
+        }
     }
-    pub fn capacity(&self) -> usize { self.cap }
-    pub fn table_mb(&self) -> f64 { (self.cap * 17) as f64 / (1024.0 * 1024.0) }
+    pub fn capacity(&self) -> usize {
+        self.cap
+    }
+    pub fn table_mb(&self) -> f64 {
+        (self.cap * 17) as f64 / (1024.0 * 1024.0)
+    }
     /// Returns true if already present.
     pub fn add(&mut self, hi: u64, lo: u64) -> bool {
         let mut idx = ((hi.wrapping_mul(1_000_003).wrapping_add(lo)) % self.cap as u64) as usize;
@@ -677,12 +751,20 @@ impl Uuid128Set {
                 return true;
             }
             idx += 1;
-            if idx >= self.cap { idx = 0; }
+            if idx >= self.cap {
+                idx = 0;
+            }
         }
     }
 }
 
-pub struct ScaledResult { pub n: usize, pub collisions: usize, pub ms: f64, pub ops_per_sec: f64, pub table_mb: f64 }
+pub struct ScaledResult {
+    pub n: usize,
+    pub collisions: usize,
+    pub ms: f64,
+    pub ops_per_sec: f64,
+    pub table_mb: f64,
+}
 
 pub fn collision_test_scaled(mut gen: impl FnMut() -> String, n: usize) -> ScaledResult {
     let mut set = Uuid128Set::new(n, 0.7);
@@ -692,14 +774,26 @@ pub fn collision_test_scaled(mut gen: impl FnMut() -> String, n: usize) -> Scale
     for _ in 0..n {
         let s = gen();
         let (hi, lo) = uuid_to_key(&s);
-        if set.add(hi, lo) { collisions += 1; }
+        if set.add(hi, lo) {
+            collisions += 1;
+        }
     }
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
     let ops = n as f64 / (ms / 1000.0);
-    ScaledResult { n, collisions, ms, ops_per_sec: ops, table_mb }
+    ScaledResult {
+        n,
+        collisions,
+        ms,
+        ops_per_sec: ops,
+        table_mb,
+    }
 }
 
-pub struct HistoResult { pub n: usize, pub max_dev: f64, pub pass: bool }
+pub struct HistoResult {
+    pub n: usize,
+    pub max_dev: f64,
+    pub pass: bool,
+}
 
 pub fn histogram_uniformity(layout_name: &str, n: usize) -> HistoResult {
     // Count low nibble of first random field across N structured IDs; uniform => max dev small.
@@ -709,7 +803,11 @@ pub fn histogram_uniformity(layout_name: &str, n: usize) -> HistoResult {
         "eventsourcing" => genoid::eventsourcing_layout(),
         _ => genoid::dbkey_layout(),
     };
-    let rand_field = layout.fields.iter().find(|f| f.ftype == genoid::FieldType::Random).cloned();
+    let rand_field = layout
+        .fields
+        .iter()
+        .find(|f| f.ftype == genoid::FieldType::Random)
+        .cloned();
     // 4-bit nibble (16 buckets): stable at n=2000 (exp=125, std~9%).
     // 8-bit bytes (256 buckets, exp~8) flake: single-bucket noise exceeds 25%.
     let nibble_bits = 4usize;
@@ -725,7 +823,7 @@ pub fn histogram_uniformity(layout_name: &str, n: usize) -> HistoResult {
             }
             x
         } else {
-b[0] as u64
+            b[0] as u64
         };
         *counts.entry(v).or_insert(0) += 1;
     }
@@ -735,7 +833,11 @@ b[0] as u64
     for &c in counts.values() {
         max_dev = max_dev.max((c as f64 - exp).abs() / exp);
     }
-    HistoResult { n, max_dev, pass: max_dev < 0.5 }
+    HistoResult {
+        n,
+        max_dev,
+        pass: max_dev < 0.5,
+    }
 }
 
 #[cfg(test)]
@@ -765,14 +867,41 @@ mod scaled_tests {
 
 // ---- concurrent generation (bench-concurrent.ts parity) ----
 pub fn concurrent_layout() -> genoid::V8Layout {
-    genoid::complete_layout("concurrent-dbkey", vec![
-        genoid::V8Field { name: "shard".into(), start: 0, length: 8, ftype: genoid::FieldType::Shard, constraint: None, value: None },
-        genoid::V8Field { name: "tenant".into(), start: 8, length: 3, ftype: genoid::FieldType::Random, constraint: Some(genoid::Constraint { allowed: Some((0..8).collect()), ..Default::default() }), value: None },
-    ])
+    genoid::complete_layout(
+        "concurrent-dbkey",
+        vec![
+            genoid::V8Field {
+                name: "shard".into(),
+                start: 0,
+                length: 8,
+                ftype: genoid::FieldType::Shard,
+                constraint: None,
+                value: None,
+            },
+            genoid::V8Field {
+                name: "tenant".into(),
+                start: 8,
+                length: 3,
+                ftype: genoid::FieldType::Random,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some((0..8).collect()),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
 }
 
 #[derive(Debug, Clone)]
-pub struct ConcurrentResult { pub mode: String, pub workers: usize, pub per_worker: usize, pub total: usize, pub collisions: usize, pub violations: usize }
+pub struct ConcurrentResult {
+    pub mode: String,
+    pub workers: usize,
+    pub per_worker: usize,
+    pub total: usize,
+    pub collisions: usize,
+    pub violations: usize,
+}
 
 pub fn bench_concurrent(mode: &str, workers: usize, per_worker: usize) -> ConcurrentResult {
     // Fan out with the canonical shared pool: order-preserving, one slot per worker.
@@ -783,32 +912,37 @@ pub fn bench_concurrent(mode: &str, workers: usize, per_worker: usize) -> Concur
         {
             let mode = mode.to_string();
             move |_, _| {
-            let mut ids = Vec::with_capacity(per_worker);
-            let mut viol = 0usize;
-            if mode == "genoid-structured" {
-                let layout = concurrent_layout();
-                for _ in 0..per_worker {
-                    let u = genoid::gen_structured_single(&layout);
-                    let b = genoid::uuid_to_bytes(&u).unwrap();
-                    if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 { viol += 1; }
-                    else {
-                        let m = genoid::read_structured_map(&u, &layout).unwrap();
-                        if let Some(t) = m.get("tenant") {
-                            if *t > 7 { viol += 1; }
+                let mut ids = Vec::with_capacity(per_worker);
+                let mut viol = 0usize;
+                if mode == "genoid-structured" {
+                    let layout = concurrent_layout();
+                    for _ in 0..per_worker {
+                        let u = genoid::gen_structured_single(&layout);
+                        let b = genoid::uuid_to_bytes(&u).unwrap();
+                        if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 {
+                            viol += 1;
+                        } else {
+                            let m = genoid::read_structured_map(&u, &layout).unwrap();
+                            if let Some(t) = m.get("tenant") {
+                                if *t > 7 {
+                                    viol += 1;
+                                }
+                            }
                         }
+                        ids.push(u);
                     }
-                    ids.push(u);
+                } else {
+                    let mut pool = genoid::GenoPool::new(16);
+                    for _ in 0..per_worker {
+                        let u = pool.next_id();
+                        let b = genoid::uuid_to_bytes(&u).unwrap();
+                        if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 {
+                            viol += 1;
+                        }
+                        ids.push(u);
+                    }
                 }
-            } else {
-                let mut pool = genoid::GenoPool::new(16);
-                for _ in 0..per_worker {
-                    let u = pool.next_id();
-                    let b = genoid::uuid_to_bytes(&u).unwrap();
-                    if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 { viol += 1; }
-                    ids.push(u);
-                }
-            }
-            (ids, viol)
+                (ids, viol)
             }
         },
         workers.max(1),
@@ -822,7 +956,14 @@ pub fn bench_concurrent(mode: &str, workers: usize, per_worker: usize) -> Concur
     let total = all.len();
     let unique: std::collections::HashSet<_> = all.into_iter().collect();
     let collisions = total - unique.len();
-    ConcurrentResult { mode: mode.into(), workers, per_worker, total, collisions, violations }
+    ConcurrentResult {
+        mode: mode.into(),
+        workers,
+        per_worker,
+        total,
+        collisions,
+        violations,
+    }
 }
 
 #[cfg(test)]
@@ -841,21 +982,31 @@ mod concurrent_tests {
 
 // ---- full bench.ts parity: format validation + uniformity ----
 pub fn validate_format(uuid: &str, expected_version: char) -> bool {
-    if uuid.len() != 36 { return false; }
+    if uuid.len() != 36 {
+        return false;
+    }
     let b = uuid.as_bytes();
     for (i, &c) in b.iter().enumerate() {
         let dash = matches!(i, 8 | 13 | 18 | 23);
         if dash {
-            if c != b'-' { return false; }
+            if c != b'-' {
+                return false;
+            }
         } else if !c.is_ascii_hexdigit() {
             return false;
         }
     }
-    if b[14] as char != expected_version { return false; }
+    if b[14] as char != expected_version {
+        return false;
+    }
     matches!(b[19] as char, '8' | '9' | 'a' | 'b')
 }
 
-pub struct Uniformity { pub bit_balance: f64, pub chi_sq: f64, pub pass: bool }
+pub struct Uniformity {
+    pub bit_balance: f64,
+    pub chi_sq: f64,
+    pub pass: bool,
+}
 
 pub fn uniformity_test(ids: &[String]) -> Uniformity {
     let mut ones = 0u64;
@@ -868,7 +1019,9 @@ pub fn uniformity_test(ids: &[String]) -> Uniformity {
             }
             for &byte in &b {
                 for bit in 0..8 {
-                    if (byte >> bit) & 1 == 1 { ones += 1; }
+                    if (byte >> bit) & 1 == 1 {
+                        ones += 1;
+                    }
                     total += 1;
                 }
             }
@@ -881,7 +1034,11 @@ pub fn uniformity_test(ids: &[String]) -> Uniformity {
         chi += (o as f64 - expected).powi(2) / expected.max(1e-9);
     }
     let balance = ones as f64 / total.max(1) as f64;
-    Uniformity { bit_balance: balance, chi_sq: chi, pass: chi < 293.25 && (balance - 0.5).abs() < 0.02 }
+    Uniformity {
+        bit_balance: balance,
+        chi_sq: chi,
+        pass: chi < 293.25 && (balance - 0.5).abs() < 0.02,
+    }
 }
 
 #[cfg(test)]
@@ -895,7 +1052,10 @@ mod full_tests {
         assert!(validate_format(&genoid::gen_hash_uuid(), '5'));
         let mut pool = genoid::GenoPool::new(8);
         assert!(validate_format(&pool.next_id(), '8'));
-        assert!(validate_format(&genoid::gen_structured_single(&genoid::dbkey_layout()), '8'));
+        assert!(validate_format(
+            &genoid::gen_structured_single(&genoid::dbkey_layout()),
+            '8'
+        ));
         assert!(!validate_format("not-a-uuid", '4'));
         let mut bad = genoid::gen_v4_native();
         bad.replace_range(14..15, "8");
