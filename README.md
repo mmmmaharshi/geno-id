@@ -179,7 +179,7 @@ let id2 = pool.next_id();
 
 ### `complete_layout(name, fields) -> V8Layout` + `validate_layout`
 
-Declare a structured layout; `validate_layout` rejects overlaps, out-of-range fields, and duplicate names.
+Declare a structured layout; `validate_layout` rejects overlaps, out-of-range fields, duplicate names, empty names, zero-length fields, `min>max` ranges, valueless `fixed` fields, and fields covering the forced version/variant bits.
 
 ```rust
 use genoid::{complete_layout, validate_layout, V8Field, FieldType, Constraint};
@@ -195,6 +195,14 @@ Generate a UUID that follows the layout. All constraints are satisfied by repair
 
 ```rust
 let id = genoid::gen_structured_single(&layout);
+```
+
+### `gen_structured_many(&layout, n) -> Vec<String>`
+
+Generate a batch; monotonic counters advance exactly +1 per ID across the batch (consecutive singles restart from fresh randomness). Timestamp-parameterized `_at` variants (`gen_v7_at`, `gen_structured_single_at`, `gen_structured_many_at`) take an explicit millisecond clock for hosts without one.
+
+```rust
+let ids = genoid::gen_structured_many(&layout, 1000);
 ```
 
 ### `read_structured_map(uuid, &layout) -> HashMap<String, u128>`
@@ -236,13 +244,6 @@ const l = layout("mine").shard("tenant", 0, 12, [1, 2, 3]).counter("seq", 66, 24
 
 Node loads `index.js` synchronously (no top-level await); browsers and bundlers resolve `index.browser.js`; `require()` gets `index.cjs` (sync init). Declared fields covering the forced version (bits 48-51) or variant (bits 64-65) nibbles are rejected — `validateLayout` returns false instead of silently corrupting reads.
 
-```js
-import { validate, version, validateLayout, NIL } from "@manohar_maharshi/genoid";
-validate(id); // boolean, never throws
-version(id); // 4 | 5 | 7 | 8, throws Error on invalid input
-validateLayout(layout); // boolean: bounds, overlaps, forced-bit reservation
-const gen = require("@manohar_maharshi/genoid"); // CJS works too (sync init)
-```
 
 Every invalid input throws `instanceof Error` (never a raw string or WASM trap). Declared fields must avoid the forced version (bits 48-51) and variant (bits 64-65) nibbles — `validateLayout` rejects overlaps there instead of silently corrupting.
 
@@ -264,7 +265,7 @@ GenoID uses the operating system CSPRNG (`getrandom`).
 Each pool refill draws fresh entropy.
 Minimum entropy is 122 bits (same as UUIDv4).
 
-**Pool forward secrecy.** The base pool refills every 256 UUIDs (`GenoPool::new(256)`); compiled layouts pool per their construction size (`CompiledLayout::new(layout, n)`).
+**Pool forward secrecy.** The base pool refills every 256 UUIDs (`GenoPool::new(256)`); structured batches draw fresh entropy per 256-ID buffer fill.
 An adversary who reads the process memory predicts at most one refill window of future UUIDs — construct smaller pools if that window is too large.
 
 **Metadata leakage.** Structured layouts expose the timestamp, shard, counter, and tenant by design.

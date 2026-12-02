@@ -94,7 +94,7 @@ Benchmark variants (Fast v1–v3) live in git history under the deleted `src/scr
 
 - **Lint/format:** `cargo clippy --workspace -- -D warnings` is the lint gate; `cargo fmt` formats. Keep diffs minimal and warning-free.
 - **No comments unless asked** (project convention).
-- **File org:** `crates/genoid` (pure lib, no I/O in core paths) + `crates/genoid-bench` (harness + bench CLIs) + `crates/genoid-tool` (paper/evidence CLIs) + `crates/genoid-export` (export/DB CLIs) + `crates/genoid-stats`, `crates/genoid-shared`, `crates/genoid-browser`.
+- **File org:** `crates/genoid` (pure lib, no I/O in core paths) + `crates/genoid-bench` (harness + bench CLIs) + `crates/genoid-tool` (paper/evidence CLIs) + `crates/genoid-export` (export/DB CLIs) + `crates/genoid-stats`, `crates/genoid-shared`, `crates/genoid-wasm` (npm bridge).
 - **Imports/exports:** bins depend on lib crates by path; no network deps beyond crates.io.
 - **Naming/version:** GenoID version nibble is `0x8` (RFC 9562 custom/experimental), not `0x4`.
 
