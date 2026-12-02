@@ -51,8 +51,8 @@ pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
     let ts = now & 0xFFFFFFFFFFFF;
     let enc = xor_timestamp(ts);
     let mut b = random_bytes(16);
-    for i in 0..6 {
-        b[i] = ((enc >> (8 * (5 - i))) & 0xFF) as u8;
+    for (i, slot) in b.iter_mut().take(6).enumerate() {
+        *slot = ((enc >> (8 * (5 - i))) & 0xFF) as u8;
     }
     b[6] = (b[6] % 16) + 0x40;
     b[8] = (b[8] % 64) + 0x80;
@@ -62,8 +62,8 @@ pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
 pub fn extract_pg_uuid_v8_timestamp(uuid: &str) -> Result<u64, String> {
     let b = uuid_to_bytes(uuid)?;
     let mut enc = 0u64;
-    for i in 0..6 {
-        enc = (enc << 8) | b[i] as u64;
+    for &byte in b.iter().take(6) {
+        enc = (enc << 8) | byte as u64;
     }
     Ok(xor_timestamp(enc))
 }
@@ -97,8 +97,8 @@ pub fn gen_ulid(now_ms_opt: Option<u64>) -> String {
 pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
     let now = now_ms_opt.unwrap_or_else(now_ms);
     let mut b = random_bytes(16);
-    for i in 0..6 {
-        b[i] = ((now >> (8 * (5 - i))) & 0xFF) as u8;
+    for (i, slot) in b.iter_mut().take(6).enumerate() {
+        *slot = ((now >> (8 * (5 - i))) & 0xFF) as u8;
     }
     force_v8(&mut b);
     bytes_to_uuid(&b)
@@ -111,8 +111,8 @@ pub fn gen_ksuid(now_sec_opt: Option<u64>) -> String {
     let now = now_sec_opt.unwrap_or_else(|| now_ms() / 1000);
     let ts = now.wrapping_sub(KSUID_EPOCH);
     let mut payload = [0u8; 20];
-    for i in 0..4 {
-        payload[i] = ((ts >> (8 * (3 - i))) & 0xFF) as u8;
+    for (i, slot) in payload.iter_mut().take(4).enumerate() {
+        *slot = ((ts >> (8 * (3 - i))) & 0xFF) as u8;
     }
     let rnd = random_bytes(16);
     payload[4..].copy_from_slice(&rnd);

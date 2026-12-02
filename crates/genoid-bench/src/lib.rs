@@ -87,14 +87,14 @@ fn var_of(xs: &[f64]) -> f64 {
 }
 
 const LANCZOS: [f64; 9] = [
-    0.99999999999980993,
+    0.9999999999998099,
     676.5203681218851,
     -1259.1392167224028,
-    771.32342877765313,
-    -176.61502916214059,
+    771.3234287776531,
+    -176.6150291621406,
     12.507343278686905,
     -0.13857109526572012,
-    9.9843695780195716e-6,
+    9.984369578019572e-6,
     1.5056327351493116e-7,
 ];
 
@@ -105,8 +105,8 @@ fn lgamma(x: f64) -> f64 {
     let y = x - 1.0;
     let mut a = LANCZOS[0];
     let t = y + 7.5;
-    for i in 1..9 {
-        a += LANCZOS[i] / (y + i as f64);
+    for (i, &c) in LANCZOS.iter().enumerate().skip(1) {
+        a += c / (y + i as f64);
     }
     0.5 * (2.0 * std::f64::consts::PI).ln() + (y + 0.5) * t.ln() - t + a.ln()
 }
@@ -226,9 +226,9 @@ fn radix_sort_rows(cur: &mut [u32], aux: &mut [u32], n: usize) {
                 counts[((src[i * 4 + word] / div) % 65536) as usize] += 1;
             }
             let mut sum = 0usize;
-            for b in 0..65536 {
-                let c = counts[b];
-                counts[b] = sum;
+            for slot in counts.iter_mut() {
+                let c = *slot;
+                *slot = sum;
                 sum += c;
             }
             for i in 0..n {
@@ -439,7 +439,7 @@ pub struct E6Result {
 pub fn e6_throughput(n: usize) -> E6Result {
     let v4_ops = bench_sync(gen_v4_native, n).ops_per_sec;
     let mut pool = GenoPool::new(64);
-    let base_ops = bench_sync(|| pool.next(), n).ops_per_sec;
+    let base_ops = bench_sync(|| pool.next_id(), n).ops_per_sec;
     let layout = dbkey_layout();
     let struct_ops = bench_sync(|| gen_structured_single(&layout), n.min(20_000)).ops_per_sec;
     E6Result {
@@ -480,9 +480,9 @@ mod tests {
     #[test]
     fn sorted_matches_set_small() {
         let mut pool = GenoPool::new(8);
-        let a = collision_test(|| pool.next(), 500);
+        let a = collision_test(|| pool.next_id(), 500);
         let mut pool2 = GenoPool::new(8);
-        let b = collision_test_sorted(|| pool2.next(), 500);
+        let b = collision_test_sorted(|| pool2.next_id(), 500);
         assert_eq!(a, b);
         assert_eq!(a, 0);
     }
@@ -508,7 +508,7 @@ mod tests {
     #[test]
     fn repeated_has_ci() {
         let mut pool = GenoPool::new(8);
-        let s = bench_repeated(|| pool.next(), 1000, 5);
+        let s = bench_repeated(|| pool.next_id(), 1000, 5);
         assert_eq!(s.trials, 5);
         assert!(s.mean > 0.0);
         assert!(s.ci95.0 <= s.mean && s.mean <= s.ci95.1);
@@ -741,7 +741,7 @@ pub fn histogram_uniformity(layout_name: &str, n: usize) -> HistoResult {
             }
             x
         } else {
-            (b[0] & 0xFF) as u64
+b[0] as u64
         };
         *counts.entry(v).or_insert(0) += 1;
     }
@@ -768,7 +768,7 @@ mod scaled_tests {
     #[test]
     fn scaled_no_collisions() {
         let mut pool = genoid::GenoPool::new(8);
-        let r = collision_test_scaled(|| pool.next(), 2000);
+        let r = collision_test_scaled(|| pool.next_id(), 2000);
         assert_eq!(r.collisions, 0);
         assert!(r.table_mb > 0.0);
     }
@@ -813,7 +813,7 @@ pub fn bench_concurrent(mode: &str, workers: usize, per_worker: usize) -> Concur
             } else {
                 let mut pool = genoid::GenoPool::new(16);
                 for _ in 0..per_worker {
-                    let u = pool.next();
+                    let u = pool.next_id();
                     let b = genoid::uuid_to_bytes(&u).unwrap();
                     if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 { viol += 1; }
                     ids.push(u);
@@ -904,7 +904,7 @@ mod full_tests {
         assert!(validate_format(&genoid::gen_math_random(), '4'));
         assert!(validate_format(&genoid::gen_hash_uuid(), '5'));
         let mut pool = genoid::GenoPool::new(8);
-        assert!(validate_format(&pool.next(), '8'));
+        assert!(validate_format(&pool.next_id(), '8'));
         assert!(validate_format(&genoid::gen_structured_single(&genoid::dbkey_layout()), '8'));
         assert!(!validate_format("not-a-uuid", '4'));
         let mut bad = genoid::gen_v4_native();

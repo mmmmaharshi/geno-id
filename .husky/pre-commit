@@ -1,4 +1,3 @@
-bun x lint-staged
-bun run typecheck
-bun run check:paper
-bun run evidence:verify
+cargo clippy --workspace -- -D warnings
+cargo run -q -p genoid-tool -- check-paper paper/paper.tex
+cargo run -q -p genoid-tool -- verify-evidence .

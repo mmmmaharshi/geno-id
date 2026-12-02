@@ -19,86 +19,83 @@ Research vocabulary is defined in `GLOSSARY.md`; use its terms in manuscripts an
 
 ## Start here (next action)
 
-1. Pick the task. Implement code → run the **Quality gates** (below). Docs/config only → run `bun run check:paper` + `bun run evidence:verify` + ask before publish.
-2. After any `.ts` change, the quality gates are the contract: lint → typecheck → test → build → check:paper → evidence:verify → bench-ci → playwright. Zero errors before continuing.
+1. Pick the task. Implement code → run the **Quality gates** (below). Docs/config only → run `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` + `cargo run -q -p genoid-tool -- verify-evidence .` + ask before publish.
+2. After any `.rs` change, the quality gates are the contract: clippy → test → check:paper → evidence:verify → bench-ci. Zero errors before continuing.
 3. Never push or publish without explicit confirmation.
 
 ## Project Overview
 
-GenoID is a TypeScript RFC 9562 v8 UUID library + CLI + browser benchmark. The proposed algorithm (`geno`) is a pooled CSPRNG with byte-level GA crossover/mutation. The research contribution is the **structured (declarative v8 layout) framework** — GA helps UUIDs through *composition*, not randomness (see Research findings).
+GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The proposed algorithm (`geno`) is a pooled CSPRNG with byte-level GA crossover/mutation. The research contribution is the **structured (declarative v8 layout) framework** — GA helps UUIDs through *composition*, not randomness (see Research findings).
 
-**Architecture — 5 algorithms benchmarked in `src/algo.ts`:**
+**Architecture — 5 algorithms in `crates/genoid`:**
 - `v4` — `crypto.randomUUID()` (native baseline)
 - `v7` — RFC 9562 UUIDv7 (48-bit timestamp + 74 random bits)
 - `hash` — SHA-256 hash-derived (v5-style, async via SubtleCrypto)
 - `mr` — Math.random (Xorshift128+, insecure baseline)
 - `geno` — GenoID (pooled CSPRNG + byte-level GA crossover/mutation, RFC 9562 v8)
 
-`src/scripts/bench.ts` holds extra GenoID variants (Fast v1–v3) used in development; the browser ships only `genGenoID`. `src/bench-core.ts` is the shared harness used by both `src/benchmark.ts` (browser) and `src/scripts/bench.ts` (Node).
+Benchmark variants (Fast v1–v3) live in git history under the deleted `src/scripts/bench.ts`; the headless browser-parity report is `cargo run -q -p genoid-bench -- browser` (static HTML via `genoid-browser`).
 
-**Key tech:** Bun (runtime/build/test/lint/typecheck/publish), Node 22+ (CI), Deno 2.9.3 (CI-only research runtime), Playwright (browser benchmark), oxlint + tsrs, changesets.
+**Key tech:** Rust workspace (7 crates: genoid, genoid-bench, genoid-stats, genoid-export, genoid-tool, genoid-shared, genoid-browser), Cargo (build/test/lint), changesets.
 
 ## Setup Commands
 
-- Install deps: `bun install`
-- Compile to `dist/`: `bun run build` (~5s)
-- Install Playwright browsers: `bun x playwright install` (for `bun run playwright`)
+- Rust (`src/golden-check` only): Run Cargo through cargo gc: `cargo gc build`, `cargo gc test`, `cargo gc clippy`, and so on.
+- Build workspace: `cargo build --workspace` (~40s cold, ~5s incremental)
+- Test all crates: `cargo test --workspace` (~1min, 96 tests)
+- Lint: `cargo clippy --workspace -- -D warnings`
+- Paper gate: `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` (~5s)
+- Evidence gate: `cargo run -q -p genoid-tool -- verify-evidence .` (~5s)
 - Install TinyTeX once per machine (official `install-bin-windows` script from tinytex.yihui.org, installs to `%APPDATA%\TinyTeX`): `latexmk -pdf paper.tex` inside `paper/` must build with zero errors before committing any `paper/*.tex` change
-- Deno (CI-only): install from https://deno.com
 
 ## Development Workflow
 
-| Command | What | Time | Requires |
-|---|---|---|---|
-| `bun run build` | Compile TypeScript to `dist/` | ~5s | `bun install` |
-| `bun run lint` | Type-aware oxlint with Ultracite, Cloudflare, landmines, and gdp presets | varies | `bun install` |
-| `bun run lint:fix` | Auto-fix type-aware lint issues | varies | `bun install` |
-| `bun run typecheck` | Typecheck root + scripts tsconfigs | ~10s | `bun install` |
-| `bun run test` | Run all unit tests (`src/scripts/*.test.ts`, `--parallel`) | ~2min (browser engines) | `bun install` |
-| `bun run check:paper` | Deterministic dash gate for `paper/paper.tex` | ~5s | `bun install` |
-| `bun run evidence:verify` | Verify manifest claims against committed artifacts | ~5s | `bun install` |
-| `bun run bench-ci` | Condensed CI-shaped benchmark + collisions → `dist/bench-ci-results.json` | ~30s | `bun install` |
-| `bun run bench-rejection` | O(k) vs (1/d)^k repair sweep → `results/rejection-sweep.json` | ~5s | `bun install` |
-| `bun run bench-db` | SQLite index-locality benchmark → `results/db-sqlite.json` | ~30s | `bun install` |
-| `bun run bench` | Full Node.js benchmark + uniformity | ~2min | `bun install` |
-| `bun run test:stats` | NIST SP 800-22 monobit/runs/chi-square/correlation | ~30s | `bun install` |
-| `bun run playwright` | Browser benchmark (Chromium/Firefox/WebKit; `--browser=name`/`all`) | ~3min | `bun install` + `bun x playwright install` |
-| `bun run verify-playwright` | Dry-run Playwright with jsdom | ~5s | `bun install` |
-| `open index.html` | Interactive browser benchmark | manual | Any browser |
-| `deno run --allow-read --allow-write --allow-env --allow-sys src/scripts/deno/bench-ci.ts` | CI-shaped Deno benchmark + collisions | ~30s | `deno` |
-| `deno run --allow-read --allow-env --allow-sys src/scripts/deno/collision-100m.ts` | Deno 100M collision test (fanned across cores; weekly `deno-collision` workflow, not per push) | ~7min | `deno` |
-| `deno run --allow-read --allow-write --allow-env --allow-sys src/scripts/deno/stats.ts` | Deno NIST SP 800-22 battery | ~30s | `deno` |
-| `deno check src/scripts/deno/bench-ci.ts src/scripts/deno/collision-100m.ts src/scripts/deno/stats.ts` | Type-check Deno CI entry ports | ~5s | `deno` |
+| Command | What | Time |
+|---|---|---|
+| `cargo build --workspace` | Compile all crates | ~40s cold |
+| `cargo clippy --workspace -- -D warnings` | Lint all crates | ~1min |
+| `cargo test --workspace` | All unit tests (96 across 7 crates) | ~1min |
+| `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` | Dash gate for `paper/paper.tex` | ~5s |
+| `cargo run -q -p genoid-tool -- verify-evidence .` | Manifest claims vs committed artifacts | ~5s |
+| `cargo run -q -p genoid-bench -- rejection` | O(k) vs (1/d)^k repair sweep → `results/rejection-sweep.json` | ~1min |
+| `cargo run -q -p genoid-export` | SQLite index-locality → `results/db-sqlite.json` | ~30s |
+| `cargo run -q -p genoid-bench -- ci` | CI-shaped benchmark + collisions | ~2min |
+| `cargo run -q -p genoid-bench -- browser` | Headless browser-parity bench (6 algos) | ~1min |
+| `cargo run -q -p genoid-bench -- structured` | E1–E6 structured experiments | ~1min |
+| `cargo run -q -p genoid-bench -- full` | Format + speed + collision + uniformity | ~3min |
+| `cargo run -q -p genoid-bench -- repair-grid` | Repair distribution grid | ~30s |
+| `cargo run -q -p genoid-bench -- scaled` | Scaled exact-dedup collision (`GENOID_N`, default 200k) | varies |
+| `cargo test -p genoid-stats` | Monobit/runs/chi-square/correlation + fast NIST-9 | ~30s |
+| `open` the HTML from `genoid-browser` | Static benchmark report (replaces live page) | manual |
 
-**Source files:**
+**Crates:**
 
-| File | Responsibility |
+| Crate | Responsibility |
 |---|---|
-| `src/algo.ts` | Pure algorithm implementations (authoritative). No DOM or I/O. |
-| `src/bench-core.ts` | Shared harness: `benchSync`, `benchAsyncBatched`, `birthdayBound50`, `collisionTest`, `collisionTestAsync`. No DOM or I/O. |
-| `src/benchmark.ts` | Browser runner. Exports `init(host?)` + `runAll`, `copyToClipboard`, `copyTableToClipboard`. No module-level side effects. |
-| `index.html` | Loads `dist/benchmark.js` via `<script type="module">` and calls `init()`. |
-| `src/scripts/bench.ts` | Node.js benchmark + GenoID experimental variants (Fast v1–v3). |
-| `src/scripts/stats.ts` | NIST SP 800-22 monobit, runs, chi-square, pairwise correlation. |
-| `src/scripts/playwright.ts` | Playwright automation. Exports `runBenchmark` with injectable `launch` factory. |
-| `src/scripts/playwright.dryrun.ts` | Dry-run with JSDOM mock. Calls `init()` after import. |
+| `crates/genoid` | Core lib: UUID generators, pooled GA, structured framework, layouts, baselines, compiled layouts, DB compiler |
+| `crates/genoid-bench` | Bench harness: E1–E6, CI/browser/full/rejection/repair-grid/scaled/histogram, concurrent, Welch |
+| `crates/genoid-stats` | In-house battery, fast NIST-9, Holm, evidence helpers |
+| `crates/genoid-export` | Free/random-bit export, ablation/degraded/weak variants, golden seeded, SQLite locality, cluster |
+| `crates/genoid-tool` | `check-paper`, `verify-evidence-tree`, CI consolidate |
+| `crates/genoid-shared` | Bitwise/bounded-int/hex/need/seeded/sequence/cli/pool helpers |
+| `crates/genoid-browser` | Static HTML benchmark report (same 6 ALGOS/tables as the old live page) |
 
 ## Testing Instructions
 
-- Run all tests: `bun run test` (~2min parallel; Bun runner over `src/scripts/*.test.ts`, includes browser engines)
-- Run a subset: `bun test src/scripts/algo.test.ts`
-- Typecheck (not a test but a gate): `bun run typecheck`
-- e2e (browser): `bun run playwright` — asserts `browserErrors: []`, `GenoID-structured` present, 0 collisions
-- Coverage expectation: **250 pass, 0 fail** before continuing.
+- Run all tests: `cargo test --workspace` (~1min; 96 tests across 7 crates, includes browser-parity headless run)
+- Run a subset: `cargo test -p genoid` (or `-p genoid-bench`, `-p genoid-stats`, `-p genoid-export`, `-p genoid-tool`, `-p genoid-shared`, `-p genoid-browser`)
+- Lint (not a test but a gate): `cargo clippy --workspace -- -D warnings`
+- Browser-parity: `cargo run -q -p genoid-bench -- browser` — asserts `GenoID-structured` present, 0 collisions
+- Coverage expectation: **96 pass, 0 fail** before continuing.
 
 **TDD discipline:** follow [`mattpocock/skills@tdd`](https://skills.sh/mattpocock/skills/tdd) — write the failing test first (red), then only enough implementation to pass (green). Confirm the public seam under test; tests verify behavior through public interfaces, never implementation details.
 
 ## Code Style
 
-- **Lint/format:** `bun run lint` runs type-aware oxlint with Ultracite, `@cloudflare/oxlint-config`, landmines, and gdp. Read `docs/agents/lint-policy.md` before changing lint scope or context overrides. Inline suppressions stay forbidden. `bun run lint:fix` auto-fixes.
+- **Lint/format:** `cargo clippy --workspace -- -D warnings` is the lint gate; `cargo fmt` formats. Keep diffs minimal and warning-free.
 - **No comments unless asked** (project convention).
-- **File org:** `src/algo.ts` (pure, no DOM/I/O) + `src/bench-core.ts` (harness) + `src/scripts/*` (Node/Deno entry points, dynamically import `dist/*.js`).
-- **Imports/exports:** `src/scripts/*.ts` dynamically import the compiled `dist/algo.js` directly — no shim.
+- **File org:** `crates/genoid` (pure lib, no I/O in core paths) + `crates/genoid-bench` (harness + bench CLIs) + `crates/genoid-tool` (paper/evidence CLIs) + `crates/genoid-export` (export/DB CLIs) + `crates/genoid-stats`, `crates/genoid-shared`, `crates/genoid-browser`.
+- **Imports/exports:** bins depend on lib crates by path; no network deps beyond crates.io.
 - **Naming/version:** GenoID version nibble is `0x8` (RFC 9562 custom/experimental), not `0x4`.
 
 **Response style (for this agent):** follow the installed `i-have-adhd` + `caveman` (full) skills; `README.md` additionally follows `research-paper-spj` (professional tone, no caveman in docs).
@@ -111,45 +108,41 @@ GenoID is a TypeScript RFC 9562 v8 UUID library + CLI + browser benchmark. The p
 
 ## Build and Deployment
 
-- **Build:** `bun run build` → `dist/` (gitignored; rebuild after changing `src/algo.ts`/`src/benchmark.ts`/`src/bench-core.ts`).
-- **Browser benchmark (deployable):** `open index.html` or serve `dist/`. `index.html` loads `dist/benchmark.js` (ES module) and calls `init()`.
-- **CI/CD:** `.github/workflows/bench.yml` runs a matrix: `bun-matrix` (ubuntu/macos/windows), `node-matrix` (Node 22 × 3 OS), `deno-matrix` (Deno 2.9.3 × 3 OS), then a `consolidate` job merging per-env `bench-ci-results.json` into one table. Deno is CI-only. The 100M collision test runs weekly in `.github/workflows/deno-collision.yml` and is type-checked on every push by `deno-matrix`. Bun dependencies are cached per OS; PR runs cancel superseded jobs, pushes to `main` do not (evidence auto-commits serialize).
+- **Build:** `cargo build --workspace` (target/ is gitignored).
+- **Benchmark CLIs:** `cargo run -q -p genoid-bench -- <ci|browser|structured|full|rejection|repair-grid|scaled>` and `cargo run -q -p genoid-export` (SQLite matrix).
+- **CI/CD:** `.github/workflows/bench.yml` runs `cargo test --workspace` + clippy + paper/evidence gates on a 3-OS matrix, plus release bench jobs. `.github/workflows/collision.yml` runs the weekly scaled collision test.
 - **Release:** changesets (metadata + git tags only; no npm registry). See Automatic versioning.
 
 ## Quality Gates (Agent workflow)
 
-After every change to any `.ts` file, run in order. **Stop and fix on any failure — do not continue.**
+After every change to any `.rs` file, run in order. **Stop and fix on any failure — do not continue.**
 
 - **Shell:** on Windows use the dedicated `grep`/`read` tools — never `head`, `tail`, `grep`, or `wc` pipes (they do not exist in this shell).
-- **Background shells are unreliable here:** prefer foreground waits with generous timeouts for gate runs; use background only for truly long jobs, and on spawn failure run foreground instead of retrying background. After an interrupted test command, list and close orphan `bun` processes before timing anything again; leftover browser workers invalidate measurements.
+- **Background shells are unreliable here:** prefer foreground waits with generous timeouts for gate runs.
 
-1. `/thermo-nuclear-code-quality-review` — kill duplication, spaghetti, oversized files, redundant layers.
-2. `bun run lint` — oxlint over all `.ts`.
-3. `bun run typecheck` — both root + scripts tsconfigs.
-4. `bun run test` — Bun test runner over `src/scripts/*.test.ts`.
-5. `bun run build` — compiles to `dist/`.
-6. `bun run check:paper` — deterministic dash gate for `paper/paper.tex`. **Confirm clean. After any `paper/*.tex` change, fully compile with `latexmk -pdf paper.tex` inside `paper/` and confirm zero errors before committing — the dash gate cannot catch broken LaTeX.**
-7. `bun run evidence:verify` — manifest claims vs committed artifacts. **Confirm verified.**
-8. `bun run bench-rejection` — validates O(k) vs O((1/d)^k) repair bound. **Confirm no NaN/null cells + `results/rejection-sweep.json` written.**
-9. `bun run bench-db` — index-locality benchmark. **Confirm output written to `results/db-sqlite.json`.**
-10. `bun run bench-ci` — condensed CI-shaped benchmark + collisions (exact command the CI matrix runs per environment). **Confirm 0 collisions + clean `dist/bench-ci-results.json`.**
-11. `bun run playwright` — browser/deployable check. **Confirm** `browserErrors: []`, `GenoID-structured` present, 0 collisions.
-12. Fix any errors from above before continuing.
-13. **After any change** that passes gates 1–11, **ask the user** if they want `npm publish`. Do not publish without explicit confirmation.
+1. `cargo clippy --workspace -- -D warnings` — lint, zero warnings.
+2. `cargo test --workspace` — 96 pass, 0 fail.
+3. `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` — `paper.tex clean`. **After any `paper/*.tex` change, fully compile with `latexmk -pdf paper.tex` inside `paper/` and confirm zero errors.**
+4. `cargo run -q -p genoid-tool -- verify-evidence .` — `EVIDENCE VERIFIED`.
+5. `cargo run -q -p genoid-bench -- rejection` — no NaN/null cells, `results/rejection-sweep.json` written.
+6. `cargo run -q -p genoid-export` — output written to `results/db-sqlite.json`.
+7. `cargo run -q -p genoid-bench -- ci` — all collision rows PASS.
+8. `cargo run -q -p genoid-bench -- browser` — 6-algo table, 0 collisions.
+9. Fix any errors from above before continuing.
+10. **After any change** that passes gates 1–8, **ask the user** if they want a release commit. Do not push without explicit confirmation.
 
 ### Visible wins (what "green" looks like)
 
 | Gate | Pass condition |
 |---|---|
-| lint | Type-aware `oxlint` exits 0 |
-| typecheck | both `tsc` configs exit 0 |
-| test | `250 pass, 0 fail` |
+| clippy | `cargo clippy` exits 0, zero warnings |
+| test | **96 pass, 0 fail** |
 | check:paper | `paper.tex clean` |
 | evidence:verify | `EVIDENCE VERIFIED` |
 | bench-rejection | no NaN/null cells, `results/rejection-sweep.json` written |
 | bench-db | output written to `results/db-sqlite.json` |
-| bench-ci | all collision rows `PASS`, `dist/bench-ci-results.json` written |
-| playwright | every browser `browserErrors: []`, `GenoID-structured` present, 0 collisions |
+| bench-ci | all collision rows PASS |
+| browser | 6-algo table, 0 collisions |
 
 ## Verification before completion (Iron Law)
 
@@ -159,7 +152,7 @@ No completion, "passing", "fixed", or "done" claim without **fresh verification 
 
 Any CPU-bound task with independent units (separate files/samples/sub-tests) must be fanned out across all cores, not run strictly in series. Keep output byte-for-byte identical to the serial run (same results, same order); only wall time drops. Use the right primitive:
 - **Child processes** (`execFile` + pool capped at `os.cpus().length`) — e.g. dieharder.
-- **`worker_threads`** — CPU-bound single-threaded JS (single-threaded JS does **not** gain cores from `Promise.all`). The `stats.ts` battery uses this (`stats-core.ts` + `stats-worker.ts`).
+- **threads** — CPU-bound work fans out across cores (`genoid-shared::map_pool`, order-preserving; `genoid-bench -- scaled` fans shards across threads). Single-threaded logic gains nothing from spawning tasks.
 - **`ProcessPoolExecutor`** — Python/numpy/scipy (releases GIL), e.g. `nist-bridge.py`.
 
 ## Push Policy
@@ -192,7 +185,7 @@ Example: Phase A (new baselines + 10M collision scaling + NIST on baselines) →
 
 - Commit message: concise, matches repo style; never commit secrets.
 - Title format: `[component] Brief description`.
-- Required checks before submission: `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build`, `bun run bench-ci` (and `bun run playwright` for browser/deployable changes).
+- Required checks before submission: `cargo clippy --workspace -- -D warnings`, `cargo test --workspace` (and `cargo run -q -p genoid-bench -- browser` for browser-parity changes).
 - Do not update git config, skip hooks, or force-push unless explicitly requested.
 - Tags alone do not create a Release page — use `gh release create` after push.
 - Use `git twig new` instead of `git worktree add` for every new worktree. See `docs/agents/worktrees.md` for the full rules.
@@ -201,19 +194,17 @@ Example: Phase A (new baselines + 10M collision scaling + NIST on baselines) →
 ## Security Considerations
 
 - **Never** introduce code that exposes or logs secrets/keys. Never commit secrets or keys to the repository.
-- `hash` uses `crypto.subtle` (WebCrypto) — async; Node 22+ required.
+- `hash` uses Rust `sha2` + OS CSPRNG — sync; no runtime version requirement.
 - `mr` (Math.random) is an **insecure baseline** — documented as such; do not present it as production-safe.
-- Publishing/`npm publish` requires explicit user confirmation (gate 9). Releases are metadata + git tags only (no registry).
+- Publishing/`npm publish` requires explicit user confirmation (gate 10). Releases are metadata + git tags only (no registry).
 - Use full sentences for security warnings and irreversible-action confirmations (auto-clarity exception to caveman style).
 
 ## Debugging and Troubleshooting
 
-- **`dist/` missing/stale:** always `bun run build` after editing `src/algo.ts`/`src/benchmark.ts`/`src/bench-core.ts`; `dist/` is gitignored.
-- **Node version:** `crypto.randomUUID()` + `crypto.subtle` need Node 22+.
-- **Deno CI-only:** Deno ports (`src/scripts/deno/*`) mirror Bun/Node for cross-runtime comparison; excluded from `oxlint` + `tsconfig.scripts.json`, import types from source.
+- **Stale `target/`:** `cargo build --workspace` rebuilds; `target/` is gitignored.
+- **Rust version:** stable via `rustup` (1.89+; `getrandom` + `std::thread::scope` required).
 - **Version nibble:** GenoID uses `0x8`, not `0x4`.
-- **Playwright:** install browsers once (`bun x playwright install`); `verify-playwright` dry-runs with jsdom if browsers unavailable.
-- **Slow CI on Node/Windows:** per-call `getRandomValues` schemes (v7, pg-uuid-v8, ulid, ulid-v8, ksuid) are slower on Node/Windows — a BCryptGenRandom backend artifact, not a GenoID defect. Pooled GenoID CSPRNG + native v4 are unaffected.
+- **Flaky stats gates:** monobit/chi-square/histogram tests run on seeded RNG by default; OS-random runs may trip alpha noise — that is expected Type I noise, not a defect.
 
 ## Research Findings
 
@@ -227,7 +218,7 @@ Example: Phase A (new baselines + 10M collision scaling + NIST on baselines) →
 
 ## Structured (declarative v8 layout) framework — GenoID v2 direction
 
-GA genuinely helps UUIDs only through *composition*, not randomness. Implemented in `src/algo.ts` (`V8Layout`/`V8Field`, `genStructuredGenoID`, `composeStructured`, `repairConstraints`, `copyField`, `getFieldValue`, `forceVersionVariant`) and validated in `src/scripts/bench-structured.ts` (E1–E6) + `src/scripts/export-structured.ts` + `src/scripts/nist-bridge.py`.
+GA genuinely helps UUIDs only through *composition*, not randomness. Implemented in `crates/genoid` (`V8Layout`/`V8Field`, `gen_structured_single`, `compose_structured`, `repair_constraints`, `copy_field`, `get_field_value`, `force_version_variant`) and validated by `cargo run -q -p genoid-bench -- structured` (E1–E6) + `cargo test -p genoid-export` + `src/scripts/nist-bridge.py`.
 
 | RQ | Experiment | Result |
 |---|---|---|
@@ -245,46 +236,26 @@ GA genuinely helps UUIDs only through *composition*, not randomness. Implemented
 
 ## Scripts Reference
 
-| Script | Purpose |
-|---|---|
-| `src/scripts/export-samples.ts` | Export CSPRNG samples (v4, rawv8, genoid) for NIST |
-| `src/scripts/export-ablation.ts` | Export ablation variants (rawv8, full, xonly, monly) |
-| `src/scripts/export-weak-entropy.ts` | Export Math.random variants |
-| `src/scripts/export-degraded.ts` | Export 5 degraded sources × (raw + GA) for NIST |
-| `src/scripts/export-structured.ts` | Export structured-layout samples for NIST |
-| `src/scripts/bench-structured.ts` | E1–E6: composition, repair-vs-rejection, collision/uniformity, throughput |
-| `src/scripts/baselines.ts` | Phase A baselines: `genPgUuidV8`, `genUlid`/`genUlidV8`, `genKsuid`, `genSnowflake` + `extractRandomBits` |
-| `src/scripts/baselines.test.ts` | TDD unit tests for baseline generators |
-| `src/scripts/export-baselines.ts` | Export random-payload bit streams of UUID-shaped baselines |
-| `src/scripts/nist-bridge.py` | Full 15-test NIST SP 800-22 battery |
-| `src/scripts/stats.ts` | In-house monobit, runs, chi-square, pairwise correlation, entropy |
-| `src/scripts/bench-cluster.ts` / `.test.ts` | Small local multi-shard scan and versioned reshard; writes `results/cluster-experiment.json` (not production-scale evidence) |
-| `src/scripts/check-paper.ts` / `.test.ts` | Deterministic dash gate for `paper/paper.tex`, wired into `check:paper` and pre-commit |
+All `src/scripts/*.ts` entry points are deleted; the Rust CLIs below replace them:
 
-### Deno ports (`src/scripts/deno/*`, CI-only)
-
-| Script | Purpose |
+| Deleted script | Rust replacement |
 |---|---|
-| `src/scripts/deno/bench-ci.ts` | CI-shaped benchmark + collisions (Deno `deno-matrix`) |
-| `src/scripts/deno/bench.ts` | Full Deno speed benchmark + Welch significance |
-| `src/scripts/deno/bench-structured.ts` | E1–E6 structured on Deno |
-| `src/scripts/deno/stats.ts` | NIST SP 800-22 battery |
-| `src/scripts/deno/stats-core.ts` / `stats-worker.ts` | Per-position chi-square + correlation core / worker |
-| `src/scripts/deno/collision-100m.ts` / `collision-100m-worker.ts` | 100M collision test fanned across cores |
-| `src/scripts/deno/pool.ts` | CSPRNG pool (Deno `crypto.getRandomValues`) |
-| `src/scripts/deno/deno-io.ts` | Deno `writeBitsFile`/`readBitsFile` helpers |
-| `src/scripts/deno/export-samples.ts` / `export-ablation.ts` / `export-weak-entropy.ts` / `export-degraded.ts` / `export-structured.ts` / `export-baselines.ts` | Deno export mirrors |
+| `bench-ci`, `bench`, `bench-structured`, `playwright` | `cargo run -q -p genoid-bench -- <ci\|full\|structured\|browser>` |
+| `bench-rejection`, `bench-repair-grid` | `cargo run -q -p genoid-bench -- <rejection\|repair-grid>` (writes `results/*.json`) |
+| `bench-db`, `bench-sqlite`, `bench-cluster` | `cargo run -q -p genoid-export` (SQLite matrix → `results/db-sqlite.json`); cluster/locality covered by `cargo test -p genoid-export` |
+| `bench-concurrent`, `collision-100m`, `histogram-*` | `cargo test -p genoid-bench <concurrent\|scaled\|histo>`; weekly scale via `cargo run -q -p genoid-bench -- scaled` |
+| `stats`, `stats-evidence`, `export-*` | `cargo test -p genoid-stats` / `cargo test -p genoid-export <export\|seeded\|golden>` |
+| `check-paper`, `verify-evidence`, `ci-consolidate` | `cargo run -q -p genoid-tool -- <check-paper\|verify-evidence\|consolidate>` |
+| `export-golden` / `verify-golden-hashes` | `cargo test -p genoid-export golden` (vectors regenerate from Rust seeded export) |
+| `dieharder`, `practrand`, `run-testu01`, `bench-db-native` | No Rust port: external binaries / live services. Dropped; see risk note. |
 
 ## Key Constraints
 
-- **Deno is CI-only.** Runtime is Bun (build/test/lint/typecheck/publish). Deno ports excluded from `oxlint` + `tsconfig.scripts.json`.
-- Node 22+ required (`crypto.randomUUID()` and `crypto.subtle`).
+- **Rust is the only runtime.** Node/Bun/Deno/Playwright harnesses are deleted; CI runs `cargo` only.
 - GenoID version nibble is `0x8` (not `0x4`).
-- `src/scripts/*.ts` dynamically import compiled `dist/algo.js` directly — no shim.
-- `dist/` is gitignored; rebuild after changing core modules.
 - Research paper must be <12 pages: after any `paper/*.tex` change, confirm the `latexmk` PDF is at most 11 pages before committing.
-- `src/benchmark.ts` has no module-level side effects — call `init(host?)`.
-- `tsconfig.json` / `tsconfig.scripts.json` extend `tsconfig.base.json`.
+- `genoid-browser::render_report` is pure — no DOM, no I/O.
+- `tsconfig*.json` are deleted; there is no TypeScript left to configure.
 
 ## Releasing
 

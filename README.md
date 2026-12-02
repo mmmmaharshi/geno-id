@@ -1,7 +1,8 @@
 # GenoID
 
 [![CI bench](https://github.com/mmmmaharshi/geno-id/actions/workflows/bench.yml/badge.svg)](https://github.com/mmmmaharshi/geno-id/actions/workflows/bench.yml)
-[![Release](https://img.shields.io/github/v/release/mmmmaharshi/genoid)](https://github.com/mmmmaharshi/geno-id/releases)
+[![Release](https://img.shi
+> **Rust port:** the Rust workspace in `crates/` is canonical. The TypeScript sources were removed; `bun`/`node`/`deno` commands below are historical. Use the `cargo` equivalents in `AGENTS.md`.elds.io/github/v/release/mmmmaharshi/genoid)](https://github.com/mmmmaharshi/geno-id/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Create RFC 9562 v8 UUIDs that contain your data — a shard ID, a tenant, a timestamp, a monotonic counter — all inside a single standard identifier.
@@ -50,13 +51,13 @@ The cost is O(k) — one constant-time operation per constrained field.
 
 ## Install
 
-```
-npm i @manohar_maharshi/genoid
+```bash
+git clone <repo> && cargo build --workspace
 ```
 
-Node 22 or later. No runtime dependencies.
+Rust 1.89 or later. Build-time crates only (`getrandom`, `sha2`, `rusqlite`, `serde_json`).
 
-Works in Bun, Deno, browsers, and on microcontrollers (ESP8266, ESP32).
+Runs anywhere stable Rust runs (Linux/macOS/Windows CI matrix).
 
 ## Your first structured UUID
 
@@ -190,7 +191,7 @@ The compiled variant stays close to the structured path.
 | genoid-v8 (unstructured) | 2.93 M | 0 | — |
 | **genoid-compiled (dbkey)** | **1.02 M** | **0** | **15/15** |
 
-Full table across 3 runtimes × 3 operating systems (nine CI environments): run `bun run bench-ci`.
+Full table across 3 operating systems: run `cargo run -q -p genoid-bench -- ci`.
 
 ## API
 
@@ -343,9 +344,9 @@ GenoID passes the following checks.
 Run the validation suite:
 
 ```bash
-bun run bench-ci     # benchmark + collisions
-bun run bench-db    # database index locality
-bun run playwright  # browser (Chromium, Firefox, WebKit)
+cargo run -q -p genoid-bench -- ci        # benchmark + collisions
+cargo run -q -p genoid-export              # database index locality
+cargo run -q -p genoid-bench -- browser    # headless browser-parity bench
 ```
 
 ## Prior art

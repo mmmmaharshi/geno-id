@@ -196,11 +196,11 @@ fn bounded_spec(f: &Field) -> Option<BoundedSpec<'_>> {
             field: f,
             n,
             pick: Box::new(move |index| eff_pick[index as usize]),
-            ok: Box::new(move |value| eff.iter().any(|&a| a == value)),
+            ok: Box::new(move |value| eff.contains(&value)),
         });
     }
     if c.min.is_some() || c.max.is_some() {
-        let lo = c.min.unwrap_or(0).max(0);
+        let lo = c.min.unwrap_or(0);
         let hi = c.max.unwrap_or(space - 1).min(space - 1);
         if hi < lo || hi - lo + 1 > 0xffff_ffff {
             return None;
@@ -229,6 +229,7 @@ enum Mutation {
     Counter,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn repair_constraints(
     buf: &mut [u8; 16],
     fields: &[Field],
@@ -296,7 +297,7 @@ fn repair_constraints(
     }
 
     for f in fields {
-        if grouped.iter().any(|&p| p == f as *const Field) {
+        if grouped.contains(&(f as *const Field)) {
             continue;
         }
         let c = match &f.constraint {
@@ -309,8 +310,10 @@ fn repair_constraints(
 
         // allowed: joint-redraw fallback for specs too wide to pack —
         // only pick when v not already valid.
-        if let Some(allowed) = &c.allowed {
-            if !allowed.is_empty() && !allowed.iter().any(|&a| a as u64 == v) {
+        if let Some(allowed) = &c.allowed
+            && !allowed.is_empty()
+            && !allowed.iter().any(|&a| a as u64 == v)
+        {
                 let mut index = upool.bounded(rng, allowed.len() as u64);
                 if mutate == Mutation::Repair {
                     index = (index + 1) % allowed.len() as u64;
@@ -318,21 +321,20 @@ fn repair_constraints(
                 v = allowed[index as usize] as u64;
                 changed = true;
             }
-        }
 
         // min/max: clamp
-        if let Some(min) = c.min {
-            if v < min {
+        if let Some(min) = c.min
+            && v < min
+        {
                 v = min;
                 changed = true;
             }
-        }
-        if let Some(max) = c.max {
-            if v > max {
+        if let Some(max) = c.max
+            && v > max
+        {
                 v = max;
                 changed = true;
             }
-        }
 
         let _ = now;
 

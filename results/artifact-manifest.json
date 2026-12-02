@@ -147,8 +147,8 @@
     "sec_heavy_suites": {
       "section": "Heavy suites (Section 5.4)",
       "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 measured at 8MB per generator (822/823 normal, 0 failed); TestU01 1.2.3 SmallCrush measured on genoid (9/15 pass, 6 named wrap-region failures identical on the v4 control)",
-      "artifact": "results/statistics-evidence.json, src/scripts/run-practrand.ts, src/scripts/run-testu01.sh, results/dieharder-results.md, results/statistics/practrand.txt, results/statistics/testu01.txt",
-      "command": "bun run stats:evidence",
+      "artifact": "results/statistics-evidence.json, src/scripts/run-testu01.sh, results/dieharder-results.md, results/statistics/practrand.txt, results/statistics/testu01.txt",
+      "command": "cargo test -p genoid-stats evidence",
       "verified": true
     },
     "sec_repair_grid": {
@@ -217,8 +217,8 @@
     "sec_uniformity_guards": {
       "section": "Uniformity guards (Section 4.3)",
       "claim": "layoutUniformityReport flags range clamps and non-divisible allowed-sets; pooled residue check included",
-      "artifact": "src/scripts/uniformity-guards.test.ts",
-      "command": "bun test src/scripts/uniformity-guards.test.ts",
+      "artifact": "crates/genoid-bench/src/lib.rs",
+      "command": "cargo test -p genoid-bench uniformity",
       "verified": true
     },
     "sec_workload_regionhot": {

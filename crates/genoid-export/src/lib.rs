@@ -102,8 +102,8 @@ pub fn seq_keys(n: usize) -> Vec<[u8; 16]> {
     (1..=n)
         .map(|x| {
             let mut b = [0u8; 16];
-            for j in 8..16 {
-                b[j] = ((x >> (8 * (15 - j))) & 0xFF) as u8;
+            for (j, slot) in b.iter_mut().enumerate().skip(8) {
+                *slot = ((x >> (8 * (15 - j))) & 0xFF) as u8;
             }
             b
         })
@@ -223,8 +223,8 @@ fn compose_entry_noscramble(entry: &[u8], crossover: bool, mutate: bool) -> [u8;
     if !crossover {
         child.copy_from_slice(&entry[0..16]);
     } else {
-        for j in 0..cut { child[j] = entry[j]; }
-        for j in cut..16 { child[j] = entry[16 + j]; }
+        child[..cut].copy_from_slice(&entry[..cut]);
+        child[cut..].copy_from_slice(&entry[16 + cut..16 + 16]);
     }
     if mutate {
         let mix = entry[(mut_pos + 1) % 16];
@@ -257,14 +257,14 @@ pub fn gen_monly() -> String {
 pub fn degraded_biased_bytes(n: usize, p_one: f64, seed: u64) -> Vec<u8> {
     let mut st = seed.max(1);
     let mut out = vec![0u8; n];
-    for i in 0..n {
+    for byte in out.iter_mut() {
         let mut v = 0u8;
         for j in 0..8 {
             st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             let r = ((st >> 33) as f64) / (u32::MAX as f64);
             if r < p_one { v |= 1 << j; }
         }
-        out[i] = v;
+        *byte = v;
     }
     out
 }
@@ -394,7 +394,7 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
         "genoid_shardfirst" => genoid::uuid_to_bytes(&genoid::gen_structured_single(&shard_first_layout())).unwrap(),
         "uuid_v4" => genoid::uuid_to_bytes(&genoid::gen_v4_native()).unwrap(),
         _ => {
-            let s = pool.next();
+            let s = pool.next_id();
             genoid::uuid_to_bytes(&s).unwrap()
         }
     }
@@ -484,8 +484,8 @@ fn mr_compose(entry: &[u8], crossover: bool, mutate: bool) -> [u8; 16] {
     if !crossover {
         child.copy_from_slice(&entry[0..16]);
     } else {
-        for j in 0..cut { child[j] = entry[j]; }
-        for j in cut..16 { child[j] = entry[16 + j]; }
+        child[..cut].copy_from_slice(&entry[..cut]);
+        child[cut..].copy_from_slice(&entry[16 + cut..16 + 16]);
     }
     if mutate {
         let mix = entry[(mut_pos + 1) % 16];

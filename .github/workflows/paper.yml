@@ -6,13 +6,13 @@ on:
     paths:
       - "paper/**"
       - "results/artifact-manifest.json"
-      - "src/scripts/check-paper*.ts"
+      - "crates/genoid-tool/**"
       - ".github/workflows/paper.yml"
   pull_request:
     paths:
       - "paper/**"
       - "results/artifact-manifest.json"
-      - "src/scripts/check-paper*.ts"
+      - "crates/genoid-tool/**"
       - ".github/workflows/paper.yml"
   workflow_dispatch:
 
@@ -26,11 +26,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install
-      - run: bun run check:paper
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo run -q -p genoid-tool -- check-paper paper/paper.tex
 
   build:
     name: latexmk paper.tex

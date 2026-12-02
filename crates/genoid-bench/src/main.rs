@@ -11,6 +11,10 @@ fn main() {
     match cmd {
         "structured" => run_structured(),
         "browser" => run_browser(),
+        "full" => run_full(),
+        "rejection" => run_rejection(),
+        "repair-grid" => run_repair_grid(),
+        "scaled" => run_scaled(),
         _ => run_ci(),
     }
 }
@@ -52,7 +56,7 @@ fn run_ci() {
     let trials = 5;
     let v4 = bench_repeated(gen_v4_native, n_sync, trials);
     let mut pool = GenoPool::new(64);
-    let base = bench_repeated(|| pool.next(), n_sync, trials);
+    let base = bench_repeated(|| pool.next_id(), n_sync, trials);
     let layout = dbkey_layout();
     let structured = bench_repeated(|| gen_structured_single(&layout), 10_000, trials);
     for (name, s) in [
@@ -72,7 +76,7 @@ fn run_ci() {
     );
     let n_coll = 20_000;
     let mut pool2 = GenoPool::new(64);
-    let c1 = collision_test_sorted(|| pool2.next(), n_coll);
+    let c1 = collision_test_sorted(|| pool2.next_id(), n_coll);
     println!(
         "  collisions genoid-v8 n={} -> {} PASS={}",
         n_coll,
@@ -106,7 +110,7 @@ fn run_browser() {
     let v7 = genoid_bench::bench_repeated(gen_v7, n_sync, trials);
     let hash = genoid_bench::bench_repeated(gen_hash_uuid, 5_000, 3);
     let mr = genoid_bench::bench_repeated(gen_math_random, n_sync, trials);
-    let base = genoid_bench::bench_repeated(|| pool.next(), n_sync, trials);
+    let base = genoid_bench::bench_repeated(|| pool.next_id(), n_sync, trials);
     let structured = genoid_bench::bench_repeated(|| gen_structured_single(&layout), 10_000, trials);
     let rows = [("v4", v4), ("v7", v7), ("hash", hash), ("mr", mr), ("geno", base), ("geno-struct", structured)];
     for (name, s) in &rows {
@@ -119,11 +123,94 @@ fn run_browser() {
         ("v7", genoid::collision_test(gen_v7, n_coll)),
         ("hash", genoid::collision_test(gen_hash_uuid, 2_000)),
         ("mr", genoid::collision_test(gen_math_random, n_coll)),
-        ("geno", genoid_bench::collision_test_sorted(|| p2.next(), n_coll)),
+        ("geno", genoid_bench::collision_test_sorted(|| p2.next_id(), n_coll)),
         ("geno-struct", genoid::collision_test(|| gen_structured_single(&layout), n_coll)),
     ];
     for (name, c) in cases {
         println!("  coll {:12} n={} -> {} PASS={}", name, n_coll, c, c == 0);
         if c != 0 { std::process::exit(1); }
     }
+}
+
+fn run_full() {
+    // Rust port of bun run bench.ts: format validation + speed + collision + uniformity.
+    for (u, v) in [(genoid::gen_v4_native(), '4'), (genoid::gen_v7(), '7'), (genoid::gen_math_random(), '4')] {
+        assert!(genoid_bench::validate_format(&u, v));
+    }
+    assert!(genoid_bench::validate_format(&genoid::gen_hash_uuid(), '5'));
+    let mut pool = genoid::GenoPool::new(64);
+    assert!(genoid_bench::validate_format(&pool.next_id(), '8'));
+    println!("format validation: v4, v7, math.random, hash, geno OK");
+    run_browser();
+    let ids: Vec<String> = (0..2000).map(|_| genoid::gen_v4_native()).collect();
+    let u = genoid_bench::uniformity_test(&ids);
+    println!("uniformity v4: balance={:.5} chi2={:.2} pass={}", u.bit_balance, u.chi_sq, u.pass);
+    if !u.pass { std::process::exit(1); }
+}
+
+fn run_rejection() {
+    // Rust port of bun run bench-rejection: O(k) repair vs O((1/d)^k) rejection.
+    let cells = genoid_bench::rejection_sweep(10_000);
+    let rows: Vec<serde_json_like::Json> = cells.iter().map(|c| serde_json_like::Json::Obj(vec![
+        ("k".into(), serde_json_like::Json::Num(c.k as f64)),
+        ("allowedSize".into(), serde_json_like::Json::Num(c.allowed_size as f64)),
+        ("density".into(), serde_json_like::Json::Num(c.density)),
+        ("genoRepairsPerId".into(), serde_json_like::Json::Num(c.geno_repairs_per_id)),
+        ("genoNsPerId".into(), serde_json_like::Json::Num(c.geno_ns_per_id)),
+        ("rejectionTrialsPerId".into(), serde_json_like::Json::Num(c.rejection_trials_per_id)),
+        ("rejectionTrialsMeasured".into(), serde_json_like::Json::Bool(c.rejection_measured)),
+        ("speedupVsGeno".into(), serde_json_like::Json::Num(c.speedup)),
+    ])).collect();
+    let bad = cells.iter().filter(|c| !c.geno_repairs_per_id.is_finite() || !c.rejection_trials_per_id.is_finite()).count();
+    std::fs::create_dir_all("results").ok();
+    let mut out = String::from("[\n");
+    for (i, r) in rows.iter().enumerate() {
+        out.push_str(&format!("  {}{}\n", json_str(r), if i + 1 < rows.len() { "," } else { "" }));
+    }
+    out.push_str("]\n");
+    std::fs::write("results/rejection-sweep.json", out).unwrap();
+    println!("wrote results/rejection-sweep.json ({} cells, {} bad)", cells.len(), bad);
+    if bad > 0 { std::process::exit(1); }
+}
+
+fn json_str(j: &serde_json_like::Json) -> String {
+    match j {
+        serde_json_like::Json::Num(n) => format!("{}", n),
+        serde_json_like::Json::Bool(b) => format!("{}", b),
+        serde_json_like::Json::Str(s) => format!("\"{}\"", s),
+        serde_json_like::Json::Obj(kv) => {
+            let inner: Vec<String> = kv.iter().map(|(k, v)| format!("\"{}\": {}", k, json_str(v))).collect();
+            format!("{{{}}}", inner.join(", "))
+        }
+        _ => "null".into(),
+    }
+}
+
+mod serde_json_like {
+    #[allow(dead_code)]
+    pub enum Json { Num(f64), Bool(bool), Str(String), Obj(Vec<(String, Json)>), Null }
+}
+
+fn run_repair_grid() {
+    // Rust port of bench-repair-grid.ts: measured vs closed-form deviation < 0.5pp.
+    let cells = genoid_bench::repair_grid(200_000, 0x9E3779B9);
+    let failed = cells.iter().filter(|c| !c.pass).count();
+    for c in &cells {
+        println!("  m={} l={}: maxDev {:.4}pp {}", c.m, c.ell, c.max_dev_pp, if c.pass { "PASS" } else { "FAIL" });
+    }
+    let (pmin, pmax, pinned) = genoid_bench::range_clamp_mass(8, 10, 245);
+    println!("  range(8,10,245): pMin={:.4} pMax={:.4} pinned={:.4}", pmin, pmax, pinned);
+    if failed > 0 {
+        eprintln!("{} grid cells failed", failed);
+        std::process::exit(1);
+    }
+}
+
+fn run_scaled() {
+    // Rust port of the weekly 100M collision gate at smoke scale (override via GENOID_N).
+    let n: usize = std::env::var("GENOID_N").ok().and_then(|s| s.parse().ok()).unwrap_or(200_000);
+    let mut pool = genoid::GenoPool::new(64);
+    let r = genoid_bench::collision_test_scaled(|| pool.next_id(), n);
+    println!("scaled: n={} collisions={} {:.0} ops/s table={:.1}MiB", r.n, r.collisions, r.ops_per_sec, r.table_mb);
+    if r.collisions != 0 { std::process::exit(1); }
 }

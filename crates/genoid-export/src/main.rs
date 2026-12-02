@@ -1,0 +1,58 @@
+//! genoid-export CLI: Rust port of bench-db.ts (SQLite locality matrix).
+use std::time::Instant;
+
+fn arg(name: &str, def: &str) -> String {
+    std::env::args()
+        .find(|a| a.starts_with(&format!("--{}=", name)))
+        .map(|a| a[name.len() + 3..].to_string())
+        .unwrap_or_else(|| def.to_string())
+}
+
+fn main() {
+    let rows: usize = arg("rows", "20000").parse().unwrap_or(20_000);
+    let blob: usize = arg("blob-bytes", "64").parse().unwrap_or(64);
+    let cache: i64 = arg("cache-mb", "16").parse().unwrap_or(16);
+    let mode_arg = arg("mode", "both");
+    let modes: Vec<&str> = if mode_arg == "both" {
+        vec!["clustered", "secondary"]
+    } else {
+        vec![Box::leak(mode_arg.into_boxed_str()) as &str]
+    };
+    let arms = [
+        "bigint_seq",
+        "uuid_v4",
+        "uuid_v7",
+        "pg_uuid_v8",
+        "ulid_v8",
+        "genoid_v8",
+        "genoid_structured",
+        "genoid_shardfirst",
+    ];
+    let t0 = Instant::now();
+    let mut summary = String::from("{\"arms\":[");
+    let mut first = true;
+    for mode in &modes {
+        for arm in &arms {
+            let r = genoid_export::run_arm_sqlite(arm, mode, rows, blob, cache);
+            println!(
+                "  {:18} {:9} {:>10.0} rows/s pages={} free={}",
+                arm, mode, r.rows_per_sec, r.page_count, r.free_pages
+            );
+            if !first {
+                summary.push(',');
+            }
+            first = false;
+            summary.push_str(&format!(
+                "{{\"arm\":\"{}\",\"mode\":\"{}\",\"rows\":{},\"rowsPerSec\":{:.1},\"pageCount\":{},\"pageBytes\":{},\"freePages\":{} }}",
+                arm, mode, rows, r.rows_per_sec, r.page_count, r.page_bytes, r.free_pages
+            ));
+        }
+    }
+    summary.push_str("]}");
+    std::fs::create_dir_all("results").ok();
+    std::fs::write("results/db-sqlite.json", &summary).unwrap();
+    println!(
+        "wrote results/db-sqlite.json in {:.1}s",
+        t0.elapsed().as_secs_f64()
+    );
+}

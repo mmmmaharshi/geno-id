@@ -8,3 +8,7 @@ genoid = { path = "../genoid" }
 sha2 = "0.10"
 serde_json = "1"
 tempfile = "3"
+
+[[bin]]
+name = "genoid-tool"
+path = "src/main.rs"

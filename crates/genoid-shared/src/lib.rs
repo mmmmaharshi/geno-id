@@ -37,7 +37,7 @@ pub fn xor_byte(a: u8, b: u8) -> u8 {
 }
 
 pub fn shl32(a: u32, b: i64) -> u32 {
-    let k = ((b % 32 + 32) % 32) as u32;
+    let k = b.rem_euclid(32) as u32;
     if k == 0 {
         return a;
     }
@@ -46,12 +46,12 @@ pub fn shl32(a: u32, b: i64) -> u32 {
 }
 
 pub fn shr_u32(a: u32, b: i64) -> u32 {
-    let k = ((b % 32 + 32) % 32) as u32;
+    let k = b.rem_euclid(32) as u32;
     a >> k
 }
 
 pub fn shr_s32(a: i32, b: i64) -> i32 {
-    let k = ((b % 32 + 32) % 32) as u32;
+    let k = b.rem_euclid(32) as u32;
     a >> k
 }
 

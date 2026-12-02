@@ -61,7 +61,7 @@ pub fn run_battery(name: &str, bytes: &[[u8; 16]], mask: &[u8; 16]) -> BatteryRe
             let free = b[i] & mask[i];
             for bit in 0..8 {
                 if (mask[i] >> bit) & 1 == 1 {
-                    let v = ((b[i] >> bit) & 1) as u8;
+                    let v: u8 = (b[i] >> bit) & 1;
                     if v == 1 { ones_free += 1; }
                     total_free += 1;
                     if prev != -1 && v as i8 != prev { runs += 1; }
@@ -163,7 +163,7 @@ mod tests {
     #[test]
     fn chi_few_failures() {
         let mut pool = GenoPool::new(16);
-        let b = gen_bytes(5000, || pool.next());
+        let b = gen_bytes(5000, || pool.next_id());
         let r = run_battery("geno", &b, &STANDARD_FREE_MASK);
         let fails = r.chi.iter().filter(|c| c.chi2 > c.crit05).count();
         assert!(fails <= 4, "fails={}", fails);
@@ -236,7 +236,7 @@ pub fn fast_battery(bits: &[u8]) -> FastBattery {
     let longest_p = if (10..=20).contains(&longest) { 0.5 } else if (8..=24).contains(&longest) { 0.05 } else { 0.001 };
     // non-overlapping template 000000001: count in 8 blocks
     let tmpl = [0,0,0,0,0,0,0,0,1];
-    let nb2 = 8usize.max(1);
+    let nb2 = 8;
     let chunk = bits.len() / nb2;
     let mut counts = vec![0f64; nb2];
     for i in 0..nb2 {

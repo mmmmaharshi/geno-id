@@ -197,12 +197,8 @@ impl GenoPool {
             let off = i * GENO_ENTRY_BYTES;
             let cut = (self.buf[off + 32] % 16) as usize;
             let mut_pos = (self.buf[off + 33] % 16) as usize;
-            for j in 0..cut {
-                child[j] = self.buf[off + j];
-            }
-            for j in cut..16 {
-                child[j] = self.buf[off + 16 + j];
-            }
+            child[..cut].copy_from_slice(&self.buf[off..off + cut]);
+            child[cut..].copy_from_slice(&self.buf[off + 16 + cut..off + 32]);
             let mix = self.buf[off + ((mut_pos + 1) % 16)];
             mutate_child(&mut child, mut_pos, mix, true);
             child[6] = (child[6] % 16) + 0x80;
@@ -210,7 +206,7 @@ impl GenoPool {
             self.buf[off..off + 16].copy_from_slice(&child);
         }
     }
-    pub fn next(&mut self) -> String {
+    pub fn next_id(&mut self) -> String {
         if self.idx >= self.n {
             self.refill_random();
         }
@@ -239,18 +235,19 @@ pub enum FieldType {
     Random,
 }
 
-impl FieldType {
-    pub fn from_str(s: &str) -> Option<Self> {
+impl std::str::FromStr for FieldType {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "timestamp-ms" => Some(Self::TimestampMs),
-            "timestamp-us" => Some(Self::TimestampUs),
-            "counter" => Some(Self::Counter),
-            "shard" => Some(Self::Shard),
-            "node" => Some(Self::Node),
-            "process" => Some(Self::Process),
-            "fixed" => Some(Self::Fixed),
-            "random" => Some(Self::Random),
-            _ => None,
+            "timestamp-ms" => Ok(Self::TimestampMs),
+            "timestamp-us" => Ok(Self::TimestampUs),
+            "counter" => Ok(Self::Counter),
+            "shard" => Ok(Self::Shard),
+            "node" => Ok(Self::Node),
+            "process" => Ok(Self::Process),
+            "fixed" => Ok(Self::Fixed),
+            "random" => Ok(Self::Random),
+            _ => Err(()),
         }
     }
 }
@@ -556,7 +553,7 @@ pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
                     _ => {}
                 }
             }
-            let mut tmp = parent.clone();
+            let mut tmp = *parent;
             let mut rng_state = (now as u32) ^ 0x9E3779B9;
             let draw = |bound: u32| -> u32 {
                 rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -784,7 +781,7 @@ mod tests {
     fn version_variant_nibbles() {
         let mut pool = GenoPool::new(8);
         for _ in 0..32 {
-            let s = pool.next();
+            let s = pool.next_id();
             let b = uuid_to_bytes(&s).unwrap();
             assert_eq!(b[6] >> 4, 0x8, "version nibble must be 8, got {}", s);
             assert!((b[8] >> 6) == 0b10, "variant must be 10xx, got {}", s);
@@ -869,14 +866,14 @@ mod tests {
         p1.refill_seeded(&mut r1);
         p2.refill_seeded(&mut r2);
         for _ in 0..4 {
-            assert_eq!(p1.next(), p2.next());
+            assert_eq!(p1.next_id(), p2.next_id());
         }
     }
 
     #[test]
     fn no_collisions_small() {
         let mut pool = GenoPool::new(16);
-        assert_eq!(collision_test(|| pool.next(), 2000), 0);
+        assert_eq!(collision_test(|| pool.next_id(), 2000), 0);
     }
 
     #[test]
@@ -909,7 +906,7 @@ fn global_pool() -> &'static Mutex<GenoPool> {
 
 /// Global singleton matching TS genGenoID(): pooled CSPRNG, refills every N IDs.
 pub fn gen_genoid() -> String {
-    global_pool().lock().unwrap().next()
+    global_pool().lock().unwrap().next_id()
 }
 
 pub fn get_structured_generation_mode() -> &'static str {
@@ -970,11 +967,11 @@ fn stego_keystream(seed: &str, n: usize) -> Vec<u8> {
     }
     let mut s: u32 = if h == 0 { 1 } else { h };
     let mut out = vec![0u8; n];
-    for i in 0..n {
+    for byte in out.iter_mut() {
         s ^= s.wrapping_shl(13);
         s ^= s.wrapping_shr(17);
         s ^= s.wrapping_shl(5);
-        out[i] = (s % 256) as u8;
+        *byte = (s % 256) as u8;
     }
     out
 }
