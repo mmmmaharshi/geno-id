@@ -86,15 +86,19 @@ void test("cohensD: sign follows the mean difference and magnitude is large when
   assert.ok(Number.isFinite(d))
 })
 
-void test("compareBench aggregates two BenchStats into a significance result", () => {
-  const r = compareBench(
-    stats([10, 11, 9, 10, 12, 8]),
-    stats([10, 9, 11, 10, 8, 12])
+void test("compareBench reports separation on separated stats, unity on identical stats", () => {
+  const separated = compareBench(
+    stats([1, 2, 3, 2, 1, 2]),
+    stats([100, 101, 102, 101, 100, 101])
   )
-
-  assert.ok(r.p >= 0 && r.p <= 1)
-
-  assert.ok(Number.isFinite(r.t))
-
-  assert.ok(Number.isFinite(r.d))
+  assert.ok(separated.p < 0.01)
+  assert.ok(Math.abs(separated.d) > 1)
+  assert.ok(separated.p >= 0 && separated.p <= 1)
+  assert.ok(Number.isFinite(separated.t))
+  assert.ok(Number.isFinite(separated.d))
+  const identical = compareBench(
+    stats([10, 10, 10, 10, 10, 10]),
+    stats([10, 10, 10, 10, 10, 10])
+  )
+  assert.ok(Math.abs(identical.p - 1) < 1e-6)
 })

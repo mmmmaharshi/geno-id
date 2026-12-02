@@ -1,3 +1,5 @@
+import { hexVal } from "./shared/hex.js"
+
 export interface BenchResult {
   n: number
   elapsed: number
@@ -95,6 +97,249 @@ export const collisionTestAsync = async (
   }
   const count = await runBatch(0)
   return count
+}
+
+export const uuidToKeyFast = (uuid: string): bigint => {
+  let key = 0n
+  for (let i = 0; i < uuid.length; i += 1) {
+    const c = uuid.codePointAt(i) ?? 0
+    if (c === 45) {
+      continue
+    }
+    key = key * 16n + BigInt(hexVal(c))
+  }
+  return key
+}
+
+export const collisionTestBigInt = (fn: () => string, n: number): number => {
+  const set = new Set<bigint>()
+  let collisions = 0
+  for (let i = 0; i < n; i += 1) {
+    const v = uuidToKeyFast(fn())
+    if (set.has(v)) {
+      collisions += 1
+    } else {
+      set.add(v)
+    }
+  }
+  return collisions
+}
+
+export interface CollisionSortOptions {
+  readonly prefilter?: boolean | number
+}
+
+// Partitioned-hash with disk-spilled runs would bound RAM past ~10M rows; skipped, external sort needs async spill.
+
+const parseSegment = (uuid: string, start: number, end: number): number => {
+  let w = 0
+  for (let j = start; j < end; j += 1) {
+    w = w * 16 + hexVal(uuid.codePointAt(j) ?? 0)
+  }
+  return w
+}
+
+const parseUuidRow = (uuid: string, words: Uint32Array, off: number): void => {
+  if (uuid.length === 36) {
+    words[off] = parseSegment(uuid, 28, 36)
+    words[off + 1] =
+      parseSegment(uuid, 19, 23) * 65_536 + parseSegment(uuid, 24, 28)
+    words[off + 2] =
+      parseSegment(uuid, 9, 13) * 65_536 + parseSegment(uuid, 14, 18)
+    words[off + 3] = parseSegment(uuid, 0, 8)
+    return
+  }
+  let m0 = 0
+  let m1 = 0
+  let m2 = 0
+  let m3 = 0
+  let nibbles = 0
+  for (let j = 0; j < uuid.length; j += 1) {
+    const c = uuid.codePointAt(j) ?? 0
+    if (c === 45) {
+      continue
+    }
+    const v = hexVal(c)
+    const slot = Math.floor(nibbles / 8)
+    if (slot === 0) {
+      m0 = m0 * 16 + v
+    } else if (slot === 1) {
+      m1 = m1 * 16 + v
+    } else if (slot === 2) {
+      m2 = m2 * 16 + v
+    } else {
+      m3 = m3 * 16 + v
+    }
+    nibbles += 1
+  }
+  words[off] = m3
+  words[off + 1] = m2
+  words[off + 2] = m1
+  words[off + 3] = m0
+}
+
+const radixPass = (
+  src: Uint32Array,
+  dst: Uint32Array,
+  n: number,
+  word: number,
+  div: number,
+  counts: Uint32Array
+): void => {
+  counts.fill(0)
+  for (let i = 0, o = 0; i < n; i += 1, o += 4) {
+    counts[Math.trunc(src[o + word] / div) % 65_536] += 1
+  }
+  let sum = 0
+  for (let b = 0; b < 65_536; b += 1) {
+    const c = counts[b]
+    counts[b] = sum
+    sum += c
+  }
+  for (let i = 0, o = 0; i < n; i += 1, o += 4) {
+    const key = Math.trunc(src[o + word] / div) % 65_536
+    const p = counts[key] * 4
+    counts[key] += 1
+    dst[p] = src[o]
+    dst[p + 1] = src[o + 1]
+    dst[p + 2] = src[o + 2]
+    dst[p + 3] = src[o + 3]
+  }
+}
+
+const radixSortRows = (
+  cur: Uint32Array,
+  aux: Uint32Array,
+  n: number
+): Uint32Array => {
+  const counts = new Uint32Array(65_536)
+  let src = cur
+  let dst = aux
+  for (let word = 0; word < 4; word += 1) {
+    radixPass(src, dst, n, word, 1, counts)
+    const t0 = src
+    src = dst
+    dst = t0
+    radixPass(src, dst, n, word, 65_536, counts)
+    const t1 = src
+    src = dst
+    dst = t1
+  }
+  return src
+}
+
+const countAdjacentDupes = (sorted: Uint32Array, n: number): number => {
+  let collisions = 0
+  for (let k = 1, p = 0; k < n; k += 1, p += 4) {
+    const o = p + 4
+    if (
+      sorted[p] === sorted[o] &&
+      sorted[p + 1] === sorted[o + 1] &&
+      sorted[p + 2] === sorted[o + 2] &&
+      sorted[p + 3] === sorted[o + 3]
+    ) {
+      collisions += 1
+    }
+  }
+  return collisions
+}
+
+const M32 = 4_294_967_296
+
+const mulU32 = (a: number, b: number): number => {
+  const p = Math.imul(a, b)
+  if (p < 0) {
+    return p + M32
+  }
+  return p
+}
+
+const hashWords = (
+  w0: number,
+  w1: number,
+  w2: number,
+  w3: number,
+  seed: number,
+  prime: number
+): number => {
+  let h = seed
+  h = (mulU32(h, prime) + w0) % M32
+  h = (mulU32(h, prime) + w1) % M32
+  h = (mulU32(h, prime) + w2) % M32
+  h = (mulU32(h, prime) + w3) % M32
+  return h
+}
+
+export const collisionTestSorted = (
+  fn: () => string,
+  n: number,
+  opts?: CollisionSortOptions
+): number => {
+  if (n <= 0) {
+    return 0
+  }
+  const words = new Uint32Array(n * 4)
+  const pre = opts?.prefilter ?? false
+  if (pre === false) {
+    for (let i = 0; i < n; i += 1) {
+      parseUuidRow(fn(), words, i * 4)
+    }
+    const aux = new Uint32Array(n * 4)
+    return countAdjacentDupes(radixSortRows(words, aux, n), n)
+  }
+  const bitsPerKey = typeof pre === "number" ? pre : 12
+  const m = Math.max(64, Math.ceil((n * bitsPerKey) / 8) * 8)
+  const k = Math.min(30, Math.max(1, Math.round(bitsPerKey * Math.LN2)))
+  const bits = new Uint8Array(m / 8)
+  let positive = false
+  for (let i = 0, o = 0; i < n; i += 1, o += 4) {
+    parseUuidRow(fn(), words, o)
+    const h1 = hashWords(
+      words[o],
+      words[o + 1],
+      words[o + 2],
+      words[o + 3],
+      0x9e_37_79_b1,
+      0x01_00_01_93
+    )
+    let h2 = hashWords(
+      words[o + 3],
+      words[o + 2],
+      words[o + 1],
+      words[o],
+      0x85_eb_ca_6b,
+      0x01_00_01_b3
+    )
+    if (h2 === 0) {
+      h2 = 1
+    }
+    let seen = true
+    for (let j = 0; j < k; j += 1) {
+      const pos = (h1 + j * h2) % m
+      const bit = 2 ** (pos % 8)
+      if (Math.trunc(bits[Math.trunc(pos / 8)] / bit) % 2 === 0) {
+        seen = false
+        break
+      }
+    }
+    if (seen) {
+      positive = true
+    } else {
+      for (let j = 0; j < k; j += 1) {
+        const pos = (h1 + j * h2) % m
+        const at = Math.trunc(pos / 8)
+        const bit = 2 ** (pos % 8)
+        if (Math.trunc(bits[at] / bit) % 2 === 0) {
+          bits[at] += bit
+        }
+      }
+    }
+  }
+  if (!positive) {
+    return 0
+  }
+  const aux = new Uint32Array(n * 4)
+  return countAdjacentDupes(radixSortRows(words, aux, n), n)
 }
 
 // ---------------------------------------------------------------------------

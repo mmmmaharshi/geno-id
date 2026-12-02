@@ -111,10 +111,10 @@ const shiftRightSignedNumber = (a: number, b: number): number => {
 }
 
 const bitLength = (x: bigint): number => {
-  if (x === 0n) {
+  if (x === BigInt(0)) {
     return 0
   }
-  if (x < 0n) {
+  if (x < BigInt(0)) {
     return (-x).toString(2).length
   }
   return x.toString(2).length
@@ -122,18 +122,18 @@ const bitLength = (x: bigint): number => {
 
 const andBigInt = (a: bigint, b: bigint): bigint => {
   const width = Math.max(bitLength(a), bitLength(b), 1) + 1
-  const mod = 2n ** BigInt(width)
+  const mod = BigInt(2) ** BigInt(width)
   const ua = ((a % mod) + mod) % mod
   const ub = ((b % mod) + mod) % mod
-  let r = 0n
+  let r = BigInt(0)
   for (let i = 0; i < width; i += 1) {
-    const pa = (ua / 2n ** BigInt(i)) % 2n
-    const pb = (ub / 2n ** BigInt(i)) % 2n
-    if (pa === 1n && pb === 1n) {
-      r += 2n ** BigInt(i)
+    const pa = (ua / BigInt(2) ** BigInt(i)) % BigInt(2)
+    const pb = (ub / BigInt(2) ** BigInt(i)) % BigInt(2)
+    if (pa === BigInt(1) && pb === BigInt(1)) {
+      r += BigInt(2) ** BigInt(i)
     }
   }
-  if (r >= 2n ** BigInt(width - 1)) {
+  if (r >= BigInt(2) ** BigInt(width - 1)) {
     r -= mod
   }
   return r
@@ -141,18 +141,18 @@ const andBigInt = (a: bigint, b: bigint): bigint => {
 
 const orBigInt = (a: bigint, b: bigint): bigint => {
   const width = Math.max(bitLength(a), bitLength(b), 1) + 1
-  const mod = 2n ** BigInt(width)
+  const mod = BigInt(2) ** BigInt(width)
   const ua = ((a % mod) + mod) % mod
   const ub = ((b % mod) + mod) % mod
-  let r = 0n
+  let r = BigInt(0)
   for (let i = 0; i < width; i += 1) {
-    const pa = (ua / 2n ** BigInt(i)) % 2n
-    const pb = (ub / 2n ** BigInt(i)) % 2n
-    if (pa === 1n || pb === 1n) {
-      r += 2n ** BigInt(i)
+    const pa = (ua / BigInt(2) ** BigInt(i)) % BigInt(2)
+    const pb = (ub / BigInt(2) ** BigInt(i)) % BigInt(2)
+    if (pa === BigInt(1) || pb === BigInt(1)) {
+      r += BigInt(2) ** BigInt(i)
     }
   }
-  if (r >= 2n ** BigInt(width - 1)) {
+  if (r >= BigInt(2) ** BigInt(width - 1)) {
     r -= mod
   }
   return r
@@ -160,50 +160,50 @@ const orBigInt = (a: bigint, b: bigint): bigint => {
 
 const xorBigInt = (a: bigint, b: bigint): bigint => {
   const width = Math.max(bitLength(a), bitLength(b), 1) + 1
-  const mod = 2n ** BigInt(width)
+  const mod = BigInt(2) ** BigInt(width)
   const ua = ((a % mod) + mod) % mod
   const ub = ((b % mod) + mod) % mod
-  let r = 0n
+  let r = BigInt(0)
   for (let i = 0; i < width; i += 1) {
-    const pa = (ua / 2n ** BigInt(i)) % 2n
-    const pb = (ub / 2n ** BigInt(i)) % 2n
+    const pa = (ua / BigInt(2) ** BigInt(i)) % BigInt(2)
+    const pb = (ub / BigInt(2) ** BigInt(i)) % BigInt(2)
     if (pa !== pb) {
-      r += 2n ** BigInt(i)
+      r += BigInt(2) ** BigInt(i)
     }
   }
-  if (r >= 2n ** BigInt(width - 1)) {
+  if (r >= BigInt(2) ** BigInt(width - 1)) {
     r -= mod
   }
   return r
 }
 
-const notBigInt = (a: bigint): bigint => -a - 1n
+const notBigInt = (a: bigint): bigint => -a - BigInt(1)
 
 const shiftLeftBigInt = (a: bigint, b: bigint): bigint => {
-  if (b < 0n) {
+  if (b < BigInt(0)) {
     throw new RangeError("negative shift count")
   }
-  return a * 2n ** b
+  return a * BigInt(2) ** b
 }
 
 const shiftRightBigInt = (a: bigint, b: bigint): bigint => {
-  if (b < 0n) {
+  if (b < BigInt(0)) {
     throw new RangeError("negative shift count")
   }
-  const p = 2n ** b
-  if (a >= 0n) {
+  const p = BigInt(2) ** b
+  if (a >= BigInt(0)) {
     return a / p
   }
-  return -((-a + p - 1n) / p)
+  return -((-a + p - BigInt(1)) / p)
 }
 
 const shiftRightUnsignedBigInt = (a: bigint, b: bigint): bigint => {
-  if (b < 0n) {
+  if (b < BigInt(0)) {
     throw new RangeError("negative shift count")
   }
-  const mod = 2n ** 64n
+  const mod = BigInt(2) ** BigInt(64)
   const u = ((a % mod) + mod) % mod
-  return u / 2n ** b
+  return u / BigInt(2) ** b
 }
 
 interface AndBits {

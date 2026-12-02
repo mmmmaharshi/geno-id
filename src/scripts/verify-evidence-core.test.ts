@@ -1,6 +1,7 @@
 /// <reference types="node" />
 
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -254,6 +255,56 @@ void test("a version mismatch between the manifest and the package is an error",
       result.versionError,
       "manifest package_version 1.2.3 != package.json 1.2.4"
     )
+  } finally {
+    rmSync(f.dir, { force: true, recursive: true })
+  }
+})
+
+void test("a pinned sha256 verifies content and reports tampering", () => {
+  const f = fixture()
+
+  try {
+    f.write("results/a.json", "{}")
+
+    const good = createHash("sha256").update("{}").digest("hex")
+
+    const ok = verifyEvidenceTree(
+      {
+        artifacts: { one: { artifact: "results/a.json", sha256: good } },
+        package_version: "1.2.3",
+      },
+      f.dir
+    )
+
+    assert.equal(ok.missing.length, 0)
+
+    assert.equal(ok.hashMismatches.length, 0)
+
+    const tampered = verifyEvidenceTree(
+      {
+        artifacts: {
+          one: { artifact: "results/a.json", sha256: "0".repeat(64) },
+        },
+        package_version: "1.2.3",
+      },
+      f.dir
+    )
+
+    assert.equal(tampered.hashMismatches.length, 1)
+
+    assert.equal(tampered.hashMismatches[0].id, "one")
+
+    assert.equal(tampered.hashMismatches[0].expected, "0".repeat(64))
+
+    const unpinned = verifyEvidenceTree(
+      {
+        artifacts: { one: { artifact: "results/a.json" } },
+        package_version: "1.2.3",
+      },
+      f.dir
+    )
+
+    assert.equal(unpinned.missing.length, 0)
   } finally {
     rmSync(f.dir, { force: true, recursive: true })
   }

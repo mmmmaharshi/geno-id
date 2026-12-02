@@ -1,7 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { once } from "node:events"
 import { mkdirSync, writeFileSync } from "node:fs"
-import net from "node:net"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -21,6 +19,7 @@ import {
   SERVER_ENV,
   WORKLOADS,
   enginesWithResults,
+  isServerReachable,
   percentiles,
   serverTarget,
   tenantFor,
@@ -1016,49 +1015,6 @@ let targets: EngineName[] = [...ENGINES]
 
 if (MODE !== "both") {
   targets = [MODE_ALIASES[MODE] ?? (MODE as EngineName)]
-}
-
-const isServerReachable = async (
-  host: string,
-  port: number,
-  timeoutMs = 4000
-): Promise<boolean> => {
-  const socket = net.connect(port, host)
-
-  socket.setTimeout(timeoutMs)
-
-  try {
-    return await Promise.race([
-      (async () => {
-        try {
-          await once(socket, "connect")
-          return true
-        } catch {
-          return false
-        }
-      })(),
-
-      (async () => {
-        try {
-          await once(socket, "error")
-          return false
-        } catch {
-          return false
-        }
-      })(),
-
-      (async () => {
-        try {
-          await once(socket, "timeout")
-          return false
-        } catch {
-          return false
-        }
-      })(),
-    ])
-  } finally {
-    socket.destroy()
-  }
 }
 
 // A missing server is an environment precondition, not a measurement. Fail

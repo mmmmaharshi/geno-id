@@ -14,7 +14,7 @@ functional, reusable) at the level a Scopus Q1 systems/security venue expects.
 | TypeScript | `7.0.2` (pinned in `package.json` devDependencies) |
 | Python (NIST bridge only) | 3.x + `numpy`, `scipy`, `nist80022` (imported by `scripts/nist-bridge.py`) |
 | dieharder (extended randomness only) | installed on the host (`brew install dieharder` / `apt install dieharder`) — see §3 |
-| LaTeX (manuscript only) | `latexmk` from a full TeX Live (`paper.yml` CI job); class file vendored as `svproc.cls` v1.3 (2016/07/20), byte-identical across independent public mirrors |
+| LaTeX (manuscript only) | `latexmk` from a full TeX Live (`paper.yml` CI job); class file vendored as `paper/svproc.cls` v1.3 (2016/07/20), byte-identical across independent public mirrors |
 
 `bun.lock` pins every transitive dependency, so `bun install` reproduces the
 exact dependency graph used to produce the numbers in the README, not just
@@ -128,6 +128,10 @@ The exporter and the curated test list live in `scripts/dieharder-common.ts`
 and `src/scripts/run-dieharder.ts`; the agent authoring this document should run
 `bun run dieharder` once `dieharder` is installed on the host and confirm the
 results before citing dieharder as a completed result in a paper draft.
+Pass `--full` for the no-compromise full `-a` battery over the same trial
+files (hand-run only, never per-change); rows whose tests rewind the 100M
+file keep the rewinding caveat above and are read as completeness, not as
+trusted p-values.
 
 ## 4. Artifact availability
 

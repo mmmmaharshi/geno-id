@@ -1,0 +1,24 @@
+{
+  "experiment": "direct-construction",
+  "generatedAt": "2026-11-29T11:04:28.676Z",
+  "nPerLayoutPerArm": 20000,
+  "rows": [
+    {
+      "directInvalid": 0,
+      "directOpsPerSec": 350961,
+      "layout": "dbkey",
+      "nonUniformFields": [
+        "shard",
+        "counter"
+      ],
+      "sharedOpsPerSec": 488373
+    },
+    {
+      "directInvalid": 0,
+      "directOpsPerSec": 374726,
+      "layout": "multitenant",
+      "nonUniformFields": [],
+      "sharedOpsPerSec": 1151172
+    }
+  ]
+}

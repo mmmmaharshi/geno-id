@@ -87,21 +87,18 @@ const baseInput = (): EvidenceManifestInput => ({
   source: "export const x = 1\n",
 })
 
-void test("createEvidenceManifest records identity, source hash, plan, and claims", () => {
-  const manifest = evidence.createEvidenceManifest(baseInput())
-
-  assert.equal(manifest.implementationCommit, "abc123")
-
+void test("createEvidenceManifest binds the source hash and drops the raw source", () => {
+  const a = evidence.createEvidenceManifest(baseInput())
   assert.equal(
-    manifest.sourceHash,
+    a.sourceHash,
     createHash("sha256").update("export const x = 1\n").digest("hex")
   )
-
-  assert.deepEqual(manifest.generationPlan, plan)
-
-  assert.equal(manifest.claims.length, 1)
-
-  assert.equal(manifest.claims[0].id, "fixture-uniqueness")
+  assert.ok(!("source" in a))
+  const tamperedInput = baseInput()
+  tamperedInput.source = "export const x = 2\n"
+  const b = evidence.createEvidenceManifest(tamperedInput)
+  assert.notEqual(a.sourceHash, b.sourceHash)
+  assert.deepEqual(evidence.createEvidenceManifest(baseInput()), a)
 })
 
 void test("createEvidenceManifest fails with stable codes for missing required data", () => {

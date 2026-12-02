@@ -25,11 +25,13 @@ const generateSamples = (
 
   count: number
 ): string => {
-  let allBits = ""
+  const parts: string[] = Array.from({ length: count }, () => "")
 
   for (let i = 0; i < count; i += 1) {
-    allBits += uuidToFreeBits(fn())
+    parts[i] = uuidToFreeBits(fn())
   }
+
+  const allBits = parts.join("")
 
   const filePath = path.resolve(root, "dist", `${label}.bits.txt`)
 

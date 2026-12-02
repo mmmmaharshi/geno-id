@@ -1,3 +1,6 @@
+# Weekly-only heavy gate: 100M collision test + full NIST SP 800-22 battery
+# (src/scripts/nist-bridge.py) never run on the PR/push path. The PR gate is
+# the lightweight in-house worker battery (src/scripts/stats.ts via bun test).
 name: deno-collision
 
 on:

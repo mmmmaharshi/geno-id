@@ -1,3 +1,7 @@
+// PR gate: lightweight in-house battery (monobit + runs + chi-square +
+// correlation, fanned across cores via stats-worker.ts). The full NIST SP
+// 800-22 battery (src/scripts/nist-bridge.py) is nightly/weekly only and
+// must stay off the PR path.
 import os from "node:os"
 import { Worker } from "node:worker_threads"
 
@@ -12,11 +16,15 @@ console.log(
   "Free-bit mask excludes the 6 fixed version/variant bits: 122/128 bits tested per sample.\n"
 )
 
-const N_MAIN = 1_000_000
+const QUICK = process.argv.includes("--quick")
 
-const N_LIGHT = 300_000
+const DIV = QUICK ? 10 : 1
 
-const N_ASYNC = 20_000
+const N_MAIN = 1_000_000 / DIV
+
+const N_LIGHT = 300_000 / DIV
+
+const N_ASYNC = 20_000 / DIV
 
 const runs = [
   {

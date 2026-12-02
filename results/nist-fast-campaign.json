@@ -1,0 +1,481 @@
+{
+  "version": 1,
+  "streams": 30,
+  "alpha": 0.01,
+  "layouts": {
+    "dbkey": {
+      "run_config": {
+        "label": "genoid-structured-dbkey",
+        "streams": 30,
+        "bits_per_stream": 1000000,
+        "total_bits": 30000000,
+        "block_sizes": {
+          "block_frequency": 128,
+          "non_overlapping_template": "000000001",
+          "overlapping_template": {
+            "pattern_size": 9,
+            "block_size": 1032
+          },
+          "serial": {
+            "pattern_length": 8,
+            "weekly_only": true
+          },
+          "approx_entropy": {
+            "pattern_length": 2
+          }
+        },
+        "library": {
+          "name": "nist80022",
+          "version": "0.2.0"
+        },
+        "stream_bar": 100,
+        "meets_stream_bar": false,
+        "status_note": "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
+      },
+      "campaign": [
+        {
+          "test": "approx_entropy(m=2)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 8.666666666666666,
+          "uniformity_p": 0.4685950118243074,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "block_frequency(m=128)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 6,
+          "uniformity_p": 0.7399182920946538,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "cumulative_sums(backward)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 12.666666666666666,
+          "uniformity_p": 0.17827831375773423,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "cumulative_sums(forward)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 8,
+          "uniformity_p": 0.5341462169096916,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "longest_one_block_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 4.666666666666666,
+          "uniformity_p": 0.8623443844110087,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "monobit_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 10.666666666666666,
+          "uniformity_p": 0.29925083045118206,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "non_overlapping_test(B=000000001)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 16.666666666666668,
+          "uniformity_p": 0.05419912101503975,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "overlapping_patterns_test(m=9)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 14.666666666666666,
+          "uniformity_p": 0.10050848869177424,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "run_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 12.666666666666666,
+          "uniformity_p": 0.17827831375773423,
+          "uniformity_passed": true,
+          "passed": true
+        }
+      ]
+    },
+    "multitenant": {
+      "run_config": {
+        "label": "genoid-structured-multitenant",
+        "streams": 30,
+        "bits_per_stream": 1000000,
+        "total_bits": 30000000,
+        "block_sizes": {
+          "block_frequency": 128,
+          "non_overlapping_template": "000000001",
+          "overlapping_template": {
+            "pattern_size": 9,
+            "block_size": 1032
+          },
+          "serial": {
+            "pattern_length": 8,
+            "weekly_only": true
+          },
+          "approx_entropy": {
+            "pattern_length": 2
+          }
+        },
+        "library": {
+          "name": "nist80022",
+          "version": "0.2.0"
+        },
+        "stream_bar": 100,
+        "meets_stream_bar": false,
+        "status_note": "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
+      },
+      "campaign": [
+        {
+          "test": "approx_entropy(m=2)",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 6.666666666666666,
+          "uniformity_p": 0.6717790228951865,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "block_frequency(m=128)",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 4.666666666666667,
+          "uniformity_p": 0.8623443844110087,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "cumulative_sums(backward)",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 10.666666666666666,
+          "uniformity_p": 0.29925083045118206,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "cumulative_sums(forward)",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 15.333333333333334,
+          "uniformity_p": 0.08217746494748562,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "longest_one_block_test",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 12.666666666666668,
+          "uniformity_p": 0.17827831375773404,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "monobit_test",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 5.333333333333333,
+          "uniformity_p": 0.80433676754883,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "non_overlapping_test(B=000000001)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 13.333333333333334,
+          "uniformity_p": 0.14809419563191106,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "overlapping_patterns_test(m=9)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 4.666666666666666,
+          "uniformity_p": 0.8623443844110087,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "run_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 6.666666666666666,
+          "uniformity_p": 0.6717790228951865,
+          "uniformity_passed": true,
+          "passed": true
+        }
+      ]
+    },
+    "eventsourcing": {
+      "run_config": {
+        "label": "genoid-structured-eventsourcing",
+        "streams": 30,
+        "bits_per_stream": 1000000,
+        "total_bits": 30000000,
+        "block_sizes": {
+          "block_frequency": 128,
+          "non_overlapping_template": "000000001",
+          "overlapping_template": {
+            "pattern_size": 9,
+            "block_size": 1032
+          },
+          "serial": {
+            "pattern_length": 8,
+            "weekly_only": true
+          },
+          "approx_entropy": {
+            "pattern_length": 2
+          }
+        },
+        "library": {
+          "name": "nist80022",
+          "version": "0.2.0"
+        },
+        "stream_bar": 100,
+        "meets_stream_bar": false,
+        "status_note": "SP 800-22 is withdrawn; results are a legacy sanity check only, not certification."
+      },
+      "campaign": [
+        {
+          "test": "approx_entropy(m=2)",
+          "streams": 30,
+          "passes": 29,
+          "proportion": 0.9666666666666667,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.7772489349755662,
+          "cp_high": 0.9998329292304242,
+          "uniformity_chi_square": 9.333333333333332,
+          "uniformity_p": 0.40709083549058833,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "block_frequency(m=128)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 6.666666666666666,
+          "uniformity_p": 0.6717790228951865,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "cumulative_sums(backward)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 4,
+          "uniformity_p": 0.9114125268316792,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "cumulative_sums(forward)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 8,
+          "uniformity_p": 0.5341462169096916,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "longest_one_block_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 17.333333333333332,
+          "uniformity_p": 0.043744807301960835,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "monobit_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 12,
+          "uniformity_p": 0.21330930508341653,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "non_overlapping_test(B=000000001)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 6.666666666666666,
+          "uniformity_p": 0.6717790228951865,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "overlapping_patterns_test(m=9)",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 6.666666666666666,
+          "uniformity_p": 0.6717790228951865,
+          "uniformity_passed": true,
+          "passed": true
+        },
+        {
+          "test": "run_test",
+          "streams": 30,
+          "passes": 30,
+          "proportion": 1,
+          "proportion_min": 0.9355022936262452,
+          "proportion_passed": true,
+          "cp_low": 0.8381060971932603,
+          "cp_high": 1,
+          "uniformity_chi_square": 23.333333333333332,
+          "uniformity_p": 0.005489551103742315,
+          "uniformity_passed": false,
+          "passed": false
+        }
+      ]
+    }
+  }
+}

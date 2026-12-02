@@ -23,7 +23,10 @@ interface Manifest {
   manifest_version: string
   commit: string
   package_version: string
-  artifacts: Record<string, { artifact: string; generated?: string[] }>
+  artifacts: Record<
+    string,
+    { artifact: string; generated?: string[]; sha256?: string }
+  >
   metrics?: {
     artifact: string
     path: string
@@ -76,6 +79,19 @@ const verify = (): void => {
     result.missing.length > 0 &&
     fail(
       `${result.missing.length} of ${result.checked} mapped artifacts are missing`
+    )
+  ) {
+    return
+  }
+  for (const h of result.hashMismatches) {
+    console.error(
+      `  HASH MISMATCH ${h.id}: ${h.spec} expected=${h.expected} actual=${h.actual}`
+    )
+  }
+  if (
+    result.hashMismatches.length > 0 &&
+    fail(
+      `${result.hashMismatches.length} pinned artifact(s) failed content-hash verification`
     )
   ) {
     return

@@ -22,6 +22,7 @@ The presets cover the project. These narrow overrides keep the existing public a
 | `src/**/*.test.ts` | `landmines-structure/colocated-tests`, `landmines-testing/no-flake-masking`, `landmines-testing/no-test-doubles` | Tests live centrally in `src/scripts`, use explicit timeouts on CPU-heavy invariants, and inject clocks and browser launchers. |
 | `src/scripts/evidence-fixture.ts` | `landmines-structure/test-file-names` | This is a fixture generator script, not test data. |
 | `src/scripts/**/*.ts`, `src/benchmark.ts` | `no-console` | CLI and browser benchmark entry points report results through stdout. |
+| `src/shared/bitwise.ts`, `src/algo.ts` | `unicorn/prefer-bigint-literals` | `BigInt()` calls keep the module parseable on no-BigInt hosts; `0n` literals would be a load-time `SyntaxError` even when the BigInt path never runs. |
 | `src/scripts/run-dieharder.ts` | `typescript/strict-void-return` | Node's `execFile` overload returns a child process while its callback API reports completion through the callback. |
 | `*.config.ts` | `typescript/no-unsafe-call` | Oxlint and oxfmt load these files outside the source tsconfig. |
 

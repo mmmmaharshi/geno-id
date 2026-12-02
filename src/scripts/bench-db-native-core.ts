@@ -1,3 +1,6 @@
+import { once } from "node:events"
+import net from "node:net"
+
 import { nullValue, undefinedValue } from "./shared/runtime-values.ts"
 
 export const DISTRIBUTIONS = ["uniform", "hot-tenant", "bursty"] as const
@@ -326,5 +329,44 @@ export const validateNativeResult = (result: Readonly<EngineResult>): void => {
       "missing-wal",
       "WAL or redo-log size is required"
     )
+  }
+}
+
+export const isServerReachable = async (
+  host: string,
+  port: number,
+  timeoutMs = 4000
+): Promise<boolean> => {
+  const socket = net.connect(port, host)
+  socket.setTimeout(timeoutMs)
+  try {
+    return await Promise.race([
+      (async () => {
+        try {
+          await once(socket, "connect")
+          return true
+        } catch {
+          return false
+        }
+      })(),
+      (async () => {
+        try {
+          await once(socket, "error")
+          return false
+        } catch {
+          return false
+        }
+      })(),
+      (async () => {
+        try {
+          await once(socket, "timeout")
+          return false
+        } catch {
+          return false
+        }
+      })(),
+    ])
+  } finally {
+    socket.destroy()
   }
 }

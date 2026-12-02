@@ -1,222 +1,6 @@
 {
   "runs": [
     {
-      "browser": "chromium",
-      "browserErrors": [],
-      "collisions": [
-        {
-          "Algorithm": "crypto.randomUUID (v4)",
-          "Sample size": "2,000,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "2.715e+18"
-        },
-        {
-          "Algorithm": "UUIDv7 (custom, RFC 9562)",
-          "Sample size": "2,000,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "1.618e+11"
-        },
-        {
-          "Algorithm": "SHA-256 hash-derived (v5-style)",
-          "Sample size": "50,000 (reduced, async cost)",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "1.920e+18"
-        },
-        {
-          "Algorithm": "Math.random (v4-format)",
-          "Sample size": "2,000,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "2.715e+18"
-        },
-        {
-          "Algorithm": "GenoID (proposed, v8)",
-          "Sample size": "2,000,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "2.715e+18"
-        },
-        {
-          "Algorithm": "GenoID-structured (dbkey, v8)",
-          "Sample size": "2,000,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "3.951e+7"
-        }
-      ],
-      "generationPlan": "compiled-direct-v8",
-      "htmlPath": "C:\\Users\\manoh\\OneDrive\\Desktop\\geno-id\\index.html",
-      "inputs": {
-        "nAsync": "20000",
-        "nColl": "2000000",
-        "nSync": "200000"
-      },
-      "rawLog": "Benchmarking crypto.randomUUID (v4) (n=200000, 10 trials)...\n  -> 249,645.2 ± 38,183.6 ops/sec (95% CI 222,332.2–276,958.2)\nBenchmarking UUIDv7 (custom, RFC 9562) (n=200000, 10 trials)...\n  -> 360,391.3 ± 25,101 ops/sec (95% CI 342,436.3–378,346.2)\nBenchmarking SHA-256 hash-derived (v5-style) (n=20000, 10 trials)...\n  -> 41,158.4 ± 14,128.1 ops/sec (95% CI 31,052.5–51,264.3)\nBenchmarking Math.random (v4-format) (n=200000, 10 trials)...\n  -> 123,215.7 ± 9,007.4 ops/sec (95% CI 116,772.7–129,658.7)\nBenchmarking GenoID (proposed, v8) (n=200000, 10 trials)...\n  -> 909,394 ± 65,391 ops/sec (95% CI 862,619.3–956,168.6)\nBenchmarking GenoID-structured (dbkey, v8) (n=200000, 10 trials)...\n  -> 125,377.5 ± 7,264.9 ops/sec (95% CI 120,180.9–130,574.1)\nRunning collision test, n=2000000 per algorithm...\n  crypto.randomUUID (v4): 0 collisions in 2,000,000 samples\n  UUIDv7 (custom, RFC 9562): 0 collisions in 2,000,000 samples\n  SHA-256 hash-derived (v5-style): 0 collisions in 50,000 samples\n  Math.random (v4-format): 0 collisions in 2,000,000 samples\n  GenoID (proposed, v8): 0 collisions in 2,000,000 samples\n  GenoID-structured (dbkey, v8): 0 collisions in 2,000,000 samples\nDone.\nNative baseline: v4=249,645.2 ops/s, GenoID pool=909,394 ops/s (3.6x faster), structured=125,377.5 ops/s (2x slower vs v4).\n",
-      "results": [
-        {
-          "Algorithm": "crypto.randomUUID (v4)",
-          "Ops/sec": "249,645.2 ± 38,183.6",
-          "Mean time/op": "4.006 µs",
-          "95% CI": "222,332.2–276,958.2",
-          "Random entropy (bits)": "122",
-          "RNG source": "OS CSPRNG",
-          "Security class": "High"
-        },
-        {
-          "Algorithm": "UUIDv7 (custom, RFC 9562)",
-          "Ops/sec": "360,391.3 ± 25,101",
-          "Mean time/op": "2.775 µs",
-          "95% CI": "342,436.3–378,346.2",
-          "Random entropy (bits)": "74",
-          "RNG source": "OS CSPRNG",
-          "Security class": "High* (timestamp leaks creation time)"
-        },
-        {
-          "Algorithm": "SHA-256 hash-derived (v5-style)",
-          "Ops/sec": "41,158.4 ± 14,128.1",
-          "Mean time/op": "24.296 µs",
-          "95% CI": "31,052.5–51,264.3",
-          "Random entropy (bits)": "121",
-          "RNG source": "OS CSPRNG + SHA-256",
-          "Security class": "High (slower)"
-        },
-        {
-          "Algorithm": "Math.random (v4-format)",
-          "Ops/sec": "123,215.7 ± 9,007.4",
-          "Mean time/op": "8.116 µs",
-          "95% CI": "116,772.7–129,658.7",
-          "Random entropy (bits)": "122",
-          "RNG source": "Xorshift128+ PRNG",
-          "Security class": "Insecure (state-recoverable)"
-        },
-        {
-          "Algorithm": "GenoID (proposed, v8)",
-          "Ops/sec": "909,394 ± 65,391",
-          "Mean time/op": "1.100 µs",
-          "95% CI": "862,619.3–956,168.6",
-          "Random entropy (bits)": "122",
-          "RNG source": "Pooled OS CSPRNG (refills every 256 UUIDs) + byte-level crossover/mutation",
-          "Security class": "High (near-native speed)"
-        },
-        {
-          "Algorithm": "GenoID-structured (dbkey, v8)",
-          "Ops/sec": "125,377.5 ± 7,264.9",
-          "Mean time/op": "7.976 µs",
-          "95% CI": "120,180.9–130,574.1",
-          "Random entropy (bits)": "50",
-          "RNG source": "Pooled CSPRNG + declared v8 layout (timestamp/shard/monotonic-counter) + field-boundary crossover + constraint repair",
-          "Security class": "High (composition framework)"
-        }
-      ],
-      "timestamp": "2026-11-24T15:46:35.577Z",
-      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.7827.55 Safari/537.36"
-    },
-    {
-      "browser": "firefox",
-      "browserErrors": [],
-      "collisions": [
-        {
-          "Algorithm": "crypto.randomUUID (v4)",
-          "Sample size": "20,00,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "2.715e+18"
-        },
-        {
-          "Algorithm": "UUIDv7 (custom, RFC 9562)",
-          "Sample size": "20,00,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "1.618e+11"
-        },
-        {
-          "Algorithm": "SHA-256 hash-derived (v5-style)",
-          "Sample size": "50,000 (reduced, async cost)",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "1.920e+18"
-        },
-        {
-          "Algorithm": "Math.random (v4-format)",
-          "Sample size": "20,00,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "2.715e+18"
-        },
-        {
-          "Algorithm": "GenoID (proposed, v8)",
-          "Sample size": "20,00,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "2.715e+18"
-        },
-        {
-          "Algorithm": "GenoID-structured (dbkey, v8)",
-          "Sample size": "20,00,000",
-          "Collisions found": "0",
-          "n for 50% collision prob. (theoretical)": "3.951e+7"
-        }
-      ],
-      "generationPlan": "compiled-direct-v8",
-      "htmlPath": "C:\\Users\\manoh\\OneDrive\\Desktop\\geno-id\\index.html",
-      "inputs": {
-        "nAsync": "20000",
-        "nColl": "2000000",
-        "nSync": "200000"
-      },
-      "rawLog": "Benchmarking crypto.randomUUID (v4) (n=200000, 10 trials)...\n  -> 1.200e+6 ± 1,67,260.3 ops/sec (95% CI 1.080e+6–1.320e+6)\nBenchmarking UUIDv7 (custom, RFC 9562) (n=200000, 10 trials)...\n  -> 4,07,995.5 ± 21,281.3 ops/sec (95% CI 3,92,772.8–4,23,218.2)\nBenchmarking SHA-256 hash-derived (v5-style) (n=20000, 10 trials)...\n  -> 11,288.8 ± 4,349.9 ops/sec (95% CI 8,177.3–14,400.3)\nBenchmarking Math.random (v4-format) (n=200000, 10 trials)...\n  -> 12,483.7 ± 763.8 ops/sec (95% CI 11,937.3–13,030)\nBenchmarking GenoID (proposed, v8) (n=200000, 10 trials)...\n  -> 37,560.8 ± 2,913.6 ops/sec (95% CI 35,476.7–39,645)\nBenchmarking GenoID-structured (dbkey, v8) (n=200000, 10 trials)...\n  -> 23,971.6 ± 2,310.8 ops/sec (95% CI 22,318.7–25,624.6)\nRunning collision test, n=2000000 per algorithm...\n  crypto.randomUUID (v4): 0 collisions in 20,00,000 samples\n  UUIDv7 (custom, RFC 9562): 0 collisions in 20,00,000 samples\n  SHA-256 hash-derived (v5-style): 0 collisions in 50,000 samples\n  Math.random (v4-format): 0 collisions in 20,00,000 samples\n  GenoID (proposed, v8): 0 collisions in 20,00,000 samples\n  GenoID-structured (dbkey, v8): 0 collisions in 20,00,000 samples\nDone.\nNative baseline: v4=1.200e+6 ops/s, GenoID pool=37,560.8 ops/s (0x faster), structured=23,971.6 ops/s (50.1x slower vs v4).\n",
-      "results": [
-        {
-          "Algorithm": "crypto.randomUUID (v4)",
-          "Ops/sec": "1.200e+6 ± 1,67,260.3",
-          "Mean time/op": "0.833 µs",
-          "95% CI": "1.080e+6–1.320e+6",
-          "Random entropy (bits)": "122",
-          "RNG source": "OS CSPRNG",
-          "Security class": "High"
-        },
-        {
-          "Algorithm": "UUIDv7 (custom, RFC 9562)",
-          "Ops/sec": "4,07,995.5 ± 21,281.3",
-          "Mean time/op": "2.451 µs",
-          "95% CI": "3,92,772.8–4,23,218.2",
-          "Random entropy (bits)": "74",
-          "RNG source": "OS CSPRNG",
-          "Security class": "High* (timestamp leaks creation time)"
-        },
-        {
-          "Algorithm": "SHA-256 hash-derived (v5-style)",
-          "Ops/sec": "11,288.8 ± 4,349.9",
-          "Mean time/op": "88.583 µs",
-          "95% CI": "8,177.3–14,400.3",
-          "Random entropy (bits)": "121",
-          "RNG source": "OS CSPRNG + SHA-256",
-          "Security class": "High (slower)"
-        },
-        {
-          "Algorithm": "Math.random (v4-format)",
-          "Ops/sec": "12,483.7 ± 763.8",
-          "Mean time/op": "80.105 µs",
-          "95% CI": "11,937.3–13,030",
-          "Random entropy (bits)": "122",
-          "RNG source": "Xorshift128+ PRNG",
-          "Security class": "Insecure (state-recoverable)"
-        },
-        {
-          "Algorithm": "GenoID (proposed, v8)",
-          "Ops/sec": "37,560.8 ± 2,913.6",
-          "Mean time/op": "26.623 µs",
-          "95% CI": "35,476.7–39,645",
-          "Random entropy (bits)": "122",
-          "RNG source": "Pooled OS CSPRNG (refills every 256 UUIDs) + byte-level crossover/mutation",
-          "Security class": "High (near-native speed)"
-        },
-        {
-          "Algorithm": "GenoID-structured (dbkey, v8)",
-          "Ops/sec": "23,971.6 ± 2,310.8",
-          "Mean time/op": "41.716 µs",
-          "95% CI": "22,318.7–25,624.6",
-          "Random entropy (bits)": "50",
-          "RNG source": "Pooled CSPRNG + declared v8 layout (timestamp/shard/monotonic-counter) + field-boundary crossover + constraint repair",
-          "Security class": "High (composition framework)"
-        }
-      ],
-      "timestamp": "2026-11-24T15:54:22.278Z",
-      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:151.0) Gecko/20100101 Firefox/151.0"
-    },
-    {
       "browser": "webkit",
       "browserErrors": [],
       "collisions": [
@@ -264,64 +48,64 @@
         "nColl": "2000000",
         "nSync": "200000"
       },
-      "rawLog": "Benchmarking crypto.randomUUID (v4) (n=200000, 10 trials)...\n  -> 1.044e+6 ± 45,653.4 ops/sec (95% CI 1.011e+6–1.077e+6)\nBenchmarking UUIDv7 (custom, RFC 9562) (n=200000, 10 trials)...\n  -> 510,232.6 ± 9,496.6 ops/sec (95% CI 503,439.7–517,025.6)\nBenchmarking SHA-256 hash-derived (v5-style) (n=20000, 10 trials)...\n  -> 12,822.2 ± 1,121.3 ops/sec (95% CI 12,020.2–13,624.3)\nBenchmarking Math.random (v4-format) (n=200000, 10 trials)...\n  -> 99,849.7 ± 16,706.8 ops/sec (95% CI 87,899.2–111,800.2)\nBenchmarking GenoID (proposed, v8) (n=200000, 10 trials)...\n  -> 682,368 ± 30,222 ops/sec (95% CI 660,749.9–703,986)\nBenchmarking GenoID-structured (dbkey, v8) (n=200000, 10 trials)...\n  -> 244,911.9 ± 14,016.5 ops/sec (95% CI 234,885.8–254,938)\nRunning collision test, n=2000000 per algorithm...\n  crypto.randomUUID (v4): 0 collisions in 2,000,000 samples\n  UUIDv7 (custom, RFC 9562): 0 collisions in 2,000,000 samples\n  SHA-256 hash-derived (v5-style): 0 collisions in 50,000 samples\n  Math.random (v4-format): 0 collisions in 2,000,000 samples\n  GenoID (proposed, v8): 0 collisions in 2,000,000 samples\n  GenoID-structured (dbkey, v8): 0 collisions in 2,000,000 samples\nDone.\nNative baseline: v4=1.044e+6 ops/s, GenoID pool=682,368 ops/s (0.7x faster), structured=244,911.9 ops/s (4.3x slower vs v4).\n",
+      "rawLog": "Benchmarking crypto.randomUUID (v4) (n=200000, 10 trials)...\n  -> 4.044e+6 ± 132,594.2 ops/sec (95% CI 3.950e+6–4.139e+6)\nBenchmarking UUIDv7 (custom, RFC 9562) (n=200000, 10 trials)...\n  -> 958,607.8 ± 285,310 ops/sec (95% CI 754,523.5–1.163e+6)\nBenchmarking SHA-256 hash-derived (v5-style) (n=20000, 10 trials)...\n  -> 43,790.6 ± 9,772.5 ops/sec (95% CI 36,800.3–50,780.9)\nBenchmarking Math.random (v4-format) (n=200000, 10 trials)...\n  -> 492,007.1 ± 42,512.5 ops/sec (95% CI 461,597.6–522,416.5)\nBenchmarking GenoID (proposed, v8) (n=200000, 10 trials)...\n  -> 1.863e+6 ± 35,489.9 ops/sec (95% CI 1.837e+6–1.888e+6)\nBenchmarking GenoID-structured (dbkey, v8) (n=200000, 10 trials)...\n  -> 1.056e+6 ± 88,891.5 ops/sec (95% CI 992,548–1.120e+6)\nRunning collision test, n=2000000 per algorithm...\n  crypto.randomUUID (v4): 0 collisions in 2,000,000 samples\n  UUIDv7 (custom, RFC 9562): 0 collisions in 2,000,000 samples\n  SHA-256 hash-derived (v5-style): 0 collisions in 50,000 samples\n  Math.random (v4-format): 0 collisions in 2,000,000 samples\n  GenoID (proposed, v8): 0 collisions in 2,000,000 samples\n  GenoID-structured (dbkey, v8): 0 collisions in 2,000,000 samples\nDone.\nNative baseline: v4=4.044e+6 ops/s, GenoID pool=1.863e+6 ops/s (0.5x faster), structured=1.056e+6 ops/s (3.8x slower vs v4).\n",
       "results": [
         {
           "Algorithm": "crypto.randomUUID (v4)",
-          "Ops/sec": "1.044e+6 ± 45,653.4",
-          "Mean time/op": "0.958 µs",
-          "95% CI": "1.011e+6–1.077e+6",
+          "Ops/sec": "4.044e+6 ± 132,594.2",
+          "Mean time/op": "0.247 µs",
+          "95% CI": "3.950e+6–4.139e+6",
           "Random entropy (bits)": "122",
           "RNG source": "OS CSPRNG",
           "Security class": "High"
         },
         {
           "Algorithm": "UUIDv7 (custom, RFC 9562)",
-          "Ops/sec": "510,232.6 ± 9,496.6",
-          "Mean time/op": "1.960 µs",
-          "95% CI": "503,439.7–517,025.6",
+          "Ops/sec": "958,607.8 ± 285,310",
+          "Mean time/op": "1.043 µs",
+          "95% CI": "754,523.5–1.163e+6",
           "Random entropy (bits)": "74",
           "RNG source": "OS CSPRNG",
           "Security class": "High* (timestamp leaks creation time)"
         },
         {
           "Algorithm": "SHA-256 hash-derived (v5-style)",
-          "Ops/sec": "12,822.2 ± 1,121.3",
-          "Mean time/op": "77.990 µs",
-          "95% CI": "12,020.2–13,624.3",
+          "Ops/sec": "43,790.6 ± 9,772.5",
+          "Mean time/op": "22.836 µs",
+          "95% CI": "36,800.3–50,780.9",
           "Random entropy (bits)": "121",
           "RNG source": "OS CSPRNG + SHA-256",
           "Security class": "High (slower)"
         },
         {
           "Algorithm": "Math.random (v4-format)",
-          "Ops/sec": "99,849.7 ± 16,706.8",
-          "Mean time/op": "10.015 µs",
-          "95% CI": "87,899.2–111,800.2",
+          "Ops/sec": "492,007.1 ± 42,512.5",
+          "Mean time/op": "2.032 µs",
+          "95% CI": "461,597.6–522,416.5",
           "Random entropy (bits)": "122",
           "RNG source": "Xorshift128+ PRNG",
           "Security class": "Insecure (state-recoverable)"
         },
         {
           "Algorithm": "GenoID (proposed, v8)",
-          "Ops/sec": "682,368 ± 30,222",
-          "Mean time/op": "1.465 µs",
-          "95% CI": "660,749.9–703,986",
+          "Ops/sec": "1.863e+6 ± 35,489.9",
+          "Mean time/op": "0.537 µs",
+          "95% CI": "1.837e+6–1.888e+6",
           "Random entropy (bits)": "122",
           "RNG source": "Pooled OS CSPRNG (refills every 256 UUIDs) + byte-level crossover/mutation",
           "Security class": "High (near-native speed)"
         },
         {
           "Algorithm": "GenoID-structured (dbkey, v8)",
-          "Ops/sec": "244,911.9 ± 14,016.5",
-          "Mean time/op": "4.083 µs",
-          "95% CI": "234,885.8–254,938",
+          "Ops/sec": "1.056e+6 ± 88,891.5",
+          "Mean time/op": "0.947 µs",
+          "95% CI": "992,548–1.120e+6",
           "Random entropy (bits)": "50",
           "RNG source": "Pooled CSPRNG + declared v8 layout (timestamp/shard/monotonic-counter) + field-boundary crossover + constraint repair",
           "Security class": "High (composition framework)"
         }
       ],
-      "timestamp": "2026-11-24T15:57:12.032Z",
+      "timestamp": "2026-12-02T05:06:32.945Z",
       "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15"
     }
   ]

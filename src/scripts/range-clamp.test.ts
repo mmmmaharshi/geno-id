@@ -145,7 +145,7 @@ void test("range clamp: full-width range pins nothing", () => {
 const DRAWS_TIMEOUT = 30_000
 
 void test(
-  "range clamp: production path matches the stated endpoint bound",
+  "range: production path draws uniformly over the declared range",
   { timeout: DRAWS_TIMEOUT },
   () => {
     const layout = completeLayout("range-clamp-cell", [
@@ -160,7 +160,7 @@ void test(
 
     const field = need(layout.fields.find((f) => f.name === "shard"))
 
-    const predicted = rangeClampMass(8, 10, 245)
+    const span = 245 - 10 + 1
 
     const N = 200_000
 
@@ -193,20 +193,22 @@ void test(
       resetSeededState()
     }
 
-    // ±0.5pp: a 200k-draw cell has binomial SD ≈0.05pp on the endpoints,
+    // Exactly uniform: every value in [10, 245] has probability 1/236.
 
-    // So this is ~10σ and still tight enough that a changed clamp fails.
+    // ±0.5pp is ~34σ at N=200k — tight enough that a changed repair fails.
+
+    const uniform = 1 / span
 
     assert.ok(
-      Math.abs(atMin / N - predicted.pMin) < 0.005,
+      Math.abs(atMin / N - uniform) < 0.005,
 
-      `P(min) measured ${atMin / N} != stated ${predicted.pMin}`
+      `P(min) measured ${atMin / N} != uniform ${uniform}`
     )
 
     assert.ok(
-      Math.abs(atMax / N - predicted.pMax) < 0.005,
+      Math.abs(atMax / N - uniform) < 0.005,
 
-      `P(max) measured ${atMax / N} != stated ${predicted.pMax}`
+      `P(max) measured ${atMax / N} != uniform ${uniform}`
     )
   }
 )

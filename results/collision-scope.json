@@ -1,0 +1,23 @@
+{
+  "experiment": "collision-scope",
+  "claim": "2M-draw collision gate reports 0 observed collisions on full UUIDs; 100M run is a shard-histogram run, not a 100M dedup",
+  "observedFullUuid": {
+    "e1CollisionN": 0,
+    "e1N": 2000000,
+    "benchmark2M": "0 collisions per algorithm per browser (results/benchmark_results.json)"
+  },
+  "histogram100M": {
+    "drawsPerLayout": 100000000,
+    "scope": "per-value frequency vs closed-form fibres; no cross-value dedup, so no collision count is reported from this run",
+    "maxAbsDevPpDbkey": 0.011658,
+    "z": -2.898
+  },
+  "payloadOnlyModel": {
+    "bits": 50,
+    "nAt100M": 100000000,
+    "expectedCollisionsApprox": 4.440892054091705,
+    "pAtLeastOneApprox": 0.891439322973255,
+    "note": "payload-only birthday model overstates dbkey collisions: timestamp+counter fields vary, so full-UUID space exceeds 50 bits"
+  },
+  "ruleOfThree95UpperBoundZeroOver1_5M": 0.000002
+}

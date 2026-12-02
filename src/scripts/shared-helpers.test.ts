@@ -26,7 +26,7 @@ void test("mulberry32: different seeds diverge immediately", () => {
   assert.notEqual(mulberry32(1)(), mulberry32(2)())
 })
 
-void test("hexVal: decodes 0-9a-f, rejects everything else as 0", () => {
+void test("hexVal: decodes 0-9a-fA-F, rejects everything else as 0", () => {
   assert.equal(hexVal(48), 0)
 
   assert.equal(hexVal(57), 9)
@@ -35,7 +35,9 @@ void test("hexVal: decodes 0-9a-f, rejects everything else as 0", () => {
 
   assert.equal(hexVal(102), 15)
 
-  assert.equal(hexVal(65), 0)
+  assert.equal(hexVal(65), 10)
+
+  assert.equal(hexVal(70), 15)
 
   assert.equal(hexVal(45), 0)
 })

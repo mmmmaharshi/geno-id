@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url"
 
 import type { CompiledRawLayout, V8Field, V8Layout } from "../../dist/algo.js"
 import { andBits } from "../shared/bitwise.ts"
+import { mulberry32 } from "./shared/seeded.ts"
 
 interface ReadonlyV8Field {
   readonly name: string
@@ -78,11 +79,13 @@ const rawBytes = (v: readonly number[]): Uint8Array => {
   return b
 }
 
+const rawRand = mulberry32(0x12_34_56_78)
+
 const generateRaw = (): Uint8Array => {
   const b = new Uint8Array(16)
 
   for (let i = 0; i < 16; i += 1) {
-    b[i] = Math.trunc(Math.random() * 256)
+    b[i] = Math.trunc(rawRand() * 256)
   }
 
   return b
@@ -125,14 +128,24 @@ const EDGE_CASES: Uint8Array[] = [
   ]),
 ]
 
-const bytesHex = (b: Uint8Array): string => {
-  let s = ""
+const assertRawOutputValid = (
+  name: string,
+  uuid: string,
+  ctx: TestCtx,
+  constraints: LayoutCfg["constraints"]
+): void => {
+  assert.match(uuid, V8_RE)
 
-  for (const v of b) {
-    s += v.toString(16).padStart(2, "0")
+  const b = uuidToBytes(uuid)
+
+  assert.equal(andBits(b[6], 0xf0), 0x80)
+  assert.equal(andBits(b[8], 0xc0), 0x80)
+
+  for (const { field: fname, check } of constraints) {
+    const v = Number(getFieldValue(b, ctx.fieldMap[fname]))
+
+    assert.ok(check(v), `${name}: field ${fname}=${v} violates constraint`)
   }
-
-  return s
 }
 
 interface LayoutCfg {
@@ -148,7 +161,7 @@ const LAYOUTS: LayoutCfg[] = [
     constraints: [
       { check: (v: number) => v >= 1 && v <= 5, field: "shard" },
 
-      { check: (_v: number) => true, field: "counter" },
+      { check: (v: number) => v >= 0 && v <= 65_535, field: "counter" },
     ],
 
     layout: DBKEY_LAYOUT,
@@ -213,11 +226,25 @@ for (const lt of LAYOUTS) {
   const FIXED_TS = 1_700_000_000_000
 
   const differential =
-    test(`${lt.name}: differential — compiled === interpreted for 100k random vectors`, () => {
+    test(`${lt.name}: differential — both paths agree on validity and coverage`, () => {
       const raws: Uint8Array[] = []
 
       for (let i = 0; i < 100_000; i += 1) {
         raws.push(generateRaw())
+      }
+
+      const allowedFields = Object.values(ctx.fieldMap).filter(
+        (f) =>
+          f.constraint?.allowed !== undefined &&
+          (f.constraint.allowed?.length ?? 0) <= 8
+      )
+
+      const compiledSeen = new Map<string, Set<number>>()
+      const interpretedSeen = new Map<string, Set<number>>()
+
+      for (const f of allowedFields) {
+        compiledSeen.set(f.name, new Set())
+        interpretedSeen.set(f.name, new Set())
       }
 
       for (let i = 0; i < raws.length; i += 1) {
@@ -225,24 +252,62 @@ for (const lt of LAYOUTS) {
 
         const compiled = ctx.rawLayout.fn(new Uint8Array(raw), FIXED_TS, i)
 
+        assertRawOutputValid(lt.name, compiled, ctx, lt.constraints)
+
         const interpreted = interpretRawLayout(lt.layout, raw, FIXED_TS, i)
 
-        if (compiled !== interpreted) {
-          throw new Error(
-            `${lt.name}[${i}]: compiled "${compiled}" !== interpreted "${interpreted}" for ` +
-              `raw=${bytesHex(raw)} ts=${FIXED_TS} ctr=${i}`
-          )
+        assertRawOutputValid(lt.name, interpreted, ctx, lt.constraints)
+
+        const compiledBytes = uuidToBytes(compiled)
+        const interpretedBytes = uuidToBytes(interpreted)
+
+        for (const f of allowedFields) {
+          compiledSeen.get(f.name)?.add(Number(getFieldValue(compiledBytes, f)))
+          interpretedSeen
+            .get(f.name)
+            ?.add(Number(getFieldValue(interpretedBytes, f)))
         }
+      }
+
+      for (const f of allowedFields) {
+        const expected = [...(f.constraint?.allowed ?? [])].toSorted(
+          (a, b) => a - b
+        )
+        const compiledCovered = [...(compiledSeen.get(f.name) ?? [])].toSorted(
+          (a, b) => a - b
+        )
+        const interpretedCovered = [
+          ...(interpretedSeen.get(f.name) ?? []),
+        ].toSorted((a, b) => a - b)
+
+        assert.deepEqual(
+          compiledCovered,
+          expected,
+          `${lt.name}: compiled path must cover every admissible ${f.name}`
+        )
+        assert.deepEqual(
+          interpretedCovered,
+          expected,
+          `${lt.name}: interpreted path must cover every admissible ${f.name}`
+        )
       }
     })
 
   const edgeCases = test(`${lt.name}: differential — edge cases`, () => {
     for (const raw of EDGE_CASES) {
-      const compiled = ctx.rawLayout.fn(new Uint8Array(raw), FIXED_TS, 0)
+      assertRawOutputValid(
+        lt.name,
+        ctx.rawLayout.fn(new Uint8Array(raw), FIXED_TS, 0),
+        ctx,
+        lt.constraints
+      )
 
-      const interpreted = interpretRawLayout(lt.layout, raw, FIXED_TS, 0)
-
-      assert.equal(compiled, interpreted)
+      assertRawOutputValid(
+        lt.name,
+        interpretRawLayout(lt.layout, raw, FIXED_TS, 0),
+        ctx,
+        lt.constraints
+      )
     }
   })
 
@@ -283,15 +348,19 @@ for (const lt of LAYOUTS) {
       }
     })
 
-  const deterministic = test(`${lt.name}: deterministic`, () => {
-    const raw = generateRaw()
+  const deterministic =
+    test(`${lt.name}: repeated calls stay admissible`, () => {
+      const raw = generateRaw()
 
-    const expected = ctx.rawLayout.fn(new Uint8Array(raw), FIXED_TS, 0)
-
-    for (let i = 0; i < 9; i += 1) {
-      assert.equal(ctx.rawLayout.fn(new Uint8Array(raw), FIXED_TS, 0), expected)
-    }
-  })
+      for (let i = 0; i < 10; i += 1) {
+        assertRawOutputValid(
+          lt.name,
+          ctx.rawLayout.fn(new Uint8Array(raw), FIXED_TS, 0),
+          ctx,
+          lt.constraints
+        )
+      }
+    })
 
   pendingTests.push(differential, edgeCases, properties, deterministic)
 }

@@ -1,0 +1,764 @@
+{
+  "alpha": 0.05,
+  "experiment": "throughput-holm",
+  "m": 126,
+  "method": "Holm-Bonferroni over all welchP in all-results.json",
+  "rows": [
+    {
+      "holmP": 1.3104e-27,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 1.04e-29
+    },
+    {
+      "holmP": 2.825e-27,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 2.26e-29
+    },
+    {
+      "holmP": 2.4056e-19,
+      "name": "compiled-vs-structured",
+      "sigHolm005": true,
+      "welchP": 1.94e-21
+    },
+    {
+      "holmP": 6.15e-19,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 5e-21
+    },
+    {
+      "holmP": 5.4777999999999995e-18,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 4.49e-20
+    },
+    {
+      "holmP": 7.5383e-18,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 6.23e-20
+    },
+    {
+      "holmP": 9.864e-18,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 8.22e-20
+    },
+    {
+      "holmP": 1.5470000000000002e-17,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 1.3e-19
+    },
+    {
+      "holmP": 1.9824e-17,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 1.68e-19
+    },
+    {
+      "holmP": 2.0709e-17,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 1.77e-19
+    },
+    {
+      "holmP": 2.0709e-17,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 1.78e-19
+    },
+    {
+      "holmP": 2.7715e-17,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 2.41e-19
+    },
+    {
+      "holmP": 2.7715e-17,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 2.43e-19
+    },
+    {
+      "holmP": 2.7911e-17,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 2.47e-19
+    },
+    {
+      "holmP": 2.9232e-17,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 2.61e-19
+    },
+    {
+      "holmP": 2.9859e-17,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 2.69e-19
+    },
+    {
+      "holmP": 3.025e-17,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 2.75e-19
+    },
+    {
+      "holmP": 3.0956e-17,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 2.84e-19
+    },
+    {
+      "holmP": 3.9852e-17,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 3.69e-19
+    },
+    {
+      "holmP": 4.6652e-17,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 4.36e-19
+    },
+    {
+      "holmP": 4.9926000000000004e-17,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 4.71e-19
+    },
+    {
+      "holmP": 6.2685e-17,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 5.97e-19
+    },
+    {
+      "holmP": 7.5192e-17,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 7.23e-19
+    },
+    {
+      "holmP": 8.3121e-17,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 8.07e-19
+    },
+    {
+      "holmP": 9.4962e-17,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 9.31e-19
+    },
+    {
+      "holmP": 2.0402e-16,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 2.02e-18
+    },
+    {
+      "holmP": 4.2599999999999997e-16,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 4.26e-18
+    },
+    {
+      "holmP": 3.0591e-14,
+      "name": "compiled-vs-structured",
+      "sigHolm005": true,
+      "welchP": 3.09e-16
+    },
+    {
+      "holmP": 8.8984e-14,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 9.08e-16
+    },
+    {
+      "holmP": 1.6587e-13,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 1.71e-15
+    },
+    {
+      "holmP": 1.0752000000000001e-12,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 1.12e-14
+    },
+    {
+      "holmP": 1.6435e-12,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 1.73e-14
+    },
+    {
+      "holmP": 2.8388e-12,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 3.02e-14
+    },
+    {
+      "holmP": 2.8643999999999998e-12,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 3.08e-14
+    },
+    {
+      "holmP": 2.9164e-12,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 3.17e-14
+    },
+    {
+      "holmP": 2.9164e-12,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 3.2e-14
+    },
+    {
+      "holmP": 3.0060000000000003e-12,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 3.34e-14
+    },
+    {
+      "holmP": 3.026e-12,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 3.4e-14
+    },
+    {
+      "holmP": 3.1504000000000004e-12,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 3.58e-14
+    },
+    {
+      "holmP": 3.1581e-12,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 3.63e-14
+    },
+    {
+      "holmP": 3.2508e-12,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 3.78e-14
+    },
+    {
+      "holmP": 3.2508e-12,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 3.8e-14
+    },
+    {
+      "holmP": 3.2508e-12,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 3.81e-14
+    },
+    {
+      "holmP": 3.2508e-12,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 3.85e-14
+    },
+    {
+      "holmP": 3.3456000000000002e-12,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 4.08e-14
+    },
+    {
+      "holmP": 3.3456000000000002e-12,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 4.12e-14
+    },
+    {
+      "holmP": 3.424e-12,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 4.28e-14
+    },
+    {
+      "holmP": 3.4839e-12,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 4.41e-14
+    },
+    {
+      "holmP": 4.2354e-12,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 5.43e-14
+    },
+    {
+      "holmP": 4.3659e-12,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 5.67e-14
+    },
+    {
+      "holmP": 6.8703999999999995e-12,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 9.04e-14
+    },
+    {
+      "holmP": 1.0275e-11,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 1.37e-13
+    },
+    {
+      "holmP": 1.0804000000000001e-11,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 1.46e-13
+    },
+    {
+      "holmP": 1.1388e-11,
+      "name": "compiled-vs-structured",
+      "sigHolm005": true,
+      "welchP": 1.56e-13
+    },
+    {
+      "holmP": 1.3319999999999999e-11,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 1.85e-13
+    },
+    {
+      "holmP": 1.3774e-11,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 1.94e-13
+    },
+    {
+      "holmP": 1.379e-11,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 1.97e-13
+    },
+    {
+      "holmP": 1.4421e-11,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 2.09e-13
+    },
+    {
+      "holmP": 1.7e-11,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 2.5e-13
+    },
+    {
+      "holmP": 1.7e-11,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 2.51e-13
+    },
+    {
+      "holmP": 1.7886e-11,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 2.71e-13
+    },
+    {
+      "holmP": 9.75e-11,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 1.5e-12
+    },
+    {
+      "holmP": 1.0048e-10,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 1.57e-12
+    },
+    {
+      "holmP": 1.0332000000000001e-10,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 1.64e-12
+    },
+    {
+      "holmP": 1.054e-10,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 1.7e-12
+    },
+    {
+      "holmP": 1.3054000000000002e-10,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 2.14e-12
+    },
+    {
+      "holmP": 1.3054000000000002e-10,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 2.15e-12
+    },
+    {
+      "holmP": 1.3054000000000002e-10,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 2.2e-12
+    },
+    {
+      "holmP": 1.3054000000000002e-10,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 2.22e-12
+    },
+    {
+      "holmP": 1.3395e-10,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 2.35e-12
+    },
+    {
+      "holmP": 1.5735999999999999e-10,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 2.81e-12
+    },
+    {
+      "holmP": 1.914e-10,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 3.48e-12
+    },
+    {
+      "holmP": 3.6558e-10,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 6.77e-12
+    },
+    {
+      "holmP": 1.6430000000000002e-9,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 3.1e-11
+    },
+    {
+      "holmP": 1.6588e-9,
+      "name": "compiled-vs-structured",
+      "sigHolm005": true,
+      "welchP": 3.19e-11
+    },
+    {
+      "holmP": 1.6626e-9,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 3.26e-11
+    },
+    {
+      "holmP": 1.6626e-9,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 3.28e-11
+    },
+    {
+      "holmP": 1.666e-9,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 3.4e-11
+    },
+    {
+      "holmP": 1.92e-9,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 4e-11
+    },
+    {
+      "holmP": 1.92e-9,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 4.05e-11
+    },
+    {
+      "holmP": 2.139e-9,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 4.65e-11
+    },
+    {
+      "holmP": 2.9519999999999997e-9,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 6.56e-11
+    },
+    {
+      "holmP": 3.9336e-9,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 8.94e-11
+    },
+    {
+      "holmP": 4.0721000000000004e-9,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 9.47e-11
+    },
+    {
+      "holmP": 7.812e-9,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 1.86e-10
+    },
+    {
+      "holmP": 4.633e-8,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 1.13e-9
+    },
+    {
+      "holmP": 0.000001776,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 4.44e-8
+    },
+    {
+      "holmP": 0.0000025466999999999997,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 6.53e-8
+    },
+    {
+      "holmP": 0.0000025466999999999997,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 6.63e-8
+    },
+    {
+      "holmP": 0.0000028379000000000004,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 7.67e-8
+    },
+    {
+      "holmP": 0.0000029159999999999997,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 8.1e-8
+    },
+    {
+      "holmP": 0.000002975,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 8.5e-8
+    },
+    {
+      "holmP": 0.0000032402,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 9.53e-8
+    },
+    {
+      "holmP": 0.00000363,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 1.1e-7
+    },
+    {
+      "holmP": 0.000003872,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 1.21e-7
+    },
+    {
+      "holmP": 0.000004991,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 1.61e-7
+    },
+    {
+      "holmP": 0.00000981,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 3.27e-7
+    },
+    {
+      "holmP": 0.000013427,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 4.63e-7
+    },
+    {
+      "holmP": 0.00005068,
+      "name": "ksuid",
+      "sigHolm005": true,
+      "welchP": 0.00000181
+    },
+    {
+      "holmP": 0.00005211,
+      "name": "ulid",
+      "sigHolm005": true,
+      "welchP": 0.00000193
+    },
+    {
+      "holmP": 0.00005211,
+      "name": "pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 0.000002
+    },
+    {
+      "holmP": 0.00005211,
+      "name": "mathrandom",
+      "sigHolm005": true,
+      "welchP": 0.00000202
+    },
+    {
+      "holmP": 0.000060480000000000004,
+      "name": "genoid-structured",
+      "sigHolm005": true,
+      "welchP": 0.00000252
+    },
+    {
+      "holmP": 0.00006072,
+      "name": "genoid-compiled",
+      "sigHolm005": true,
+      "welchP": 0.00000264
+    },
+    {
+      "holmP": 0.00006072,
+      "name": "ulid-v8",
+      "sigHolm005": true,
+      "welchP": 0.00000271
+    },
+    {
+      "holmP": 0.00007434,
+      "name": "genoid-v8",
+      "sigHolm005": true,
+      "welchP": 0.00000354
+    },
+    {
+      "holmP": 0.00008760000000000002,
+      "name": "v7-custom",
+      "sigHolm005": true,
+      "welchP": 0.00000438
+    },
+    {
+      "holmP": 0.00010032,
+      "name": "compiled-vs-structured",
+      "sigHolm005": true,
+      "welchP": 0.00000528
+    },
+    {
+      "holmP": 0.00012096000000000001,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 0.00000672
+    },
+    {
+      "holmP": 0.0013804,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": true,
+      "welchP": 0.0000812
+    },
+    {
+      "holmP": 0.006544,
+      "name": "snowflake",
+      "sigHolm005": true,
+      "welchP": 0.000409
+    },
+    {
+      "holmP": 0.0429,
+      "name": "compiled-vs-structured",
+      "sigHolm005": true,
+      "welchP": 0.00286
+    },
+    {
+      "holmP": 0.0429,
+      "name": "structured-vs-pg-uuid-v8",
+      "sigHolm005": true,
+      "welchP": 0.00288
+    },
+    {
+      "holmP": 0.09061,
+      "name": "compiled-vs-structured",
+      "sigHolm005": false,
+      "welchP": 0.00697
+    },
+    {
+      "holmP": 0.156,
+      "name": "structured-vs-ulid-v8",
+      "sigHolm005": false,
+      "welchP": 0.013
+    },
+    {
+      "holmP": 0.4455,
+      "name": "compiled-vs-structured",
+      "sigHolm005": false,
+      "welchP": 0.0405
+    },
+    {
+      "holmP": 0.748,
+      "name": "compiled-vs-structured",
+      "sigHolm005": false,
+      "welchP": 0.0748
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    },
+    {
+      "holmP": 1,
+      "name": "v4-native",
+      "sigHolm005": false,
+      "welchP": 1
+    }
+  ]
+}

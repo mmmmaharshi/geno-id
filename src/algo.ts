@@ -7,6 +7,7 @@ import {
   xor32,
   xorByte,
 } from "./shared/bitwise.js"
+import { makeBoundedInt } from "./shared/bounded-int.js"
 import {
   absentValue,
   isArray,
@@ -123,7 +124,41 @@ const waitForNextTick = (lastTick: number): number => {
   return Date.now()
 }
 
-export const genV4Native = (): string => crypto.randomUUID()
+let _clkMs = 0
+
+let _clkPerf = 0
+
+const cachedNow = (): number => {
+  if (_clkMs === 0 || typeof performance === "undefined") {
+    _clkMs = Date.now()
+
+    _clkPerf = typeof performance === "undefined" ? 0 : performance.now()
+
+    return _clkMs
+  }
+  const dt = performance.now() - _clkPerf
+  if (dt >= 0 && dt < 1) {
+    return _clkMs
+  }
+
+  _clkMs = Date.now()
+
+  _clkPerf = typeof performance === "undefined" ? 0 : performance.now()
+
+  return _clkMs
+}
+
+export const genV4Native = (): string => {
+  if (
+    typeof crypto === "undefined" ||
+    typeof crypto.randomUUID !== "function"
+  ) {
+    throw new TypeError(
+      "GenoID: crypto.randomUUID is unavailable on this host — use genGenoID() with configureRandom() instead."
+    )
+  }
+  return crypto.randomUUID()
+}
 
 // --- Injectable CSPRNG ------------------------------------------------------
 
@@ -185,6 +220,30 @@ const _csprngBuf = new Uint8Array(256)
 
 let _csprngPos = _csprngBuf.length
 
+const _uniformPool = new Uint8Array(1024)
+
+let _uniformPos = _uniformPool.length
+
+const nextUint32 = (): number => {
+  if (_uniformPos + 4 > _uniformPool.length) {
+    fillRandom(_uniformPool)
+
+    _uniformPos = 0
+  }
+
+  const v =
+    _uniformPool[_uniformPos] +
+    _uniformPool[_uniformPos + 1] * 256 +
+    _uniformPool[_uniformPos + 2] * 65_536 +
+    _uniformPool[_uniformPos + 3] * 16_777_216
+
+  _uniformPos += 4
+
+  return v
+}
+
+const uniformInt = makeBoundedInt(nextUint32)
+
 const _poolMonoTick = new Map<string, number>()
 
 const _layoutTick = new Map<string, number>()
@@ -206,7 +265,13 @@ const _layoutIdentities = new Map<string, string>()
 export const resetSeededState = (): void => {
   _csprngPos = _csprngBuf.length
 
+  _uniformPos = _uniformPool.length
+
   _genoIdx = _genoPoolN
+
+  _clkMs = 0
+
+  _clkPerf = 0
 
   _poolMonoTick.clear()
 
@@ -223,44 +288,46 @@ export const createSeededRandom = (
   seed0: number,
   seed1: number
 ): RandomFill => {
-  let s0 = Math.trunc(seed0)
+  let s =
+    (Math.imul(Math.trunc(seed0), 0x9e_37_79_b9) + Math.trunc(seed1)) % 2 ** 32
 
-  let s1 = Math.trunc(seed1)
+  if (s < 0) {
+    s += 2 ** 32
+  }
 
   return (buf: Uint8Array): void => {
     let off = 0
 
     while (off < buf.length) {
-      let t = s1
+      s = (s + 0x9e_37_79_b9) % 2 ** 32
 
-      t = xor32(t, shiftLeftBits(t, 23))
+      let z = Math.imul(xor32(s, shiftRightUnsignedBits(s, 15)), 0x85_eb_ca_6b)
 
-      t = xor32(t, shiftRightUnsignedBits(t, 17))
+      z = Math.imul(xor32(z, shiftRightUnsignedBits(z, 13)), 0xc2_b2_ae_35)
 
-      t = xor32(t, s0)
+      z = xor32(z, shiftRightUnsignedBits(z, 16))
 
-      t = xor32(t, shiftRightUnsignedBits(s0, 26))
+      const u = z < 0 ? z + 2 ** 32 : z
 
-      s0 = s1
-
-      s1 = t
-
-      buf[off] = s1 % 256
+      buf[off] = u % 256
 
       off += 1
 
       if (off < buf.length) {
-        buf[off] = shiftRightUnsignedBits(s1, 8) % 256
+        buf[off] = Math.trunc(u / 256) % 256
+
         off += 1
       }
 
       if (off < buf.length) {
-        buf[off] = shiftRightUnsignedBits(s1, 16) % 256
+        buf[off] = Math.trunc(u / 65_536) % 256
+
         off += 1
       }
 
       if (off < buf.length) {
-        buf[off] = shiftRightUnsignedBits(s1, 24) % 256
+        buf[off] = Math.trunc(u / 16_777_216) % 256
+
         off += 1
       }
     }
@@ -287,6 +354,8 @@ export const configureRandom = (fn: RandomFill | null): void => {
 
     _injectedEntropy = false
 
+    _uniformPos = _uniformPool.length
+
     _compiledGenCache.clear()
 
     return
@@ -301,6 +370,8 @@ export const configureRandom = (fn: RandomFill | null): void => {
   _fillRandom = fn
 
   _injectedEntropy = true
+
+  _uniformPos = _uniformPool.length
 
   _compiledGenCache.clear()
 }
@@ -324,7 +395,7 @@ const _v7Bytes = new Uint8Array(16)
 export const genV7 = (): string => {
   fillRandom(_v7Rnd)
 
-  const ts = Date.now()
+  const ts = cachedNow()
 
   const bytes = _v7Bytes
 
@@ -402,7 +473,8 @@ const GENO_ENTRY_BYTES = 34
 
 // Host (e.g. an ESP8266 with ~40-80KB free heap) can trade batch size for RAM:
 
-// The simple pool holds GENO_ENTRY_BYTES*N bytes + N interned strings; each
+// The simple pool holds GENO_ENTRY_BYTES*N raw bytes (each entry's first 16
+// Bytes carry the composed child UUID; strings format lazily on pull); each
 
 // Structured layout holds STRUCT_ENTRY*N bytes + N strings. Shrinking N only
 
@@ -417,8 +489,6 @@ const STRUCT_POOL_DEFAULT = 1024
 let _genoPoolN = GENO_POOL_DEFAULT
 
 let _genoPool = new Uint8Array(GENO_ENTRY_BYTES * _genoPoolN)
-
-let _genoStrs = Array.from<string>({ length: _genoPoolN })
 
 let _genoIdx = _genoPoolN
 
@@ -440,9 +510,7 @@ export const mutateChildBytes = (
 
 const refillGenoPool = (): void => {
   const e = GENO_ENTRY_BYTES,
-    g = _genoPool,
-    t = HEX8,
-    w = wordTable()
+    g = _genoPool
 
   fillRandom(g)
 
@@ -469,9 +537,7 @@ const refillGenoPool = (): void => {
 
     _child[8] = (_child[8] % 64) + 0x80
 
-    const c = _child
-
-    _genoStrs[i] = formatUuidBytes(c, w, t)
+    g.set(_child, off)
   }
 
   _genoIdx = 0
@@ -494,10 +560,11 @@ export const genGenoID = (): string => {
     refillGenoPool()
   }
 
-  const uuid = _genoStrs[_genoIdx]
+  const o = _genoIdx * GENO_ENTRY_BYTES
 
   _genoIdx += 1
-  return uuid
+
+  return formatUuidBytes(_genoPool, wordTable(), HEX8, o)
 }
 
 // ---------- Structured RFC 9562 v8 composition framework ----------
@@ -671,9 +738,9 @@ export interface FieldSemantics {
 export interface RepairPolicy {
   name: "canonical-v1"
 
-  allowedSet: "index-modulo"
+  allowedSet: "bounded-draw"
 
-  range: "clamp"
+  range: "bounded-draw"
 
   monotonic: "stateful"
 
@@ -899,12 +966,12 @@ export const getFieldValue = (
     throw new Error(`getFieldValue: field ${field.name} exceeds 128-bit UUID`)
   }
 
-  let value = 0n
+  let value = BigInt(0)
 
   for (const seg of fieldByteMasks(field)) {
     const part = Math.floor(bytes[seg.byte] / 2 ** seg.shift) % 2 ** seg.width
 
-    value = value * 2n ** BigInt(seg.width) + BigInt(part)
+    value = value * BigInt(2) ** BigInt(seg.width) + BigInt(part)
   }
 
   return value
@@ -1157,6 +1224,24 @@ const fieldByteMasks = (f: ReadonlyV8Field): ByteMask[] => {
   _fieldByteMasks.set(f, m)
 
   return m
+}
+
+const _allowedSets = new WeakMap<readonly number[], Set<number>>()
+
+const allowedHas = (allowed: readonly number[], value: number): boolean => {
+  if (allowed.length <= 8) {
+    return allowed.includes(value)
+  }
+
+  let set = _allowedSets.get(allowed)
+
+  if (!set) {
+    set = new Set(allowed)
+
+    _allowedSets.set(allowed, set)
+  }
+
+  return set.has(value)
 }
 
 export const uuidToBytes = (uuid: string): Uint8Array => {
@@ -2344,7 +2429,7 @@ export const compileDatabaseLayout = (
     layout,
 
     repairPolicy: {
-      allowedSet: "index-modulo",
+      allowedSet: "bounded-draw",
 
       fixed: "deterministic",
 
@@ -2352,7 +2437,7 @@ export const compileDatabaseLayout = (
 
       name: "canonical-v1",
 
-      range: "clamp",
+      range: "bounded-draw",
     },
   }
 }
@@ -3040,7 +3125,7 @@ const assertLayoutIdentity = (layout: ReadonlyV8Layout): string => {
 // Timestamp — and an advancing clock advances the stored tick.
 
 const currentTick = (layout: ReadonlyV8Layout): number => {
-  const now = Date.now()
+  const now = cachedNow()
 
   const structureKey = assertLayoutIdentity(layout)
 
@@ -3232,14 +3317,125 @@ export const rangeClampMass = (
   }
 }
 
-const pickFromAllowed = (allowed: readonly number[], byte: number): number => {
-  const n = allowed.length
+interface BoundedSpec {
+  readonly field: ReadonlyV8Field
 
-  if (n === 1) {
-    return allowed[0]
+  readonly n: number
+
+  readonly pick: (index: number) => number
+
+  readonly ok: (value: number) => boolean
+
+  readonly expr: (index: string) => string
+}
+
+const boundedSpec = (field: ReadonlyV8Field): BoundedSpec | null => {
+  const { constraint } = field
+
+  if (
+    isMissing(constraint) ||
+    constraint.monotonic === true ||
+    field.type === "fixed" ||
+    field.type === "timestamp-ms" ||
+    field.type === "timestamp-us" ||
+    field.type === "counter"
+  ) {
+    return nullValue
   }
 
-  return allowed[byte % n]
+  const space = 2 ** field.length
+
+  if (constraint.allowed !== absentValue && constraint.allowed.length > 0) {
+    const lo = constraint.min ?? 0
+
+    const hi = constraint.max ?? space - 1
+
+    const eff = constraint.allowed.filter((a) => a >= lo && a <= hi)
+
+    if (eff.length === 0 || eff.length > 2 ** 32) {
+      return nullValue
+    }
+
+    return {
+      expr: (index) => `${JSON.stringify(eff)}[(${index})]`,
+
+      field,
+
+      n: eff.length,
+
+      ok: (value) => allowedHas(eff, value),
+
+      pick: (index) => need(eff[index]),
+    }
+  }
+
+  if (constraint.min !== absentValue || constraint.max !== absentValue) {
+    const lo = Math.max(0, constraint.min ?? 0)
+
+    const hi = Math.min(space - 1, constraint.max ?? space - 1)
+
+    if (hi < lo || hi - lo + 1 > 2 ** 32) {
+      return nullValue
+    }
+
+    return {
+      expr: (index) => `${lo}+(${index})`,
+
+      field,
+
+      n: hi - lo + 1,
+
+      ok: (value) => value >= lo && value <= hi,
+
+      pick: (index) => lo + index,
+    }
+  }
+
+  return nullValue
+}
+
+const packBounded = (fields: readonly ReadonlyV8Field[]): BoundedSpec[][] => {
+  const groups: BoundedSpec[][] = []
+
+  let current: BoundedSpec[] = []
+
+  let prod = 1
+
+  const flush = (): void => {
+    if (current.length > 0) {
+      groups.push(current)
+    }
+
+    current = []
+
+    prod = 1
+  }
+
+  for (const field of fields) {
+    const spec = boundedSpec(field)
+
+    if (spec === nullValue) {
+      flush()
+
+      continue
+    }
+
+    if (current.length > 0) {
+      const prev = need(current.at(-1)).field
+
+      if (field.start !== prev.start + prev.length || prod * spec.n > 2 ** 32) {
+        flush()
+      }
+    }
+
+    current.push(spec)
+
+    prod *= spec.n
+  }
+
+  flush()
+
+  return groups
 }
 
 /**
@@ -3252,16 +3448,52 @@ const pickFromAllowed = (allowed: readonly number[], byte: number): number => {
  *
  * @param {ReadonlyV8Layout} layout - Structured field layout.
  * @param {Uint8Array} bytes - UUID bytes to repair in place.
+ * @param {(bound: number) => number} nextInt - Bounded-draw entropy seam;
+ * defaults to the pooled CSPRNG. Seeded callers pass their own draw so the
+ * same seed repairs to identical nibbles.
  * @returns {number} Number of fields repaired.
  */
 
 export const repairConstraints = (
   layout: ReadonlyV8Layout,
-  bytes: Uint8Array
+  bytes: Uint8Array,
+  nextInt: (bound: number) => number = uniformInt
 ): number => {
   let repairs = 0
 
+  const grouped = new Set<ReadonlyV8Field>()
+
+  for (const group of packBounded(layout.fields)) {
+    for (const spec of group) {
+      grouped.add(spec.field)
+    }
+
+    const bad = group.filter(
+      (spec) => !spec.ok(readFieldNumber(bytes, spec.field))
+    )
+
+    if (bad.length === 0) {
+      continue
+    }
+
+    let joint = nextInt(bad.reduce((prod, spec) => prod * spec.n, 1))
+
+    for (const spec of bad) {
+      const index = joint % spec.n
+
+      joint = Math.trunc(joint / spec.n)
+
+      writeFieldValue(bytes, spec.field, spec.pick(index))
+
+      repairs += 1
+    }
+  }
+
   for (const f of layout.fields) {
+    if (grouped.has(f)) {
+      continue
+    }
+
     const { constraint: c } = f
 
     if (!isMissing(c)) {
@@ -3269,8 +3501,8 @@ export const repairConstraints = (
 
       let changed = false
 
-      if (c.allowed && c.allowed.length > 0 && !c.allowed.includes(v)) {
-        v = pickFromAllowed(c.allowed, v)
+      if (c.allowed && c.allowed.length > 0 && !allowedHas(c.allowed, v)) {
+        v = c.allowed[nextInt(c.allowed.length)]
 
         changed = true
       }
@@ -3373,28 +3605,28 @@ const refillSingleParentPool = (layout: ReadonlyV8Layout): void => {
 
   fillRandom(pool)
 
+  // RFC 9562 §6.2: one tick per refill. The same clamped tick drives the
+
+  // Timestamp field and every monotonic counter, so a counter reseed only
+
+  // Ever accompanies a strictly larger timestamp.
+
+  let now = cachedNow()
+
+  const baseTick = _layoutTick.get(structureKey)
+
+  if (baseTick !== absentValue && now < baseTick) {
+    now = baseTick
+  } else {
+    _layoutTick.set(structureKey, now)
+  }
+
   for (let n = 0; n < size; n += 1) {
     const off = n * STRUCT_ENTRY
 
     const buf = pool.subarray(off, off + 16)
 
-    // RFC 9562 §6.2: resolve this entry's tick once. The same
-
-    // Clamped tick drives the timestamp field and every monotonic
-
-    // Counter, so a counter reseed only ever accompanies a
-
-    // Strictly larger timestamp.
-
-    let now = Date.now()
-
     const lastTick = _layoutTick.get(structureKey)
-
-    if (lastTick !== absentValue && now < lastTick) {
-      now = lastTick
-    } else {
-      _layoutTick.set(structureKey, now)
-    }
 
     for (const f of layout.fields) {
       const { constraint } = f
@@ -3526,11 +3758,15 @@ export const configurePools = (cfg: Readonly<PoolConfig>): void => {
       )
     }
 
+    if (n * GENO_ENTRY_BYTES > 65_536) {
+      throw new Error(
+        `configurePools: simplePoolSize ${n} exceeds the 64KB pool quota`
+      )
+    }
+
     _genoPoolN = n
 
     _genoPool = new Uint8Array(GENO_ENTRY_BYTES * n)
-
-    _genoStrs = Array.from<string>({ length: n })
 
     // Force a refill on the next genGenoID().
 
@@ -3546,11 +3782,19 @@ export const configurePools = (cfg: Readonly<PoolConfig>): void => {
       )
     }
 
+    if (n * STRUCT_ENTRY > 65_536) {
+      throw new Error(
+        `configurePools: structuredPoolSize ${n} exceeds the 64KB pool quota`
+      )
+    }
+
     _structPoolN = n
 
     // Rebuilt lazily at the new size, per layout.
 
     _spPool.clear()
+
+    _compiledGenCache.clear()
   }
 }
 
@@ -3832,7 +4076,10 @@ const genLayoutSource = (
   if (raw) {
     lines.push("const _last={};", "return function(b,now,ctr){")
   } else if (poolSize > 0) {
-    lines.push("let _ctr=0;")
+    lines.push(
+      "let _ctr=0;",
+      "const _ub=new Uint32Array(1);const _ui=(n)=>{if(n<=1)return 0;const _lm=Math.trunc(4294967296/n)*n;for(;;){cr.getRandomValues(_ub);if(_ub[0]<_lm)return _ub[0]%n;}};"
+    )
 
     if (needsTick) {
       lines.push("let _tick=0;const _mctr={};")
@@ -3866,7 +4113,11 @@ const genLayoutSource = (
       lines.push("const _last={};")
     }
 
-    lines.push("return function(){", "cr.getRandomValues(b);")
+    lines.push(
+      "return function(){",
+      "cr.getRandomValues(b);",
+      "const _ub=new Uint32Array(1);const _ui=(n)=>{if(n<=1)return 0;const _lm=Math.trunc(4294967296/n)*n;for(;;){cr.getRandomValues(_ub);if(_ub[0]<_lm)return _ub[0]%n;}};"
+    )
   }
 
   const emitCounterPrologue = (target: readonly string[]): void => {
@@ -3935,7 +4186,7 @@ const genLayoutSource = (
 
     if (allowed !== absentValue && allowed.length > 0) {
       output.push(
-        `const rv=${JSON.stringify(allowed)}[${readExpr}%${allowed.length}];`
+        `const rv=${JSON.stringify(allowed)}[_ui(${allowed.length})];`
       )
     } else {
       output.push(`let rv=${readExpr};`)
@@ -4020,8 +4271,53 @@ const genLayoutSource = (
 
     emitCounterPrologue(target)
 
+    const boundedGroups = packBounded(fieldMeta.map((m) => m.f))
+
+    const boundedFields = new Set<ReadonlyV8Field>(
+      boundedGroups.flatMap((group) => group.map((spec) => spec.field))
+    )
+
+    const boundedPlans = new Map<
+      ReadonlyV8Field,
+      { mod: number; wp: readonly WritePlanEntry[] }
+    >()
+
+    for (const m of fieldMeta) {
+      boundedPlans.set(m.f, { mod: m.mod, wp: m.wp })
+    }
+
+    for (const group of boundedGroups) {
+      const output = target as string[]
+
+      if (group.length === 1) {
+        const spec = need(group[0])
+
+        const plan = need(boundedPlans.get(spec.field))
+
+        output.push(`{const rv=${spec.expr(`_ui(${spec.n})`)};}`)
+
+        emitFieldWrite(plan.wp, target, "rv", plan.mod)
+      } else {
+        const prod = group.reduce((p, spec) => p * spec.n, 1)
+
+        output.push(`{let _j=_ui(${prod});`)
+
+        for (const [gi, spec] of group.entries()) {
+          const plan = need(boundedPlans.get(spec.field))
+
+          output.push(
+            `const _j${gi}=_j%${spec.n};_j=Math.trunc(_j/${spec.n});const rv${gi}=${spec.expr(`_j${gi}`)};}`
+          )
+
+          emitFieldWrite(plan.wp, target, `rv${gi}`, plan.mod)
+        }
+      }
+
+      output.push("}")
+    }
+
     for (const { c, f, mod, wp, bm } of fieldMeta) {
-      if (f.type !== "random") {
+      if (!boundedFields.has(f) && f.type !== "random") {
         if (f.type === "shard" || f.type === "node" || f.type === "process") {
           emitSelectorField(f, wp, mod, c, target)
         } else {
@@ -4082,7 +4378,7 @@ const selectorValue = (
   }
 
   if (allowed !== absentValue && allowed.length > 0) {
-    return pickFromAllowed(allowed, value)
+    return allowed[uniformInt(allowed.length)]
   }
 
   return value
@@ -4118,6 +4414,12 @@ const createCompiledWriter = (
   const monotonicCounters = new Map<string, number>()
 
   const lastValues = new Map<string, number>()
+
+  const boundedGroups = packBounded(fields.map((meta) => meta.field))
+
+  const boundedFields = new Set<ReadonlyV8Field>(
+    boundedGroups.flatMap((group) => group.map((spec) => spec.field))
+  )
 
   const resolveTick = (
     bytes: Readonly<Uint8Array>,
@@ -4251,10 +4553,24 @@ const createCompiledWriter = (
       resolvedNow = resolveTick(bytes, now)
     }
 
+    if (!raw) {
+      for (const group of boundedGroups) {
+        let joint = uniformInt(group.reduce((prod, spec) => prod * spec.n, 1))
+
+        for (const spec of group) {
+          const index = joint % spec.n
+
+          joint = Math.trunc(joint / spec.n)
+
+          writeFieldValue(bytes, spec.field, spec.pick(index))
+        }
+      }
+    }
+
     for (const meta of fields) {
       const { field } = meta
 
-      if (field.type !== "random") {
+      if ((raw || !boundedFields.has(field)) && field.type !== "random") {
         const monoCounter =
           !raw && field.type === "counter" && isMonotonic(field)
 
@@ -4377,7 +4693,7 @@ export const genStructuredGenoID = (
     }
 
     try {
-      const compiled = compileLayout(layout, 256)
+      const compiled = compileLayout(layout, _structPoolN)
 
       _compiledGenCache.set(structureKey, compiled.fn)
 
@@ -4388,6 +4704,124 @@ export const genStructuredGenoID = (
   }
 
   return genStructuredGenoIDSingleParent(layout)
+}
+
+const primaryConstraintKind = (
+  f: ReadonlyV8Field
+): "allowed-set" | "range" | "monotonic" | "none" => {
+  const kinds = constraintKinds(f)
+
+  if (kinds.includes("monotonic")) {
+    return "monotonic"
+  }
+
+  if (kinds.includes("allowed-set")) {
+    return "allowed-set"
+  }
+
+  if (kinds.includes("range")) {
+    return "range"
+  }
+
+  return "none"
+}
+
+export interface LayoutUniformityRow {
+  name: string
+  kind: string
+  uniform: boolean
+  detail: string
+}
+
+export const layoutUniformityReport = (
+  layout: ReadonlyV8Layout
+): LayoutUniformityRow[] =>
+  layout.fields.map((f) => {
+    const kind = primaryConstraintKind(f)
+
+    if (kind === "none") {
+      return {
+        detail: "unconstrained",
+        kind: "none",
+        name: f.name,
+        uniform: true,
+      }
+    }
+
+    if (kind === "monotonic") {
+      return {
+        detail: "stateful counter",
+        kind: "monotonic",
+        name: f.name,
+        uniform: false,
+      }
+    }
+
+    if (kind === "allowed-set") {
+      return {
+        detail: "exactly uniform (bounded draw)",
+        kind: "allowed-set",
+        name: f.name,
+        uniform: true,
+      }
+    }
+
+    if (kind === "range") {
+      return {
+        detail: "exactly uniform (bounded draw)",
+        kind: "range",
+        name: f.name,
+        uniform: true,
+      }
+    }
+
+    return {
+      detail: "unconstrained",
+      kind: "none",
+      name: f.name,
+      uniform: true,
+    }
+  })
+
+export const genStructuredDirect = (layout: ReadonlyV8Layout): string => {
+  ensureValidated(layout)
+
+  const bytes = new Uint8Array(16)
+
+  fillRandom(bytes)
+
+  for (const f of layout.fields) {
+    if (
+      f.type === "fixed" ||
+      f.type === "timestamp-ms" ||
+      f.type === "timestamp-us" ||
+      f.type === "counter"
+    ) {
+      continue
+    }
+
+    const kind = primaryConstraintKind(f)
+
+    if (kind === "monotonic" || kind === "none") {
+      continue
+    }
+
+    const c = need(f.constraint)
+
+    if (kind === "allowed-set" && c.allowed && c.allowed.length > 0) {
+      writeFieldValue(bytes, f, c.allowed[uniformInt(c.allowed.length)])
+    } else if (kind === "range") {
+      const lo = c.min === absentValue ? 0 : c.min
+
+      const hi = c.max === absentValue ? 2 ** f.length - 1 : c.max
+
+      writeFieldValue(bytes, f, lo + uniformInt(hi - lo + 1))
+    }
+  }
+
+  forceVersionVariant(bytes)
+
+  return formatUuidBytes(bytes, wordTable(), HEX8)
 }
 
 export const scoreLayoutFitness = (

@@ -3,6 +3,11 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import type { V8Layout } from "../../dist/algo.js"
+import { resolveStructuredGen } from "./shared/export-bits.ts"
+import {
+  SEEDED_STREAM_SEEDS,
+  UNSEEDED_ARM_LABEL,
+} from "./stats-evidence-core.ts"
 
 const __dirname = import.meta.dirname
 
@@ -40,6 +45,8 @@ const TARGET_BITS = Number(process.env.GENOID_TARGET_BITS ?? 1_000_000)
 
 const STREAMS = Number(process.env.GENOID_STREAMS ?? 10)
 
+const SEEDED = process.env.GENOID_SEEDED === "1"
+
 for (const layout of layouts) {
   const randomBitsPerUuid = layout.fields
 
@@ -50,13 +57,28 @@ for (const layout of layouts) {
   const n = Math.ceil(TARGET_BITS / randomBitsPerUuid)
 
   for (let s = 0; s < STREAMS; s += 1) {
-    let all = ""
+    const parts: string[] = Array.from({ length: n }, () => "")
 
-    for (let i = 0; i < n; i += 1) {
-      all += uuidToRandomBits(genStructuredGenoID(layout), layout)
+    const seed = SEEDED ? SEEDED_STREAM_SEEDS[s] : undefined
+
+    if (SEEDED && seed === undefined) {
+      throw new RangeError(
+        `GENOID_SEEDED stream ${s} exceeds the frozen seed list (${SEEDED_STREAM_SEEDS.length} seeds); extend SEEDED_STREAM_SEEDS first`
+      )
     }
 
-    all = all.slice(0, TARGET_BITS)
+    const { gen, label } = resolveStructuredGen(
+      () => genStructuredGenoID(layout),
+      layout,
+      seed,
+      UNSEEDED_ARM_LABEL
+    )
+
+    for (let i = 0; i < n; i += 1) {
+      parts[i] = uuidToRandomBits(gen(), layout)
+    }
+
+    const all = parts.join("").slice(0, TARGET_BITS)
 
     const filePath = path.resolve(
       root,
@@ -67,7 +89,7 @@ for (const layout of layouts) {
     fs.writeFileSync(filePath, all, "utf8")
 
     console.log(
-      `Wrote ${layout.name} stream ${s}: ${all.length} bits (${n} UUIDs)`
+      `Wrote ${layout.name} stream ${s}: ${all.length} bits (${n} UUIDs) ${label}`
     )
   }
 }

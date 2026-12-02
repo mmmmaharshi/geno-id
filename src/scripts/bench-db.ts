@@ -295,6 +295,10 @@ const ddl = (mode: string): string => {
   return `CREATE TABLE IF NOT EXISTS t (id BLOB PRIMARY KEY, tenant INTEGER, ts INTEGER, payload BLOB)${suffix}`
 }
 
+// Bulk-load pragmas: WAL+NORMAL for insert throughput, MEMORY temp avoids file I/O, 8K pages fit ~16B keys + payload rows, cache sized from CLI.
+export const pragmaSetup = (cacheMb: number): string =>
+  `PRAGMA page_size=8192; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=${-cacheMb * 1024};`
+
 const runArm = (arm: Readonly<Arm>, mode: string, dir: string): ArmRun => {
   const file = path.join(dir, `${arm.name}-${mode}.db`)
 
@@ -306,9 +310,7 @@ const runArm = (arm: Readonly<Arm>, mode: string, dir: string): ArmRun => {
 
   const db = new Database(file)
 
-  db.exec(
-    `PRAGMA page_size=4096; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=${-CACHE_MB * 1024};`
-  )
+  db.exec(pragmaSetup(CACHE_MB))
 
   db.exec(ddl(mode))
 
@@ -475,7 +477,7 @@ const readExperiments = (
 
     const db = new Database(file)
 
-    db.exec(`PRAGMA page_size=4096; PRAGMA cache_size=${-CACHE_MB * 1024};`)
+    db.exec(pragmaSetup(CACHE_MB))
 
     db.exec(ddl("clustered"))
 
@@ -680,9 +682,7 @@ const loadForWriteAmp = (
 
   const db = new Database(file)
 
-  db.exec(
-    `PRAGMA page_size=4096; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=${-CACHE_MB * 1024};`
-  )
+  db.exec(pragmaSetup(CACHE_MB))
 
   db.exec(ddl("clustered"))
 

@@ -6,35 +6,42 @@ import path from "node:path"
 // Other export script.
 import { pathToFileURL } from "node:url"
 
+import type { V8Layout } from "../../../dist/algo.js"
 import {
   andBits,
   orBits,
   shiftLeftBits,
   shiftRightBits,
 } from "../../shared/bitwise.ts"
+import { makeBoundedInt } from "../../shared/bounded-int.ts"
+import { hexVal } from "../../shared/hex.ts"
 import { need } from "../../shared/need.ts"
+import { mulberry32 } from "./seeded.ts"
+
+export { hexVal } from "../../shared/hex.ts"
 
 const root = path.resolve(import.meta.dirname, "..", "..", "..")
 
 const algo = (await import(
   pathToFileURL(path.join(root, "dist", "algo.js")).href
 )) as {
+  composeStructured: (
+    layout: V8Layout,
+    parentA: Uint8Array,
+    parentB: Uint8Array,
+    fieldSelect: number
+  ) => Uint8Array
+
+  repairConstraints: (
+    layout: V8Layout,
+    bytes: Uint8Array,
+    nextInt?: (bound: number) => number
+  ) => number
+
   toUuidString: (b: Uint8Array) => string
 }
 
-const { toUuidString } = algo
-
-export const hexVal = (c: number): number => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-
-  return 0
-}
+const { composeStructured, repairConstraints, toUuidString } = algo
 
 export const genRawV8 = (): string => {
   const bytes = new Uint8Array(16)
@@ -48,6 +55,57 @@ export const genRawV8 = (): string => {
   return toUuidString(bytes)
 }
 
+export const seededBoundedInt = (
+  rand: () => number
+): ((bound: number) => number) =>
+  makeBoundedInt(() => Math.floor(rand() * 4_294_967_296))
+
+export const genSeededStructured = (
+  layout: V8Layout,
+  seed: number
+): (() => string) => {
+  const rand = mulberry32(seed)
+
+  const nextByte = (): number => Math.floor(rand() * 256)
+
+  const nextInt = seededBoundedInt(rand)
+
+  return () => {
+    const parentA = new Uint8Array(16)
+
+    const parentB = new Uint8Array(16)
+
+    for (let i = 0; i < 16; i += 1) {
+      parentA[i] = nextByte()
+
+      parentB[i] = nextByte()
+    }
+
+    const fieldSelect = Math.floor(rand() * 4_294_967_296)
+
+    const child = composeStructured(layout, parentA, parentB, fieldSelect)
+
+    repairConstraints(layout, child, nextInt)
+
+    return toUuidString(child)
+  }
+}
+
+export const resolveStructuredGen = (
+  unseeded: () => string,
+  layout: V8Layout,
+  seed: number | undefined,
+  unseededLabel: string
+): { gen: () => string; label: string } => {
+  if (seed === undefined || Number.isNaN(seed)) {
+    return { gen: unseeded, label: `arm=${unseededLabel}` }
+  }
+
+  const seeded = genSeededStructured(layout, seed)
+
+  return { gen: (): string => seeded(), label: `seeded seed=${seed}` }
+}
+
 export const HEX_STARTS = [
   0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34,
 ]
@@ -59,7 +117,9 @@ export const STANDARD_FREE_MASK = [
 ]
 
 export const uuidToFreeBits = (uuid: string): string => {
-  let bits = ""
+  const out: string[] = Array.from({ length: 122 }, () => "")
+
+  let p = 0
 
   for (let i = 0; i < 16; i += 1) {
     const idx = HEX_STARTS[i]
@@ -74,16 +134,12 @@ export const uuidToFreeBits = (uuid: string): string => {
 
     for (let b = 0; b < 8; b += 1) {
       if (andBits(STANDARD_FREE_MASK[i], shiftLeftBits(1, b))) {
-        let bit = "0"
+        out[p] = andBits(shiftRightBits(free, b), 1) ? "1" : "0"
 
-        if (andBits(shiftRightBits(free, b), 1)) {
-          bit = "1"
-        }
-
-        bits += bit
+        p += 1
       }
     }
   }
 
-  return bits
+  return out.join("")
 }

@@ -7,6 +7,8 @@ import {
   birthdayBound50,
   collisionTest,
   collisionTestAsync,
+  collisionTestBigInt,
+  collisionTestSorted,
 } from "../../dist/bench-core.js"
 import { andBits, shiftRightBits } from "../shared/bitwise.ts"
 import { need } from "../shared/need.ts"
@@ -389,65 +391,53 @@ randomMonobit(
 
 randomMonobit(genUlidV8, TIMESTAMPED_FIXED, 20_000, "ULID-v8 (UUID-mapped)")
 
-// Exact (BigInt) large-scale collision test — memory-efficient vs full-string Set.
-
-const collisionTestBigInt = (fn: () => string, n: number): number => {
-  const set = new Set<bigint>()
-
-  let collisions = 0
-
-  for (let i = 0; i < n; i += 1) {
-    const v = BigInt(`0x${fn().replaceAll("-", "")}`)
-
-    if (set.has(v)) {
-      collisions += 1
-    } else {
-      set.add(v)
-    }
+// Exact large-scale collision test: BigInt Set under 10M, sort+dedup at/above.
+const collisionTestAuto = (fn: () => string, n: number): number => {
+  if (n >= 10_000_000) {
+    return collisionTestSorted(fn, n)
   }
-
-  return collisions
+  return collisionTestBigInt(fn, n)
 }
 
-console.log("\n--- Large-scale collision (n=10M, exact BigInt) ---")
+console.log("\n--- Large-scale collision (n=10M, sort+dedup) ---")
 
 const nLarge = 10_000_000
 
 console.log(
   `v4 native, n=${nLarge}:`,
-  collisionTestBigInt(genV4Native, nLarge),
+  collisionTestAuto(genV4Native, nLarge),
   "collisions"
 )
 
 console.log(
   `GenoID, n=${nLarge}:`,
-  collisionTestBigInt(genGenoID, nLarge),
+  collisionTestAuto(genGenoID, nLarge),
   "collisions"
 )
 
 console.log(
   `v7 (RFC 9562), n=${nLarge}:`,
-  collisionTestBigInt(genV7, nLarge),
+  collisionTestAuto(genV7, nLarge),
   "collisions"
 )
 
 console.log(
   `GenoID-structured (dbkey), n=${nLarge}:`,
 
-  collisionTestBigInt(() => genStructuredGenoID(DBKEY_LAYOUT), nLarge),
+  collisionTestAuto(() => genStructuredGenoID(DBKEY_LAYOUT), nLarge),
 
   "collisions"
 )
 
 console.log(
   `pg_uuid_v8, n=${nLarge}:`,
-  collisionTestBigInt(genPgUuidV8, nLarge),
+  collisionTestAuto(genPgUuidV8, nLarge),
   "collisions"
 )
 
 console.log(
   `ULID-v8, n=${nLarge}:`,
-  collisionTestBigInt(genUlidV8, nLarge),
+  collisionTestAuto(genUlidV8, nLarge),
   "collisions"
 )
 

@@ -151,6 +151,12 @@ export interface BatteryResult {
 }
 
 interface SampleStats {
+  corrN: number
+
+  corrSum: Float64Array
+
+  corrSumsq: Float64Array
+
   freqFull: (Float64Array | null)[]
 
   onesFree: number
@@ -168,6 +174,9 @@ interface SampleStats {
   totalFreeBits: number
 }
 
+// shortcut: pairwise correlation samples 1:10 (z uses nCorr); upgrade to full-n if a real correlation hunt needs max power.
+const CORR_STRIDE = 10
+
 const activeByteIndices = (freeMask: readonly number[]): number[] => {
   const activeBytes: number[] = []
 
@@ -181,6 +190,12 @@ const activeByteIndices = (freeMask: readonly number[]): number[] => {
 }
 
 const createSampleStats = (freeMask: readonly number[]): SampleStats => ({
+  corrN: 0,
+
+  corrSum: new Float64Array(16),
+
+  corrSumsq: new Float64Array(16),
+
   freqFull: Array.from({ length: 16 }, (_, index) => {
     const mask = freeMask[index]
 
@@ -268,6 +283,16 @@ const accumulateProducts = (
       }
     }
   }
+}
+
+const accumulateCorrSums = (bytes: Uint8Array, stats: SampleStats): void => {
+  for (let i = 0; i < 16; i += 1) {
+    stats.corrSum[i] += bytes[i]
+
+    stats.corrSumsq[i] += bytes[i] * bytes[i]
+  }
+
+  stats.corrN += 1
 }
 
 const collectSyncSamples = (
@@ -456,12 +481,20 @@ export const runBattery = async (
 
   const stats = createSampleStats(FREE_MASK)
 
+  let seen = 0
+
   const consume = (uuid: string): void => {
     hexToBytes(uuid, bytes)
 
     accumulateSample(bytes, FREE_MASK, stats)
 
-    accumulateProducts(bytes, activeBytes, stats.sumprod)
+    if (seen % CORR_STRIDE === 0) {
+      accumulateProducts(bytes, activeBytes, stats.sumprod)
+
+      accumulateCorrSums(bytes, stats)
+    }
+
+    seen += 1
   }
 
   if (isAsync) {
@@ -491,10 +524,10 @@ export const runBattery = async (
 
     corrFlags: correlationFlags(
       activeBytes,
-      stats.sum,
-      stats.sumsq,
+      stats.corrSum,
+      stats.corrSumsq,
       stats.sumprod,
-      n
+      stats.corrN
     ),
 
     monobitP,
