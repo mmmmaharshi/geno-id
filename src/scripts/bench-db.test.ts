@@ -71,8 +71,12 @@ void test("shardRangeKeys: half-open [shard, shard+1) 16-byte prefix range", () 
 
 void test("pragmaSetup: Pareto bulk-load PRAGMAs, WITHOUT ROWID logic untouched", () => {
   const sql = pragmaSetup(16)
-  assert.ok(sql.includes("journal_mode=WAL"), "must keep WAL")
-  assert.ok(sql.includes("synchronous=NORMAL"), "must keep NORMAL")
+  assert.ok(
+    sql.includes("journal_mode=WAL"),
+    "journal OFF deadlocks bun:sqlite on Windows"
+  )
+  assert.ok(sql.includes("synchronous=OFF"), "temp DBs are deleted — no fsync")
+  assert.ok(sql.includes("locking_mode=EXCLUSIVE"), "single-writer temp DB")
   assert.ok(sql.includes("temp_store=MEMORY"), "must spill temp to memory")
   assert.ok(sql.includes("page_size=8192"), "must use 8K pages")
   assert.ok(sql.includes("cache_size=-16384"), "must size cache from CLI MB")

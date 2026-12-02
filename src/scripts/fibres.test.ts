@@ -108,15 +108,6 @@ const {
   }
 }
 
-// Bounded draws are exactly uniform for every admissible set: the
-
-// Only precondition is a non-empty domain, so every constrained field
-
-// On every shipped path is exactly uniform by construction.
-
-const isExactlyUniformBounded = (allowed: readonly number[]): boolean =>
-  allowed.length > 0
-
 // Flat fibre profile: each admissible value owns exactly 2^ℓ/m of the
 
 // Raw space, so every observed multiplicity scales to the same cell.
@@ -294,15 +285,19 @@ const DRAWS = 200_000
 
 const DRAWS_TIMEOUT = 60_000
 
-void test("fibre theorem: multitenant tenant and region are exactly uniform on both paths", () => {
+void test("fibre theorem: multitenant tenant and region predict flat fibre profiles", () => {
   for (const name of ["tenant", "region"]) {
     const f = need(MULTITENANT_LAYOUT.fields.find((x) => x.name === name))
 
     const allowed = need(need(f.constraint).allowed)
 
-    assert.ok(
-      isExactlyUniformBounded(allowed),
-      `${name} must be exactly uniform`
+    const predicted = predictedFibreMultiplicities(allowed, f.length)
+
+    assert.ok(predicted.every((c) => c === predicted[0]))
+
+    assert.equal(
+      predicted.reduce((sum, cell) => sum + cell, 0),
+      2 ** f.length
     )
   }
 })
@@ -355,19 +350,7 @@ void test(
 
 // The two shipped repair operators agree on every contiguous admissible
 
-void test("fibre theorem: bounded draws make every admissible set uniform on both paths", () => {
-  for (const allowed of [
-    [1, 2, 3, 4, 5],
-    [1, 2, 3, 4, 5, 6, 7, 8],
-    [1, 2, 3, 4],
-    [0, 2],
-  ]) {
-    assert.ok(
-      isExactlyUniformBounded(allowed),
-      "every non-empty admissible set is exactly uniform"
-    )
-  }
-
+void test("fibre theorem: bounded draws split the raw space evenly over allowed values", () => {
   // Allowed=[0,2] skipped a residue class under the old operators; the
 
   // Bounded draw gives each value exactly half the raw space.

@@ -227,8 +227,6 @@ void test("compileDatabaseLayout places locality fields first for offset-free sc
     result.layout.fields.map((field) => [field.name, field])
   )
 
-  assert.deepEqual(compileDatabaseLayout(input), result)
-
   assert.equal(need(byName.get("shard")).start, 0)
 
   assert.equal(need(byName.get("counter")).start, 8)

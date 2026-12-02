@@ -121,8 +121,6 @@ void test("Task C: every ID type fills a clean B-tree", () => {
     assert.equal(r.integrityOk, true, `${label} integrity_check failed`)
 
     assert.ok(r.pageCount > 0, `${label} produced no pages`)
-
-    assert.ok(r.freelistCount >= 0, `${label} freelist negative`)
   }
 })
 

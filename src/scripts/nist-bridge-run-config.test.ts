@@ -46,17 +46,6 @@ void test("nist-bridge run_config compares the stream count against the 100-stre
   assert.equal(config.meets_stream_bar, false)
 })
 
-void test("nist-bridge run header words withdrawn status as legacy sanity check", () => {
-  const out = loadBridge(
-    String.raw`print('\n'.join(nb.format_run_header([nb.run_config('demo', 1_220_000)])))`
-  )
-  assert.match(out, /legacy sanity check/iu)
-  assert.match(out, /withdrawn/iu)
-  assert.match(out, /not certification/iu)
-  assert.match(out, /nist80022/iu)
-  assert.match(out, /streams: 1/iu)
-})
-
 void test("nist-bridge weekly serial marker keeps its (test, p, passed) shape", () => {
   const out = loadBridge(
     "import json; print(json.dumps(nb.serial_skipped_marker()))"

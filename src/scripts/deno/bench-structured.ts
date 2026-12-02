@@ -86,7 +86,7 @@ function e1(): void {
 
     const B = genStructuredParent(layout, structIdx)
 
-    const fs = (Math.random() * 65536) | 0
+    const fs = Math.trunc(Math.random() * 65_536)
 
     const child = composeStructured(layout, A, B, fs)
 
@@ -99,7 +99,10 @@ function e1(): void {
 
       const v = getFieldValue(child, f)
 
-      if (f.constraint?.allowed && !f.constraint.allowed.includes(Number(v)))
+      if (
+        f.constraint?.allowed &&
+        !f.constraint.allowed.some((a) => BigInt(a) === v)
+      )
         constraintFail += 1
     }
   }
@@ -206,7 +209,9 @@ function e2(): void {
 
           for (const f of constrained) {
             if (
-              !f.constraint!.allowed!.includes(Number(getFieldValue(bytes, f)))
+              !f.constraint!.allowed!.some(
+                (a) => BigInt(a) === getFieldValue(bytes, f)
+              )
             ) {
               ok = false
 

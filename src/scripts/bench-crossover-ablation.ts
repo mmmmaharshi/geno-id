@@ -1,8 +1,8 @@
 import path from "node:path"
-import { performance } from "node:perf_hooks"
 import { pathToFileURL } from "node:url"
 
 import type { V8Layout } from "../../dist/algo.js"
+import { benchSync as benchShared } from "../bench-core.ts"
 import {
   andBits,
   orBits,
@@ -65,18 +65,11 @@ const N = 500_000
 
 const WARM = 4096
 
-const benchSync = (fn: () => string, n: number): number => {
+const benchRate = (fn: () => string, n: number): number => {
   for (let i = 0; i < WARM; i += 1) {
     fn()
   }
-
-  const start = performance.now()
-
-  for (let i = 0; i < n; i += 1) {
-    fn()
-  }
-
-  return n / ((performance.now() - start) / 1000)
+  return benchShared(fn, n).opsPerSec
 }
 
 // Word of warning: all numbers from this script come from Windows/Bun.
@@ -90,7 +83,7 @@ const armA = (): number => {
     genStructuredGenoIDSingleParent(L)
   }
 
-  return benchSync(() => genStructuredGenoIDSingleParent(L), N)
+  return benchRate(() => genStructuredGenoIDSingleParent(L), N)
 }
 
 // ── Arm B: single-parent pooled, format-on-read (no string cache) ──
@@ -148,7 +141,7 @@ const armB = (): number => {
     genB()
   }
 
-  return benchSync(genB, N)
+  return benchRate(genB, N)
 }
 
 // ── Arm C: two-parent compiled (default crypto) ──
@@ -158,7 +151,7 @@ const armC = (): number => {
     genStructuredGenoID(L)
   }
 
-  return benchSync(() => genStructuredGenoID(L), N)
+  return benchRate(() => genStructuredGenoID(L), N)
 }
 
 // ── Arm D: two-parent POOLED (seeded RNG disables compiled path) ──
@@ -172,7 +165,7 @@ const armD = (): number => {
     genStructuredGenoID(L)
   }
 
-  const r = benchSync(() => genStructuredGenoID(L), N)
+  const r = benchRate(() => genStructuredGenoID(L), N)
 
   configureRandom(nullValue)
 
@@ -287,7 +280,7 @@ const armE = (): number => {
     genE()
   }
 
-  return benchSync(genE, N)
+  return benchRate(genE, N)
 }
 
 // ── Run ──

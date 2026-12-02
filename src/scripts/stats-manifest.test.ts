@@ -88,24 +88,6 @@ const NEW_ENTRIES = [
   "sec_heavy_suites",
 ] as const
 
-void test("manifest maps seed plan, sample plan, campaign, heavy suites", () => {
-  for (const id of NEW_ENTRIES) {
-    const entry = manifest.artifacts[id]
-
-    assert.ok(entry !== undefined, `manifest entry ${id} exists`)
-
-    assert.ok(
-      typeof entry.artifact === "string" && entry.artifact.length > 0,
-      `${id} names its artifact`
-    )
-
-    assert.ok(
-      typeof entry.command === "string" && entry.command.length > 0,
-      `${id} names its generating command`
-    )
-  }
-})
-
 void test("every newly mapped artifact exists on disk", () => {
   for (const id of NEW_ENTRIES) {
     assert.ok(

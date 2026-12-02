@@ -148,7 +148,17 @@ const cachedNow = (): number => {
   return _clkMs
 }
 
-export const genV4Native = (): string => crypto.randomUUID()
+export const genV4Native = (): string => {
+  if (
+    typeof crypto === "undefined" ||
+    typeof crypto.randomUUID !== "function"
+  ) {
+    throw new TypeError(
+      "GenoID: crypto.randomUUID is unavailable on this host — use genGenoID() with configureRandom() instead."
+    )
+  }
+  return crypto.randomUUID()
+}
 
 // --- Injectable CSPRNG ------------------------------------------------------
 
@@ -956,12 +966,12 @@ export const getFieldValue = (
     throw new Error(`getFieldValue: field ${field.name} exceeds 128-bit UUID`)
   }
 
-  let value = 0n
+  let value = BigInt(0)
 
   for (const seg of fieldByteMasks(field)) {
     const part = Math.floor(bytes[seg.byte] / 2 ** seg.shift) % 2 ** seg.width
 
-    value = value * 2n ** BigInt(seg.width) + BigInt(part)
+    value = value * BigInt(2) ** BigInt(seg.width) + BigInt(part)
   }
 
   return value
@@ -3783,6 +3793,8 @@ export const configurePools = (cfg: Readonly<PoolConfig>): void => {
     // Rebuilt lazily at the new size, per layout.
 
     _spPool.clear()
+
+    _compiledGenCache.clear()
   }
 }
 
@@ -4681,7 +4693,7 @@ export const genStructuredGenoID = (
     }
 
     try {
-      const compiled = compileLayout(layout, 256)
+      const compiled = compileLayout(layout, _structPoolN)
 
       _compiledGenCache.set(structureKey, compiled.fn)
 

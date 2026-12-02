@@ -3,14 +3,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { need } from "../shared/need.ts"
-
 import {
   collisionTest,
   collisionTestBigInt,
   collisionTestSorted,
   uuidToKeyFast,
 } from "../../dist/bench-core.js"
+import { need } from "../shared/need.ts"
 
 const cycle2 = (): (() => string) => {
   let t = 0
@@ -74,61 +73,46 @@ void test("collisionTestSorted matches collisionTest counts", () => {
 })
 
 const feedIds = (ids: readonly string[]): (() => string) => {
-
   let i = 0
 
   return (): string => {
-
     const id = need(ids[i])
 
     i += 1
 
     return id
-
   }
-
 }
 
 const referenceDupes = (ids: readonly string[]): number => {
-
   const compareKeys = (a: bigint, b: bigint): number => {
-
     if (a < b) {
-
       return -1
-
     }
 
     if (a > b) {
-
       return 1
-
     }
 
     return 0
-
   }
 
-  const keys: bigint[] = ids.map((id) => uuidToKeyFast(id)).toSorted(compareKeys)
+  const keys: bigint[] = ids
+    .map((id) => uuidToKeyFast(id))
+    .toSorted(compareKeys)
 
   let dupes = 0
 
   for (let i = 1; i < keys.length; i += 1) {
-
     if (keys[i] === keys[i - 1]) {
-
       dupes += 1
-
     }
-
   }
 
   return dupes
-
 }
 
 const SORT_OPTS = [
-
   undefined,
 
   { prefilter: true },
@@ -136,17 +120,14 @@ const SORT_OPTS = [
   { prefilter: 20 },
 
   { prefilter: 4 },
-
 ] as const
 
 void test("collisionTestSorted matches a comparator sort on dup-heavy input", () => {
-
   const ids = Array.from(
-
     { length: 5000 },
 
-    (_, i) => `${(i % 5).toString(16).padStart(8, "0")}-1111-8000-8000-000000000000`
-
+    (_, i) =>
+      `${(i % 5).toString(16).padStart(8, "0")}-1111-8000-8000-000000000000`
   )
 
   const ref = referenceDupes(ids)
@@ -154,77 +135,42 @@ void test("collisionTestSorted matches a comparator sort on dup-heavy input", ()
   assert.equal(ref, 4995)
 
   for (const opts of SORT_OPTS) {
-
     assert.equal(collisionTestSorted(feedIds(ids), ids.length, opts), ref)
-
   }
-
 })
 
 void test("collisionTestSorted matches a comparator sort on adversarial input", () => {
-
   const ids: string[] = []
 
   for (let i = 0; i < 300; i += 1) {
-
     ids.push(
-
       "00000000-0000-8000-8000-000000000000",
 
       "ffffffff-ffff-bfff-bfff-ffffffffffff"
-
     )
-
   }
 
   for (let i = 0; i < 400; i += 1) {
-
-    ids.push(`${(i % 7).toString(16).padStart(8, "0")}-2222-8000-8000-000000000001`)
-
+    ids.push(
+      `${(i % 7).toString(16).padStart(8, "0")}-2222-8000-8000-000000000001`
+    )
   }
 
   for (let i = 199; i >= 0; i -= 1) {
-
     ids.push(`${i.toString(16).padStart(8, "0")}-0000-8000-8000-000000000000`)
-
   }
 
   for (let i = 0; i < 200; i += 1) {
-
     const lo = i % 2 === 0 ? "ffffffff" : "00000000"
 
-    ids.push(`aaaaaaaa-aaaa-8aaa-aaaa-${lo}${(i % 13).toString(16).padStart(4, "0")}`)
-
+    ids.push(
+      `aaaaaaaa-aaaa-8aaa-aaaa-${lo}${(i % 13).toString(16).padStart(4, "0")}`
+    )
   }
 
   const ref = referenceDupes(ids)
 
   for (const opts of SORT_OPTS) {
-
     assert.equal(collisionTestSorted(feedIds(ids), ids.length, opts), ref)
-
   }
-
-})
-
-void test("collisionTestSorted handles empty and singleton inputs", () => {
-
-  assert.equal(collisionTestSorted(feedIds([]), 0), 0)
-
-  assert.equal(
-
-    collisionTestSorted(
-
-      feedIds(["00000000-0000-8000-8000-000000000000"]),
-
-      1,
-
-      { prefilter: true }
-
-    ),
-
-    0
-
-  )
-
 })

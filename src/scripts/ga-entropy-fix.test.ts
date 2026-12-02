@@ -63,21 +63,35 @@ void test("reseed replays the pool from the start", () => {
   assert.equal(a, b)
 })
 
-void test("scrambleByte single-xor vectors", () => {
+void test("scrambleByte is two-to-one with kernel {0, 255} and diffuses the rest", () => {
+  const image = new Map<number, number>()
+  for (let b = 0; b < 256; b += 1) {
+    const v = algo.scrambleByte(b)
+    image.set(v, (image.get(v) ?? 0) + 1)
+  }
+  assert.equal(image.size, 128)
+  for (const count of image.values()) {
+    assert.equal(count, 2)
+  }
   assert.equal(algo.scrambleByte(0), 0)
-  assert.equal(algo.scrambleByte(1), 9)
   assert.equal(algo.scrambleByte(255), 0)
+  for (let b = 1; b < 256; b += 1) {
+    assert.notEqual(algo.scrambleByte(b), b)
+  }
 })
-
-void test("mutateChildBytes shares one path with and without scrambler", () => {
-  const a = new Uint8Array([10, 20])
-  const b = new Uint8Array([10, 20])
-  algo.mutateChildBytes(a, 0, 7, false)
-  algo.mutateChildBytes(b, 0, 7, true)
-  assert.equal(a[0], 13)
-  assert.equal(b[0], 53)
-  assert.equal(a[1], 20)
-  assert.equal(b[1], 20)
+void test("mutateChildBytes touches only the target byte and differs by path", () => {
+  const plain = new Uint8Array([10, 20])
+  const scrambled = new Uint8Array([10, 20])
+  algo.mutateChildBytes(plain, 0, 7, false)
+  algo.mutateChildBytes(scrambled, 0, 7, true)
+  assert.equal(plain[1], 20)
+  assert.equal(scrambled[1], 20)
+  assert.notEqual(plain[0], 10)
+  assert.notEqual(scrambled[0], 10)
+  assert.notEqual(plain[0], scrambled[0])
+  const again = new Uint8Array([10, 20])
+  algo.mutateChildBytes(again, 0, 7, true)
+  assert.equal(again[0], scrambled[0])
 })
 
 void test("layout fitness measures repair cost", () => {
