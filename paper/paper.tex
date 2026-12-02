@@ -260,7 +260,7 @@ Over 1.5M structured-field checks on the shipped production path: 0 mismatches, 
 Over 40 $(d,k)$ cells, repairs per identifier follow $k(1-d)$; rejection follows $d^{-k}$ ($64^k$ at $d=1/64$, $k=3,4,6$). Rejection wins for one loosely constrained field; GenoID wins when constraints are tight, many, or tail latency must be bounded.
 
 \subsection{Collision and uniformity}
-Over $10^8$ database-key draws on the superseded path, shard frequencies matched the index-modulo closed form within $0.012$ pp; the shipped bounded-draw path is exactly uniform by construction (200k-ID $\chi^2$ check above; guards in \texttt{uniformity-guards.test.ts}). Multi-tenant fields within $0.008$ pp (detectable floor $0.017$~pp at $10^8$ draws, $\alpha=0.01$, power $0.8$). No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs (expected: 122-bit 50%-power bound $\approx2.71\times10^{18}$), and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
+Over $10^8$ database-key draws on the superseded path, shard frequencies matched the index-modulo closed form within $0.012$ pp; the shipped bounded-draw path is exactly uniform by construction (200k-ID $\chi^2$ check above, plus per-layout guards). Multi-tenant fields within $0.008$ pp (detectable floor $0.017$~pp at $10^8$ draws, $\alpha=0.01$, power $0.8$). No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs (expected: 122-bit 50%-power bound $\approx2.71\times10^{18}$), and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
@@ -269,7 +269,7 @@ Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ b
 \subsection{Throughput and baseline comparison}
 \label{sec:throughput}
 
-The loop consumes every identifier (unconsumed loops overstated pure-JS rates by $\sim2\times$); only same-rig ratios are claimed.
+The loop consumes every identifier (unconsumed loops overstated pure-JS rates by $\sim2\times$); only same-rig ratios are claimed. A 30-repetition reporting path records medians with IQR alongside means and 95\% CIs.
 
 \begin{table}[t]
 \caption{Throughput across nine environments (M UUIDs/s). Means; 95\% CIs archived; only same-rig ratios claimed.}
@@ -385,7 +385,7 @@ $m$ & $\ell=3$ & $\ell=4$ & $\ell=8$ & $\ell=12$ & $\ell=16$ \\
 
 Legacy $m=2$, $\ell=2$, $A=\{0,2\}$: shipped path gives $(50\%,50\%)$ on both (legacy pooled: $(25\%,75\%)$).
 
-Legacy database-key was $(52,51,51,51,51)$ ($0.31\%$ max deviation); shipped path is exactly uniform (1/5 per shard value); multi-tenant fields are exactly uniform.
+Legacy database-key was $(52,51,51,51,51)$ ($0.31\%$ max deviation); shipped paths are exactly uniform.
 
 \noindent\textbf{Crossovers.} Rejection beats repair only for $(k,d)$ of $(1,\geq 1/8)$, $(2,\geq 1/4)$, $(3,1/2)$, $(4,1/2)$; repair wins the other measured cells including all of $k=6$. Measured repair stays $142$--$1463$ ns/ID across all 40 cells while rejection runs $49$ ns/ID at $(1,1/2)$ but $2.1\times10^5$ at $(2,1/128)$ and grows unmeasurable beyond.
 

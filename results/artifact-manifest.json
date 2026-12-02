@@ -3,7 +3,7 @@
   "commit": "7b804c8",
   "package_version": "2.0.0",
   "generated_at": "2026-11-29T10:30:23.558Z",
-  "note": "artifact map maintained alongside the manuscript; each entry names the committed file under results/ that backs the claim",
+  "note": "artifact map maintained alongside the manuscript; each entry names the committed file under results/ that backs the claim; entry commands name the original producing harness (see AGENTS.md Scripts Reference for current equivalents)",
   "artifacts": {
     "sec_composition_correctness": {
       "section": "Composition correctness (Section 5.1)",
