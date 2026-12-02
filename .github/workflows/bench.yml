@@ -64,7 +64,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Python bridge dependencies
-        run: pip install numpy scipy
+        run: pip install numpy scipy nist80022
       # bun test runs files in a single process by default; --parallel uses
       # one worker per core (4 on ubuntu-latest) for all 247 tests.
       - run: bun run test
