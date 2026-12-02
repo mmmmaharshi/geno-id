@@ -93,6 +93,9 @@ void test("compareBench reports separation on separated stats, unity on identica
   )
   assert.ok(separated.p < 0.01)
   assert.ok(Math.abs(separated.d) > 1)
+  assert.ok(separated.p >= 0 && separated.p <= 1)
+  assert.ok(Number.isFinite(separated.t))
+  assert.ok(Number.isFinite(separated.d))
   const identical = compareBench(
     stats([10, 10, 10, 10, 10, 10]),
     stats([10, 10, 10, 10, 10, 10])

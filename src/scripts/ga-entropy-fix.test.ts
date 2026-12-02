@@ -94,6 +94,17 @@ void test("mutateChildBytes touches only the target byte and differs by path", (
   assert.equal(again[0], scrambled[0])
 })
 
+void test("mutateChildBytes shares one path with and without scrambler", () => {
+  const a = new Uint8Array([10, 20])
+  const b = new Uint8Array([10, 20])
+  algo.mutateChildBytes(a, 0, 7, false)
+  algo.mutateChildBytes(b, 0, 7, true)
+  assert.equal(a[0], 13)
+  assert.equal(b[0], 53)
+  assert.equal(a[1], 20)
+  assert.equal(b[1], 20)
+})
+
 void test("layout fitness measures repair cost", () => {
   const core = Array.from({ length: 6 }, (_, i) => ({
     constraint: { allowed: [0, 1, 2, 3] },
