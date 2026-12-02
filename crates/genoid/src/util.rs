@@ -1,5 +1,6 @@
 //! Miscellaneous public utilities: worker IDs, time split, stego, integrity tags.
 
+/// Derive a 16-bit worker id as FNV-1a over dotted IPv4 text, modulo 65536; rejects malformed addresses.
 pub fn derive_worker_id(ipv4: &str) -> Result<u16, String> {
     let parts: Vec<&str> = ipv4.split('.').collect();
     if parts.len() != 4 {
@@ -19,6 +20,7 @@ pub fn derive_worker_id(ipv4: &str) -> Result<u16, String> {
     Ok((h % 65_536) as u16)
 }
 
+/// Split finite non-negative milliseconds into whole ms and a 12-bit sub-millisecond fraction.
 pub fn split_ms_frac(float_ms: f64) -> Result<(u64, u16), String> {
     if !float_ms.is_finite() || float_ms < 0.0 {
         return Err(format!("splitMsFrac: expected finite ms >= 0, got {}", float_ms));
@@ -44,6 +46,7 @@ fn stego_keystream(seed: &str, n: usize) -> Vec<u8> {
     out
 }
 
+/// XOR-mask a sub-48-bit timestamp with a keyed stream into 6 bytes.
 pub fn stego_seal(ms: u64, seed: &str) -> Result<[u8; 6], String> {
     if ms >= (1u64 << 48) {
         return Err(format!("stegoSeal: ms out of 48-bit range: {}", ms));
@@ -57,6 +60,7 @@ pub fn stego_seal(ms: u64, seed: &str) -> Result<[u8; 6], String> {
     Ok(out)
 }
 
+/// Recover a timestamp sealed with the same seed; expects exactly 6 bytes.
 pub fn stego_open(sealed: &[u8], seed: &str) -> Result<u64, String> {
     if sealed.len() != 6 {
         return Err(format!("stegoOpen: expected 6 bytes, got {}", sealed.len()));
@@ -69,6 +73,7 @@ pub fn stego_open(sealed: &[u8], seed: &str) -> Result<u64, String> {
     Ok(ms)
 }
 
+/// Keyed 32-bit FNV-1a integrity tag (not a MAC); needs a non-empty key.
 pub fn experimental_integrity_tag(data: &[u8], key: &[u8]) -> Result<u32, String> {
     if key.is_empty() {
         return Err("experimentalIntegrityTag: key must not be empty".into());
@@ -80,6 +85,7 @@ pub fn experimental_integrity_tag(data: &[u8], key: &[u8]) -> Result<u32, String
     Ok(h)
 }
 
+/// Recompute the integrity tag and compare it in one step.
 pub fn experimental_integrity_verify(data: &[u8], key: &[u8], tag: u32) -> Result<bool, String> {
     if key.is_empty() {
         return Err("experimentalIntegrityVerify: key must not be empty".into());
@@ -108,7 +114,7 @@ mod util_tests {
     }
     #[test]
     fn stego_roundtrip() {
-        for &ms in &[0u64, 1, 42, 1_700_000_000_000 % (1u64 << 48)] {
+        for &ms in &[0u64, 1, 42, 1_700_000_000_000] {
             let sealed = stego_seal(ms, "seed").unwrap();
             assert_eq!(stego_open(&sealed, "seed").unwrap(), ms);
         }

@@ -6,11 +6,13 @@ use crate::rng::{fill_random, SeededRng};
 use crate::to_uuid_string;
 
 #[inline]
+/// GA mutation stir: a byte XOR its rotate-left-3.
 pub fn scramble_byte(b: u8) -> u8 {
     let rot = ((b as u16) << 3 | (b as u16) >> 5) as u8;
     b ^ rot
 }
 
+/// XOR one child byte with the mix byte, optionally scrambled first; index wraps modulo 16.
 pub fn mutate_child(child: &mut [u8; 16], mut_pos: usize, mix_byte: u8, use_scramble: bool) {
     let mix = if use_scramble {
         scramble_byte(mix_byte)
@@ -19,9 +21,12 @@ pub fn mutate_child(child: &mut [u8; 16], mut_pos: usize, mix_byte: u8, use_scra
     };
     child[mut_pos % 16] ^= mix;
 }
+/// Raw bytes consumed per pool entry: two 16-byte parents plus cut and mutate selectors.
 pub const GENO_ENTRY_BYTES: usize = 34;
+/// Default pool size: 256 IDs per OS entropy refill.
 pub const GENO_POOL_DEFAULT: usize = 256;
 
+/// Pooled GenoID generator: refills N entries per OS entropy draw and composes each by crossover plus mutation.
 pub struct GenoPool {
     buf: Vec<u8>,
     idx: usize,
@@ -29,6 +34,7 @@ pub struct GenoPool {
 }
 
 impl GenoPool {
+    /// Create a pool emitting `n` IDs per refill; refills immediately so the first call never blocks.
     pub fn new(n: usize) -> Self {
         let mut p = Self {
             buf: vec![0u8; GENO_ENTRY_BYTES * n],
@@ -58,6 +64,7 @@ impl GenoPool {
             self.buf[off..off + 16].copy_from_slice(&child);
         }
     }
+    /// Next ID, refilling the pool from the OS CSPRNG when exhausted.
     pub fn next_id(&mut self) -> String {
         if self.idx >= self.n {
             self.refill_random();
@@ -67,6 +74,7 @@ impl GenoPool {
         to_uuid_string(&self.buf[off..off + 16])
     }
     // deterministic refill for tests / golden vectors
+    /// Refill from a seeded RNG instead of the OS: deterministic tests and golden vectors.
     pub fn refill_seeded(&mut self, rng: &mut SeededRng) {
         rng.fill(&mut self.buf);
         self.compose_entries();
@@ -80,12 +88,20 @@ fn global_pool() -> &'static Mutex<GenoPool> {
 }
 
 /// Global singleton matching TS genGenoID(): pooled CSPRNG, refills every N IDs.
+/// Process-wide pooled GenoID (v8, version nibble 8); the default public entry point.
 pub fn gen_genoid() -> String {
     global_pool().lock().unwrap().next_id()
 }
 #[derive(Debug, Clone, Copy)]
-pub struct PoolSizes { pub simple_pool_size: usize, pub structured_pool_size: usize }
+/// Validated pool-size pair.
+pub struct PoolSizes {
+    /// IDs per simple-pool refill.
+    pub simple_pool_size: usize,
+    /// IDs per structured-pool refill.
+    pub structured_pool_size: usize,
+}
 
+/// Reject non-positive sizes and pools over the 64KB quota.
 pub fn validate_pool_sizes(simple: usize, structured: usize) -> Result<PoolSizes, String> {
     if simple < 1 {
         return Err(format!("configurePools: simplePoolSize must be a positive integer, got {}", simple));

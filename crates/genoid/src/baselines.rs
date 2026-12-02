@@ -42,6 +42,7 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// pg_uuid_v8-compatible timestamp-hiding v8 UUID: XOR-masked 48-bit microsecond timestamp, version nibble 4.
 pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
     let now = now_us_opt.unwrap_or_else(now_us);
     let ts = now & 0xFFFFFFFFFFFF;
@@ -55,6 +56,7 @@ pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
     to_uuid_string(&b)
 }
 
+/// Recover the microsecond timestamp hidden in a pg_uuid_v8 UUID.
 pub fn extract_pg_uuid_v8_timestamp(uuid: &str) -> Result<u64, String> {
     let b = uuid_to_bytes(uuid)?;
     let mut enc = 0u64;
@@ -66,6 +68,7 @@ pub fn extract_pg_uuid_v8_timestamp(uuid: &str) -> Result<u64, String> {
 
 const CROCKFORD: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
+/// 26-char Crockford ULID: 48-bit millisecond timestamp plus 80 random bits.
 pub fn gen_ulid(now_ms_opt: Option<u64>) -> String {
     let now = now_ms_opt.unwrap_or_else(now_ms) & ((1u64 << 50) - 1);
     let mut s = String::with_capacity(26);
@@ -90,6 +93,7 @@ pub fn gen_ulid(now_ms_opt: Option<u64>) -> String {
     s
 }
 
+/// ULID timestamp bits mapped into a v8 UUID for apples-to-apples comparison.
 pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
     let now = now_ms_opt.unwrap_or_else(now_ms);
     let mut b = random_bytes(16);
@@ -101,8 +105,10 @@ pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
 }
 
 const BASE62: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+/// Segment KSUID epoch: 2014-05-13T00:00:00Z as Unix seconds.
 pub const KSUID_EPOCH: u64 = 1_400_000_000;
 
+/// 27-char base62 KSUID: 32-bit second timestamp past KSUID_EPOCH plus 128 random bits.
 pub fn gen_ksuid(now_sec_opt: Option<u64>) -> String {
     let now = now_sec_opt.unwrap_or_else(|| now_ms() / 1000);
     let ts = now.wrapping_sub(KSUID_EPOCH);
@@ -125,8 +131,10 @@ pub fn gen_ksuid(now_sec_opt: Option<u64>) -> String {
 }
 
 static SF_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Twitter Snowflake epoch in milliseconds.
 pub const SF_EPOCH: u64 = 1_288_834_974_657;
 
+/// Decimal Snowflake ID: 41-bit millisecond timestamp, 10-bit worker, 12-bit per-process sequence.
 pub fn gen_snowflake(worker_id: u64, now_ms_opt: Option<u64>) -> String {
     let now = now_ms_opt.unwrap_or_else(now_ms);
     let ts = now.wrapping_sub(SF_EPOCH) as u128;
@@ -135,8 +143,10 @@ pub fn gen_snowflake(worker_id: u64, now_ms_opt: Option<u64>) -> String {
     (ts * (1 << 22) + worker + seq).to_string()
 }
 
+/// Bit ranges stripped before uniformity analysis: timestamp, version nibble, and variant bits.
 pub const TIMESTAMPED_FIXED: [(usize, usize); 3] = [(0, 48), (48, 52), (64, 66)];
 
+/// Random-payload bits of a timestamped UUID, skipping the given fixed ranges.
 pub fn extract_random_bits(uuid: &str, fixed: &[(usize, usize)]) -> Result<Vec<u8>, String> {
     let b = uuid_to_bytes(uuid)?;
     let mut bits = Vec::new();

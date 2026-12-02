@@ -2,6 +2,7 @@
 
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
+/// Value of one ASCII hex digit (`0-9`, `a-f`, `A-F`); 0 for anything else.
 pub fn hex_val(c: u8) -> u8 {
     match c {
         b'0'..=b'9' => c - b'0',
@@ -11,6 +12,7 @@ pub fn hex_val(c: u8) -> u8 {
     }
 }
 
+/// Format 16 bytes as lowercase hyphenated UUID text; panics on fewer than 16 bytes.
 pub fn to_uuid_string(b: &[u8]) -> String {
     assert!(
         b.len() >= 16,
@@ -28,6 +30,7 @@ pub fn to_uuid_string(b: &[u8]) -> String {
     s
 }
 
+/// Parse hyphenated or plain UUID text into 16 bytes; rejects anything that is not 32 hex digits.
 pub fn uuid_to_bytes(uuid: &str) -> Result<[u8; 16], String> {
     let h: String = uuid.chars().filter(|&c| c != '-').collect();
     if h.len() != 32 || !h.bytes().all(|c| c.is_ascii_hexdigit()) {

@@ -5,11 +5,13 @@ pub(crate) fn fill_random(buf: &mut [u8]) {
 }
 
 // Seeded RNG porting createSeededRandom (TS) exactly: u32 wrapping arithmetic.
+/// Deterministic RNG matching TS `createSeededRandom` bit-for-bit; test and golden-vector use only.
 pub struct SeededRng {
     s: u32,
 }
 
 impl SeededRng {
+    /// Combine two seed words as `imul(seed0, 0x9E3779B9) + seed1` (wrapping `u32`).
     pub fn new(seed0: u32, seed1: u32) -> Self {
         // TS: (imul(seed0,0x9E3779B9)+seed1) mod 2^32
         let s = seed0.wrapping_mul(0x9E3779B9).wrapping_add(seed1);
@@ -22,6 +24,7 @@ impl SeededRng {
         z ^= z >> 16;
         z
     }
+    /// Fill a buffer with deterministic bytes, four per draw in little-endian order.
     pub fn fill(&mut self, buf: &mut [u8]) {
         let mut off = 0;
         while off < buf.len() {
@@ -34,6 +37,7 @@ impl SeededRng {
             }
         }
     }
+    /// Uniform draw below `bound` via Lemire rejection; panics on a zero bound.
     pub fn next_bounded(&mut self, bound: u32) -> u32 {
         assert!(bound >= 1);
         if bound == 1 {

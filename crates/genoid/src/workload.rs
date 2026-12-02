@@ -3,20 +3,59 @@
 
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum WorkloadRole { Partition, Cluster, Lookup }
+/// How a field is queried.
+pub enum WorkloadRole {
+    /// Range-scanned field; leads the key.
+    Partition,
+    /// Neither ranged nor point-queried; fills the middle.
+    Cluster,
+    /// Point-queried field.
+    Lookup,
+}
 
 #[derive(Debug, Clone)]
-pub struct TraceEvent { pub op: String, pub kind: String, pub filters: Vec<(String, u64)> }
+/// One observed query.
+pub struct TraceEvent {
+    /// Either `read` or `write`.
+    pub op: String,
+    /// Either `point`, `range`, or `scan`.
+    pub kind: String,
+    /// Field name to matched value.
+    pub filters: Vec<(String, u64)>,
+}
 
 #[derive(Debug, Clone)]
-pub struct FieldProfile { pub name: String, pub role: WorkloadRole }
+/// Inferred role of one schema field.
+pub struct FieldProfile {
+    /// Field name.
+    pub name: String,
+    /// Inferred role.
+    pub role: WorkloadRole,
+}
 
 #[derive(Debug, Clone)]
-pub struct WorkloadProfile { pub read_weight: usize, pub write_weight: usize, pub fields: Vec<FieldProfile> }
+/// Inferred workload shape.
+pub struct WorkloadProfile {
+    /// Counted read events.
+    pub read_weight: usize,
+    /// Counted write events.
+    pub write_weight: usize,
+    /// One profile per schema field.
+    pub fields: Vec<FieldProfile>,
+}
 
 #[derive(Debug, Clone)]
-pub struct InferredWorkload { pub profile: WorkloadProfile, pub weights: std::collections::HashMap<String, usize>, pub cardinalities: std::collections::HashMap<String, usize> }
+/// Workload inference result: profile plus per-field statistics.
+pub struct InferredWorkload {
+    /// Inferred roles and read/write counts.
+    pub profile: WorkloadProfile,
+    /// Per-field access counts.
+    pub weights: std::collections::HashMap<String, usize>,
+    /// Distinct values observed per field.
+    pub cardinalities: std::collections::HashMap<String, usize>,
+}
 
+/// Infer roles from a trace: range-queried fields become partitions, point-queried ones lookups, the rest clusters; rejects empty or off-schema traces.
 pub fn infer_workload(trace: &[TraceEvent], schema: &[String]) -> Result<InferredWorkload, String> {
     if trace.is_empty() {
         return Err("workload trace must be a non-empty array".into());

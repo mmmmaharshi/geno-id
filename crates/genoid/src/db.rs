@@ -2,6 +2,7 @@
 
 use crate::{complete_layout, validate_layout, FieldType, V8Field, V8Layout};
 
+/// Smallest bit-width holding `cardinality` distinct values; rejects cardinalities below 1.
 pub fn min_bits_for_cardinality(cardinality: u64) -> Result<usize, String> {
     if cardinality < 1 {
         return Err(format!("minBitsForCardinality: cardinality must be a positive integer, got {}", cardinality));
@@ -12,6 +13,7 @@ pub fn min_bits_for_cardinality(cardinality: u64) -> Result<usize, String> {
     Ok(bits.max(1))
 }
 
+/// Birthday upper bound P(any collision) for `n` IDs over `2^random_bits` values; 0 for `n` <= 1.
 pub fn collision_probability_upper_bound(n: u64, random_bits: u32) -> f64 {
     if n <= 1 { return 0.0; }
     let nf = n as f64;
@@ -19,6 +21,7 @@ pub fn collision_probability_upper_bound(n: u64, random_bits: u32) -> f64 {
     1.0 - (-exponent).exp()
 }
 
+/// Smallest r whose collision bound is at most `target` for `volume` IDs; rejects non-positive volumes and targets outside (0, 1).
 pub fn min_random_bits_for_collision_budget(volume: u64, target: f64) -> Result<u32, String> {
     if volume < 1 {
         return Err(format!("minRandomBitsForCollisionBudget: volume must be a positive integer, got {}", volume));
@@ -34,14 +37,21 @@ pub fn min_random_bits_for_collision_budget(volume: u64, target: f64) -> Result<
 }
 
 #[derive(Debug, Clone)]
+/// Cost report for one compiled database layout.
 pub struct DbCostReport {
+    /// Free random bits per ID.
     pub random_bits: usize,
+    /// Bits consumed by declared fields.
     pub structured_bits: usize,
+    /// Random bits the collision budget demands.
     pub required_random_bits: u32,
+    /// Bound P(any collision) at the target volume.
     pub collision_p: f64,
+    /// Whether every declared field meets its cardinality floor.
     pub width_floors_met: bool,
 }
 
+/// Validate a schema/workload pair into a complete layout plus its cost report.
 pub fn compile_database_layout(name: &str, fields: Vec<V8Field>, volume: u64, target: f64) -> Result<(V8Layout, DbCostReport), String> {
     let layout = complete_layout(name, fields);
     validate_layout(&layout).map_err(|e| e.to_string())?;
@@ -53,11 +63,30 @@ pub fn compile_database_layout(name: &str, fields: Vec<V8Field>, volume: u64, ta
 }
 
 #[derive(Debug, Clone)]
-pub struct AllocField { pub name: String, pub cardinality: u64, pub weight: f64 }
+/// One field competing for bit budget.
+pub struct AllocField {
+    /// Field name.
+    pub name: String,
+    /// Distinct values the field must hold.
+    pub cardinality: u64,
+    /// Query importance weight.
+    pub weight: f64,
+}
 
 #[derive(Debug, Clone)]
-pub struct AllocPlan { pub feasible: bool, pub order: Vec<String>, pub random_bits: usize, pub reason: String }
+/// Smith-rule bit-allocation outcome.
+pub struct AllocPlan {
+    /// False when floors exceed the budget; `reason` explains why.
+    pub feasible: bool,
+    /// Field names front-to-back in key order.
+    pub order: Vec<String>,
+    /// Bits left over for randomness.
+    pub random_bits: usize,
+    /// Empty when feasible, otherwise the shortfall.
+    pub reason: String,
+}
 
+/// Order fields by Smith's rule (weight per bit); infeasible when floors exceed the budget.
 pub fn plan_bit_allocation(fields: Vec<AllocField>, budget: usize) -> AllocPlan {
     let mut floors: Vec<(String, usize, f64)> = Vec::new();
     for f in &fields {
@@ -91,7 +120,7 @@ mod db_compiler_tests {
     fn collision_bounds() {
         assert_eq!(collision_probability_upper_bound(1, 122), 0.0);
         let p = collision_probability_upper_bound(1_000_000, 122);
-        assert!(p >= 0.0 && p < 1e-10);
+        assert!((0.0..1e-10).contains(&p), "p={p}");
         let r = min_random_bits_for_collision_budget(1_000_000, 0.01).unwrap();
         assert!(collision_probability_upper_bound(1_000_000, r) <= 0.01);
         assert!(r == 0 || collision_probability_upper_bound(1_000_000, r - 1) > 0.01);

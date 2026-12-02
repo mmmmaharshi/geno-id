@@ -6,6 +6,7 @@ use crate::{force_version_variant, repair_constraints, validate_layout, FieldTyp
 
 use std::collections::HashMap as _Map2;
 
+/// Canonical structural identity string for a layout (name plus field geometry and constraints).
 pub fn layout_structure_key(layout: &V8Layout) -> String {
     let mut parts = Vec::new();
     for f in &layout.fields {
@@ -27,6 +28,7 @@ fn field_modulus(f: &V8Field) -> u64 {
     if f.length >= 64 { u64::MAX } else { (1u64 << f.length).saturating_sub(1).saturating_add(1) }
 }
 
+/// Precompiled layout with pooled generation and per-layout monotonic state.
 pub struct CompiledLayout {
     layout: V8Layout,
     tick: u64,
@@ -38,6 +40,7 @@ pub struct CompiledLayout {
 }
 
 impl CompiledLayout {
+    /// Compile a layout; `pool_size` 0 disables pooling (one fresh draw per call).
     pub fn new(layout: V8Layout, pool_size: usize) -> Self {
         let n = pool_size;
         Self { layout, tick: 0, counters: _Map2::new(), pool: vec![0u8; n * 16], pool_strs: vec![String::new(); n], pool_idx: n, pool_size: n }
@@ -56,10 +59,10 @@ impl CompiledLayout {
     }
     fn write_one(&mut self, bytes: &mut [u8; 16], now: u64) -> String {
         let tick_now = self.resolve_tick(now);
-        for f in self.layout.fields.clone() {
-            match f.ftype {
+        for f in &self.layout.fields {
+            match &f.ftype {
                 FieldType::TimestampMs => {
-                    let m = field_modulus(&f);
+                    let m = field_modulus(f);
                     let mut v = tick_now % m.max(1);
                     for i in (0..f.length).rev() {
                         let pos = f.start + i;
@@ -99,6 +102,7 @@ impl CompiledLayout {
         force_version_variant(bytes);
         to_uuid_string(bytes)
     }
+    /// Generate one structured UUID, refilling the pool as needed.
     pub fn generate(&mut self) -> String {
         let now = now_ms();
         if self.pool_size == 0 {
@@ -119,19 +123,32 @@ impl CompiledLayout {
         self.pool_idx += 1;
         s
     }
+    /// Human-readable description of the compiled plan (no executable code is emitted).
     pub fn source_stub(&self) -> String {
         format!("compiled({}) fields={}", self.layout.name, self.layout.fields.len())
     }
 }
 
+/// Validate a layout and compile it into a pooled generator.
 pub fn compile_layout(layout: V8Layout, pool_size: usize) -> CompiledLayout {
     validate_layout(&layout).expect("invalid layout");
     CompiledLayout::new(layout, pool_size)
 }
 
 #[derive(Debug, Clone)]
-pub struct UniformityRow { pub name: String, pub kind: String, pub uniform: bool, pub detail: String }
+/// Per-field uniformity verdict.
+pub struct UniformityRow {
+    /// Field name.
+    pub name: String,
+    /// Constraint kind: none, allowed-set, range, or monotonic.
+    pub kind: String,
+    /// Whether the field's output distribution is uniform.
+    pub uniform: bool,
+    /// Human-readable reason for the verdict.
+    pub detail: String,
+}
 
+/// Classify each field's uniformity: unconstrained and bounded-draw fields are uniform; monotonic counters are not.
 pub fn layout_uniformity_report(layout: &V8Layout) -> Vec<UniformityRow> {
     layout.fields.iter().map(|f| {
         let kind = if f.constraint.as_ref().is_some_and(|c| c.monotonic) { "monotonic" }
@@ -147,6 +164,7 @@ pub fn layout_uniformity_report(layout: &V8Layout) -> Vec<UniformityRow> {
     }).collect()
 }
 
+/// Single unpooled draw with only fixed fields written and version/variant forced; skips timestamps, counters, and repair.
 pub fn gen_structured_direct(layout: &V8Layout) -> String {
     validate_layout(layout).expect("invalid layout");
     let mut b = [0u8; 16];

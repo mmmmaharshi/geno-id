@@ -6,6 +6,7 @@ use crate::rng::fill_random;
 use crate::to_uuid_string;
 
 
+/// Random v4 UUID from the OS CSPRNG (version nibble 4, RFC 4122 variant).
 pub fn gen_v4_native() -> String {
     let mut b = [0u8; 16];
     fill_random(&mut b);
@@ -21,6 +22,7 @@ pub(crate) fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// Time-ordered v7 UUID: 48-bit millisecond timestamp plus 74 random bits.
 pub fn gen_v7() -> String {
     let mut rnd = [0u8; 10];
     fill_random(&mut rnd);
@@ -38,6 +40,7 @@ pub fn gen_v7() -> String {
     to_uuid_string(&b)
 }
 
+/// Insecure v4-shaped baseline from the OS RNG (stands in for TS `Math.random`/Xorshift128+).
 pub fn gen_math_random() -> String {
     // Insecure baseline, v4-format. Uses OS bytes here (port note: TS used Math.random/Xorshift128+).
     let mut b = [0u8; 16];
@@ -47,6 +50,7 @@ pub fn gen_math_random() -> String {
     to_uuid_string(&b)
 }
 
+/// Hash-derived UUID: SHA-256 over 32 random bytes, first 16 bytes with version nibble 5.
 pub fn gen_hash_uuid() -> String {
     use sha2::{Digest, Sha256};
     let mut seed = [0u8; 32];
