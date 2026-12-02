@@ -13,15 +13,36 @@ mod util;
 mod uuid;
 mod workload;
 
-pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
+pub use compiled::{
+    compile_layout, gen_structured_direct, layout_structure_key, layout_uniformity_report,
+    CompiledLayout, UniformityRow,
+};
+pub use db::{
+    collision_probability_upper_bound, compile_database_layout, min_bits_for_cardinality,
+    min_random_bits_for_collision_budget, plan_bit_allocation, AllocField, AllocPlan, DbCostReport,
+};
+pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};
+pub use pool::{
+    gen_genoid, mutate_child, scramble_byte, validate_pool_sizes, GenoPool, PoolSizes,
+    GENO_ENTRY_BYTES, GENO_POOL_DEFAULT,
+};
 pub use rng::SeededRng;
-pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7};
-pub use pool::{gen_genoid, mutate_child, scramble_byte, validate_pool_sizes, PoolSizes, GENO_ENTRY_BYTES, GENO_POOL_DEFAULT, GenoPool};
-pub use structured::{allowed_ok, complete_layout, compose_structured, copy_field, force_version_variant, gen_structured_many, gen_structured_single, get_field_value, get_structured_generation_mode, read_field_u64, read_structured_map, repair_constraints, validate_layout, write_field_value, conformance_layout, dbkey_layout, eventsourcing_layout, multitenant_layout, Constraint, FieldType, V8Field, V8Layout};
-pub use compiled::{compile_layout, gen_structured_direct, layout_structure_key, layout_uniformity_report, CompiledLayout, UniformityRow};
-pub use db::{compile_database_layout, min_bits_for_cardinality, min_random_bits_for_collision_budget, collision_probability_upper_bound, plan_bit_allocation, AllocField, AllocPlan, DbCostReport};
-pub use workload::{infer_workload, FieldProfile, InferredWorkload, TraceEvent, WorkloadProfile, WorkloadRole};
-pub use util::{derive_worker_id, experimental_integrity_tag, experimental_integrity_verify, split_ms_frac, stego_open, stego_seal};
+pub use structured::{
+    allowed_ok, complete_layout, compose_structured, conformance_layout, copy_field, dbkey_layout,
+    eventsourcing_layout, force_version_variant, gen_structured_many, gen_structured_many_at,
+    gen_structured_single, gen_structured_single_at, get_field_value,
+    get_structured_generation_mode, multitenant_layout, read_field_u64, read_structured_map,
+    repair_constraints, validate_layout, write_field_value, Constraint, FieldType, V8Field,
+    V8Layout,
+};
+pub use util::{
+    derive_worker_id, experimental_integrity_tag, experimental_integrity_verify, split_ms_frac,
+    stego_open, stego_seal,
+};
+pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
+pub use workload::{
+    infer_workload, FieldProfile, InferredWorkload, TraceEvent, WorkloadProfile, WorkloadRole,
+};
 
 #[cfg(test)]
 mod tests {

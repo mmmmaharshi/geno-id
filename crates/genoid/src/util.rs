@@ -7,11 +7,21 @@ pub fn derive_worker_id(ipv4: &str) -> Result<u16, String> {
         return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4));
     }
     for p in &parts {
-        if p.is_empty() { return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4)); }
-        if p.len() > 1 && p.starts_with('0') { return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4)); }
-        if !p.bytes().all(|c| c.is_ascii_digit()) { return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4)); }
-        let v: u32 = p.parse().map_err(|_| format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4))?;
-        if v > 255 { return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4)); }
+        if p.is_empty() {
+            return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4));
+        }
+        if p.len() > 1 && p.starts_with('0') {
+            return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4));
+        }
+        if !p.bytes().all(|c| c.is_ascii_digit()) {
+            return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4));
+        }
+        let v: u32 = p
+            .parse()
+            .map_err(|_| format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4))?;
+        if v > 255 {
+            return Err(format!("deriveWorkerId: invalid IPv4 \"{}\"", ipv4));
+        }
     }
     let mut h: u32 = 2_166_136_261;
     for &ch in ipv4.as_bytes() {
@@ -23,7 +33,10 @@ pub fn derive_worker_id(ipv4: &str) -> Result<u16, String> {
 /// Split finite non-negative milliseconds into whole ms and a 12-bit sub-millisecond fraction.
 pub fn split_ms_frac(float_ms: f64) -> Result<(u64, u16), String> {
     if !float_ms.is_finite() || float_ms < 0.0 {
-        return Err(format!("splitMsFrac: expected finite ms >= 0, got {}", float_ms));
+        return Err(format!(
+            "splitMsFrac: expected finite ms >= 0, got {}",
+            float_ms
+        ));
     }
     let ms = float_ms.trunc() as u64;
     let frac = (((float_ms - ms as f64) * 4096.0).trunc() as u64 % 4096) as u16;
@@ -92,7 +105,6 @@ pub fn experimental_integrity_verify(data: &[u8], key: &[u8], tag: u32) -> Resul
     }
     Ok(experimental_integrity_tag(data, key)? == tag)
 }
-
 
 #[cfg(test)]
 mod util_tests {

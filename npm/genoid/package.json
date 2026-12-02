@@ -1,8 +1,10 @@
 {
   "name": "@manohar_maharshi/genoid",
   "version": "1.31.1",
-  "description": "GenoID UUID library: TypeScript API backed by the Rust engine via NAPI (local bridge build)",
+  "description": "GenoID UUID library: portable WebAssembly engine, no per-platform native build",
   "private": true,
+  "type": "module",
   "main": "index.js",
-  "types": "index.d.ts"
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts", "wasm/"]
 }

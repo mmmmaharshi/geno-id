@@ -104,18 +104,33 @@ pub struct PoolSizes {
 /// Reject non-positive sizes and pools over the 64KB quota.
 pub fn validate_pool_sizes(simple: usize, structured: usize) -> Result<PoolSizes, String> {
     if simple < 1 {
-        return Err(format!("configurePools: simplePoolSize must be a positive integer, got {}", simple));
+        return Err(format!(
+            "configurePools: simplePoolSize must be a positive integer, got {}",
+            simple
+        ));
     }
     if structured < 1 {
-        return Err(format!("configurePools: structuredPoolSize must be a positive integer, got {}", structured));
+        return Err(format!(
+            "configurePools: structuredPoolSize must be a positive integer, got {}",
+            structured
+        ));
     }
     if simple * GENO_ENTRY_BYTES > 65536 {
-        return Err(format!("configurePools: simplePoolSize {} exceeds the 64KB pool quota", simple));
+        return Err(format!(
+            "configurePools: simplePoolSize {} exceeds the 64KB pool quota",
+            simple
+        ));
     }
     if structured * 34 > 65536 {
-        return Err(format!("configurePools: structuredPoolSize {} exceeds the 64KB pool quota", structured));
+        return Err(format!(
+            "configurePools: structuredPoolSize {} exceeds the 64KB pool quota",
+            structured
+        ));
     }
-    Ok(PoolSizes { simple_pool_size: simple, structured_pool_size: structured })
+    Ok(PoolSizes {
+        simple_pool_size: simple,
+        structured_pool_size: structured,
+    })
 }
 
 #[cfg(test)]

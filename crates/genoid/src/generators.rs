@@ -5,7 +5,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::rng::fill_random;
 use crate::to_uuid_string;
 
-
 /// Random v4 UUID from the OS CSPRNG (version nibble 4, RFC 4122 variant).
 pub fn gen_v4_native() -> String {
     let mut b = [0u8; 16];
@@ -24,9 +23,13 @@ pub(crate) fn now_ms() -> u64 {
 
 /// Time-ordered v7 UUID: 48-bit millisecond timestamp plus 74 random bits.
 pub fn gen_v7() -> String {
+    gen_v7_at(now_ms())
+}
+
+/// Time-ordered v7 UUID with caller-supplied millisecond timestamp (hosts without a clock pass their own time).
+pub fn gen_v7_at(ts: u64) -> String {
     let mut rnd = [0u8; 10];
     fill_random(&mut rnd);
-    let ts = now_ms();
     let mut b = [0u8; 16];
     b[0] = ((ts >> 40) & 0xFF) as u8;
     b[1] = ((ts >> 32) & 0xFF) as u8;
@@ -61,4 +64,29 @@ pub fn gen_hash_uuid() -> String {
     b[6] = (b[6] % 16) + 0x50;
     b[8] = (b[8] % 64) + 0x80;
     to_uuid_string(&b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::uuid_to_bytes;
+
+    #[test]
+    fn v7_at_uses_given_timestamp() {
+        let ts = 1_700_000_000_000u64;
+        let a = gen_v7_at(ts);
+        let b = gen_v7_at(ts);
+        let ba = uuid_to_bytes(&a).unwrap();
+        let bb = uuid_to_bytes(&b).unwrap();
+        // same 48-bit timestamp prefix on both calls
+        assert_eq!(ba[0..6], bb[0..6]);
+        let mut t = 0u64;
+        for &x in &ba[0..6] {
+            t = (t << 8) | x as u64;
+        }
+        assert_eq!(t, ts & 0xFFFFFFFFFFFF);
+        // random suffix differs, version nibble is 7
+        assert_eq!(ba[6] >> 4, 0x7);
+        assert_ne!(a, b);
+    }
 }

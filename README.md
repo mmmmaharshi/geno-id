@@ -256,15 +256,18 @@ Compiler helpers: `compile_database_layout`, `plan_bit_allocation`, `infer_workl
 Dropped from the TypeScript API (no Rust equivalent by design): `configureRandom` (Rust uses the OS CSPRNG via `getrandom` only), `configureFootprint` (no interned word table in Rust), `configurePools` (sizes are `GenoPool::new(n)` / `CompiledLayout::new(layout, n)` constructor arguments, checked by `validate_pool_sizes`).
 ## Node.js bridge (npm package)
 
-The historical `require("@manohar_maharshi/genoid")` API still works, backed by the Rust engine through a NAPI addon (`crates/genoid-napi`, published file layout under `npm/genoid`).
+The historical `import ... from "@manohar_maharshi/genoid"` API still works, backed by the Rust engine through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). No per-platform native build; the same files load in Node, bundlers, and browsers.
 
 ```js
-const genoid = require("@manohar_maharshi/genoid"); // resolves to npm/genoid in this repo
-const id = genoid.genGenoID();                      // v8 UUID from the Rust pooled CSPRNG
-const fields = genoid.readStructured(id, genoid.DBKEY_LAYOUT); // { timestamp, shard, counter }
+import { genGenoID, genStructuredGenoID, completeLayout } from "@manohar_maharshi/genoid";
+const id = genGenoID(); // v8 UUID from the Rust pooled CSPRNG
+const layout = completeLayout("mine", [
+  { name: "tenant", start: 0, length: 12, type: "shard", constraint: { allowed: [1, 2, 3] } },
+]);
+const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejection sampling
 ```
 
-Run `npm run bridge` (self-bootstrapping smoke test: builds the NAPI binary with cargo if missing, then asserts v4/v7/hash formats, structured constraints, and round-trips). The prebuilt `*.node` binary is gitignored; CI builds it from source.
+Run `npm run bridge` (smoke test: asserts v4/v7/hash formats, structured constraints, `completeLayout` gap-filling, and round-trips). Rebuild the WASM from source with `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown` then `wasm-bindgen --target web --out-dir npm/genoid/wasm <output.wasm>` (a separate `target/wasm` dir avoids mixing host toolchains; see `crates/genoid-wasm`).
 
 ## Deterministic tests
 

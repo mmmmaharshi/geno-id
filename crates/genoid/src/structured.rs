@@ -334,10 +334,19 @@ pub fn gen_structured_single(layout: &V8Layout) -> String {
     gen_structured_many(layout, 1).pop().unwrap()
 }
 
+/// Generate one structured UUID with a caller-supplied timestamp (hosts without a clock pass their own time).
+pub fn gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> String {
+    gen_structured_many_at(layout, 1, now_ms).pop().unwrap()
+}
+
 /// Generate `n` structured UUIDs; monotonic counters advance across the batch.
 pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
+    gen_structured_many_at(layout, n, now_ms())
+}
+
+/// Generate `n` structured UUIDs with a caller-supplied timestamp; monotonic counters advance across the batch.
+pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<String> {
     validate_layout(layout).expect("invalid layout");
-    let now = now_ms();
     let mut out = Vec::with_capacity(n);
     let mut ctr_state: HashMap<String, u64> = HashMap::new();
     for _ in 0..n {
@@ -345,6 +354,22 @@ pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
         let mut b = [0u8; 16];
         fill_random(&mut a);
         fill_random(&mut b);
+        // monotonic counters advance once per emitted ID (not per parent),
+        // so composition from either parent yields the same sequence value.
+        for f in &layout.fields {
+            if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
+                let key = format!("{}:{}", layout.name, f.name);
+                let max = if f.length >= 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << f.length) - 1
+                };
+                let e = ctr_state
+                    .entry(key)
+                    .or_insert_with(|| read_field_u64(&a, f) % (max / 2 + 1));
+                *e = (*e + 1) % (max + 1);
+            }
+        }
         // populate typed fields in BOTH parents (fixes single-parent bug)
         for parent in [&mut a, &mut b] {
             for f in &layout.fields {
@@ -353,16 +378,7 @@ pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
                     FieldType::Fixed => write_field_value(parent, f, f.value.unwrap_or(0)),
                     FieldType::Counter if f.constraint.as_ref().is_some_and(|c| c.monotonic) => {
                         let key = format!("{}:{}", layout.name, f.name);
-                        let max = if f.length >= 64 {
-                            u64::MAX
-                        } else {
-                            (1u64 << f.length) - 1
-                        };
-                        let e = ctr_state
-                            .entry(key)
-                            .or_insert_with(|| read_field_u64(parent, f) % (max / 2 + 1));
-                        *e = (*e + 1) % (max + 1);
-                        write_field_value(parent, f, *e);
+                        write_field_value(parent, f, ctr_state[&key]);
                     }
                     _ => {}
                 }
@@ -527,17 +543,56 @@ pub fn conformance_layout() -> V8Layout {
     )
 }
 
-
 /// Generation-plan label used by evidence records; always compiled-direct-v8 on Rust.
 pub fn get_structured_generation_mode() -> &'static str {
     "compiled-direct-v8"
 }
 /// Read every declared field of a UUID into name → value; rejects malformed UUID text.
-pub fn read_structured_map(uuid: &str, layout: &V8Layout) -> Result<std::collections::HashMap<String, u128>, String> {
+pub fn read_structured_map(
+    uuid: &str,
+    layout: &V8Layout,
+) -> Result<std::collections::HashMap<String, u128>, String> {
     let b = uuid_to_bytes(uuid)?;
     let mut map = std::collections::HashMap::new();
     for f in &layout.fields {
         map.insert(f.name.clone(), get_field_value(&b, f));
     }
     Ok(map)
+}
+
+#[cfg(test)]
+mod at_tests {
+    use super::*;
+    use crate::uuid_to_bytes;
+
+    #[test]
+    fn structured_at_uses_given_timestamp_and_advances_counter() {
+        let layout = dbkey_layout();
+        let now = 1_700_000_000_000u64;
+        let ids = gen_structured_many_at(&layout, 4, now);
+        let ts_field = layout
+            .fields
+            .iter()
+            .find(|f| f.name == "timestamp")
+            .unwrap();
+        let counter = layout.fields.iter().find(|f| f.name == "counter").unwrap();
+        let mut prev: Option<u64> = None;
+        for id in &ids {
+            let b = uuid_to_bytes(id).unwrap();
+            assert_eq!(get_field_value(&b, ts_field), (now % (1u64 << 48)) as u128);
+            let c = read_field_u64(&b, counter);
+            if let Some(p) = prev {
+                assert_eq!(c, (p + 1) % 65536, "counter must advance by one per id");
+            }
+            prev = Some(c);
+        }
+    }
+
+    #[test]
+    fn single_at_matches_shape() {
+        let layout = multitenant_layout();
+        let b = uuid_to_bytes(&gen_structured_single_at(&layout, 42)).unwrap();
+        assert_eq!(b[6] >> 4, 0x8);
+        assert_eq!(b[8] >> 6, 0b10);
+    }
 }

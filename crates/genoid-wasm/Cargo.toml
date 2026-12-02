@@ -1,0 +1,18 @@
+[package]
+name = "genoid-wasm"
+version = "1.31.1"
+edition = "2021"
+description = "GenoID WebAssembly bridge: portable npm/browser API backed by the Rust engine"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+genoid = { path = "../genoid" }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-wasm-bindgen = "0.6"
+getrandom = { version = "0.3", features = ["wasm_js"] }
