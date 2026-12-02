@@ -75,8 +75,14 @@ void test("pragmaSetup: Pareto bulk-load PRAGMAs, WITHOUT ROWID logic untouched"
     sql.includes("journal_mode=WAL"),
     "journal OFF deadlocks bun:sqlite on Windows"
   )
-  assert.ok(sql.includes("synchronous=OFF"), "temp DBs are deleted — no fsync")
-  assert.ok(sql.includes("locking_mode=EXCLUSIVE"), "single-writer temp DB")
+  assert.ok(
+    sql.includes("synchronous=NORMAL"),
+    "EXCLUSIVE+OFF locks on Windows"
+  )
+  assert.ok(
+    !sql.includes("locking_mode"),
+    "default locking: EXCLUSIVE locks Windows"
+  )
   assert.ok(sql.includes("temp_store=MEMORY"), "must spill temp to memory")
   assert.ok(sql.includes("page_size=8192"), "must use 8K pages")
   assert.ok(sql.includes("cache_size=-16384"), "must size cache from CLI MB")
