@@ -1,0 +1,12 @@
+[package]
+name = "genoid-export"
+version = "1.31.1"
+edition = "2021"
+
+[dependencies]
+genoid = { path = "../genoid" }
+genoid-stats = { path = "../genoid-stats" }
+genoid-shared = { path = "../genoid-shared" }
+getrandom = "0.3"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tempfile = "3"

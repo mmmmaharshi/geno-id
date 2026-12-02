@@ -1,0 +1,10 @@
+[package]
+name = "genoid-tool"
+version = "1.31.1"
+edition = "2021"
+
+[dependencies]
+genoid = { path = "../genoid" }
+sha2 = "0.10"
+serde_json = "1"
+tempfile = "3"

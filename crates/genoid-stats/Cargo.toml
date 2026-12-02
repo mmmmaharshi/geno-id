@@ -1,0 +1,8 @@
+[package]
+name = "genoid-stats"
+version = "1.31.1"
+edition = "2021"
+
+[dependencies]
+genoid = { path = "../genoid" }
+getrandom = "0.3"
