@@ -60,22 +60,6 @@ The `8` after the second dash is the RFC 9562 v8 version nibble.
 It tells any UUID parser that this is a custom-format identifier.
 Your fields sit in the remaining 122 bits.
 
-## Why you need this
-
-Standard UUIDs cannot carry your data.
-
-| Generator | Problem for you |
-|---|---|
-| UUIDv4 | Fully random. You cannot tell which server owns a record. |
-| UUIDv7 | One fixed layout (timestamp + random). You cannot add a shard, a tenant, or a sequence counter. |
-| Hash-based | Slow. The order depends on the input. You cannot sort by creation time. |
-
-**The rejection-sampling trap.** To force a field into a UUID, you can generate random IDs until the field matches your constraint. This is exponential: 6 constrained fields can need 69 billion tries. It is not usable in production.
-
-GenoID replaces rejection with repair.
-It generates a valid UUID on the first try.
-The cost is O(k) — one constant-time operation per constrained field.
-
 ## Install
 
 ```bash
@@ -131,63 +115,9 @@ The `completeLayout` function validates your layout at declaration time.
 It reports overlapping fields, out-of-range offsets, and missing required fields.
 The error message tells you what to fix.
 
-## Use cases
-
-### Sharded database
-
-Embed the shard ID in the primary key. Your router reads the shard directly from the key string. No lookup, no hash ring, no consistent hashing.
-
-```rust
-use genoid::{complete_layout, read_structured_map, V8Field, FieldType, Constraint};
-
-let shard_layout = complete_layout("sharded", vec![
-    V8Field { name: "shard".into(), start: 52, length: 8, ftype: FieldType::Shard,
-        constraint: Some(Constraint { allowed: Some((1..=8).collect()), ..Default::default() }), value: None },
-]);
-
-fn route(uuid: &str, layout: &genoid::V8Layout) -> u128 {
-    // Read the shard from the key directly
-    read_structured_map(uuid, layout).unwrap()["shard"]
-}
-```
-
-### Multi-tenant application
-
-Each tenant has a dedicated ID range. The storage layer enforces tenant isolation without a join.
-
-```rust
-let tenant_layout = complete_layout("multitenant", vec![
-    V8Field { name: "tenant".into(), start: 0, length: 12, ftype: FieldType::Shard,
-        constraint: Some(Constraint { allowed: Some((1..=8).collect()), ..Default::default() }), value: None },
-    V8Field { name: "region".into(), start: 52, length: 8, ftype: FieldType::Shard,
-        constraint: Some(Constraint { allowed: Some((1..=4).collect()), ..Default::default() }), value: None },
-]);
-
-let id = genoid::gen_structured_single(&tenant_layout);
-// tenant=3, region=2 → readable from the first hex characters
-```
-
-### Event sourcing
-
-Events sort in creation order by their primary key. No sequence server, no coordination.
-
-```rust
-let event_layout = complete_layout("events", vec![
-    V8Field { name: "seq".into(), start: 66, length: 24, ftype: FieldType::Counter,
-        constraint: Some(Constraint { monotonic: true, ..Default::default() }), value: None },
-]);
-
-let events: Vec<String> = (0..100).map(|_| genoid::gen_structured_single(&event_layout)).collect();
-// sorted(events) is already in creation order
-```
 ## Performance
 
 Structured generation costs throughput against native v4.
-
-| Generator | Ops/sec (Bun, macOS CI) | Collisions (n=1M) | NIST |
-|---|---|---|---|
-| v4-native | 18.03 M | 0 | — |
-| genoid-v8 (unstructured) | 2.93 M | 0 | — |
 
 Full table across 3 operating systems: run `cargo run -q -p genoid-bench -- ci`.
 
@@ -287,18 +217,6 @@ cargo run -q -p genoid-bench -- ci        # benchmark + collisions
 cargo run -q -p genoid-export              # database index locality
 cargo run -q -p genoid-bench -- browser    # headless browser-parity bench
 ```
-
-## Prior art
-
-| Project | Difference from GenoID |
-|---|---|
-| pg-uuid-v8 | Fixed layout (timestamp only). No declarative fields, no repair. |
-| ULID | One layout (timestamp + random). No custom fields. |
-| microshard-uuid | Fixed RFC 9562 v8 layout (timestamp + shard). No layout language, no repair. |
-| Snowflake | Requires a ZooKeeper-like coordinator. Not a UUID. |
-| KSUID | Fixed layout (timestamp + random). No constraints. |
-
-GenoID is the first library that lets you declare arbitrary field layouts and satisfy them by repair, not rejection.
 
 ## Full documentation
 
