@@ -1,5 +1,6 @@
 //! Pooled GenoID generation: GA crossover/mutation over a CSPRNG pool.
 
+use std::cell::RefCell;
 use std::sync::{Mutex, OnceLock};
 
 use crate::rng::{fill_random, SeededRng};
@@ -87,10 +88,16 @@ fn global_pool() -> &'static Mutex<GenoPool> {
     POOL.get_or_init(|| Mutex::new(GenoPool::new(GENO_POOL_DEFAULT)))
 }
 
+thread_local! {
+    static LOCAL_POOL: RefCell<GenoPool> = RefCell::new(GenoPool::new(GENO_POOL_DEFAULT));
+}
+
 /// Global singleton matching TS genGenoID(): pooled CSPRNG, refills every N IDs.
-/// Process-wide pooled GenoID (v8, version nibble 8); the default public entry point.
+/// Thread-local pooled GenoID (v8, version nibble 8) with the process-wide pool as fallback.
 pub fn gen_genoid() -> String {
-    global_pool().lock().unwrap().next_id()
+    LOCAL_POOL
+        .try_with(|pool| pool.borrow_mut().next_id())
+        .unwrap_or_else(|_| global_pool().lock().unwrap().next_id())
 }
 #[cfg(test)]
 mod pool_tests {
@@ -102,6 +109,22 @@ mod pool_tests {
             let b = uuid_to_bytes(&gen_genoid()).unwrap();
             assert_eq!(b[6] >> 4, 0x8);
             assert_eq!(b[8] >> 6, 0b10);
+        }
+    }
+    #[test]
+    fn concurrent_genoid_nibbles_unique() {
+        use std::collections::HashSet;
+        let handles: Vec<_> = (0..8)
+            .map(|_| std::thread::spawn(|| (0..200).map(|_| gen_genoid()).collect::<Vec<_>>()))
+            .collect();
+        let mut seen = HashSet::new();
+        for h in handles {
+            for id in h.join().unwrap() {
+                let b = uuid_to_bytes(&id).unwrap();
+                assert_eq!(b[6] >> 4, 0x8);
+                assert_eq!(b[8] >> 6, 0b10);
+                assert!(seen.insert(id));
+            }
         }
     }
 }

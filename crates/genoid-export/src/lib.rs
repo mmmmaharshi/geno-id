@@ -49,6 +49,9 @@ pub fn export_bits(
     layout: Option<&V8Layout>,
 ) -> Result<String, String> {
     let mut out = String::new();
+    if free {
+        out.reserve(ids.len() * 122);
+    }
     for id in ids {
         if free {
             out.push_str(&uuid_to_free_bits(id)?);
@@ -143,7 +146,11 @@ pub fn bench_cluster(rows_per_shard: usize, n_shards: usize) -> ClusterResult {
     }
 }
 
-pub fn pack_stream(next_id: &mut impl FnMut() -> String, n: usize, out: &mut impl std::io::Write) -> Result<u64, String> {
+pub fn pack_stream(
+    next_id: &mut impl FnMut() -> String,
+    n: usize,
+    out: &mut impl std::io::Write,
+) -> Result<u64, String> {
     let mut acc: u32 = 0;
     let mut acc_n: u32 = 0;
     let mut bits: u64 = 0;
@@ -560,17 +567,23 @@ pub fn run_arm_sqlite(
     let mut pool = genoid::GenoPool::new(64);
     let mut seq = 0u64;
     let t0 = std::time::Instant::now();
+    conn.execute_batch("BEGIN").unwrap();
     {
         let mut stmt = conn
             .prepare("INSERT OR IGNORE INTO t (id, tenant, ts, payload) VALUES (?, ?, ?, ?)")
             .unwrap();
-        // single transaction for speed at small scale
         for i in 0..rows {
             let id = arm_key(arm, &mut pool, &mut seq);
             let tenant = (i % 5 + 1) as i64;
-            stmt.execute(params![id.to_vec(), tenant, i as i64, payload])
-                .unwrap();
+            if let Err(e) = stmt.execute(params![id.to_vec(), tenant, i as i64, payload]) {
+                let _ = conn.execute_batch("ROLLBACK");
+                panic!("sqlite insert failed: {e}");
+            }
         }
+    }
+    if let Err(e) = conn.execute_batch("COMMIT") {
+        let _ = conn.execute_batch("ROLLBACK");
+        panic!("sqlite commit failed: {e}");
     }
     let rows_per_sec = rows as f64 / t0.elapsed().as_secs_f64().max(1e-9);
     let page_count: i64 = conn

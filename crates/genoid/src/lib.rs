@@ -13,12 +13,12 @@ pub use pool::{
 };
 pub use rng::SeededRng;
 pub use structured::{
-    allowed_ok, complete_layout, compose_structured, conformance_layout, copy_field, dbkey_layout,
-    eventsourcing_layout, force_version_variant, gen_structured_many, gen_structured_many_at,
-    gen_structured_single, gen_structured_single_at, get_field_value,
-    get_structured_generation_mode, multitenant_layout, read_field_u64, read_structured_map,
-    repair_constraints, validate_layout, write_field_value, Constraint, FieldType, V8Field,
-    V8Layout,
+    allowed_ok, complete_layout, compose_structured, compose_structured_compiled,
+    conformance_layout, copy_field, dbkey_layout, eventsourcing_layout, force_version_variant,
+    gen_structured_many, gen_structured_many_at, gen_structured_single, gen_structured_single_at,
+    get_field_value, get_structured_generation_mode, multitenant_layout, read_field_u64,
+    read_structured_map, repair_constraints, validate_layout, write_field_value, CompiledLayout,
+    Constraint, FieldType, V8Field, V8Layout,
 };
 pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
 

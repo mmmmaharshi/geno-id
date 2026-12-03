@@ -301,17 +301,27 @@ pub fn repair_constraints(
                 changed = true;
             }
         }
-        if let Some(mn) = c.min {
-            if v < mn {
-                v = mn;
-                changed = true;
+        match (c.min, c.max) {
+            (Some(mn), Some(mx)) => {
+                let cv = v.clamp(mn, mx);
+                if cv != v {
+                    v = cv;
+                    changed = true;
+                }
             }
-        }
-        if let Some(mx) = c.max {
-            if v > mx {
-                v = mx;
-                changed = true;
+            (Some(mn), None) => {
+                if v < mn {
+                    v = mn;
+                    changed = true;
+                }
             }
+            (None, Some(mx)) => {
+                if v > mx {
+                    v = mx;
+                    changed = true;
+                }
+            }
+            (None, None) => {}
         }
         if changed {
             w = (w & !(m << s)) | ((v as u128 & m) << s);
@@ -332,25 +342,47 @@ pub fn compose_structured(
     parent_b: &[u8],
     field_select: u64,
 ) -> [u8; 16] {
-    validate_layout(layout).expect("invalid layout");
-    compose_structured_unchecked(layout, parent_a, parent_b, field_select)
+    let compiled = CompiledLayout::new(layout).expect("invalid layout");
+    compose_structured_compiled(&compiled, parent_a, parent_b, field_select)
 }
 
-/// Compose without revalidating; caller must have validated the layout.
-fn compose_structured_unchecked(
-    layout: &V8Layout,
+/// Precomputed per-field masks/shifts for the composition hot loop.
+pub struct CompiledLayout {
+    fields: Vec<(u128, u32)>,
+}
+
+impl CompiledLayout {
+    /// Validate once (names, ranges, fixed values, occupied-bit overlaps, forced bits) then freeze masks/shifts.
+    pub fn new(layout: &V8Layout) -> Result<Self, String> {
+        validate_layout(layout)?;
+        Ok(Self {
+            fields: layout
+                .fields
+                .iter()
+                .map(|f| (mask_u128(f.length), shift_u128(f.start, f.length)))
+                .collect(),
+        })
+    }
+}
+
+/// Compose from precomputed masks/shifts with integer ops only; no validation, no sets.
+pub fn compose_structured_compiled(
+    compiled: &CompiledLayout,
     parent_a: &[u8],
     parent_b: &[u8],
     field_select: u64,
 ) -> [u8; 16] {
-    let wa = u128::from_be_bytes(parent_a.try_into().expect("compose needs 16-byte parents"));
-    let wb = u128::from_be_bytes(parent_b.try_into().expect("compose needs 16-byte parents"));
+    assert_eq!(parent_a.len(), 16, "compose needs 16-byte parents");
+    assert_eq!(parent_b.len(), 16, "compose needs 16-byte parents");
+    let wa = u128::from_be_bytes(parent_a[..16].try_into().unwrap());
+    let wb = u128::from_be_bytes(parent_b[..16].try_into().unwrap());
     let mut child = 0u128;
-    for (fi, f) in layout.fields.iter().enumerate() {
-        let take_a = ((field_select >> fi) & 1) == 1;
-        let w = if take_a { wa } else { wb };
-        let m = mask_u128(f.length);
-        let s = shift_u128(f.start, f.length);
+    for (fi, &(m, s)) in compiled.fields.iter().enumerate() {
+        let w = if ((field_select >> fi) & 1) == 1 {
+            wa
+        } else {
+            wb
+        };
         child |= ((w >> s) & m) << s;
     }
     let mut out = child.to_be_bytes();
@@ -412,7 +444,7 @@ impl RandBuf {
 
 /// Generate `n` structured UUIDs with a caller-supplied timestamp; monotonic counters advance across the batch.
 pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<String> {
-    validate_layout(layout).expect("invalid layout");
+    let compiled = CompiledLayout::new(layout).expect("invalid layout");
     let mut out = Vec::with_capacity(n);
     // counter plan: field index + rollover max, state in a plain vec (no hash/format per ID).
     let mut ctr_plan: Vec<(usize, u64)> = Vec::new();
@@ -487,7 +519,7 @@ pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<Stri
         let mut sel = [0u8; 8];
         sel.copy_from_slice(rand.take(8));
         let field_select = u64::from_le_bytes(sel);
-        let mut child = compose_structured_unchecked(layout, &a, &b, field_select);
+        let mut child = compose_structured_compiled(&compiled, &a, &b, field_select);
         let mut rng_state = field_select as u32 ^ 0x85EBCA6B;
         let draw = |bound: u32| -> u32 {
             rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -657,6 +689,20 @@ pub fn read_structured_map(
 mod at_tests {
     use super::*;
     use crate::uuid_to_bytes;
+
+    #[test]
+    fn compiled_compose_matches_uncompiled() {
+        let layout = dbkey_layout();
+        let compiled = CompiledLayout::new(&layout).unwrap();
+        let a = [0xABu8; 16];
+        let b = [0x34u8; 16];
+        for sel in [0u64, 1, 0xFF, 0x1234_5678_9ABC_DEF0] {
+            assert_eq!(
+                compose_structured_compiled(&compiled, &a, &b, sel),
+                compose_structured(&layout, &a, &b, sel)
+            );
+        }
+    }
 
     #[test]
     fn structured_at_uses_given_timestamp_and_advances_counter() {

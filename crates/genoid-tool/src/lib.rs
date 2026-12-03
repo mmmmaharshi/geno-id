@@ -245,16 +245,18 @@ pub fn verify_evidence_tree(input: &TreeInput, root: &Path) -> TreeResult {
         }
     }
     let mut metric_mismatches = Vec::new();
+    let mut cache: std::collections::HashMap<PathBuf, Option<serde_json::Value>> =
+        std::collections::HashMap::new();
     for m in &input.metrics {
         let file = root.join(&m.artifact);
-        let mut actual: Option<f64> = None;
-        if file.exists() {
-            if let Ok(text) = std::fs::read_to_string(&file) {
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
-                    actual = read_json_path(&json, &m.path);
-                }
-            }
-        }
+        let json_opt = cache.entry(file.clone()).or_insert_with(|| {
+            std::fs::read_to_string(&file)
+                .ok()
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        });
+        let actual: Option<f64> = json_opt
+            .as_ref()
+            .and_then(|json| read_json_path(json, &m.path));
         let round = |n: f64| match m.precision {
             Some(p) => {
                 let f = 10f64.powi(p as i32);

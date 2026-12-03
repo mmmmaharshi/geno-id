@@ -20,8 +20,6 @@ impl Mulberry32 {
     }
 }
 
-use std::sync::{Arc, Mutex};
-
 pub fn map_pool<T, R, F>(items: &[T], f: F, max: usize) -> Vec<R>
 where
     T: Sync,
@@ -32,32 +30,32 @@ where
     if n == 0 {
         return Vec::new();
     }
-    let max = max.max(1).min(n);
-    let cursor = Arc::new(Mutex::new(0usize));
-    let out: Arc<Mutex<Vec<Option<R>>>> = Arc::new(Mutex::new((0..n).map(|_| None).collect()));
-    // raw pointer scope trick avoided: use Arc<&[T]> via reference lifetime
+    let threads = max.max(1).min(n);
+    let size = n.div_ceil(threads);
     std::thread::scope(|s| {
-        for _ in 0..max {
-            let cursor = Arc::clone(&cursor);
-            let out = Arc::clone(&out);
+        let mut handles = Vec::new();
+        for c in 0..threads {
+            let start = c * size;
+            let end = ((c + 1) * size).min(n);
+            if start >= end {
+                break;
+            }
             let f = &f;
-            s.spawn(move || loop {
-                let idx = {
-                    let mut c = cursor.lock().unwrap();
-                    if *c >= n {
-                        return;
-                    }
-                    let i = *c;
-                    *c += 1;
-                    i
-                };
-                let r = f(&items[idx], idx);
-                out.lock().unwrap()[idx] = Some(r);
-            });
+            let slice = &items[start..end];
+            handles.push(s.spawn(move || {
+                let mut v = Vec::with_capacity(slice.len());
+                for (off, item) in slice.iter().enumerate() {
+                    v.push(f(item, start + off));
+                }
+                v
+            }));
         }
-    });
-    let mut v = Arc::into_inner(out).unwrap().into_inner().unwrap();
-    v.drain(..).map(|o| o.unwrap()).collect()
+        let mut out = Vec::with_capacity(n);
+        for h in handles {
+            out.extend(h.join().unwrap());
+        }
+        out
+    })
 }
 
 #[cfg(test)]
@@ -77,6 +75,7 @@ mod tests {
 mod shared_tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
     #[test]
     fn pool_preserves_order() {
         let items: Vec<usize> = (0..50).collect();

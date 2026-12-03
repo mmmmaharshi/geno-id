@@ -1,7 +1,5 @@
 //! UUID formatting, parsing, and hex helpers.
 
-const HEX: &[u8; 16] = b"0123456789abcdef";
-
 /// Value of one ASCII hex digit (`0-9`, `a-f`, `A-F`); 0 for anything else.
 pub fn hex_val(c: u8) -> u8 {
     match c {
@@ -19,22 +17,18 @@ pub fn to_uuid_string(b: &[u8]) -> String {
         "toUuidString: expected 16 bytes, got {}",
         b.len()
     );
+    let mut src = [0u8; 16];
+    src.copy_from_slice(&b[..16]);
     let mut out = [0u8; 36];
-    let mut o = 0;
-    for (i, &byte) in b.iter().take(16).enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            out[o] = b'-';
-            o += 1;
-        }
-        out[o] = HEX[(byte >> 4) as usize];
-        out[o + 1] = HEX[(byte & 15) as usize];
-        o += 2;
-    }
-    String::from_utf8(out.to_vec()).expect("hex and dashes are valid UTF-8")
+    write_hyphenated(&src, &mut out).to_owned()
 }
 
 /// Parse hyphenated or plain UUID text into 16 bytes; rejects anything that is not 32 hex digits.
 pub fn uuid_to_bytes(uuid: &str) -> Result<[u8; 16], String> {
+    let sb = uuid.as_bytes();
+    if sb.len() == 36 && sb[8] == b'-' && sb[13] == b'-' && sb[18] == b'-' && sb[23] == b'-' {
+        return parse_hyphenated(uuid);
+    }
     let h: String = uuid.chars().filter(|&c| c != '-').collect();
     if h.len() != 32 || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(format!("uuidToBytes: invalid UUID hex string \"{}\"", uuid));
@@ -42,9 +36,100 @@ pub fn uuid_to_bytes(uuid: &str) -> Result<[u8; 16], String> {
     let hb = h.as_bytes();
     let mut b = [0u8; 16];
     for j in 0..16 {
-        let hi = hex_val(hb[j * 2]) as u16;
-        let lo = hex_val(hb[j * 2 + 1]) as u16;
-        b[j] = (hi * 16 + lo) as u8;
+        b[j] = hex_dec(hb[j * 2]) << 4 | hex_dec(hb[j * 2 + 1]);
     }
     Ok(b)
+}
+
+#[inline(always)]
+fn hex_nibble(n: u8) -> u8 {
+    n + b'0' + ((n > 9) as u8) * 39
+}
+
+#[inline(always)]
+// shortcut: caller must pre-validate ASCII hexdigit; non-hex input yields garbage.
+fn hex_dec(c: u8) -> u8 {
+    let d = c.wrapping_sub(b'0');
+    let a = (c | 32).wrapping_sub(b'a').wrapping_add(10);
+    let is_digit = (d < 10) as u8;
+    d.wrapping_mul(is_digit)
+        .wrapping_add(a.wrapping_mul(1 - is_digit))
+}
+
+#[inline(always)]
+fn put_byte(out: &mut [u8], o: usize, byte: u8) {
+    out[o] = hex_nibble(byte >> 4);
+    out[o + 1] = hex_nibble(byte & 15);
+}
+
+/// Format 16 bytes into a 36-byte hyphenated buffer; returns the buffer as `&str`.
+pub fn write_hyphenated<'o>(bytes: &[u8; 16], out: &'o mut [u8; 36]) -> &'o str {
+    for (i, &b) in bytes.iter().enumerate().take(4) {
+        put_byte(out, i * 2, b);
+    }
+    out[8] = b'-';
+    for (i, &b) in bytes[4..6].iter().enumerate() {
+        put_byte(out, 9 + i * 2, b);
+    }
+    out[13] = b'-';
+    for (i, &b) in bytes[6..8].iter().enumerate() {
+        put_byte(out, 14 + i * 2, b);
+    }
+    out[18] = b'-';
+    for (i, &b) in bytes[8..10].iter().enumerate() {
+        put_byte(out, 19 + i * 2, b);
+    }
+    out[23] = b'-';
+    for (i, &b) in bytes[10..16].iter().enumerate() {
+        put_byte(out, 24 + i * 2, b);
+    }
+    // SAFETY: only ASCII hex digits and '-' written above.
+    unsafe { std::str::from_utf8_unchecked(out) }
+}
+
+/// Parse a 36-byte hyphenated UUID into 16 bytes.
+pub fn parse_hyphenated(s: &str) -> Result<[u8; 16], String> {
+    let invalid = || format!("uuidToBytes: invalid UUID hex string \"{}\"", s);
+    let sb = s.as_bytes();
+    if sb.len() != 36 || sb[8] != b'-' || sb[13] != b'-' || sb[18] != b'-' || sb[23] != b'-' {
+        return Err(invalid());
+    }
+    let mut hex = [0u8; 32];
+    hex[0..8].copy_from_slice(&sb[0..8]);
+    hex[8..12].copy_from_slice(&sb[9..13]);
+    hex[12..16].copy_from_slice(&sb[14..18]);
+    hex[16..20].copy_from_slice(&sb[19..23]);
+    hex[20..32].copy_from_slice(&sb[24..36]);
+    if !hex.iter().all(|&c| c.is_ascii_hexdigit()) {
+        return Err(invalid());
+    }
+    let mut b = [0u8; 16];
+    for j in 0..16 {
+        b[j] = hex_dec(hex[j * 2]) << 4 | hex_dec(hex[j * 2 + 1]);
+    }
+    Ok(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_hyphenated, write_hyphenated};
+
+    #[test]
+    fn o3_write_and_parse_roundtrip() {
+        let bytes: [u8; 16] = [
+            0x12, 0x3e, 0x45, 0x67, 0xe8, 0x9b, 0x12, 0xd3, 0xa4, 0x56, 0x42, 0x66, 0x14, 0x17,
+            0x40, 0x00,
+        ];
+        let mut out = [0u8; 36];
+        let s = write_hyphenated(&bytes, &mut out);
+        assert_eq!(s, "123e4567-e89b-12d3-a456-426614174000");
+        assert_eq!(parse_hyphenated(s).unwrap(), bytes);
+    }
+
+    #[test]
+    fn o3_parse_rejects_bad_hyphens_and_nonhex() {
+        assert!(parse_hyphenated("123e4567e89b12d3a45642661417400000").is_err());
+        assert!(parse_hyphenated("123e4567-e89b-12d3-a456-42661417400Z").is_err());
+        assert!(parse_hyphenated("123e4567_e89b-12d3-a456-426614174000").is_err());
+    }
 }

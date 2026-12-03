@@ -1,7 +1,13 @@
 //! Seeded RNG (exact TS createSeededRandom port) and OS entropy fill.
 
+use core::mem::MaybeUninit;
+
 pub(crate) fn fill_random(buf: &mut [u8]) {
-    getrandom::fill(buf).expect("GenoID: OS CSPRNG unavailable");
+    // SAFETY: u8 and MaybeUninit<u8> share layout; fill_uninit fully writes buf on success.
+    let uninit = unsafe { &mut *(buf as *mut [u8] as *mut [MaybeUninit<u8>]) };
+    if getrandom::fill_uninit(uninit).is_err() {
+        getrandom::fill(buf).expect("GenoID: OS CSPRNG unavailable");
+    }
 }
 
 // Seeded RNG porting createSeededRandom (TS) exactly: u32 wrapping arithmetic.

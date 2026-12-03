@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-03
+
+### Summary
+
+**Minor: Pareto perf pass with zero behavior change. Same IDs, same guarantees, less work.**
+
+### Highlights
+
+- Zero-alloc UUID text. New `write_hyphenated` / `parse_hyphenated` write into caller buffers with branchless nibbles; `to_uuid_string` / `uuid_to_bytes` keep their signatures as thin wrappers.
+- Compiled layouts. New `CompiledLayout` hoists validation plus mask/shift computation out of the per-ID loop; `compose_structured_compiled` runs integer ops only.
+- Cheaper entropy. Batch fills skip zero-fill via `fill_uninit`; the pooled generator serves from a thread-local pool instead of a global `Mutex`.
+- Faster SQLite matrix. Index-locality inserts run in one transaction with rollback guard (was one commit per row); free-bit export reserves its output up front.
+- Leaner dedup. Scaled collision uses `HashSet<u128>` plus allocation-free parse; the randomness battery shards across cores and the evidence checker parses each artifact once.
+
+### Breaking Changes
+
+- None.
+
+### Upgrade Guide
+
+- Update to `2.1.0`. No code changes needed; new `write_hyphenated`, `parse_hyphenated`, and `CompiledLayout` APIs are additive.
+
+### Known Issues
+
+- CI `ops/s` medians swing run to run on busy machines; the SQLite wall-time win (roughly 2x here, up to 6x on quiet disk) is the robust number.
+- Sharded battery float sums can differ in the last ulp versus serial; thresholds are unaffected.
+
+### Dependencies Updated
+
+- None.
+
 ## [2.0.0] - 2026-12-03
 
 ### Summary

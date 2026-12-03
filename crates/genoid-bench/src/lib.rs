@@ -753,18 +753,25 @@ mod rejection_tests {
 }
 
 // ---- scaled collision + histogram (collision-100m / histogram-100m parity) ----
+fn uuid_str_to_u128(s: &str) -> u128 {
+    let mut v: u128 = 0;
+    for &c in s.as_bytes() {
+        if c == b'-' {
+            continue;
+        }
+        v = (v << 4) | hex_val(c) as u128;
+    }
+    v
+}
+
 pub fn uuid_to_key(u: &str) -> (u64, u64) {
-    let h: String = u.chars().filter(|&c| c != '-').collect();
-    let hi = u64::from_str_radix(&h[0..16], 16).unwrap_or(0);
-    let lo = u64::from_str_radix(&h[16..32], 16).unwrap_or(0);
-    (hi, lo)
+    let v = uuid_str_to_u128(u);
+    ((v >> 64) as u64, v as u64)
 }
 
 pub struct Uuid128Set {
     cap: usize,
-    hi: Vec<u64>,
-    lo: Vec<u64>,
-    occ: Vec<bool>,
+    set: std::collections::HashSet<u128>,
 }
 
 impl Uuid128Set {
@@ -773,9 +780,7 @@ impl Uuid128Set {
         cap = cap.next_power_of_two();
         Self {
             cap,
-            hi: vec![0; cap],
-            lo: vec![0; cap],
-            occ: vec![false; cap],
+            set: std::collections::HashSet::with_capacity(n),
         }
     }
     pub fn capacity(&self) -> usize {
@@ -786,22 +791,8 @@ impl Uuid128Set {
     }
     /// Returns true if already present.
     pub fn add(&mut self, hi: u64, lo: u64) -> bool {
-        let mut idx = ((hi.wrapping_mul(1_000_003).wrapping_add(lo)) % self.cap as u64) as usize;
-        loop {
-            if !self.occ[idx] {
-                self.occ[idx] = true;
-                self.hi[idx] = hi;
-                self.lo[idx] = lo;
-                return false;
-            }
-            if self.hi[idx] == hi && self.lo[idx] == lo {
-                return true;
-            }
-            idx += 1;
-            if idx >= self.cap {
-                idx = 0;
-            }
-        }
+        let v = ((hi as u128) << 64) | lo as u128;
+        !self.set.insert(v)
     }
 }
 
