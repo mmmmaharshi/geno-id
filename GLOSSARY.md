@@ -24,6 +24,10 @@ _Avoid_: Database ID
 A security statement supported by a defined threat model, formal argument, and empirical evidence at the claimed scope.
 _Avoid_: Secure UUID, validated randomness
 
+**Verification axiom**:
+The OS CSPRNG returns independent, uniform bytes per call and aborts on failure; Kani proofs hold downstream conditional on this.
+_Avoid_: Proven entropy, verified randomness
+
 **Substantial conference extension**:
 A journal manuscript that preserves the conference artifact while adding material new methods, evidence, and analysis.
 _Avoid_: Extended version, updated paper
