@@ -23,15 +23,12 @@ def clearBit (x i : Nat) : Nat := if x.testBit i then x - 2 ^ i else x
 
 /-- Read MSB-first bit `pos` (out of range reads `false`). -/
 def readBit (b : Bytes) (pos : Nat) : Bool :=
-  (b[pos / 8]?.map Fin.val).getD 0 |>.testBit (7 - pos % 8)
+  if h : pos / 8 < b.size then (b[pos / 8]'h).val.testBit (7 - pos % 8) else false
 
 /-- Write MSB-first bit `pos` (out of range writes nothing). -/
 def writeBit (b : Bytes) (pos : Nat) (v : Bool) : Bytes :=
   if h : pos / 8 < b.size then
-    let byte := getElem b (pos / 8) h
-    let nv : Nat := if v then setBit byte.val (7 - pos % 8)
-      else clearBit byte.val (7 - pos % 8)
-    b.set (pos / 8) ⟨nv % 256, Nat.mod_lt _ (by omega)⟩ h
+    b.set (pos / 8) ⟨((if v then setBit else clearBit) (getElem b (pos / 8) h).val (7 - pos % 8) % 256), Nat.mod_lt _ (by omega)⟩ h
   else b
 
 /-- Read `len` bits from `start`, MSB-first, as a natural. -/
