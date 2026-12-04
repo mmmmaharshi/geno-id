@@ -445,3 +445,23 @@ theorem getField_writeField_mod : ∀ (b : Bytes) (start len v : Nat),
       exact split_mod (v / 2) (v % 2) (2 ^ n) hr (Nat.pow_pos (by omega))
     rw [hmod]
     omega
+
+/-- Crossover cannot create a value. If neither parent can supply value `v` at
+field `g`, the child cannot either: selection copies, it does not invent.
+This is the formal core of "crossover cannot repair a support hole". -/
+theorem compose_field_ne (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
+    (j : Nat) (g : Field) (v : Nat)
+    (ha : a.size = 16) (hb : b.size = 16)
+    (hmem : (j, g) ∈ fs)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hg : g.start + g.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisj : ∀ p ∈ fs, p ≠ (j, g) → p.2.start + p.2.length ≤ g.start ∨ g.start + g.length ≤ p.2.start)
+    (hna : getField a g.start g.length ≠ v)
+    (hnb : getField b g.start g.length ≠ v) :
+    getField (compose fs a b sel) g.start g.length ≠ v := by
+  unfold compose
+  rw [composeAux_select a b sel fs j g defaultBytes hmem defaultBytes_size ha hb hvalid hg hnodup hdisj]
+  cases sel.testBit j with
+  | false => simp; exact hnb
+  | true => simp; exact hna

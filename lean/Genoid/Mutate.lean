@@ -85,3 +85,25 @@ theorem mutateChild_cancel (child : Bytes) (h : child.size = 16) (mutPos : Nat)
       have e1 : (mutateChild child h mutPos mixByte useScramble)[i]'hii = child[i]'hi2 :=
         mutateChild_other _ h _ _ _ _ hi2 heq
       exact e2.trans e1
+
+/-- XOR is an involution on the byte value: `(x ^^^ m) ^^^ m = x`. -/
+theorem xor_involutive (x m : Nat) : (x ^^^ m) ^^^ m = x := by
+  rw [Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
+
+/-- Mutation is a permutation of byte values. It moves a missing value,
+it does not fill the hole: the mutated byte equals `v` exactly when the
+original byte equals `v ^^^ mix`. -/
+theorem mutateChild_target_iff (child : Bytes) (h : child.size = 16) (mutPos : Nat)
+    (mixByte : Byte) (useScramble : Bool) (v : Nat)
+    (hm : mutPos % 16 < child.size) :
+    ((mutateChild child h mutPos mixByte useScramble)[mutPos % 16]'
+        (by rw [mutateChild_size]; exact hm)).val = v
+      ↔ (child[mutPos % 16]'hm).val
+          = v ^^^ (if useScramble then scrambleByte mixByte else mixByte.val) := by
+  rw [mutateChild_target _ h _ _ _ hm]
+  constructor
+  · intro hc
+    have := congrArg (fun y => y ^^^ (if useScramble then scrambleByte mixByte else mixByte.val)) hc
+    simpa [xor_involutive] using this
+  · intro hc
+    rw [hc, xor_involutive]
