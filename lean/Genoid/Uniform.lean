@@ -473,3 +473,300 @@ theorem fvv_get_other (b : Bytes) (j : Nat) (hj6 : j ≠ 6) (hj8 : j ≠ 8) :
   have h6nej : (6 : Nat) ≠ j := by omega
   simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
     h8nej, h6nej, reduceIte, Array.size_setIfInBounds]
+
+/-- Buffers are equal when all their optional reads agree. -/
+theorem bytes_eq_of_getElem? (a b : Bytes) (hsize : a.size = b.size)
+    (h : ∀ j : Nat, a[j]? = b[j]?) : a = b := by
+  apply Array.ext
+  · exact hsize
+  · intro j hj1 hj2
+    have h1 : a[j]? = some a[j] := Array.getElem?_eq_getElem hj1
+    have h2 : b[j]? = some b[j] := Array.getElem?_eq_getElem hj2
+    have hh := h j
+    rw [h1, h2] at hh
+    exact Option.some.inj hh
+
+theorem ver_byte_bound (m : Fin 64) (b : Byte) : (m.val / 4) * 16 + b.val % 16 < 256 := by
+  have hm : m.val < 64 := m.isLt
+  have hb : b.val < 256 := b.isLt
+  have hmod : b.val % 16 < 16 := Nat.mod_lt _ (by omega)
+  omega
+
+theorem var_byte_bound (m : Fin 64) (b : Byte) : (m.val % 4) * 64 + b.val % 64 < 256 := by
+  have hm : m.val < 64 := m.isLt
+  have hb : b.val < 256 := b.isLt
+  have hmod : b.val % 64 < 64 := Nat.mod_lt _ (by omega)
+  omega
+
+/-- Fill the six forced positions (version nibble, variant top bits) with a
+chosen pattern. -/
+def forceModel (y : Bytes) (hy : y.size = 16) (m : Fin 64) : Bytes :=
+  (y.setIfInBounds 6 ⟨(m.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16,
+      ver_byte_bound m _⟩).setIfInBounds
+    8 ⟨(m.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64, var_byte_bound m _⟩
+
+theorem forceModel_size (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
+    (forceModel y hy m).size = y.size := by
+  simp only [forceModel, Array.size_setIfInBounds]
+
+theorem forceModel_get6 (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
+    (forceModel y hy m)[6]?
+      = some ⟨(m.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16, ver_byte_bound m _⟩ := by
+  have h6lt : 6 < y.size := by rw [hy]; omega
+  have h8ne6 : (8 : Nat) ≠ 6 := by omega
+  simp only [forceModel, Array.getElem?_setIfInBounds, reduceIte, h8ne6, h6lt,
+    Array.size_setIfInBounds]
+
+theorem forceModel_get8 (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
+    (forceModel y hy m)[8]?
+      = some ⟨(m.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64, var_byte_bound m _⟩ := by
+  have h8lt : 8 < y.size := by rw [hy]; omega
+  simp only [forceModel, Array.getElem?_setIfInBounds, reduceIte, h8lt,
+    Array.size_setIfInBounds]
+
+theorem forceModel_get6_val (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
+    ((forceModel y hy m)[6]'(by rw [forceModel_size, hy]; omega)).val
+      = (m.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16 := by
+  have h2 : (forceModel y hy m)[6]?
+      = some ((forceModel y hy m)[6]'(by rw [forceModel_size, hy]; omega)) :=
+    Array.getElem?_eq_getElem (by rw [forceModel_size, hy]; omega)
+  have h := forceModel_get6 y hy m
+  rw [h2] at h
+  exact congrArg Fin.val (Option.some.inj h)
+
+theorem forceModel_get8_val (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
+    ((forceModel y hy m)[8]'(by rw [forceModel_size, hy]; omega)).val
+      = (m.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64 := by
+  have h2 : (forceModel y hy m)[8]?
+      = some ((forceModel y hy m)[8]'(by rw [forceModel_size, hy]; omega)) :=
+    Array.getElem?_eq_getElem (by rw [forceModel_size, hy]; omega)
+  have h := forceModel_get8 y hy m
+  rw [h2] at h
+  exact congrArg Fin.val (Option.some.inj h)
+
+theorem forceModel_other (y : Bytes) (hy : y.size = 16) (m : Fin 64) (j : Nat)
+    (hj6 : j ≠ 6) (hj8 : j ≠ 8) : (forceModel y hy m)[j]? = y[j]? := by
+  have h8nej : (8 : Nat) ≠ j := by omega
+  have h6nej : (6 : Nat) ≠ j := by omega
+  simp only [forceModel, Array.getElem?_setIfInBounds, reduceIte, h8nej, h6nej,
+    Array.size_setIfInBounds]
+
+/-- Filling the forced positions always yields a buffer that the force step maps
+to the same admissible buffer. -/
+theorem fvv_forceModel (y : Bytes) (hy : y.size = 16) (hfix : forceVersionVariant y = y)
+    (m : Fin 64) : forceVersionVariant (forceModel y hy m) = y := by
+  have hfs : (forceModel y hy m).size = 16 := by rw [forceModel_size, hy]
+  have hy6 : y[6]? = some ⟨((y[6]'(by rw [hy]; omega)).val % 16 + 0x80) % 256,
+      Nat.mod_lt _ (by omega)⟩ := by
+    have h := fvv_get6 y hy
+    rw [hfix] at h
+    exact h
+  have hy8 : y[8]? = some ⟨((y[8]'(by rw [hy]; omega)).val % 64 + 0x80) % 256,
+      Nat.mod_lt _ (by omega)⟩ := by
+    have h := fvv_get8 y hy
+    rw [hfix] at h
+    exact h
+  apply bytes_eq_of_getElem?
+  · rw [fvv_size, hfs, hy]
+  · intro j
+    by_cases hj6 : j = 6
+    · subst hj6
+      rw [fvv_get6 _ hfs, forceModel_get6_val y hy m, hy6]
+      congr 1
+      apply Fin.ext
+      have hr : (y[6]'(by rw [hy]; omega)).val % 16 < 16 := Nat.mod_lt _ (by omega)
+      have hmod : ((m.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16) % 16
+          = (y[6]'(by rw [hy]; omega)).val % 16 := by
+        rw [show (m.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16
+            = (y[6]'(by rw [hy]; omega)).val % 16 + 16 * (m.val / 4) from by omega]
+        rw [Nat.add_mul_mod_self_left]
+        exact Nat.mod_eq_of_lt hr
+      rw [hmod]
+    · by_cases hj8 : j = 8
+      · subst hj8
+        rw [fvv_get8 _ hfs, forceModel_get8_val y hy m, hy8]
+        congr 1
+        apply Fin.ext
+        have hr : (y[8]'(by rw [hy]; omega)).val % 64 < 64 := Nat.mod_lt _ (by omega)
+        have hmod : ((m.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64) % 64
+            = (y[8]'(by rw [hy]; omega)).val % 64 := by
+          rw [show (m.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64
+              = (y[8]'(by rw [hy]; omega)).val % 64 + 64 * (m.val % 4) from by omega]
+          rw [Nat.add_mul_mod_self_left]
+          exact Nat.mod_eq_of_lt hr
+        rw [hmod]
+      · rw [fvv_get_other _ j hj6 hj8, forceModel_other y hy m j hj6 hj8]
+
+/-- Distinct patterns give distinct buffers: the free six bits are recoverable. -/
+theorem forceModel_inj (y : Bytes) (hy : y.size = 16) (m1 m2 : Fin 64)
+    (h : forceModel y hy m1 = forceModel y hy m2) : m1 = m2 := by
+  have h6 : (forceModel y hy m1)[6]? = (forceModel y hy m2)[6]? := by rw [h]
+  rw [forceModel_get6 y hy m1, forceModel_get6 y hy m2] at h6
+  have hv6 : (m1.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16
+      = (m2.val / 4) * 16 + (y[6]'(by rw [hy]; omega)).val % 16 :=
+    congrArg Fin.val (Option.some.inj h6)
+  have h8 : (forceModel y hy m1)[8]? = (forceModel y hy m2)[8]? := by rw [h]
+  rw [forceModel_get8 y hy m1, forceModel_get8 y hy m2] at h8
+  have hv8 : (m1.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64
+      = (m2.val % 4) * 64 + (y[8]'(by rw [hy]; omega)).val % 64 :=
+    congrArg Fin.val (Option.some.inj h8)
+  apply Fin.ext
+  have h1 : m1.val < 64 := m1.isLt
+  have h2 : m2.val < 64 := m2.isLt
+  have e1 : m1.val = 4 * (m1.val / 4) + m1.val % 4 := by
+    have := Nat.div_add_mod m1.val 4
+    omega
+  have e2 : m2.val = 4 * (m2.val / 4) + m2.val % 4 := by
+    have := Nat.div_add_mod m2.val 4
+    omega
+  have hr6 : (y[6]'(by rw [hy]; omega)).val % 16 < 16 := Nat.mod_lt _ (by omega)
+  have hr8 : (y[8]'(by rw [hy]; omega)).val % 64 < 64 := Nat.mod_lt _ (by omega)
+  omega
+
+/-- Every buffer that the force step maps to y is obtained by filling the six
+free positions: the fiber is exhausted by forceModel. -/
+theorem forceModel_surj (y : Bytes) (hy : y.size = 16)
+    (x : Bytes) (hx : x.size = 16) (hFx : forceVersionVariant x = y) :
+    ∃ m : Fin 64, forceModel y hy m = x := by
+  have hx8div : (x[8]'(by rw [hx]; omega)).val / 64 < 4 := by
+    have := (x[8]'(by rw [hx]; omega)).isLt
+    omega
+  refine ⟨⟨(x[6]'(by rw [hx]; omega)).val / 16 * 4 + (x[8]'(by rw [hx]; omega)).val / 64,
+    by omega⟩, ?_⟩
+  have hy6 : y[6]? = some ⟨((x[6]'(by rw [hx]; omega)).val % 16 + 0x80) % 256,
+      Nat.mod_lt _ (by omega)⟩ := by
+    rw [← hFx]
+    exact fvv_get6 x hx
+  have hy8 : y[8]? = some ⟨((x[8]'(by rw [hx]; omega)).val % 64 + 0x80) % 256,
+      Nat.mod_lt _ (by omega)⟩ := by
+    rw [← hFx]
+    exact fvv_get8 x hx
+  apply bytes_eq_of_getElem?
+  · rw [forceModel_size, hx, hy]
+  · intro j
+    by_cases hj6 : j = 6
+    · subst hj6
+      rw [forceModel_get6 y hy ⟨_, by omega⟩, Array.getElem?_eq_getElem (by rw [hx]; omega)]
+      congr 1
+      apply Fin.ext
+      show ((x[6]'(by rw [hx]; omega)).val / 16 * 4
+            + (x[8]'(by rw [hx]; omega)).val / 64) / 4 * 16
+            + (y[6]'(by rw [hy]; omega)).val % 16
+          = (x[6]'(by rw [hx]; omega)).val
+      have hy6mod : (y[6]'(by rw [hy]; omega)).val % 16
+          = (x[6]'(by rw [hx]; omega)).val % 16 := by
+        have h6v : (y[6]'(by rw [hy]; omega)).val
+            = ((x[6]'(by rw [hx]; omega)).val % 16 + 0x80) % 256 := by
+          have hsome : y[6]? = some (y[6]'(by rw [hy]; omega)) :=
+            Array.getElem?_eq_getElem (by rw [hy]; omega)
+          rw [hsome] at hy6
+          exact congrArg Fin.val (Option.some.inj hy6)
+        have := Nat.mod_lt (x[6]'(by rw [hx]; omega)).val (by omega : 0 < 16)
+        omega
+      have hm4 : ((x[6]'(by rw [hx]; omega)).val / 16 * 4
+          + (x[8]'(by rw [hx]; omega)).val / 64) / 4
+          = (x[6]'(by rw [hx]; omega)).val / 16 := by omega
+      have hx6dec : (x[6]'(by rw [hx]; omega)).val
+          = 16 * ((x[6]'(by rw [hx]; omega)).val / 16)
+            + (x[6]'(by rw [hx]; omega)).val % 16 := by
+        have := Nat.div_add_mod (x[6]'(by rw [hx]; omega)).val 16
+        omega
+      omega
+    · by_cases hj8 : j = 8
+      · subst hj8
+        rw [forceModel_get8 y hy ⟨_, by omega⟩, Array.getElem?_eq_getElem (by rw [hx]; omega)]
+        congr 1
+        apply Fin.ext
+        show ((x[6]'(by rw [hx]; omega)).val / 16 * 4
+              + (x[8]'(by rw [hx]; omega)).val / 64) % 4 * 64
+              + (y[8]'(by rw [hy]; omega)).val % 64
+            = (x[8]'(by rw [hx]; omega)).val
+        have hy8mod : (y[8]'(by rw [hy]; omega)).val % 64
+            = (x[8]'(by rw [hx]; omega)).val % 64 := by
+          have h8v : (y[8]'(by rw [hy]; omega)).val
+              = ((x[8]'(by rw [hx]; omega)).val % 64 + 0x80) % 256 := by
+            have hsome : y[8]? = some (y[8]'(by rw [hy]; omega)) :=
+              Array.getElem?_eq_getElem (by rw [hy]; omega)
+            rw [hsome] at hy8
+            exact congrArg Fin.val (Option.some.inj hy8)
+          have := Nat.mod_lt (x[8]'(by rw [hx]; omega)).val (by omega : 0 < 64)
+          omega
+        have hm4 : ((x[6]'(by rw [hx]; omega)).val / 16 * 4
+            + (x[8]'(by rw [hx]; omega)).val / 64) % 4
+            = (x[8]'(by rw [hx]; omega)).val / 64 := by omega
+        have hx8dec : (x[8]'(by rw [hx]; omega)).val
+            = 64 * ((x[8]'(by rw [hx]; omega)).val / 64)
+              + (x[8]'(by rw [hx]; omega)).val % 64 := by
+          have := Nat.div_add_mod (x[8]'(by rw [hx]; omega)).val 64
+          omega
+        omega
+      · rw [forceModel_other y hy ⟨_, by omega⟩ j hj6 hj8]
+        rw [← hFx]
+        exact fvv_get_other x j hj6 hj8
+
+/-- The forced version and variant bits are a 64-to-1 quotient. For any buffer y
+that the force step fixes, the fiber of y is in bijection with Fin 64: the six
+forced bits are free, and every choice gives exactly one preimage. So the force
+step divides the space by exactly 64, and it does so evenly. -/
+theorem fvv_fiber_bijection (y : Bytes) (hy : y.size = 16) (hfix : forceVersionVariant y = y) :
+    ∃ G : Fin 64 → Bytes,
+      (∀ m, forceVersionVariant (G m) = y)
+      ∧ Function.Injective G
+      ∧ (∀ x, x.size = 16 → forceVersionVariant x = y → ∃ m, G m = x) :=
+  ⟨forceModel y hy,
+   fun m => fvv_forceModel y hy hfix m,
+   fun m1 m2 h => forceModel_inj y hy m1 m2 h,
+   fun x hx hFx => forceModel_surj y hy x hx hFx⟩
+
+/-- The full pipeline fiber. For an admissible value y, the pairs of parents that
+compose and then force to y are in bijection with a template that does not depend
+on y: the 64 free bit patterns times the 16-byte twins. Since the template is the
+same for every y, every admissible value has exactly the same number of preimages,
+so the pipeline output is uniform over the admissible UUIDs. -/
+theorem pipeline_fiber (fs : List (Nat × Field)) (sel : Nat)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) (y : Bytes) (hy : y.size = 16) (hfix : forceVersionVariant y = y) :
+    ∃ G : Fin 64 × { t : Bytes // t.size = 16 } → Bytes × Bytes,
+      (∀ p, forceVersionVariant (compose fs (G p).1 (G p).2 sel) = y)
+      ∧ Function.Injective G
+      ∧ (∀ a b, a.size = 16 → b.size = 16 →
+          forceVersionVariant (compose fs a b sel) = y → ∃ p, G p = (a, b)) := by
+  refine ⟨fun p => fiberMap fs sel (forceModel y hy p.1) p.2.1, ?_, ?_, ?_⟩
+  · intro p
+    have hfm : (forceModel y hy p.1).size = 16 := by rw [forceModel_size, hy]
+    rw [fiberMap_mem fs sel hvalid hnodup hdisjG hcov (forceModel y hy p.1) hfm p.2.1 p.2.2]
+    exact fvv_forceModel y hy hfix p.1
+  · intro p1 p2 h
+    have hc : (fiberMap fs sel (forceModel y hy p1.1) p1.2.1).1
+        = (fiberMap fs sel (forceModel y hy p2.1) p2.2.1).1 := congrArg Prod.fst h
+    have htwin : (fiberMap fs sel (forceModel y hy p1.1) p1.2.1).2
+        = (fiberMap fs sel (forceModel y hy p2.1) p2.2.1).2 := congrArg Prod.snd h
+    have hf1 : (forceModel y hy p1.1).size = 16 := by rw [forceModel_size, hy]
+    have hf2 : (forceModel y hy p2.1).size = 16 := by rw [forceModel_size, hy]
+    -- recover both bases from the shared child and twin
+    have e1 : compose fs (fiberMap fs sel (forceModel y hy p1.1) p1.2.1).1
+        (fiberMap fs sel (forceModel y hy p1.1) p1.2.1).2 sel = forceModel y hy p1.1 :=
+      compose_inverse _ _ sel fs hf1 p1.2.2 hvalid hnodup hdisjG hcov
+    have e2 : compose fs (fiberMap fs sel (forceModel y hy p2.1) p2.2.1).1
+        (fiberMap fs sel (forceModel y hy p2.1) p2.2.1).2 sel = forceModel y hy p2.1 :=
+      compose_inverse _ _ sel fs hf2 p2.2.2 hvalid hnodup hdisjG hcov
+    have hbase : forceModel y hy p1.1 = forceModel y hy p2.1 := by
+      rw [← e1, ← e2, hc, htwin]
+    have hm : p1.1 = p2.1 := forceModel_inj y hy p1.1 p2.1 hbase
+    have ht : p1.2.1 = p2.2.1 := by
+      have hβ : fiberMap fs sel (forceModel y hy p1.1) p1.2.1
+          = fiberMap fs sel (forceModel y hy p2.1) p2.2.1 := by simpa using h
+      have h' := hβ
+      rw [← hm] at h'
+      exact fiberMap_inj fs sel hvalid hnodup hdisjG hcov (forceModel y hy p1.1) hf1
+        p1.2.1 p2.2.1 p1.2.2 p2.2.2 h'
+    exact Prod.ext hm (Subtype.ext ht)
+  · intro a b ha hb hF
+    have hx : (compose fs a b sel).size = 16 := compose_size a b sel fs
+    obtain ⟨m, hm⟩ := forceModel_surj y hy (compose fs a b sel) hx hF
+    obtain ⟨t, hts, hfm⟩ := fiberMap_surj fs sel hvalid hnodup hdisjG hcov
+      (forceModel y hy m) (by rw [forceModel_size, hy]) a b ha hb hm.symm
+    exact ⟨(m, ⟨t, hts⟩), by simpa using hfm⟩
