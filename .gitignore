@@ -29,10 +29,10 @@ out/
 /target/
 src/golden-check/target/
 
-# Lean build artifacts (lake packages + build output + resolved manifest)
+# Lean build artifacts (lake packages + build output). The manifest is tracked:
+# CI's Lean action requires it, and it is portable (relative paths, no deps).
 lean/.lake/
 lean/lake-packages/
-lean/lake-manifest.json
 
 # Agent configuration (opencode, claude, cursor)
 .claude/

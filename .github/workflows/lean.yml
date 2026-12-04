@@ -32,7 +32,7 @@ jobs:
           fi
       - name: Parity vectors (model vs implementation)
         run: |
-          PARITY_OUT=rust-parity.txt cargo test -q -p genoid --test model_parity
+          PARITY_OUT="$GITHUB_WORKSPACE/rust-parity.txt" cargo test -q -p genoid --test model_parity
           (cd lean && lake env lean --run Genoid/Conformance.lean) > lean-parity.txt
           diff rust-parity.txt lean-parity.txt
           lines=$(wc -l < rust-parity.txt)
