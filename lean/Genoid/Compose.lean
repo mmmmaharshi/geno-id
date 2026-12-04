@@ -220,3 +220,129 @@ def composeAux (a b : Bytes) (sel : Nat) : List (Nat × Field) → Bytes → Byt
 def compose (fields : List (Nat × Field)) (a b : Bytes) (sel : Nat) : Bytes :=
   composeAux a b sel fields defaultBytes
 
+
+
+/-- Composing fields disjoint from a target preserves the target. -/
+theorem composeAux_preserves (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (acc : Bytes)
+    (fs0 fl0 : Nat)
+    (hacc : acc.size = 16) (ha : a.size = 16) (hb : b.size = 16)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hdisj : ∀ p ∈ fs, p.2.start + p.2.length ≤ fs0 ∨ fs0 + fl0 ≤ p.2.start)
+    (htgt : fs0 + fl0 ≤ 128) :
+    getField (composeAux a b sel fs acc) fs0 fl0 = getField acc fs0 fl0 := by
+  revert acc hacc hvalid hdisj
+  induction fs with
+  | nil =>
+    intro acc _ _ _
+    rfl
+  | cons hd tl ih =>
+    intro acc hacc hvalid hdisj
+    simp only [composeAux]
+    have hhead_valid : hd.2.start + hd.2.length ≤ 128 := hvalid hd (List.Mem.head _)
+    have hhead_disj : hd.2.start + hd.2.length ≤ fs0 ∨ fs0 + fl0 ≤ hd.2.start :=
+      hdisj hd (List.Mem.head _)
+    have hsrcSize : (if sel.testBit hd.1 then a else b).size = 16 := by
+      cases sel.testBit hd.1 <;> simp_all
+    have hacc' : (copyField acc (if sel.testBit hd.1 then a else b) hd.2.start hd.2.length).size = 16 := by
+      rw [copyField_size, hacc]
+    have hstep : getField (copyField acc (if sel.testBit hd.1 then a else b) hd.2.start hd.2.length) fs0 fl0
+        = getField acc fs0 fl0 := by
+      apply copyField_disjoint
+      · intro i hi
+        rw [hacc]
+        have : hd.2.start + i < 128 := by omega
+        omega
+      · intro i hi
+        rw [hsrcSize]
+        have : hd.2.start + i < 128 := by omega
+        omega
+      · intro i hi
+        rw [hacc]
+        have : fs0 + i < 128 := by omega
+        omega
+      · intro i j hi hj
+        omega
+    have htail_valid : ∀ p ∈ tl, p.2.start + p.2.length ≤ 128 := by
+      intro p hp
+      exact hvalid p (List.Mem.tail _ hp)
+    have htail_disj : ∀ p ∈ tl, p.2.start + p.2.length ≤ fs0 ∨ fs0 + fl0 ≤ p.2.start := by
+      intro p hp
+      exact hdisj p (List.Mem.tail _ hp)
+    have hih := ih _ hacc' htail_valid htail_disj
+    rw [hih]
+    exact hstep
+
+
+
+/-- Per-field select: composing yields the chosen parent's field. -/
+theorem composeAux_select (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
+    (j : Nat) (g : Field) (acc : Bytes)
+    (hmem : (j, g) ∈ fs)
+    (hacc : acc.size = 16) (ha : a.size = 16) (hb : b.size = 16)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hg : g.start + g.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisj : ∀ p ∈ fs, p ≠ (j, g) → p.2.start + p.2.length ≤ g.start ∨ g.start + g.length ≤ p.2.start) :
+    getField (composeAux a b sel fs acc) g.start g.length
+      = getField (if sel.testBit j then a else b) g.start g.length := by
+  revert acc hacc hmem hvalid hnodup hdisj
+  induction fs with
+  | nil =>
+    intro acc hmem _ _ _ _
+    simp at hmem
+  | cons hd tl ih =>
+    intro acc hmem hacc hvalid hnodup hdisj
+    have hhead_valid : hd.2.start + hd.2.length ≤ 128 :=
+      hvalid hd (List.Mem.head _)
+    have htail_valid : ∀ p ∈ tl, p.2.start + p.2.length ≤ 128 := by
+      intro p hp
+      exact hvalid p (List.Mem.tail _ hp)
+    have htail_nodup : tl.Nodup := (List.nodup_cons.mp hnodup).2
+    have hnotin : hd ∉ tl := (List.nodup_cons.mp hnodup).1
+    have hsrcSize : (if sel.testBit hd.1 then a else b).size = 16 := by
+      cases sel.testBit hd.1 <;> simp_all
+    have hacc' : (copyField acc (if sel.testBit hd.1 then a else b) hd.2.start hd.2.length).size = 16 := by
+      rw [copyField_size, hacc]
+    simp only [composeAux]
+    by_cases heq : hd = (j, g)
+    · have h1 : hd.1 = j := congrArg Prod.fst heq
+      have h2 : hd.2 = g := congrArg Prod.snd heq
+      rw [h1] at hsrcSize
+      rw [h1, h2] at hacc'
+      rw [h1, h2]
+      have htail_disj : ∀ p ∈ tl, p.2.start + p.2.length ≤ g.start ∨ g.start + g.length ≤ p.2.start := by
+        intro p hp
+        have hne : p ≠ (j, g) := by
+          intro hcon
+          have hmem' : (j, g) ∈ tl := by
+            rw [← hcon]
+            exact hp
+          have hnotin' : (j, g) ∉ tl := by
+            rw [← heq]
+            exact hnotin
+          exact hnotin' hmem'
+        exact hdisj p (List.Mem.tail _ hp) hne
+      have hpreserved : getField (composeAux a b sel tl (copyField acc (if sel.testBit j then a else b) g.start g.length)) g.start g.length
+          = getField (copyField acc (if sel.testBit j then a else b) g.start g.length) g.start g.length :=
+        composeAux_preserves a b sel tl _ g.start g.length hacc' ha hb htail_valid htail_disj hg
+      have hcopy : getField (copyField acc (if sel.testBit j then a else b) g.start g.length) g.start g.length
+          = getField (if sel.testBit j then a else b) g.start g.length := by
+        apply copyField_preserves
+        · intro i hi
+          rw [hacc]
+          have : g.start + i < 128 := by omega
+          omega
+        · intro i hi
+          rw [hsrcSize]
+          have : g.start + i < 128 := by omega
+          omega
+      rw [hpreserved, hcopy]
+    · have hmem_tl : (j, g) ∈ tl := by
+        have h := List.mem_cons.mp hmem
+        cases h with
+        | inl h => exact absurd h (Ne.symm heq)
+        | inr h => exact h
+      have htail_disj : ∀ p ∈ tl, p ≠ (j, g) → p.2.start + p.2.length ≤ g.start ∨ g.start + g.length ≤ p.2.start := by
+        intro p hp hne
+        exact hdisj p (List.Mem.tail _ hp) hne
+      exact ih _ hmem_tl hacc' htail_valid htail_nodup htail_disj
