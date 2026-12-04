@@ -35,7 +35,7 @@ GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity bench
 
 - Rust (`src/golden-check` only): Run Cargo through cargo gc: `cargo gc build`, `cargo gc test`, `cargo gc clippy`, and so on.
 - Build workspace: `cargo build --workspace` (~40s cold, ~5s incremental)
-- Test all crates: `cargo test --workspace` (~1min, 64 tests)
+- Test all crates: `cargo test --workspace` (~1min)
 - Lint: `cargo clippy --workspace -- -D warnings`
 - Paper gate: `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` (~5s)
 - Evidence gate: `cargo run -q -p genoid-tool -- verify-evidence .` (~5s)
