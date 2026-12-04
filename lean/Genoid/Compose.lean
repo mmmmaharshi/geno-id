@@ -149,6 +149,29 @@ theorem copyField_preserves (dst src : Bytes) (start len : Nat)
     rw [readBit_writeBit_same _ _ hmid _]
     rw [getField_writeBit_other _ _ _ _ _ hmid (by omega) hq2]
     rw [ihn]
+/-- Reading a bit untouched by a `copyField` returns the old bit. -/
+theorem copyField_read_other (dst src : Bytes) (fs fl q : Nat)
+    (hdst : ∀ i, i < fl → (fs + i) / 8 < dst.size)
+    (hsq : q / 8 < dst.size)
+    (hne : ∀ i, i < fl → fs + i ≠ q) :
+    readBit (copyField dst src fs fl) q = readBit dst q := by
+  revert hdst hne
+  induction fl with
+  | zero =>
+    intro _ _
+    rfl
+  | succ n ih =>
+    intro hdst hne
+    have hmid : (fs + n) / 8 < (copyField dst src fs n).size := by
+      rw [copyField_size]
+      exact hdst n (by omega)
+    have hsq : q / 8 < (copyField dst src fs n).size := by
+      rw [copyField_size]
+      exact hsq
+    simp only [copyField]
+    rw [readBit_writeBit_ne _ _ _ hmid hsq _ (hne n (by omega))]
+    exact ih (fun i hi => hdst i (by omega)) (fun i hi => hne i (by omega))
+
 
 
 
