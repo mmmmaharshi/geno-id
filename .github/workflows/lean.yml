@@ -33,10 +33,15 @@ jobs:
       - name: Parity vectors (model vs implementation)
         run: |
           PARITY_OUT="$GITHUB_WORKSPACE/rust-parity.txt" cargo test -q -p genoid --test model_parity
-          (cd lean && lake env lean --run Genoid/Conformance.lean) > lean-parity.txt
-          diff rust-parity.txt lean-parity.txt
+          echo "rust lines: $(wc -l < rust-parity.txt)"
+          (cd lean && lake env lean --run Genoid/Conformance.lean) > "$GITHUB_WORKSPACE/lean-parity.txt"
+          echo "lean lines: $(wc -l < lean-parity.txt)"
+          if ! diff -q rust-parity.txt lean-parity.txt; then
+            echo "first difference:"
+            diff rust-parity.txt lean-parity.txt | head -20
+            exit 1
+          fi
           lines=$(wc -l < rust-parity.txt)
-          test "$lines" = "$(wc -l < lean-parity.txt)"
           test "$lines" -ge 100000
           echo "parity cases: $lines"
       - name: Export golden vectors
