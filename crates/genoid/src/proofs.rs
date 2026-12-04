@@ -226,7 +226,7 @@ fn uuid_hyphenated_roundtrip() {
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(17)]
 fn repair_keeps_admissible() {
     let layout = V8Layout {
         name: "kanirep".into(),
