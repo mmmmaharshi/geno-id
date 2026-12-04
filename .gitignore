@@ -29,6 +29,10 @@ out/
 /target/
 src/golden-check/target/
 
+# Lean build artifacts (lake packages + build output)
+lean/.lake/
+lean/lake-packages/
+
 # Agent configuration (opencode, claude, cursor)
 .claude/
 .opencode/
