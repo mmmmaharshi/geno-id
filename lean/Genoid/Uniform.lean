@@ -1,4 +1,5 @@
 import Genoid.Compose
+import Genoid.Mutate
 
 /-- Setting an array slot to the value it already holds does nothing. -/
 theorem Array.set_self {α : Type} (xs : Array α) (i : Nat) (h : i < xs.size) :
@@ -63,3 +64,308 @@ theorem writeField_restore (b : Bytes) (start len : Nat)
     have hbit : decide ((if readBit b (start + n) then 1 else 0) = 1) = readBit b (start + n) := by
       cases readBit b (start + n) <;> simp
     rw [hbit, writeBit_readBit_self _ _ (hb n (by omega))]
+
+/-- A byte is determined by its eight bits. Core Lean lacks this bridge, so we
+build it from Nat.eq_of_testBit_eq and the bound that a byte is below 2^8. -/
+theorem byte_ext (x y : Byte)
+    (h : ∀ i, i < 8 → x.val.testBit i = y.val.testBit i) : x = y := by
+  apply Fin.ext
+  apply Nat.eq_of_testBit_eq
+  intro i
+  by_cases hi : i < 8
+  · exact h i hi
+  · have hx : x.val.testBit i = false := by
+      apply Nat.testBit_lt_two_pow
+      have hle : (2 : Nat) ^ 8 ≤ 2 ^ i := Nat.pow_le_pow_right (by omega) (by omega)
+      have h256 : (256 : Nat) = 2 ^ 8 := by decide
+      have hbound : x.val < 2 ^ 8 := by omega
+      exact Nat.lt_of_lt_of_le hbound hle
+    have hy : y.val.testBit i = false := by
+      apply Nat.testBit_lt_two_pow
+      have hle : (2 : Nat) ^ 8 ≤ 2 ^ i := Nat.pow_le_pow_right (by omega) (by omega)
+      have h256 : (256 : Nat) = 2 ^ 8 := by decide
+      have hbound : y.val < 2 ^ 8 := by omega
+      exact Nat.lt_of_lt_of_le hbound hle
+    rw [hx, hy]
+
+/-- A buffer is determined by its bits, for any size. -/
+theorem bytes_eq_of_bits (a b : Bytes) (hsize : a.size = b.size)
+    (hbit : ∀ p, p < 8 * a.size → readBit a p = readBit b p) : a = b := by
+  apply Array.ext
+  · exact hsize
+  · intro j hj1 hj2
+    apply byte_ext
+    intro i hi
+    have hi8 : 7 - i < 8 := by omega
+    have hp : 8 * j + (7 - i) < 8 * a.size := by omega
+    have hdiv : (8 * j + (7 - i)) / 8 = j := by
+      rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega]
+      rw [Nat.add_mul_div_left (7 - i) j (by omega)]
+      rw [Nat.div_eq_of_lt (by omega)]
+      omega
+    have hmod : (8 * j + (7 - i)) % 8 = 7 - i := by
+      rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega]
+      rw [Nat.add_mul_mod_self_left]
+      rw [Nat.mod_eq_of_lt (by omega)]
+    have e1 : readBit a (8 * j + (7 - i)) = a[j].val.testBit i := by
+      simp only [readBit, hdiv, hmod, dif_pos hj1]
+      rw [show 7 - (7 - i) = i from by omega]
+    have e2 : readBit b (8 * j + (7 - i)) = b[j].val.testBit i := by
+      simp only [readBit, hdiv, hmod, dif_pos hj2]
+      rw [show 7 - (7 - i) = i from by omega]
+    rw [← e1, ← e2]
+    exact hbit _ hp
+
+/-- Bit number j of a field, counting from the most significant end. -/
+theorem readBit_writeField_inside : ∀ (len : Nat) (b : Bytes) (start v j : Nat),
+    (∀ i, i < len → (start + i) / 8 < b.size) → j < len →
+    readBit (writeField b start v len) (start + j) = v.testBit (len - 1 - j) := by
+  intro len
+  induction len with
+  | zero => intro b start v j hb hj; omega
+  | succ n ih =>
+    intro b start v j hb hj
+    have hdef : writeField b start v (n + 1)
+        = writeBit (writeField b start (v / 2) n) (start + n) (decide (v % 2 = 1)) := rfl
+    rw [hdef]
+    by_cases hjn : j = n
+    · rw [hjn]
+      have hs : readBit (writeBit (writeField b start (v / 2) n) (start + n)
+          (decide (v % 2 = 1))) (start + n) = decide (v % 2 = 1) :=
+        readBit_writeBit_same _ _ (by rw [writeField_size]; exact hb n (by omega)) _
+      rw [hs, show n + 1 - 1 - n = 0 from by omega, Nat.testBit_zero]
+    · have hj' : j < n := by omega
+      have hne : start + n ≠ start + j := by omega
+      have hdiff : readBit (writeBit (writeField b start (v / 2) n) (start + n)
+          (decide (v % 2 = 1))) (start + j)
+          = readBit (writeField b start (v / 2) n) (start + j) :=
+        readBit_writeBit_ne _ _ _
+          (by rw [writeField_size]; exact hb n (by omega))
+          (by rw [writeField_size]; exact hb j (by omega)) _ hne
+      rw [hdiff, ih b start (v / 2) j (fun i hi => hb i (by omega)) hj', Nat.testBit_div_two]
+      congr 1
+      omega
+
+/-- A position outside the written field keeps its old bit. -/
+theorem readBit_writeField_outside : ∀ (len : Nat) (b : Bytes) (start v p : Nat),
+    (∀ i, i < len → (start + i) / 8 < b.size) → p / 8 < b.size →
+    (p < start ∨ start + len ≤ p) →
+    readBit (writeField b start v len) p = readBit b p := by
+  intro len
+  induction len with
+  | zero => intro b start v p hb hp hout; rfl
+  | succ n ih =>
+    intro b start v p hb hp hout
+    have hdef : writeField b start v (n + 1)
+        = writeBit (writeField b start (v / 2) n) (start + n) (decide (v % 2 = 1)) := rfl
+    rw [hdef]
+    have hne : start + n ≠ p := by omega
+    have hdiff : readBit (writeBit (writeField b start (v / 2) n) (start + n)
+        (decide (v % 2 = 1))) p = readBit (writeField b start (v / 2) n) p :=
+      readBit_writeBit_ne _ _ _
+        (by rw [writeField_size]; exact hb n (by omega))
+        (by rw [writeField_size]; exact hp) _ hne
+    rw [hdiff, ih b start (v / 2) p (fun i hi => hb i (by omega)) hp (by omega)]
+
+/-- A field write depends only on bits outside the field: if two buffers agree
+outside the field, writing the same value into both gives equal buffers. -/
+theorem writeField_congr_outside (b c : Bytes) (start v len : Nat)
+    (hsize : c.size = b.size)
+    (hout : ∀ p, p < 8 * b.size → (p < start ∨ start + len ≤ p) → readBit c p = readBit b p)
+    (hb : ∀ i, i < len → (start + i) / 8 < b.size) :
+    writeField c start v len = writeField b start v len := by
+  apply bytes_eq_of_bits
+  · rw [writeField_size, writeField_size, hsize]
+  · intro p hp
+    rw [writeField_size] at hp
+    have hpb : p / 8 < b.size := by
+      rw [Nat.div_lt_iff_lt_mul (by omega : 0 < 8)]
+      omega
+    have hc : p / 8 < c.size := by rw [hsize]; exact hpb
+    by_cases hin : start ≤ p ∧ p < start + len
+    · obtain ⟨h1, h2⟩ := hin
+      have ht : p - start < len := by omega
+      have e1 := readBit_writeField_inside len c start v (p - start)
+        (fun i hi => by rw [hsize]; exact hb i hi) ht
+      have e2 := readBit_writeField_inside len b start v (p - start) hb ht
+      rw [show start + (p - start) = p from by omega] at e1
+      rw [show start + (p - start) = p from by omega] at e2
+      rw [e1, e2]
+    · have houtp : p < start ∨ start + len ≤ p := by omega
+      rw [readBit_writeField_outside len c start v p (fun i hi => by rw [hsize]; exact hb i hi) hc houtp,
+          readBit_writeField_outside len b start v p hb hpb houtp,
+          hout p (by omega) houtp]
+
+/-- Overwriting a field with the value it already holds, after any write to that
+field, restores the original buffer. This is the round trip that makes the field
+write a bijection on each fiber. -/
+theorem writeField_overwrite (b : Bytes) (start len v w : Nat)
+    (hb : ∀ i, i < len → (start + i) / 8 < b.size)
+    (hv : getField b start len = v) :
+    writeField (writeField b start w len) start v len = b := by
+  have hsize : (writeField b start w len).size = b.size := writeField_size b start len w
+  have hout : ∀ p, p < 8 * b.size → (p < start ∨ start + len ≤ p) →
+      readBit (writeField b start w len) p = readBit b p := by
+    intro p hp h
+    refine readBit_writeField_outside len b start w p hb ?_ h
+    rw [Nat.div_lt_iff_lt_mul (by omega : 0 < 8)]
+    omega
+  rw [writeField_congr_outside b (writeField b start w len) start v len hsize hout hb]
+  rw [← hv]
+  exact writeField_restore b start len hb
+
+theorem getField_lt (b : Bytes) (start len : Nat) : getField b start len < 2 ^ len := by
+  induction len with
+  | zero => simp [getField]
+  | succ n ih =>
+    rw [getField_succ]
+    have hbit : (if readBit b (start + n) then (1 : Nat) else 0) < 2 := by
+      split <;> omega
+    have hpow : (2 : Nat) ^ (n + 1) = 2 ^ n * 2 := Nat.pow_succ 2 n
+    omega
+
+/-- No-bias theorem for a declared field: for any two in-range values v and w,
+mapping a buffer whose field holds v to the buffer whose field holds w is a
+bijection between the two fibers, with inverse given by writing v back.
+Equal fiber size means no field value is favored: a field write cannot skew
+the distribution. -/
+theorem field_fiber_bijection (b : Bytes) (start len v w : Nat)
+    (hb : ∀ i, i < len → (start + i) / 8 < b.size)
+    (hv : getField b start len = v) (hw : w < 2 ^ len) :
+    getField (writeField b start w len) start len = w
+      ∧ writeField (writeField b start w len) start v len = b := by
+  refine ⟨getField_writeField b start len w hw hb, ?_⟩
+  exact writeField_overwrite b start len v w hb hv
+
+/-- Bit extraction: a field bit is the corresponding bit of the field value.
+Derived from the inside-write lemma and the restore lemma. -/
+theorem readBit_getField (b : Bytes) (start len j : Nat)
+    (hb : ∀ i, i < len → (start + i) / 8 < b.size) (hj : j < len) :
+    readBit b (start + j) = (getField b start len).testBit (len - 1 - j) := by
+  have hrest : writeField b start (getField b start len) len = b := writeField_restore b start len hb
+  calc readBit b (start + j)
+      = readBit (writeField b start (getField b start len) len) (start + j) := by rw [hrest]
+    _ = (getField b start len).testBit (len - 1 - j) :=
+        readBit_writeField_inside len b start (getField b start len) j hb hj
+
+/-- Every bit of the 128-bit space is covered by some declared field. -/
+def Covers (fs : List (Nat × Field)) : Prop :=
+  ∀ p, p < 128 → ∃ f, (∃ i, (i, f) ∈ fs) ∧ f.start ≤ p ∧ p < f.start + f.length
+
+/-- If all declared fields agree and the layout covers all bits, the buffers agree. -/
+theorem bits_eq_of_fields (x y : Bytes) (hx : x.size = 16) (hy : y.size = 16)
+    (fs : List (Nat × Field)) (hcov : Covers fs)
+    (hvalid : ∀ i f, (i, f) ∈ fs → f.start + f.length ≤ 128)
+    (hfields : ∀ i f, (i, f) ∈ fs → getField x f.start f.length = getField y f.start f.length)
+    (p : Nat) (hp : p < 128) : readBit x p = readBit y p := by
+  obtain ⟨f, ⟨i, hi⟩, h1, h2⟩ := hcov p hp
+  have hbnd : ∀ k, k < f.length → (f.start + k) / 8 < 16 := by
+    intro k hk
+    have hlen := hvalid i f hi
+    have : f.start + k < 128 := by omega
+    omega
+  have ex := readBit_getField x f.start f.length (p - f.start)
+    (fun k hk => by rw [hx]; exact hbnd k hk) (by omega)
+  have ey := readBit_getField y f.start f.length (p - f.start)
+    (fun k hk => by rw [hy]; exact hbnd k hk) (by omega)
+  rw [show f.start + (p - f.start) = p from by omega] at ex
+  rw [show f.start + (p - f.start) = p from by omega] at ey
+  rw [ex, ey, hfields i f hi]
+
+theorem composeAux_size (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (acc : Bytes)
+    (hacc : acc.size = 16) : (composeAux a b sel fs acc).size = 16 := by
+  induction fs generalizing acc with
+  | nil => exact hacc
+  | cons hd tl ih =>
+    simp only [composeAux]
+    exact ih _ (by rw [copyField_size]; exact hacc)
+
+theorem compose_size (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) :
+    (compose fs a b sel).size = 16 :=
+  composeAux_size a b sel fs defaultBytes defaultBytes_size
+
+/-- The selected field of a composed child is the chosen parent's field. -/
+theorem compose_field (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (i : Nat) (f : Field)
+    (ha : a.size = 16) (hb : b.size = 16)
+    (hmem : (i, f) ∈ fs)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hf : f.start + f.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisj : ∀ p ∈ fs, p ≠ (i, f) → p.2.start + p.2.length ≤ f.start ∨ f.start + f.length ≤ p.2.start) :
+    getField (compose fs a b sel) f.start f.length
+      = getField (if sel.testBit i then a else b) f.start f.length := by
+  unfold compose
+  exact composeAux_select a b sel fs i f defaultBytes hmem defaultBytes_size ha hb hvalid hf hnodup hdisj
+
+/-- Crossover is invertible on any covered layout: recomposing the two children
+(a-selector and its complement) returns the original parent. Thus crossover
+neither loses nor creates mass, and preserves uniformity exactly. -/
+theorem compose_inverse (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
+    (ha : a.size = 16) (hb : b.size = 16)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) :
+    compose fs (compose fs a b sel) (compose fs b a sel) sel = a := by
+  have hC : (compose fs a b sel).size = 16 := compose_size a b sel fs
+  have hD : (compose fs b a sel).size = 16 := compose_size b a sel fs
+  apply bytes_eq_of_bits
+  · rw [compose_size, ha]
+  · intro p hp
+    have hcomp16 : (compose fs (compose fs a b sel) (compose fs b a sel) sel).size = 16 :=
+      compose_size _ _ _ _
+    have hp128 : p < 128 := by rw [hcomp16] at hp; omega
+    refine bits_eq_of_fields (compose fs (compose fs a b sel) (compose fs b a sel) sel) a
+      hcomp16 ha fs hcov (fun i f hi => hvalid (i, f) hi) ?_ p hp128
+    intro i f hi
+    have hfv : f.start + f.length ≤ 128 := hvalid (i, f) hi
+    have hdj : ∀ q ∈ fs, q ≠ (i, f) →
+        q.2.start + q.2.length ≤ f.start ∨ f.start + f.length ≤ q.2.start := by
+      intro q hq hne
+      exact hdisjG q hq (i, f) hi hne
+    have h1 := compose_field (compose fs a b sel) (compose fs b a sel) sel fs i f hC hD hi hvalid hfv hnodup hdj
+    have h2 := compose_field a b sel fs i f ha hb hi hvalid hfv hnodup hdj
+    have h3 := compose_field b a sel fs i f hb ha hi hvalid hfv hnodup hdj
+    rw [h1]
+    by_cases hsel : sel.testBit i = true
+    · simp only [hsel, reduceIte]
+      rw [h2]
+      simp [hsel]
+    · simp only [hsel, Bool.false_eq_true, reduceIte]
+      rw [h3]
+      simp [hsel]
+
+theorem compose_inverse_b (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
+    (ha : a.size = 16) (hb : b.size = 16)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) :
+    compose fs (compose fs b a sel) (compose fs a b sel) sel = b :=
+  compose_inverse b a sel fs hb ha hvalid hnodup hdisjG hcov
+
+/-- Crossover is a bijection on the pair of parents: the child and its
+complement-drawn twin recover the originals exactly. Therefore a uniform pair
+of parents produces a uniform pair (child, twin): no value is favored, and the
+mapping preserves the counting measure on 256 bits. -/
+theorem compose_roundtrip (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
+    (ha : a.size = 16) (hb : b.size = 16)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) :
+    compose fs (compose fs a b sel) (compose fs b a sel) sel = a
+      ∧ compose fs (compose fs b a sel) (compose fs a b sel) sel = b :=
+  ⟨compose_inverse a b sel fs ha hb hvalid hnodup hdisjG hcov,
+   compose_inverse_b a b sel fs ha hb hvalid hnodup hdisjG hcov⟩
+
+/-- Mutation is a permutation of the 16-byte space (it is its own inverse),
+so it preserves the counting measure exactly. -/
+theorem mutation_permutation (child : Bytes) (h : child.size = 16) (mutPos : Nat)
+    (mixByte : Byte) (useScramble : Bool) :
+    mutateChild (mutateChild child h mutPos mixByte useScramble)
+        (by rw [mutateChild_size]; exact h) mutPos mixByte useScramble = child :=
+  mutateChild_cancel child h mutPos mixByte useScramble
