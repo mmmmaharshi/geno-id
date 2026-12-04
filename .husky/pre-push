@@ -1,0 +1,4 @@
+if [ "$GENOID_PUSH_OK" != "1" ]; then
+  echo "push blocked: set GENOID_PUSH_OK=1 only after explicit user confirmation" >&2
+  exit 1
+fi

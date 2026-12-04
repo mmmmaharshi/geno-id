@@ -1,0 +1,4 @@
+if ! grep -qE "^\[[^][]+\] .+" "$1"; then
+  echo "commit message must match [component] Brief description (see AGENTS.md)" >&2
+  exit 1
+fi

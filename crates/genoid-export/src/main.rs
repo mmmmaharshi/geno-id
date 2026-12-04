@@ -21,7 +21,13 @@ fn main() {
         let t0 = Instant::now();
         let bits = genoid_export::pack_stream(&mut || pool.next_id(), n, &mut w).unwrap();
         drop(w);
-        println!("wrote {} ({} uuids, {} bits) in {:.1}s", bits_out, n, bits, t0.elapsed().as_secs_f64());
+        println!(
+            "wrote {} ({} uuids, {} bits) in {:.1}s",
+            bits_out,
+            n,
+            bits,
+            t0.elapsed().as_secs_f64()
+        );
         return;
     }
 

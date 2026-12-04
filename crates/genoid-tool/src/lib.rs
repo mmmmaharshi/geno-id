@@ -494,6 +494,49 @@ pub fn render_consolidated(results: &[CiResult]) -> String {
     md
 }
 
+pub fn gate_cmds() -> Vec<Vec<String>> {
+    fn gate(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|s| s.to_string()).collect()
+    }
+    vec![
+        gate(&["cargo", "fmt", "--all", "--", "--check"]),
+        gate(&["cargo", "clippy", "--workspace", "--", "-D", "warnings"]),
+        gate(&["cargo", "test", "--workspace"]),
+        gate(&[
+            "cargo",
+            "run",
+            "-q",
+            "-p",
+            "genoid-tool",
+            "--",
+            "check-paper",
+            "paper/paper.tex",
+        ]),
+        gate(&[
+            "cargo",
+            "run",
+            "-q",
+            "-p",
+            "genoid-tool",
+            "--",
+            "verify-evidence",
+            ".",
+        ]),
+        gate(&[
+            "cargo",
+            "run",
+            "-q",
+            "-p",
+            "genoid-bench",
+            "--",
+            "rejection",
+        ]),
+        gate(&["cargo", "run", "-q", "-p", "genoid-export"]),
+        gate(&["cargo", "run", "-q", "-p", "genoid-bench", "--", "ci"]),
+        gate(&["cargo", "run", "-q", "-p", "genoid-bench", "--", "browser"]),
+    ]
+}
+
 #[cfg(test)]
 mod ci_tests {
     use super::*;
@@ -554,5 +597,53 @@ mod ci_tests {
     #[test]
     fn empty_consolidate() {
         assert!(render_consolidated(&[]).contains("No benchmark artifacts"));
+    }
+    #[test]
+    fn gates_run_all_nine_in_order() {
+        let cmds = gate_cmds();
+        let flat: Vec<Vec<&str>> = cmds
+            .iter()
+            .map(|c| c.iter().map(|s| s.as_str()).collect())
+            .collect();
+        assert_eq!(
+            flat,
+            vec![
+                vec!["cargo", "fmt", "--all", "--", "--check"],
+                vec!["cargo", "clippy", "--workspace", "--", "-D", "warnings"],
+                vec!["cargo", "test", "--workspace"],
+                vec![
+                    "cargo",
+                    "run",
+                    "-q",
+                    "-p",
+                    "genoid-tool",
+                    "--",
+                    "check-paper",
+                    "paper/paper.tex"
+                ],
+                vec![
+                    "cargo",
+                    "run",
+                    "-q",
+                    "-p",
+                    "genoid-tool",
+                    "--",
+                    "verify-evidence",
+                    "."
+                ],
+                vec![
+                    "cargo",
+                    "run",
+                    "-q",
+                    "-p",
+                    "genoid-bench",
+                    "--",
+                    "rejection"
+                ],
+                vec!["cargo", "run", "-q", "-p", "genoid-export"],
+                vec!["cargo", "run", "-q", "-p", "genoid-bench", "--", "ci"],
+                vec!["cargo", "run", "-q", "-p", "genoid-bench", "--", "browser"],
+            ]
+        );
     }
 }

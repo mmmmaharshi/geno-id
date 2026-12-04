@@ -238,8 +238,26 @@ fn main() {
             std::fs::write("results/all-summary.md", &md).unwrap();
             println!("{}", md);
         }
+        "gates" => {
+            for cmd in genoid_tool::gate_cmds() {
+                let label = cmd.join(" ");
+                println!("==> {}", label);
+                let status = std::process::Command::new(&cmd[0])
+                    .args(&cmd[1..])
+                    .status()
+                    .unwrap_or_else(|e| {
+                        eprintln!("gate failed to start '{}': {}", label, e);
+                        std::process::exit(1);
+                    });
+                if !status.success() {
+                    eprintln!("gate FAILED ({}): {}", status, label);
+                    std::process::exit(1);
+                }
+            }
+            println!("ALL GATES PASSED");
+        }
         _ => {
-            eprintln!("usage: genoid-tool <check-paper [path] | verify-evidence [root] | consolidate [dir]>");
+            eprintln!("usage: genoid-tool <check-paper [path] | verify-evidence [root] | consolidate [dir] | gates>");
             std::process::exit(2);
         }
     }

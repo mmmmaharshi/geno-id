@@ -14,8 +14,8 @@ Basic form:
 ast-grep --lang <language> -p '<pattern>'
 ```
 
-Set `--lang` to the language under search, for example `typescript` for this
-repository's `.ts` files. A pattern must be a complete syntax node. Use
+Set `--lang` to the language under search, for example `rust` for this
+repository's `.rs` files. A pattern must be a complete syntax node. Use
 meta-variables `$VAR` for captured nodes and `$$$` for variadic nodes.
 
 ## Rule development

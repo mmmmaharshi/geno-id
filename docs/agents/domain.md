@@ -4,9 +4,7 @@ This file explains how engineering skills consume domain documentation.
 
 ## Before exploring, read these
 
-- Read `GLOSSARY.md` at the repository root.
-- Read relevant ADRs from `docs/adr/`.
-- If these files do not exist, proceed silently.
+- Read `GLOSSARY.md` at the repository root (skip if absent).
 
 ## File structure
 

@@ -7,3 +7,4 @@ golden/*.txt text eol=lf
 golden/SHA256SUMS text eol=lf
 results/nist-fast-campaign.json text eol=lf
 *.sh text eol=lf
+.husky/* text eol=lf
