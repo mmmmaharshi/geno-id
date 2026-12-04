@@ -192,3 +192,31 @@ theorem copyField_disjoint (dst src : Bytes) (fs fl gs gl : Nat)
     have ihn := ih (fun i hi => hdg i (by omega)) (fun i j hii hij => hdis i j hii (by omega))
     simp only [getField]
     rw [hbit, ihn]
+/-- A declarative v8 field: bit offset plus width (MSB-first). -/
+structure Field where
+  start : Nat
+  length : Nat
+deriving DecidableEq, Repr
+
+/-- Bits of `f` lie inside the 16-byte UUID (128 bits). -/
+def Field.Valid (f : Field) : Prop := f.start + f.length ≤ 128
+
+/-- Two fields share no bit. -/
+def Field.Disjoint (f g : Field) : Prop :=
+  f.start + f.length ≤ g.start ∨ g.start + f.length ≤ f.start
+
+/-- Sixteen zero bytes. -/
+def defaultBytes : Bytes := (List.replicate 16 (⟨0, by omega⟩ : Fin 256)).toArray
+
+theorem defaultBytes_size : defaultBytes.size = 16 := by
+  decide
+
+/-- Compose a child: field `(i, f)` comes from parent A iff bit `i` of `sel` is set. -/
+def composeAux (a b : Bytes) (sel : Nat) : List (Nat × Field) → Bytes → Bytes
+  | [], acc => acc
+  | (i, f) :: fs, acc =>
+    composeAux a b sel fs (copyField acc (if sel.testBit i then a else b) f.start f.length)
+
+def compose (fields : List (Nat × Field)) (a b : Bytes) (sel : Nat) : Bytes :=
+  composeAux a b sel fields defaultBytes
+
