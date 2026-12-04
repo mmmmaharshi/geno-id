@@ -108,5 +108,47 @@ theorem readBit_writeBit_ne (b : Bytes) (p q : Nat) (hp : p / 8 < b.size)
       exact setBit_lt _ ⟨_, by omega⟩
     · simp only [Array.size_set]
       rw [dif_pos hq, Array.getElem_set, if_neg hbyte]
+theorem getField_writeBit_other (b : Bytes) (p q len : Nat) (w : Bool)
+    (hp : p / 8 < b.size) (hle : q + len ≤ p)
+    (hq : ∀ i, i < len → (q + i) / 8 < b.size) :
+    getField (writeBit b p w) q len = getField b q len := by
+  revert hle hq
+  induction len with
+  | zero =>
+    intro _ _
+    rfl
+  | succ n ih =>
+    intro hle hq
+    have hle2 : q + n ≤ p := by omega
+    have ihn := ih hle2 (fun i hi => hq i (by omega))
+    simp only [getField]
+    rw [readBit_writeBit_ne _ _ _ hp (hq n (by omega)) _ (by omega)]
+    rw [ihn]
+
+theorem copyField_preserves (dst src : Bytes) (start len : Nat)
+    (hd : ∀ i, i < len → (start + i) / 8 < dst.size)
+    (hs : ∀ i, i < len → (start + i) / 8 < src.size) :
+    getField (copyField dst src start len) start len
+      = getField src start len := by
+  revert hd hs
+  induction len with
+  | zero =>
+    intro _ _
+    rfl
+  | succ n ih =>
+    intro hd hs
+    have hmid : (start + n) / 8 < (copyField dst src start n).size := by
+      rw [copyField_size]
+      exact hd n (by omega)
+    have hq2 : ∀ i, i < n → (start + i) / 8 < (copyField dst src start n).size := by
+      intro i hi
+      rw [copyField_size]
+      exact hd i (by omega)
+    have ihn := ih (fun i hi => hd i (by omega)) (fun i hi => hs i (by omega))
+    simp only [copyField, getField]
+    rw [readBit_writeBit_same _ _ hmid _]
+    rw [getField_writeBit_other _ _ _ _ _ hmid (by omega) hq2]
+    rw [ihn]
+
 
 
