@@ -73,4 +73,40 @@ theorem readBit_writeBit_same (b : Bytes) (p : Nat) (h : p / 8 < b.size)
     rw [Nat.mod_eq_of_lt (b := 256)]
     exact testBit_setBit_self _ ⟨_, h8⟩
     exact setBit_lt _ ⟨_, h8⟩
+theorem readBit_writeBit_ne (b : Bytes) (p q : Nat) (hp : p / 8 < b.size)
+    (hq : q / 8 < b.size) (w : Bool) (hne : p ≠ q) :
+    readBit (writeBit b p w) q = readBit b q := by
+  unfold writeBit readBit
+  rw [dif_pos hp, dif_pos hq]
+  cases w with
+  | false =>
+    have h8 : 7 - q % 8 < 8 := by omega
+    simp only [Array.size_set]
+    rw [dif_pos hq]
+    by_cases hbyte : p / 8 = q / 8
+    · have hne : 7 - p % 8 ≠ 7 - q % 8 := by omega
+      rw [Array.getElem_set, if_pos hbyte]
+      simp
+      have hbeq : (b[p / 8] : Byte) = b[q / 8] := by congr 1
+      rw [hbeq]
+      rw [Nat.mod_eq_of_lt (b := 256)]
+      exact testBit_clearBit_ne _ ⟨_, by omega⟩ ⟨_, h8⟩ hne
+      exact clearBit_lt _ ⟨_, by omega⟩
+    · rw [Array.getElem_set, if_neg hbyte]
+  | true =>
+    have h8 : 7 - q % 8 < 8 := by omega
+    by_cases hbyte : p / 8 = q / 8
+    · have hne : 7 - p % 8 ≠ 7 - q % 8 := by omega
+      simp only [Array.size_set]
+      rw [dif_pos hq]
+      rw [Array.getElem_set, if_pos hbyte]
+      simp
+      have hbeq : (b[p / 8] : Byte) = b[q / 8] := by congr 1
+      rw [hbeq]
+      rw [Nat.mod_eq_of_lt (b := 256)]
+      exact testBit_setBit_ne _ ⟨_, by omega⟩ ⟨_, h8⟩ hne
+      exact setBit_lt _ ⟨_, by omega⟩
+    · simp only [Array.size_set]
+      rw [dif_pos hq, Array.getElem_set, if_neg hbyte]
+
 
