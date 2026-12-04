@@ -96,3 +96,19 @@ def main : IO Unit := do
           let pb := writeField z 0 b w
           let c := compose fs pa pb sel
           IO.println s!"cf {w} {a} {b} {sel} {getField c 0 w}"
+  -- Randomised field-copy coverage for wider fields (9..32 bits).
+  for w0 in List.range 24 do
+    let w := w0 + 9
+    let fld : Field := ⟨0, w⟩
+    let fs : List (Nat × Field) := [(0, fld)]
+    let z : Bytes := (List.replicate 16 (⟨0, by omega⟩ : Fin 256)).toArray
+    for t in List.range 200 do
+      let s0 := (((w * 1000 + t) * 1103515245) + 12345) % 4294967296
+      let a := s0 % 2 ^ w
+      let s1 := ((s0 * 1103515245) + 12345) % 4294967296
+      let b := s1 % 2 ^ w
+      let sel := t % 2
+      let pa := writeField z 0 a w
+      let pb := writeField z 0 b w
+      let c := compose fs pa pb sel
+      IO.println s!"cfr {w} {a} {b} {sel} {getField c 0 w}"

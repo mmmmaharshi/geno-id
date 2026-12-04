@@ -190,6 +190,39 @@ fn model_parity_vectors() {
             }
         }
     }
+
+    // Randomised field-copy coverage for wider fields (9..32 bits), where the
+    // mask/shift arithmetic differs from the exhaustive small-width sweep.
+    for w in 9..33usize {
+        let fld = field("cw", 0, w);
+        let layout = V8Layout {
+            name: format!("cw{}", w),
+            fields: vec![field("cw", 0, w)],
+        };
+        let mask: u64 = if w >= 64 { u64::MAX } else { (1u64 << w) - 1 };
+        for t in 0u32..200 {
+            let mut s = (w as u32).wrapping_mul(1000).wrapping_add(t);
+            s = s.wrapping_mul(1103515245).wrapping_add(12345);
+            let a = (s as u64) & mask;
+            s = s.wrapping_mul(1103515245).wrapping_add(12345);
+            let b = (s as u64) & mask;
+            let sel = (t % 2) as u64;
+            let mut pa = [0u8; 16];
+            let mut pb = [0u8; 16];
+            write_field_value(&mut pa, &fld, a);
+            write_field_value(&mut pb, &fld, b);
+            let c = compose_structured(&layout, &pa, &pb, sel);
+            emit!(
+                out,
+                "cfr {} {} {} {} {}",
+                w,
+                a,
+                b,
+                sel,
+                get_field_value(&c, &fld)
+            );
+        }
+    }
     if let Ok(path) = std::env::var("PARITY_OUT") {
         std::fs::write(&path, &out).expect("write parity vectors");
         println!(
