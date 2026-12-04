@@ -4,6 +4,13 @@ use genoid::{
     V8Layout,
 };
 
+macro_rules! emit {
+    ($buf:ident, $($arg:tt)*) => {{
+        use std::fmt::Write as _;
+        let _ = writeln!($buf, $($arg)*);
+    }};
+}
+
 fn next_s(s: u32) -> u32 {
     s.wrapping_mul(1664525).wrapping_add(1013904223)
 }
@@ -37,6 +44,7 @@ fn show(b: &[u8]) -> String {
 
 #[test]
 fn model_parity_vectors() {
+    let mut out = String::new();
     let wf = field("w", 3, 20);
     let cf = field("c", 0, 8);
     let layout = V8Layout {
@@ -66,11 +74,11 @@ fn model_parity_vectors() {
         force_version_variant(&mut dst3);
         let mut comp = compose_structured(&layout, &dst, &src_b, (s2 % 16) as u64);
         force_version_variant(&mut comp);
-        println!("write {} {} {}", i, show(&dst3), g);
-        println!("compose {} {}", i, show(&comp));
+        emit!(out, "write {} {} {}", i, show(&dst3), g);
+        emit!(out, "compose {} {}", i, show(&comp));
         let text = to_uuid_string(&dst3).replace("-", "");
-        println!("hex {} {}", i, text);
-        println!("scramble {} {}", i, scramble_byte(dst[0]));
+        emit!(out, "hex {} {}", i, text);
+        emit!(out, "scramble {} {}", i, scramble_byte(dst[0]));
     }
     for len in [1usize, 2, 7, 8, 16, 20, 32, 48, 64] {
         for start in [0usize, 3, 7] {
@@ -83,7 +91,8 @@ fn model_parity_vectors() {
                 let mut b = [0u8; 16];
                 let f = field("e", start, len);
                 write_field_value(&mut b, &f, v);
-                println!(
+                emit!(
+                    out,
                     "edge {} {} {} {} {}",
                     len,
                     start,
@@ -98,7 +107,7 @@ fn model_parity_vectors() {
         let mut r = SeededRng::new(*a, *b);
         let mut buf = [0u8; 16];
         r.fill(&mut buf);
-        println!("rng {} {}", idx, show(&buf));
+        emit!(out, "rng {} {}", idx, show(&buf));
     }
     let layouts: Vec<Vec<V8Field>> = vec![
         vec![field("a", 0, 8), field("b", 8, 8)],
@@ -113,7 +122,7 @@ fn model_parity_vectors() {
             name: format!("l{}", i),
             fields,
         };
-        println!("layout {} {}", i, validate_layout(&l).is_ok());
+        emit!(out, "layout {} {}", i, validate_layout(&l).is_ok());
     }
     let _ = Constraint::default();
 
@@ -144,12 +153,12 @@ fn model_parity_vectors() {
                     assert_eq!(ra[i], a[i], "force step changed byte {}", i);
                 }
             }
-            println!("fvv {} {} {}", b6, b8, show(&ra));
+            emit!(out, "fvv {} {} {}", b6, b8, show(&ra));
         }
     }
     // Exhaustive scramble coverage: the whole 256-value domain.
     for x in 0..256u32 {
-        println!("scr {} {}", x, scramble_byte(x as u8));
+        emit!(out, "scr {} {}", x, scramble_byte(x as u8));
     }
 
     // Exhaustive field-copy coverage: for every width 1..7, every pair of parent
@@ -168,9 +177,30 @@ fn model_parity_vectors() {
                     write_field_value(&mut pa, &fld, a);
                     write_field_value(&mut pb, &fld, b);
                     let c = compose_structured(&layout, &pa, &pb, sel);
-                    println!("cf {} {} {} {} {}", w, a, b, sel, get_field_value(&c, &fld));
+                    emit!(
+                        out,
+                        "cf {} {} {} {} {}",
+                        w,
+                        a,
+                        b,
+                        sel,
+                        get_field_value(&c, &fld)
+                    );
                 }
             }
         }
+    }
+    if let Ok(path) = std::env::var("PARITY_OUT") {
+        std::fs::write(&path, &out).expect("write parity vectors");
+        println!(
+            "parity vectors written to {}: {} lines",
+            path,
+            out.lines().count()
+        );
+    } else {
+        println!(
+            "parity vectors generated: {} lines (set PARITY_OUT to write them)",
+            out.lines().count()
+        );
     }
 }

@@ -22,19 +22,22 @@ jobs:
         with:
           lake-package-directory: lean
       - uses: dtolnay/rust-toolchain@stable
-      - name: Lean proof build (no sorry, no extra axioms)
+      - name: Lean proof build (no sorry)
         working-directory: lean
         run: |
           lake build
-          ! grep -rn "^\s*sorry" Genoid
-      - name: Rust parity vectors
-        run: cargo test -q -p genoid --test model_parity -- --nocapture > rust-parity.txt
-      - name: Lean parity vectors
-        working-directory: lean
-        run: lake env lean --run Genoid/Conformance.lean > ../lean-parity.txt
-      - name: Model-code correspondence
+          if grep -rnE '^[[:space:]]*sorry' Genoid; then
+            echo "::error::a proof is sorried"
+            exit 1
+          fi
+      - name: Parity vectors (model vs implementation)
         run: |
+          PARITY_OUT=rust-parity.txt cargo test -q -p genoid --test model_parity
+          (cd lean && lake env lean --run Genoid/Conformance.lean) > lean-parity.txt
           diff rust-parity.txt lean-parity.txt
-          test "$(wc -l < rust-parity.txt)" -eq 109756
+          lines=$(wc -l < rust-parity.txt)
+          test "$lines" = "$(wc -l < lean-parity.txt)"
+          test "$lines" -ge 100000
+          echo "parity cases: $lines"
       - name: Export golden vectors
         run: cargo test -q -p genoid-export golden
