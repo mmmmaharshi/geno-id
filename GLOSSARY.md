@@ -25,7 +25,7 @@ A security statement supported by a defined threat model, formal argument, and e
 _Avoid_: Secure UUID, validated randomness
 
 **Verification axiom**:
-The OS CSPRNG returns independent, uniform bytes per call and aborts on failure; Kani proofs hold downstream conditional on this.
+The OS CSPRNG returns independent, uniform bytes per call and aborts on failure; the Lean neutral spec (lean/) holds downstream conditional on this. Implementations conform via frozen golden vectors.
 _Avoid_: Proven entropy, verified randomness
 
 **Substantial conference extension**:

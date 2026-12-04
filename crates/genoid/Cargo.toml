@@ -9,7 +9,4 @@ license.workspace = true
 getrandom = "0.3"
 sha2 = "0.10"
 
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
-
 [dev-dependencies]

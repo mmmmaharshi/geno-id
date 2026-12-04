@@ -4,8 +4,6 @@
 pub mod baselines;
 mod generators;
 mod pool;
-#[cfg(kani)]
-mod proofs;
 mod rng;
 mod structured;
 mod uuid;
