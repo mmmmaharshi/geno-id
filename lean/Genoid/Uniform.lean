@@ -369,3 +369,107 @@ theorem mutation_permutation (child : Bytes) (h : child.size = 16) (mutPos : Nat
     mutateChild (mutateChild child h mutPos mixByte useScramble)
         (by rw [mutateChild_size]; exact h) mutPos mixByte useScramble = child :=
   mutateChild_cancel child h mutPos mixByte useScramble
+
+/-- The fiber template: for target value y and free twin t, the pair that
+composes to y. -/
+def fiberMap (fs : List (Nat × Field)) (sel : Nat) (y : Bytes) (t : Bytes) : Bytes × Bytes :=
+  (compose fs y t sel, compose fs t y sel)
+
+/-- Any template point lies in the fiber of y. -/
+theorem fiberMap_mem (fs : List (Nat × Field)) (sel : Nat)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) (y : Bytes) (hy : y.size = 16) (t : Bytes) (ht : t.size = 16) :
+    compose fs (fiberMap fs sel y t).1 (fiberMap fs sel y t).2 sel = y :=
+  compose_inverse y t sel fs hy ht hvalid hnodup hdisjG hcov
+
+/-- The template is injective into the fiber. -/
+theorem fiberMap_inj (fs : List (Nat × Field)) (sel : Nat)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) (y : Bytes) (hy : y.size = 16)
+    (t1 t2 : Bytes) (ht1 : t1.size = 16) (ht2 : t2.size = 16)
+    (h : fiberMap fs sel y t1 = fiberMap fs sel y t2) : t1 = t2 := by
+  have e1 : compose fs (fiberMap fs sel y t1).2 (fiberMap fs sel y t1).1 sel = t1 :=
+    compose_inverse_b y t1 sel fs hy ht1 hvalid hnodup hdisjG hcov
+  have e2 : compose fs (fiberMap fs sel y t2).2 (fiberMap fs sel y t2).1 sel = t2 :=
+    compose_inverse_b y t2 sel fs hy ht2 hvalid hnodup hdisjG hcov
+  rw [h] at e1
+  rw [← e2]
+  exact e1.symm
+
+/-- The template hits every point of the fiber. -/
+theorem fiberMap_surj (fs : List (Nat × Field)) (sel : Nat)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) (y : Bytes) (_hy : y.size = 16)
+    (a b : Bytes) (ha : a.size = 16) (hb : b.size = 16)
+    (hF : compose fs a b sel = y) :
+    ∃ t, t.size = 16 ∧ fiberMap fs sel y t = (a, b) := by
+  refine ⟨compose fs b a sel, compose_size b a sel fs, ?_⟩
+  apply Prod.ext
+  · show compose fs y (compose fs b a sel) sel = a
+    rw [← hF]
+    exact compose_inverse a b sel fs ha hb hvalid hnodup hdisjG hcov
+  · show compose fs (compose fs b a sel) y sel = b
+    rw [← hF]
+    exact compose_inverse_b a b sel fs ha hb hvalid hnodup hdisjG hcov
+
+/-- Uniformity of the crossover output: for every value y, the fiber of y is in
+bijection with the fixed template space of 16-byte buffers. The template does not
+depend on y, so every value has exactly the same number of preimages. A uniform
+pair of parents therefore produces a uniform child: crossover cannot skew the
+distribution at all. -/
+theorem compose_uniform (fs : List (Nat × Field)) (sel : Nat)
+    (hvalid : ∀ p ∈ fs, p.2.start + p.2.length ≤ 128)
+    (hnodup : fs.Nodup)
+    (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
+      p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
+    (hcov : Covers fs) (y : Bytes) (hy : y.size = 16) :
+    ∃ G : { t : Bytes // t.size = 16 } → Bytes × Bytes,
+      (∀ t, compose fs (G t).1 (G t).2 sel = y)
+      ∧ Function.Injective G
+      ∧ (∀ a b, a.size = 16 → b.size = 16 → compose fs a b sel = y →
+          ∃ t, G t = (a, b)) := by
+  refine ⟨fun t => fiberMap fs sel y t.1, ?_, ?_, ?_⟩
+  · intro t
+    exact fiberMap_mem fs sel hvalid hnodup hdisjG hcov y hy t.1 t.2
+  · intro t1 t2 h
+    exact Subtype.ext (fiberMap_inj fs sel hvalid hnodup hdisjG hcov y hy t1.1 t2.1 t1.2 t2.2 h)
+  · intro a b ha hb hF
+    obtain ⟨t, hts, hG⟩ := fiberMap_surj fs sel hvalid hnodup hdisjG hcov y hy a b ha hb hF
+    exact ⟨⟨t, hts⟩, hG⟩
+
+theorem fvv_size (b : Bytes) : (forceVersionVariant b).size = b.size := by
+  simp only [forceVersionVariant, Array.size_set!]
+
+theorem fvv_get6 (b : Bytes) (hb : b.size = 16) :
+    (forceVersionVariant b)[6]?
+      = some ⟨((b[6]'(by omega)).val % 16 + 0x80) % 256, Nat.mod_lt _ (by omega)⟩ := by
+  have h6lt : 6 < b.size := by omega
+  have h8ne6 : (8 : Nat) ≠ 6 := by omega
+  have h6 : (b[6]? : Option Byte) = some (b[6]'(by omega)) := Array.getElem?_eq_getElem (by omega)
+  simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
+    h6, h6lt, h8ne6, reduceIte, Option.map_some, Option.getD_some, Array.size_setIfInBounds]
+
+theorem fvv_get8 (b : Bytes) (hb : b.size = 16) :
+    (forceVersionVariant b)[8]?
+      = some ⟨((b[8]'(by omega)).val % 64 + 0x80) % 256, Nat.mod_lt _ (by omega)⟩ := by
+  have h8lt : 8 < b.size := by omega
+  have h6 : (b[6]? : Option Byte) = some (b[6]'(by omega)) := Array.getElem?_eq_getElem (by omega)
+  have h8 : (b[8]? : Option Byte) = some (b[8]'(by omega)) := Array.getElem?_eq_getElem (by omega)
+  simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
+    h8, h8lt, reduceIte, Option.map_some, Option.getD_some, Array.size_setIfInBounds]
+
+theorem fvv_get_other (b : Bytes) (j : Nat) (hj6 : j ≠ 6) (hj8 : j ≠ 8) :
+    (forceVersionVariant b)[j]? = b[j]? := by
+  have h8nej : (8 : Nat) ≠ j := by omega
+  have h6nej : (6 : Nat) ≠ j := by omega
+  simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
+    h8nej, h6nej, reduceIte, Array.size_setIfInBounds]
