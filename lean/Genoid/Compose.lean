@@ -34,12 +34,6 @@ theorem clearBit_lt (x : Fin 256) (i : Fin 8) : clearBit x.val i.val < 256 := by
   revert x i
   decide
 
-/-- `readBit` unfolds to a direct `getElem` read. -/
-theorem readBit_eq (b : Bytes) (pos : Nat) (h : pos / 8 < b.size) :
-    readBit b pos = (getElem b (pos / 8) h).val.testBit (7 - pos % 8) := by
-  unfold readBit
-  rw [dif_pos h]
-
 def copyField (dst src : Bytes) (start : Nat) : Nat → Bytes
   | 0 => dst
   | n + 1 => writeBit (copyField dst src start n) (start + n)
@@ -60,6 +54,9 @@ theorem copyField_size (dst src : Bytes) (start n : Nat) :
 
 theorem readBit_writeBit_same (b : Bytes) (p : Nat) (h : p / 8 < b.size)
     (w : Bool) : readBit (writeBit b p w) p = w := by
+  have h2 : p / 8 < (writeBit b p w).size := by
+    rw [writeBit_size]
+    exact h
   unfold writeBit readBit
   rw [dif_pos h]
   cases w with
