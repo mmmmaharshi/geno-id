@@ -125,6 +125,30 @@ theorem getField_writeBit_other (b : Bytes) (p q len : Nat) (w : Bool)
     rw [readBit_writeBit_ne _ _ _ hp (hq n (by omega)) _ (by omega)]
     rw [ihn]
 
+
+/-- Reading a bit untouched by a `copyField` returns the old bit. -/
+theorem copyField_read_other (dst src : Bytes) (fs fl q : Nat)
+    (hdst : ∀ i, i < fl → (fs + i) / 8 < dst.size)
+    (hsq : q / 8 < dst.size)
+    (hne : ∀ i, i < fl → fs + i ≠ q) :
+    readBit (copyField dst src fs fl) q = readBit dst q := by
+  revert hdst hne
+  induction fl with
+  | zero =>
+    intro _ _
+    rfl
+  | succ n ih =>
+    intro hdst hne
+    have hmid : (fs + n) / 8 < (copyField dst src fs n).size := by
+      rw [copyField_size]
+      exact hdst n (by omega)
+    have hsqm : q / 8 < (copyField dst src fs n).size := by
+      rw [copyField_size]
+      exact hsq
+    simp only [copyField]
+    rw [readBit_writeBit_ne _ _ _ hmid hsqm _ (hne n (by omega))]
+    exact ih (fun i hi => hdst i (by omega)) (fun i hi => hne i (by omega))
+
 theorem copyField_preserves (dst src : Bytes) (start len : Nat)
     (hd : ∀ i, i < len → (start + i) / 8 < dst.size)
     (hs : ∀ i, i < len → (start + i) / 8 < src.size) :
@@ -149,29 +173,22 @@ theorem copyField_preserves (dst src : Bytes) (start len : Nat)
     rw [readBit_writeBit_same _ _ hmid _]
     rw [getField_writeBit_other _ _ _ _ _ hmid (by omega) hq2]
     rw [ihn]
-/-- Reading a bit untouched by a `copyField` returns the old bit. -/
-theorem copyField_read_other (dst src : Bytes) (fs fl q : Nat)
-    (hdst : ∀ i, i < fl → (fs + i) / 8 < dst.size)
-    (hsq : q / 8 < dst.size)
-    (hne : ∀ i, i < fl → fs + i ≠ q) :
-    readBit (copyField dst src fs fl) q = readBit dst q := by
-  revert hdst hne
-  induction fl with
+/-- Writing disjoint bits preserves reads of another field. -/
+theorem copyField_disjoint (dst src : Bytes) (fs fl gs gl : Nat)
+    (hdf : ∀ i, i < fl → (fs + i) / 8 < dst.size)
+    (_hsf : ∀ i, i < fl → (fs + i) / 8 < src.size)
+    (hdg : ∀ i, i < gl → (gs + i) / 8 < dst.size)
+    (hdis : ∀ i j, i < fl → j < gl → fs + i ≠ gs + j) :
+    getField (copyField dst src fs fl) gs gl = getField dst gs gl := by
+  revert hdg hdis
+  induction gl with
   | zero =>
     intro _ _
     rfl
   | succ n ih =>
-    intro hdst hne
-    have hmid : (fs + n) / 8 < (copyField dst src fs n).size := by
-      rw [copyField_size]
-      exact hdst n (by omega)
-    have hsq : q / 8 < (copyField dst src fs n).size := by
-      rw [copyField_size]
-      exact hsq
-    simp only [copyField]
-    rw [readBit_writeBit_ne _ _ _ hmid hsq _ (hne n (by omega))]
-    exact ih (fun i hi => hdst i (by omega)) (fun i hi => hne i (by omega))
-
-
-
-
+    intro hdg hdis
+    have hbit : readBit (copyField dst src fs fl) (gs + n) = readBit dst (gs + n) := by
+      exact copyField_read_other dst src fs fl (gs + n) hdf (hdg n (by omega)) (fun i hi => hdis i n hi (by omega))
+    have ihn := ih (fun i hi => hdg i (by omega)) (fun i j hii hij => hdis i j hii (by omega))
+    simp only [getField]
+    rw [hbit, ihn]
