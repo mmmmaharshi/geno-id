@@ -346,3 +346,48 @@ theorem composeAux_select (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
         intro p hp hne
         exact hdisj p (List.Mem.tail _ hp) hne
       exact ih _ hmem_tl hacc' htail_valid htail_nodup htail_disj
+
+theorem writeField_size : ∀ (b : Bytes) (start len v : Nat),
+    (writeField b start v len).size = b.size := by
+  intro b start len
+  induction len with
+  | zero => intro v; rfl
+  | succ n ih => intro v; simp only [writeField, writeBit_size, ih]
+
+/-- Writing an `len`-bit value and reading it back yields that value. -/
+theorem getField_writeField : ∀ (b : Bytes) (start len v : Nat),
+    v < 2 ^ len → (∀ i, i < len → (start + i) / 8 < b.size) →
+    getField (writeField b start v len) start len = v := by
+  intro b start len
+  induction len with
+  | zero =>
+    intro v hv hb
+    have hz : v = 0 := by omega
+    subst hz
+    rfl
+  | succ n ih =>
+    intro v hv hb
+    have hpow : (2 : Nat) ^ (n + 1) = 2 ^ n * 2 := by rw [Nat.pow_succ]
+    have hv2 : v / 2 < 2 ^ n := by omega
+    have hinner : (writeField b start (v / 2) n).size = b.size := writeField_size b start n (v / 2)
+    have hn : (start + n) / 8 < (writeField b start (v / 2) n).size := by
+      rw [hinner]
+      exact hb n (by omega)
+    have hstep : getField (writeField b start v (n + 1)) start (n + 1)
+        = getField (writeField b start (v / 2) n) start n * 2
+          + (if v % 2 = 1 then 1 else 0) := by
+      have hdef : writeField b start v (n + 1)
+          = writeBit (writeField b start (v / 2) n) (start + n) (decide (v % 2 = 1)) := rfl
+      rw [hdef]
+      simp only [getField]
+      rw [readBit_writeBit_same _ _ hn _]
+      rw [getField_writeBit_other _ (start + n) start n _ hn (by omega)
+        (fun i hi => by rw [hinner]; exact hb i (by omega))]
+      by_cases h : v % 2 = 1 <;> simp [h]
+    rw [hstep, ih (v / 2) hv2 (fun i hi => hb i (by omega))]
+    by_cases h : v % 2 = 1
+    · rw [if_pos h]
+      omega
+    · rw [if_neg h]
+      have hz : v % 2 = 0 := by omega
+      omega

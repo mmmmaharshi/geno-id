@@ -36,11 +36,13 @@ def getField (b : Bytes) (start : Nat) : Nat → Nat
   | 0 => 0
   | n + 1 => getField b start n * 2 + cond (readBit b (start + n)) 1 0
 
-/-- Write the low `len` bits of `v` at `start`, MSB-first. -/
+/-- Write the low `len` bits of `v` at `start`, MSB-first:
+bit `i` of `v` (LSB = 0) lands at position `start + len - 1 - i`.
+Matches `write_field_value` in `crates/genoid/src/structured.rs`. -/
 def writeField (b : Bytes) (start v : Nat) : Nat → Bytes
   | 0 => b
-  | n + 1 => writeBit (writeField b start v n) (start + n)
-      (decide (v / 2 ^ n % 2 = 1))
+  | n + 1 => writeBit (writeField b start (v / 2) n) (start + n)
+      (decide (v % 2 = 1))
 
 /-- Force version nibble `8` and RFC 4122 variant `10xx`. -/
 def forceVersionVariant (b : Bytes) : Bytes :=
