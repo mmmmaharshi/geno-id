@@ -29,3 +29,59 @@ theorem byteRoundtrip (b : Byte) :
   have h1 : b.val / 16 < 16 := by omega
   have h2 : b.val % 16 < 16 := Nat.mod_lt _ (by omega)
   exact ⟨hexRoundtrip _ h1, hexRoundtrip _ h2⟩
+
+/-- Hex digits of every byte, high nibble first (32 digits for 16 bytes). -/
+def toHex (b : Bytes) : List Nat :=
+  b.toList.flatMap (fun x => [hexDigit (x.val / 16), hexDigit (x.val % 16)])
+
+/-- Total byte constructor: `none` when the value does not fit a byte. -/
+def mkByte (v : Nat) : Option Byte := if h : v < 256 then some ⟨v, h⟩ else none
+
+theorem mkByte_self (x : Byte) : mkByte x.val = some x := by
+  unfold mkByte
+  rw [dif_pos x.2]
+
+/-- Decode hex digit pairs into bytes; `none` on a dangling digit or overflow. -/
+def fromHexAux : List Nat → List Byte → Option (List Byte)
+  | [], acc => some acc.reverse
+  | [_], _acc => none
+  | a :: b :: rest, acc =>
+    match mkByte (hexVal a * 16 + hexVal b) with
+    | some byte => fromHexAux rest (byte :: acc)
+    | none => none
+
+/-- Decode a hex digit list back to bytes. -/
+def fromHex (l : List Nat) : Option Bytes :=
+  match fromHexAux l [] with
+  | some bs => some bs.toArray
+  | none => none
+
+theorem fromHexAux_toHex : ∀ (l : List Byte) (acc : List Byte),
+    fromHexAux (l.flatMap (fun x => [hexDigit (x.val / 16), hexDigit (x.val % 16)])) acc
+      = some (acc.reverse ++ l) := by
+  intro l
+  induction l with
+  | nil =>
+    intro _acc
+    simp [fromHexAux]
+  | cons x tl ih =>
+    intro acc
+    have hx : hexVal (hexDigit (x.val / 16)) * 16 + hexVal (hexDigit (x.val % 16)) = x.val := by
+      have h1 := (byteRoundtrip x).1
+      have h2 := (byteRoundtrip x).2
+      have hd := Nat.div_add_mod x.val 16
+      omega
+    simp only [List.flatMap_cons]
+    rw [show fromHexAux ([hexDigit (x.val / 16), hexDigit (x.val % 16)] ++
+          tl.flatMap (fun y => [hexDigit (y.val / 16), hexDigit (y.val % 16)])) acc
+        = fromHexAux (tl.flatMap (fun y => [hexDigit (y.val / 16), hexDigit (y.val % 16)])) (x :: acc) from by
+      simp only [List.cons_append, List.nil_append, fromHexAux, hx, mkByte_self]]
+    rw [ih (x :: acc)]
+    simp [List.reverse_cons, List.append_assoc]
+
+/-- Format-then-parse is the identity on 16-byte buffers: the parse half of the
+UUID text codec is exact (hyphen placement is fixed syntax). -/
+theorem fromHex_toHex (b : Bytes) : fromHex (toHex b) = some b := by
+  unfold fromHex toHex
+  rw [fromHexAux_toHex b.toList []]
+  simp

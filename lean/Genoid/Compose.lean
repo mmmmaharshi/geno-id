@@ -203,7 +203,7 @@ def Field.Valid (f : Field) : Prop := f.start + f.length ≤ 128
 
 /-- Two fields share no bit. -/
 def Field.Disjoint (f g : Field) : Prop :=
-  f.start + f.length ≤ g.start ∨ g.start + f.length ≤ f.start
+  f.start + f.length ≤ g.start ∨ g.start + g.length ≤ f.start
 
 /-- Sixteen zero bytes. -/
 def defaultBytes : Bytes := (List.replicate 16 (⟨0, by omega⟩ : Fin 256)).toArray
@@ -391,3 +391,57 @@ theorem getField_writeField : ∀ (b : Bytes) (start len v : Nat),
     · rw [if_neg h]
       have hz : v % 2 = 0 := by omega
       omega
+
+theorem split_mod (q r m : Nat) (hr : r < 2) (hm : 0 < m) :
+    (2 * q + r) % (2 * m) = 2 * (q % m) + r := by
+  have h2m : 0 < 2 * m := by omega
+  have hr2 : r < 2 * m := by omega
+  rw [Nat.add_mod, Nat.mul_mod_mul_left, Nat.mod_eq_of_lt hr2]
+  rw [Nat.mod_eq_of_lt]
+  have := Nat.mod_lt q hm
+  omega
+
+/-- Writing any value and reading it back yields its low `len` bits,
+i.e. Rust's truncation is matched exactly, not only on in-range values. -/
+theorem getField_writeField_mod : ∀ (b : Bytes) (start len v : Nat),
+    (∀ i, i < len → (start + i) / 8 < b.size) →
+    getField (writeField b start v len) start len = v % 2 ^ len := by
+  intro b start len
+  induction len with
+  | zero =>
+    intro v hb
+    simp [getField, Nat.mod_one]
+  | succ n ih =>
+    intro v hb
+    have hinner : (writeField b start (v / 2) n).size = b.size := writeField_size b start n (v / 2)
+    have hn : (start + n) / 8 < (writeField b start (v / 2) n).size := by
+      rw [hinner]
+      exact hb n (by omega)
+    have hstep : getField (writeField b start v (n + 1)) start (n + 1)
+        = getField (writeField b start (v / 2) n) start n * 2
+          + (if v % 2 = 1 then 1 else 0) := by
+      have hdef : writeField b start v (n + 1)
+          = writeBit (writeField b start (v / 2) n) (start + n) (decide (v % 2 = 1)) := rfl
+      rw [hdef]
+      simp only [getField]
+      rw [readBit_writeBit_same _ _ hn _]
+      rw [getField_writeBit_other _ (start + n) start n _ hn (by omega)
+        (fun i hi => by rw [hinner]; exact hb i (by omega))]
+      by_cases h : v % 2 = 1 <;> simp [h]
+    rw [hstep, ih (v / 2) (fun i hi => hb i (by omega))]
+    have hr : v % 2 < 2 := Nat.mod_lt _ (by omega)
+    have hone : (if v % 2 = 1 then 1 else 0) = v % 2 := by
+      rcases Nat.mod_two_eq_zero_or_one v with h | h <;> simp [h]
+    rw [hone]
+    have hv_eq : v = 2 * (v / 2) + v % 2 := by
+      have := Nat.div_add_mod v 2
+      omega
+    have hp : 2 ^ (n + 1) = 2 * 2 ^ n := by
+      rw [Nat.pow_succ, Nat.mul_comm]
+    have hmod : v % 2 ^ (n + 1) = 2 * (v / 2 % 2 ^ n) + v % 2 := by
+      rw [hp]
+      rw [show v % (2 * 2 ^ n) = (2 * (v / 2) + v % 2) % (2 * 2 ^ n) from
+        congrArg (fun x => x % (2 * 2 ^ n)) hv_eq]
+      exact split_mod (v / 2) (v % 2) (2 ^ n) hr (Nat.pow_pos (by omega))
+    rw [hmod]
+    omega

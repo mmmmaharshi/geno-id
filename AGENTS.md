@@ -46,7 +46,7 @@ Run `cargo run -q -p genoid-tool -- gates` (nine gates, tested order in `gate_cm
 ## Build and Deployment
 
 - **Build:** `cargo build --workspace` (target/ is gitignored).
-- **CI/CD:** see `.github/workflows/bench.yml` (3-OS matrix) and `collision.yml` (weekly scale).
+- **CI/CD:** see `.github/workflows/bench.yml` (3-OS matrix), `collision.yml` (weekly scale), `lean.yml` (Lean↔Rust parity).
 - **Release:** changesets (metadata + git tags only; no npm registry): `npx changeset add` → `npm run version-packages` → CHANGELOG entry → commit → tag. Never push without explicit confirmation.
 
 ## Quality Gates (Agent workflow)

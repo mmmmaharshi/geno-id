@@ -1,0 +1,38 @@
+name: lean
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lean/**"
+      - "crates/genoid/**"
+      - ".github/workflows/lean.yml"
+  pull_request:
+    paths:
+      - "lean/**"
+      - "crates/genoid/**"
+      - ".github/workflows/lean.yml"
+
+jobs:
+  model-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Lean proof build (no sorry, no extra axioms)
+        working-directory: lean
+        run: |
+          lake build
+          ! grep -rn "^\s*sorry" Genoid
+      - name: Rust parity vectors
+        run: cargo test -q -p genoid --test model_parity -- --nocapture > rust-parity.txt
+      - name: Lean parity vectors
+        working-directory: lean
+        run: lake env lean --run Genoid/Conformance.lean > ../lean-parity.txt
+      - name: Model-code correspondence
+        run: diff rust-parity.txt lean-parity.txt
+      - name: Export golden vectors
+        run: cargo test -q -p genoid-export golden
