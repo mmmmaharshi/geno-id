@@ -8,7 +8,7 @@ theorem testBit_setBit_self (x : Fin 256) (i : Fin 8) :
 
 set_option maxRecDepth 10000 in
 theorem testBit_setBit_ne (x : Fin 256) (i j : Fin 8) :
-    i.val ≠ j.val → (setBit x.val i.val).testBit j.val = x.val.testBit j.val := by
+  i.val ≠ j.val → (setBit x.val i.val).testBit j.val = x.val.testBit j.val := by
   revert x i j
   decide
 
@@ -20,7 +20,7 @@ theorem testBit_clearBit_self (x : Fin 256) (i : Fin 8) :
 
 set_option maxRecDepth 10000 in
 theorem testBit_clearBit_ne (x : Fin 256) (i j : Fin 8) :
-    i.val ≠ j.val → (clearBit x.val i.val).testBit j.val = x.val.testBit j.val := by
+  i.val ≠ j.val → (clearBit x.val i.val).testBit j.val = x.val.testBit j.val := by
   revert x i j
   decide
 
@@ -40,23 +40,20 @@ def copyField (dst src : Bytes) (start : Nat) : Nat → Bytes
       (readBit src (start + n))
 
 theorem writeBit_size (b : Bytes) (p : Nat) (w : Bool) :
-    (writeBit b p w).size = b.size := by
+  (writeBit b p w).size = b.size := by
   unfold writeBit
   split
   next => simp
   next => rfl
 
 theorem copyField_size (dst src : Bytes) (start n : Nat) :
-    (copyField dst src start n).size = dst.size := by
+  (copyField dst src start n).size = dst.size := by
   induction n with
   | zero => rfl
   | succ n ih => simp only [copyField, writeBit_size, ih]
 
 theorem readBit_writeBit_same (b : Bytes) (p : Nat) (h : p / 8 < b.size)
     (w : Bool) : readBit (writeBit b p w) p = w := by
-  have h2 : p / 8 < (writeBit b p w).size := by
-    rw [writeBit_size]
-    exact h
   unfold writeBit readBit
   rw [dif_pos h]
   cases w with
