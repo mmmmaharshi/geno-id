@@ -163,15 +163,15 @@ The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event so
 
 \section{Formal Analysis}
 \label{sec:formal}
+\subsection{Machine-checked core}
+\label{sec:proofs}
+
+The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically. The statements assume the entropy source without formalizing it; implementation conformance is checked by exhaustive differential tests over a reduced parameter space, not by refinement. The model also exposed two defects, a bit-order inversion and a malformed disjointness predicate, that the tests had missed.
+
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
 
 \textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=20{,}000$/arm), the shared pass yields 0.49M dbkey/s and 1.15M multitenant against 0.35M and 0.37M for exact-uniform direct construction, with zero invalid outputs; the gap is pooled-fill amortization. The $64^k$ figure is one representative cell.
-
-\subsection{Entropy preservation}
-\label{sec:entropy}
-
-A pooled draw is distributionally identical to a direct CSPRNG call, so pooling is measure-preserving and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically.
 
 \subsection{Uniformity of constraint repair}
 \label{sec:uniformity}
@@ -186,7 +186,7 @@ The pooled path keeps an already-admissible value (exact by symmetry), else draw
 
 All evaluated layouts are exactly uniform by construction. Database-key shard is uniform over its 5 admissible values; multi-tenant fields likewise. E2-shaped check ($\textit{random}$ + 4 values, 200k production IDs): 0 violations, $\chi^2=0.61$ (df=3, crit 11.34).
 
-A declaration-time report confirms every allowed-set/range maps to a bounded draw (legacy clamp/modulo paths retained only for ineligible types: monotonic, value-driven, $>2^{32}$ domains). Legacy endpoint/fibre grids are retained in the Appendix as characterization of the superseded path.
+A declaration-time report confirms every allowed-set/range maps to a bounded draw (legacy clamp/modulo paths retained only for ineligible types: monotonic, value-driven, $>2^{32}$ domains).
 
 \subsection{Bit allocation}
 \label{sec:bit-allocation}

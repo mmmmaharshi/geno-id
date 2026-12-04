@@ -25,8 +25,16 @@ A security statement supported by a defined threat model, formal argument, and e
 _Avoid_: Secure UUID, validated randomness
 
 **Verification axiom**:
-The OS CSPRNG returns independent, uniform bytes per call and aborts on failure; the Lean neutral spec (lean/) holds downstream conditional on this. Implementations conform via frozen golden vectors.
+The OS CSPRNG returns independent, uniform bytes per call and aborts on failure. Machine-checked results hold downstream conditional on this; the model does not formalize the source.
 _Avoid_: Proven entropy, verified randomness
+
+**Machine-checked uniformity**:
+Uniformity established by exhibiting a bijection between every fiber and one fixed template, not by sampling or a probability library.
+_Avoid_: Statistical uniformity, empirically uniform
+
+**Model-implementation parity**:
+Agreement between the neutral model and an implementation, shown by exhaustive differential checks over a reduced parameter space. Not a refinement proof, and never described as one.
+_Avoid_: Verified implementation, proven code
 
 **Substantial conference extension**:
 A journal manuscript that preserves the conference artifact while adding material new methods, evidence, and analysis.
