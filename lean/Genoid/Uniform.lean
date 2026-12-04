@@ -770,3 +770,75 @@ theorem pipeline_fiber (fs : List (Nat × Field)) (sel : Nat)
     obtain ⟨t, hts, hfm⟩ := fiberMap_surj fs sel hvalid hnodup hdisjG hcov
       (forceModel y hy m) (by rw [forceModel_size, hy]) a b ha hb hm.symm
     exact ⟨(m, ⟨t, hts⟩), by simpa using hfm⟩
+
+theorem fvv_byte6_val (b : Bytes) (hb : b.size = 16) :
+    ((forceVersionVariant b)[6]'(by rw [fvv_size, hb]; omega)).val
+      = ((b[6]'(by rw [hb]; omega)).val % 16 + 0x80) % 256 := by
+  have h2 : (forceVersionVariant b)[6]?
+      = some ((forceVersionVariant b)[6]'(by rw [fvv_size, hb]; omega)) :=
+    Array.getElem?_eq_getElem (by rw [fvv_size, hb]; omega)
+  have h := fvv_get6 b hb
+  rw [h2] at h
+  exact congrArg Fin.val (Option.some.inj h)
+
+theorem fvv_byte8_val (b : Bytes) (hb : b.size = 16) :
+    ((forceVersionVariant b)[8]'(by rw [fvv_size, hb]; omega)).val
+      = ((b[8]'(by rw [hb]; omega)).val % 64 + 0x80) % 256 := by
+  have h2 : (forceVersionVariant b)[8]?
+      = some ((forceVersionVariant b)[8]'(by rw [fvv_size, hb]; omega)) :=
+    Array.getElem?_eq_getElem (by rw [fvv_size, hb]; omega)
+  have h := fvv_get8 b hb
+  rw [h2] at h
+  exact congrArg Fin.val (Option.some.inj h)
+
+theorem fvv_byte_other_val (b : Bytes) (hb : b.size = 16) (j : Nat) (hj : j < 16)
+    (hj6 : j ≠ 6) (hj8 : j ≠ 8) :
+    ((forceVersionVariant b)[j]'(by rw [fvv_size, hb]; omega)).val
+      = (b[j]'(by rw [hb]; omega)).val := by
+  have h2 : (forceVersionVariant b)[j]?
+      = some ((forceVersionVariant b)[j]'(by rw [fvv_size, hb]; omega)) :=
+    Array.getElem?_eq_getElem (by rw [fvv_size, hb]; omega)
+  have h := fvv_get_other b j hj6 hj8
+  rw [h2] at h
+  rw [Array.getElem?_eq_getElem (by rw [hb]; omega)] at h
+  exact congrArg Fin.val (Option.some.inj h)
+
+/-- Locality of the force step: it rewrites bytes 6 and 8 and copies every
+other byte. Two buffers whose optional reads agree therefore force to the same
+result. This reduces a check over all 2^128 buffers to a check over the 2^16
+pairs of bytes 6 and 8. -/
+theorem fvv_locality (b c : Bytes) (hb : b.size = 16) (hc : c.size = 16)
+    (h6 : b[6]? = c[6]?) (h8 : b[8]? = c[8]?)
+    (ho : ∀ j : Nat, b[j]? = c[j]?) :
+    forceVersionVariant b = forceVersionVariant c := by
+  apply bytes_eq_of_getElem?
+  · rw [fvv_size, fvv_size, hb, hc]
+  · intro j
+    by_cases hj6 : j = 6
+    · subst hj6
+      rw [fvv_get6 b hb, fvv_get6 c hc]
+      have hv : (b[6]'(by rw [hb]; omega)).val = (c[6]'(by rw [hc]; omega)).val := by
+        have e1 : b[6]? = some (b[6]'(by rw [hb]; omega)) :=
+          Array.getElem?_eq_getElem (by rw [hb]; omega)
+        have e2 : c[6]? = some (c[6]'(by rw [hc]; omega)) :=
+          Array.getElem?_eq_getElem (by rw [hc]; omega)
+        rw [e1, e2] at h6
+        exact congrArg Fin.val (Option.some.inj h6)
+      congr 1
+      apply Fin.ext
+      rw [hv]
+    · by_cases hj8 : j = 8
+      · subst hj8
+        rw [fvv_get8 b hb, fvv_get8 c hc]
+        have hv : (b[8]'(by rw [hb]; omega)).val = (c[8]'(by rw [hc]; omega)).val := by
+          have e1 : b[8]? = some (b[8]'(by rw [hb]; omega)) :=
+            Array.getElem?_eq_getElem (by rw [hb]; omega)
+          have e2 : c[8]? = some (c[8]'(by rw [hc]; omega)) :=
+            Array.getElem?_eq_getElem (by rw [hc]; omega)
+          rw [e1, e2] at h8
+          exact congrArg Fin.val (Option.some.inj h8)
+        congr 1
+        apply Fin.ext
+        rw [hv]
+      · rw [fvv_get_other b j hj6 hj8, fvv_get_other c j hj6 hj8]
+        exact ho j

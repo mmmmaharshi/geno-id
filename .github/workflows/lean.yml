@@ -33,6 +33,8 @@ jobs:
         working-directory: lean
         run: lake env lean --run Genoid/Conformance.lean > ../lean-parity.txt
       - name: Model-code correspondence
-        run: diff rust-parity.txt lean-parity.txt
+        run: |
+          diff rust-parity.txt lean-parity.txt
+          test "$(wc -l < rust-parity.txt)" -eq 109756
       - name: Export golden vectors
         run: cargo test -q -p genoid-export golden

@@ -116,4 +116,61 @@ fn model_parity_vectors() {
         println!("layout {} {}", i, validate_layout(&l).is_ok());
     }
     let _ = Constraint::default();
+
+    // Exhaustive force-step coverage: all 2^16 pairs of bytes 6 and 8.
+    // Other bytes are filler; the self-check below verifies the step copies them.
+    for b6 in 0..256u32 {
+        for b8 in 0..256u32 {
+            let mut a = [0u8; 16];
+            let mut b = [0u8; 16];
+            for i in 0..16 {
+                if i != 6 && i != 8 {
+                    a[i] = ((i as u32 * 37 + b6 * 3 + b8 * 5) % 256) as u8;
+                    b[i] = ((i as u32 * 11 + b6 * 7 + b8 * 13 + 1) % 256) as u8;
+                }
+            }
+            a[6] = b6 as u8;
+            a[8] = b8 as u8;
+            b[6] = b6 as u8;
+            b[8] = b8 as u8;
+            let mut ra = a;
+            force_version_variant(&mut ra);
+            let mut rb = b;
+            force_version_variant(&mut rb);
+            assert_eq!(ra[6], rb[6], "forced byte 6 depends on other bytes");
+            assert_eq!(ra[8], rb[8], "forced byte 8 depends on other bytes");
+            for i in 0..16 {
+                if i != 6 && i != 8 {
+                    assert_eq!(ra[i], a[i], "force step changed byte {}", i);
+                }
+            }
+            println!("fvv {} {} {}", b6, b8, show(&ra));
+        }
+    }
+    // Exhaustive scramble coverage: the whole 256-value domain.
+    for x in 0..256u32 {
+        println!("scr {} {}", x, scramble_byte(x as u8));
+    }
+
+    // Exhaustive field-copy coverage: for every width 1..7, every pair of parent
+    // field values, and both selector bits, the child copies the chosen parent.
+    for w in 1..8usize {
+        let fld = field("fc", 0, w);
+        let layout = V8Layout {
+            name: format!("fc{}", w),
+            fields: vec![field("fc", 0, w)],
+        };
+        for a in 0u64..(1u64 << w) {
+            for b in 0u64..(1u64 << w) {
+                for sel in 0u64..2 {
+                    let mut pa = [0u8; 16];
+                    let mut pb = [0u8; 16];
+                    write_field_value(&mut pa, &fld, a);
+                    write_field_value(&mut pb, &fld, b);
+                    let c = compose_structured(&layout, &pa, &pb, sel);
+                    println!("cf {} {} {} {} {}", w, a, b, sel, get_field_value(&c, &fld));
+                }
+            }
+        }
+    }
 }

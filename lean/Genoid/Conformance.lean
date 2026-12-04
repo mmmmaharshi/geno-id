@@ -71,3 +71,28 @@ def main : IO Unit := do
       | some x => x
       | none => []
     IO.println s!"layout {idx} {layoutOKB l}"
+  -- Exhaustive force-step coverage: all 2^16 pairs of bytes 6 and 8.
+  for b6 in List.range 256 do
+    for b8 in List.range 256 do
+      let f : Nat → Fin 256 := fun i =>
+        ⟨(if i = 6 then b6 else if i = 8 then b8 else (i * 37 + b6 * 3 + b8 * 5) % 256) % 256,
+          Nat.mod_lt _ (by omega)⟩
+      let a : Bytes := ((List.range 16).map f).toArray
+      IO.println s!"fvv {b6} {b8} {showB (forceVersionVariant a)}"
+  -- Exhaustive scramble coverage: the whole 256-value domain.
+  for x in List.finRange 256 do
+    IO.println s!"scr {x.val} {scrambleByte x}"
+  -- Exhaustive field-copy coverage: widths 1..7, every pair of parent field
+  -- values, both selector bits.
+  for w0 in List.range 7 do
+    let w := w0 + 1
+    let fld : Field := ⟨0, w⟩
+    let fs : List (Nat × Field) := [(0, fld)]
+    let z : Bytes := (List.replicate 16 (⟨0, by omega⟩ : Fin 256)).toArray
+    for a in List.range (2 ^ w) do
+      for b in List.range (2 ^ w) do
+        for sel in List.range 2 do
+          let pa := writeField z 0 a w
+          let pb := writeField z 0 b w
+          let c := compose fs pa pb sel
+          IO.println s!"cf {w} {a} {b} {sel} {getField c 0 w}"
