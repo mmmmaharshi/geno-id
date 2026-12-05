@@ -192,10 +192,34 @@ A layout declares, at most, these contracts:
 
 ## 10. Layout identity and migration
 
-The layout ID is `SHA-256("genoid-layout-v1\0" || canonical(layout))[0..16]`.
-The canonical encoding covers the layout name, field declaration order, field
-names, offsets, widths, types, constraints, and fixed values. The hex form is
-lowercase.
+The layout ID is the first 16 bytes of
+`SHA-256("genoid-layout-v1\0" || canonical(layout))`; the hex form is
+lowercase. `canonical(layout)` is byte-exact (all integers big-endian):
+
+- layout name: `u32be(byte length)` then the UTF-8 bytes;
+- `u32be(field count)`;
+- per field, in declaration order:
+  - name as above;
+  - `u32be(start)`, `u32be(length)`;
+  - `u8(type_tag)`: `timestamp-ms`=1, `timestamp-us`=2, `counter`=3,
+    `shard`=4, `node`=5, `process`=6, `fixed`=7, `random`=8, `mac`=9,
+    `encrypted`=10;
+  - constraint: `u8(0)` when absent; otherwise `u8(1)` followed by
+    allowed (`u8(0)` when absent, else `u8(1) || u32be(count)` then each
+    value as `u64be`, in declaration order), min (`u8(0)`/`u8(1) || u64be`),
+    max (same), and monotonic `u8(0 or 1)`;
+  - fixed value: `u8(0)` when absent, else `u8(1) || u64be(value)`.
+
+A present-but-empty constraint encodes differently from an absent one.
+The shipped Rust constructors complete a declaration before use by
+appending `rand_<start>` random fields over every uncovered gap (bits
+48-51 and 64-67 always count as covered); `layout_id` hashes the
+completed declaration exactly as stored.
+The persistent registry's `encoded_layout` is exactly `canonical(layout)`
+(the same bytes, without the domain prefix), so the HMAC below signs the
+canonical declaration bytes. `crates/genoid/tests/layout_id_vectors.rs`
+and the Python conformance implementation pin the shipped layouts' IDs
+byte-for-byte against this encoding.
 
 A registry maps ID to a declaration and name to an ID. Registering a different
 declaration under an existing name is an error; registering the same

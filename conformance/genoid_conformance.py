@@ -539,8 +539,204 @@ def check_golden():
     return {"sha256sums_ok": hash_ok, "files": files}
 
 
+# --- layout identity (spec section 10, byte-exact) ---
+
+TYPE_TAGS = {
+    "timestamp-ms": 1,
+    "timestamp-us": 2,
+    "counter": 3,
+    "shard": 4,
+    "node": 5,
+    "process": 6,
+    "fixed": 7,
+    "random": 8,
+    "mac": 9,
+    "encrypted": 10,
+}
+
+
+def _u32(v):
+    return v.to_bytes(4, "big")
+
+
+def _u64(v):
+    return v.to_bytes(8, "big")
+
+
+def _enc_str(s):
+    b = s.encode("utf-8")
+    return _u32(len(b)) + b
+
+
+def canonical_layout(layout):
+    out = bytearray()
+    out += _enc_str(layout["name"])
+    out += _u32(len(layout["fields"]))
+    for f in layout["fields"]:
+        out += _enc_str(f["name"])
+        out += _u32(f["start"])
+        out += _u32(f["length"])
+        out.append(TYPE_TAGS[f["type"]])
+        c = f.get("constraint")
+        if c is None:
+            out.append(0)
+        else:
+            out.append(1)
+            allowed = c.get("allowed")
+            if allowed is None:
+                out.append(0)
+            else:
+                out.append(1)
+                out += _u32(len(allowed))
+                for v in allowed:
+                    out += _u64(v)
+            for key in ("min", "max"):
+                if c.get(key) is None:
+                    out.append(0)
+                else:
+                    out.append(1)
+                    out += _u64(c[key])
+            out.append(1 if c.get("monotonic") else 0)
+        if f.get("value") is None:
+            out.append(0)
+        else:
+            out.append(1)
+            out += _u64(f["value"])
+    return bytes(out)
+
+
+def layout_id_hex(layout):
+    digest = hashlib.sha256(b"genoid-layout-v1\x00" + canonical_layout(layout)).digest()
+    return digest[:16].hex()
+
+
+def _c(allowed=None, mn=None, mx=None, mono=False):
+    return {"allowed": allowed, "min": mn, "max": mx, "monotonic": mono}
+
+
+SHIPPED_LAYOUTS = {
+    "dbkey": {
+        "name": "dbkey",
+        "fields": [
+            {"name": "timestamp", "start": 0, "length": 48, "type": "timestamp-ms"},
+            {
+                "name": "shard",
+                "start": 52,
+                "length": 8,
+                "type": "shard",
+                "constraint": _c(allowed=[1, 2, 3, 4, 5]),
+            },
+            {
+                "name": "counter",
+                "start": 66,
+                "length": 16,
+                "type": "counter",
+                "constraint": _c(mono=True),
+            },
+        ],
+    },
+    "multitenant": {
+        "name": "multitenant",
+        "fields": [
+            {
+                "name": "tenant",
+                "start": 0,
+                "length": 12,
+                "type": "shard",
+                "constraint": _c(allowed=[1, 2, 3, 4, 5, 6, 7, 8]),
+            },
+            {
+                "name": "region",
+                "start": 52,
+                "length": 8,
+                "type": "shard",
+                "constraint": _c(allowed=[1, 2, 3, 4]),
+            },
+        ],
+    },
+    "eventsourcing": {
+        "name": "eventsourcing",
+        "fields": [
+            {"name": "stream", "start": 0, "length": 16, "type": "node"},
+            {
+                "name": "seq",
+                "start": 66,
+                "length": 24,
+                "type": "counter",
+                "constraint": _c(mono=True),
+            },
+        ],
+    },
+    "conformance": {
+        "name": "conformance",
+        "fields": [
+            {
+                "name": "window",
+                "start": 0,
+                "length": 16,
+                "type": "shard",
+                "constraint": _c(mn=100, mx=4999),
+            },
+            {"name": "kind", "start": 16, "length": 4, "type": "fixed", "value": 9},
+            {"name": "wide", "start": 66, "length": 40, "type": "random"},
+        ],
+    },
+}
+
+# Layout IDs computed by the Rust implementation (crates/genoid registry).
+EXPECTED_LAYOUT_IDS = {
+    "dbkey": "970f3634a3a2d7d20e73dea97229e16c",
+    "multitenant": "5589cc36b14c9601060359e29e56c6f9",
+    "eventsourcing": "72f2bb4b350e40c653d831f79d1b6c8e",
+    "conformance": "f46fdf6c84663208275a6da3f07d71a3",
+}
+
+
+COMPLETION_BITS = [48, 49, 50, 51, 64, 65, 66, 67]
+
+
+def complete_layout(layout):
+    fields = [dict(f) for f in layout["fields"]]
+    covered = [False] * 128
+    for f in fields:
+        for i in range(f["start"], f["start"] + f["length"]):
+            covered[i] = True
+    for i in COMPLETION_BITS:
+        covered[i] = True
+    used = {f["name"] for f in fields}
+    i = 0
+    while i < 128:
+        if covered[i]:
+            i += 1
+            continue
+        j = i
+        while j < 128 and not covered[j]:
+            j += 1
+        nm = f"rand_{i}"
+        s = 0
+        while nm in used:
+            s += 1
+            nm = f"rand_{i}_{s}"
+        used.add(nm)
+        fields.append({"name": nm, "start": i, "length": j - i, "type": "random"})
+        i = j
+    return {"name": layout["name"], "fields": fields}
+
+
+def check_layout_ids():
+    return [
+        (
+            f"layout_id[{name}] byte-exact",
+            layout_id_hex(complete_layout(SHIPPED_LAYOUTS[name]))
+            == EXPECTED_LAYOUT_IDS[name],
+        )
+        for name in EXPECTED_LAYOUT_IDS
+    ]
+
+
 def main():
     lemire = check_lemire()
+    layout_ids = check_layout_ids()
     layouts = check_invalid_layouts()
     gen = check_generator()
     golden = check_golden()
@@ -559,10 +755,11 @@ def main():
         "implementation": "python-stdlib (conformance/genoid_conformance.py)",
         "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8",
         "lemire_section4": [{"case": n, "pass": p} for n, p in lemire],
+        "layout_id_section10": [{"case": n, "pass": p} for n, p in layout_ids],
         "layout_validation_section3": [{"case": n, "pass": p} for n, p in layouts],
         "generator_properties_sections5_7": [{"case": n, "pass": p} for n, p in gen],
         "golden_corpus": golden,
-        "pass": ok(lemire) and ok(layouts) and ok(gen) and golden_ok,
+        "pass": ok(lemire) and ok(layout_ids) and ok(layouts) and ok(gen) and golden_ok,
     }
     out = ROOT / "results" / "conformance-python.json"
     out.parent.mkdir(parents=True, exist_ok=True)
