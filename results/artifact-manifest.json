@@ -50,13 +50,9 @@
     },
     "sec_throughput": {
       "section": "Throughput (Section 5.5)",
-      "claim": "genoid-structured ahead of pg_uuid_v8 in eight of nine environments and of ulid-v8 in seven, by 1.1-2.7x where it leads, with macOS hosts behind; exact per-environment ratios tabulated from the refreshed artifact; all 18 comparisons p<0.05, 16 below 1e-6",
-      "artifact": "results/all-results.json",
-      "generated": [
-        "dist/bench-ci-results.json",
-        "dist/all-results.json"
-      ],
-      "command": "bun run bench-ci (CI matrix, .github/workflows/bench.yml)",
+      "claim": "3 OS x 3 engine browser matrix (CI run 47508036889): GenoID 0.32-1.19M UUID/s, v4 1.02-1.38x, 0 collisions and 10k v8 checks per cell; 9/9 cells PASS",
+      "artifact": "results/browser-nine-env.json",
+      "command": "python scripts/browser-matrix.py --engine <engine> --out <cell>.json; CI matrix in .github/workflows/bench.yml",
       "verified": true
     },
     "sec_deployability": {

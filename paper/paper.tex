@@ -49,7 +49,7 @@
 \maketitle              % typeset the title of the contribution
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no unbounded tail, versus exponential rejection sampling, with exactly uniform bounded draws on allowed-set and range fields. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the entropy, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, nine-environment throughput, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and a disclosed metadata-leakage analysis.
+Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no unbounded tail, versus exponential rejection sampling, with exactly uniform bounded draws on allowed-set and range fields. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the entropy, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and a disclosed metadata-leakage analysis.
 \keywords{sharding, UUID, RFC 9562, workload-driven design}
 \end{abstract}
 
@@ -63,7 +63,7 @@ RFC~9562 v8 reserves 122 bits for application structure but specifies no algorit
     \item Declarative v8 layouts (typed, constrained fields) served by one shared repair pass.
     \item $O(k)$ exactly uniform bounded-draw repair (packed joint draws where admissible); matches per-layout direct construction, equally $O(k)$ and exactly uniform.
     \item Direct CSPRNG generation; the legacy GA pool is an ablation, and a plain buffer matches it at half the entropy.
-    \item A conformance suite for exact draws, uniformity, monotonicity, clock regression, and layout rejection; NIST/dieharder/SmallCrush checks, 9-environment throughput, limits disclosed.
+    \item A conformance suite for exact draws, uniformity, monotonicity, clock regression, and layout rejection; NIST/dieharder/SmallCrush checks, a 3$\times$3 browser matrix, limits disclosed.
 \end{itemize}
 
 \section{Related Work}
@@ -248,7 +248,7 @@ Database-key keeps $128-48-8-16-6=50$ random bits; residual security is that of 
 
 \section{Evaluation}
 \label{sec:evaluation}
-Throughput is same-rig relative ratios over nine environments (three OS by three runtimes), not cross-host absolutes; every result maps to its harness in the archived manifest.
+The browser matrix runs the Wasm bridge on three operating systems and three engines (Chromium, Firefox, WebKit); the native Rust benchmarks run separately on the same three OS runners. Only per-cell same-rig ratios are claimed, not cross-host absolutes.
 
 \subsection{Composition correctness}
 \label{sec:composition-correctness}
@@ -266,35 +266,24 @@ Over $10^8$ database-key draws on the superseded path, shard frequencies matched
 \label{sec:nist}
 Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five archived streams per layout sit below the 100-stream bar. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS. 100 frozen seeds plus one unseeded arm; full tables archived.
 
-\subsection{Throughput and baseline comparison}
+\subsection{Throughput across the browser matrix}
 \label{sec:throughput}
 
-The loop consumes every identifier (unconsumed loops overstated pure-JS rates by $\sim2\times$); only same-rig ratios are claimed. A 30-repetition reporting path records medians with IQR alongside means and 95\% CIs.
-
 \begin{table}[t]
-\caption{Throughput across nine environments (M UUIDs/s). Means; 95\% CIs archived; only same-rig ratios claimed.}
+\caption{GenoID Wasm bridge throughput across the 3 OS $\times$ 3 engine CI matrix (M UUIDs/s). One 50k-ID run per cell; each cell validates 10k v8 IDs with 0 collisions and no page errors.}
 \label{tab:throughput}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcc}
-\hline\textbf{Generator} & \textbf{Rep env} & \textbf{Range, 9 envs} \\
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\hline\textbf{OS} & \textbf{Chromium} & \textbf{Firefox} & \textbf{WebKit} \\
 \hline
-Platform random   & 16.48 & 3.15--31.34 \\
-Snowflake$^\dagger$ & 3.63 & 3.10--8.55 \\
-Pooled (legacy)   & 3.15 & 2.73--5.84 \\
-Compiled struct   & 0.95 & 0.19--1.18 \\
-Interpreted struct & 0.91 & 0.31--1.16 \\
-Hand-coded        & 2.60 & 0.38--3.95 \\
-Baseline B        & 1.04 & 0.23--1.39 \\
-Stego prior art   & 0.47 & 0.19--0.58 \\
-Other baselines   & 0.34--0.50 & 0.08--0.86 \\
+macOS   & 0.82 & 0.54 & 1.19 \\
+Linux   & 0.52 & 0.56 & 0.32 \\
+Windows & 0.35 & 0.58 & 0.75 \\
 \hline
 \end{tabular}
-
-\smallskip
-\parbox{\columnwidth}{\centering\scriptsize $^\dagger$Snowflake is 64-bit time+sequence, excluded from the collision gate. $^\ddagger$The default v8 path is a direct 16-byte draw; on one host a plain buffer and the legacy GA pool have overlapping CIs (9.0 vs 7.8M/s), and the buffer uses half the entropy (showdown artifact).\par}
 \end{table}
 
-Structured leads the steganographic prior art in eight of nine environments and the second baseline in seven ($1.1$--$2.7\times$ where ahead). A hand-coded variant is faster everywhere ($0.27$--$0.82\times$) but expresses no declared constraints. Snowflake is faster ($3.0$--$21.6\times$) as a 64-bit integer across guarantee classes. The compiled path regresses on one runtime ($0.63$--$0.76\times$); interpreted structured runs at $0.06$--$0.37\times$ of the CSPRNG base.
+The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; they are not the native structured path. All nine cells generate 10{,}000 v8 IDs with zero collisions and no page errors. Native Rust throughput remains the reference and is measured by the separate three-OS CI jobs.
 
 \subsection{Ablation}
 \label{sec:ablation}
@@ -334,11 +323,11 @@ Cross-language & golden export & golden files \\
 \label{sec:validity}
 \textbf{External validity.} Byte-identical reimplementation (3000 UUIDs, three layouts). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew.
 
-\textbf{Validity.} NIST PASS is necessary, not sufficient, for security. Interpreted path runs at $0.06$--$0.37\times$ of base. Welch $t$-tests throughout, Holm over 126 comparisons (113/126 significant).
+\textbf{Validity.} NIST PASS is necessary, not sufficient, for security. The browser numbers measure the Wasm bridge; native Rust throughput is reported by the separate CI benchmark jobs, not cross-compared. Welch $t$-tests throughout the native harness, Holm over 126 comparisons (113/126 significant).
 
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
-RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives $O(k)$ exactly uniform repair, validated by a conformance suite and a machine-checked model, with a security analysis and cross-language check. Throughput leads the steganographic prior art in eight of nine environments; the primary result is making shard, tenant, and sequence identity a property of the key.
+RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives $O(k)$ exactly uniform repair, validated by a conformance suite and a machine-checked model, with a security analysis and cross-language check. The 3$\times$3 browser matrix passes all nine cells with zero collisions; native Rust remains the throughput reference. The primary result is making shard, tenant, and sequence identity a property of the key.
 
 \section*{Appendix: supplement}
 NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder: modal PASS 152/152 at 12.5MB/generator/trial (38/generator). Archived draws: five streams per layout at $10^7$ bits each (below the 100-stream bar). In-house: $10^7$ bits per layout, 9/9 PASS, Holm 0 rejected. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS (per-test values archived).
