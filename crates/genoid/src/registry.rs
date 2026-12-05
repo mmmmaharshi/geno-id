@@ -1,9 +1,12 @@
 //! Content-addressed layout registry and read-compatibility migration planner.
 
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 use sha2::{Digest, Sha256};
 
+use crate::dist::DurableStore;
+use crate::secure::hmac_sha256;
 use crate::structured::{validate_layout, Constraint, FieldType, V8Field, V8Layout};
 
 fn put_u32(h: &mut Sha256, v: u32) {
@@ -312,5 +315,410 @@ pub fn plan_migration(from: &V8Layout, to: &V8Layout) -> MigrationPlan {
             from.fields.len() - field_map.len()
         ),
         field_map,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Signed persistent registry
+// ---------------------------------------------------------------------------
+
+const REGISTRY_MAGIC: &[u8; 16] = b"GENOID-REG-v1\0\0\0";
+const REGISTRY_VERSION: u32 = 1;
+
+fn w_u32(out: &mut Vec<u8>, v: u32) {
+    out.extend_from_slice(&v.to_be_bytes());
+}
+
+fn w_u64(out: &mut Vec<u8>, v: u64) {
+    out.extend_from_slice(&v.to_be_bytes());
+}
+
+fn w_str(out: &mut Vec<u8>, s: &str) {
+    w_u32(out, s.len() as u32);
+    out.extend_from_slice(s.as_bytes());
+}
+
+fn w_constraint(out: &mut Vec<u8>, c: Option<&Constraint>) {
+    let Some(c) = c else {
+        out.push(0);
+        return;
+    };
+    out.push(1);
+    match &c.allowed {
+        None => out.push(0),
+        Some(a) => {
+            out.push(1);
+            w_u32(out, a.len() as u32);
+            for &v in a {
+                w_u64(out, v);
+            }
+        }
+    }
+    match c.min {
+        None => out.push(0),
+        Some(v) => {
+            out.push(1);
+            w_u64(out, v);
+        }
+    }
+    match c.max {
+        None => out.push(0),
+        Some(v) => {
+            out.push(1);
+            w_u64(out, v);
+        }
+    }
+    out.push(c.monotonic as u8);
+}
+
+fn type_from_tag(tag: u8) -> Result<FieldType, String> {
+    Ok(match tag {
+        1 => FieldType::TimestampMs,
+        2 => FieldType::TimestampUs,
+        3 => FieldType::Counter,
+        4 => FieldType::Shard,
+        5 => FieldType::Node,
+        6 => FieldType::Process,
+        7 => FieldType::Fixed,
+        8 => FieldType::Random,
+        9 => FieldType::Mac,
+        10 => FieldType::Encrypted,
+        _ => return Err(format!("unknown field type tag {tag}")),
+    })
+}
+
+fn encode_layout(layout: &V8Layout) -> Vec<u8> {
+    let mut out = Vec::with_capacity(256);
+    w_str(&mut out, &layout.name);
+    w_u32(&mut out, layout.fields.len() as u32);
+    for f in &layout.fields {
+        w_str(&mut out, &f.name);
+        w_u32(&mut out, f.start as u32);
+        w_u32(&mut out, f.length as u32);
+        out.push(type_tag(&f.ftype));
+        w_constraint(&mut out, f.constraint.as_ref());
+        match f.value {
+            None => out.push(0),
+            Some(v) => {
+                out.push(1);
+                w_u64(&mut out, v);
+            }
+        }
+    }
+    out
+}
+
+struct BytesCursor<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> BytesCursor<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        let end = self
+            .pos
+            .checked_add(n)
+            .ok_or_else(|| "registry state overflow".to_string())?;
+        if end > self.bytes.len() {
+            return Err("truncated registry state".into());
+        }
+        let out = &self.bytes[self.pos..end];
+        self.pos = end;
+        Ok(out)
+    }
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn u32(&mut self) -> Result<u32, String> {
+        Ok(u32::from_be_bytes(
+            self.take(4)?.try_into().expect("4 bytes"),
+        ))
+    }
+    fn u64(&mut self) -> Result<u64, String> {
+        Ok(u64::from_be_bytes(
+            self.take(8)?.try_into().expect("8 bytes"),
+        ))
+    }
+    fn string(&mut self) -> Result<String, String> {
+        let len = self.u32()? as usize;
+        String::from_utf8(self.take(len)?.to_vec()).map_err(|_| "bad string encoding".to_string())
+    }
+    fn done(&self) -> bool {
+        self.pos == self.bytes.len()
+    }
+}
+
+fn decode_constraint(c: &mut BytesCursor<'_>) -> Result<Option<Constraint>, String> {
+    match c.u8()? {
+        0 => Ok(None),
+        1 => {
+            let allowed = match c.u8()? {
+                0 => None,
+                1 => {
+                    let n = c.u32()? as usize;
+                    let mut values = Vec::with_capacity(n);
+                    for _ in 0..n {
+                        values.push(c.u64()?);
+                    }
+                    Some(values)
+                }
+                other => return Err(format!("bad allowed flag {other}")),
+            };
+            let min = match c.u8()? {
+                0 => None,
+                1 => Some(c.u64()?),
+                other => return Err(format!("bad min flag {other}")),
+            };
+            let max = match c.u8()? {
+                0 => None,
+                1 => Some(c.u64()?),
+                other => return Err(format!("bad max flag {other}")),
+            };
+            let monotonic = match c.u8()? {
+                0 => false,
+                1 => true,
+                other => return Err(format!("bad monotonic flag {other}")),
+            };
+            Ok(Some(Constraint {
+                allowed,
+                min,
+                max,
+                monotonic,
+            }))
+        }
+        other => Err(format!("bad constraint flag {other}")),
+    }
+}
+
+fn decode_layout(bytes: &[u8]) -> Result<V8Layout, String> {
+    let mut c = BytesCursor { bytes, pos: 0 };
+    let name = c.string()?;
+    let count = c.u32()? as usize;
+    if count > 64 {
+        return Err("registry layout has too many fields".into());
+    }
+    let mut fields = Vec::with_capacity(count);
+    for _ in 0..count {
+        let field_name = c.string()?;
+        let start = c.u32()? as usize;
+        let length = c.u32()? as usize;
+        let ftype = type_from_tag(c.u8()?)?;
+        let constraint = decode_constraint(&mut c)?;
+        let value = match c.u8()? {
+            0 => None,
+            1 => Some(c.u64()?),
+            other => return Err(format!("bad value flag {other}")),
+        };
+        fields.push(V8Field {
+            name: field_name,
+            start,
+            length,
+            ftype,
+            constraint,
+            value,
+        });
+    }
+    if !c.done() {
+        return Err("trailing layout bytes".into());
+    }
+    Ok(V8Layout { name, fields })
+}
+
+fn sign_encoded(id: &[u8; 16], encoded: &[u8], key: &[u8; 32]) -> [u8; 32] {
+    let mut data = Vec::with_capacity(32 + encoded.len());
+    data.extend_from_slice(b"genoid-registry-v1\0");
+    data.extend_from_slice(id);
+    data.extend_from_slice(encoded);
+    hmac_sha256(key, &data)
+}
+
+/// HMAC signature over a layout declaration.
+pub fn layout_signature(layout: &V8Layout, key: &[u8; 32]) -> [u8; 32] {
+    sign_encoded(&layout_id(layout), &encode_layout(layout), key)
+}
+
+/// True when the signature matches the layout under this key.
+pub fn verify_layout_signature(layout: &V8Layout, key: &[u8; 32], signature: &[u8; 32]) -> bool {
+    &layout_signature(layout, key) == signature
+}
+
+#[derive(Debug, Clone)]
+struct StoredLayout {
+    layout: V8Layout,
+    signature: [u8; 32],
+}
+
+#[derive(Debug, Clone, Default)]
+struct RegistryState {
+    layouts: BTreeMap<[u8; 16], StoredLayout>,
+    names: BTreeMap<String, [u8; 16]>,
+}
+
+fn encode_registry(state: &RegistryState) -> Vec<u8> {
+    let mut out = Vec::with_capacity(512);
+    out.extend_from_slice(REGISTRY_MAGIC);
+    w_u32(&mut out, REGISTRY_VERSION);
+    w_u32(&mut out, state.layouts.len() as u32);
+    for (id, stored) in &state.layouts {
+        out.extend_from_slice(id);
+        out.extend_from_slice(&stored.signature);
+        let encoded = encode_layout(&stored.layout);
+        w_u32(&mut out, encoded.len() as u32);
+        out.extend_from_slice(&encoded);
+    }
+    out
+}
+
+fn decode_registry(bytes: &[u8], key: &[u8; 32]) -> Result<RegistryState, String> {
+    let mut c = BytesCursor { bytes, pos: 0 };
+    if c.take(REGISTRY_MAGIC.len())? != REGISTRY_MAGIC.as_slice() {
+        return Err("bad registry magic".into());
+    }
+    if c.u32()? != REGISTRY_VERSION {
+        return Err("bad registry version".into());
+    }
+    let count = c.u32()? as usize;
+    let mut state = RegistryState::default();
+    for _ in 0..count {
+        let id: [u8; 16] = c.take(16)?.try_into().expect("16 bytes");
+        let signature: [u8; 32] = c.take(32)?.try_into().expect("32 bytes");
+        let len = c.u32()? as usize;
+        let encoded = c.take(len)?;
+        let layout = decode_layout(encoded)?;
+        validate_layout(&layout)?;
+        if layout_id(&layout) != id {
+            return Err("registry layout fingerprint mismatch".into());
+        }
+        if sign_encoded(&id, encoded, key) != signature {
+            return Err("registry signature mismatch".into());
+        }
+        if state.layouts.contains_key(&id) {
+            return Err("duplicate registry layout id".into());
+        }
+        if state.names.contains_key(&layout.name) {
+            return Err(format!("duplicate registry layout name {}", layout.name));
+        }
+        state.names.insert(layout.name.clone(), id);
+        state.layouts.insert(id, StoredLayout { layout, signature });
+    }
+    if !c.done() {
+        return Err("trailing registry bytes".into());
+    }
+    Ok(state)
+}
+
+/// Signed layout registry persisted through a DurableStore.
+///
+/// Records are verified on load: layout fingerprints, declaration validity,
+/// and HMAC signatures must all match. Any tampered byte — declaration,
+/// signature, or framing — is a load error, never a silent repair.
+pub struct PersistentLayoutRegistry<S: DurableStore> {
+    store: S,
+    key: [u8; 32],
+    state: Mutex<RegistryState>,
+}
+
+impl<S: DurableStore> PersistentLayoutRegistry<S> {
+    /// Load (or start empty) and verify the persisted registry.
+    pub fn new(store: S, key: [u8; 32]) -> Result<Self, String> {
+        let state = match store.load().map_err(|e| e.to_string())? {
+            Some(bytes) => decode_registry(&bytes, &key)?,
+            None => RegistryState::default(),
+        };
+        Ok(Self {
+            store,
+            key,
+            state: Mutex::new(state),
+        })
+    }
+
+    /// Validate, sign, persist, and register a layout. Idempotent for the
+    /// same declaration; a different declaration under an existing name is
+    /// an error and leaves the persisted state untouched.
+    pub fn register(&self, layout: V8Layout) -> Result<[u8; 16], String> {
+        validate_layout(&layout)?;
+        let id = layout_id(&layout);
+        let signature = layout_signature(&layout, &self.key);
+        let mut guard = self.state.lock().expect("registry lock");
+        if let Some(existing) = guard.names.get(&layout.name) {
+            if *existing != id {
+                return Err(format!(
+                    "layout name {} already registered with a different fingerprint",
+                    layout.name
+                ));
+            }
+            return Ok(id);
+        }
+        let mut candidate = guard.clone();
+        candidate.names.insert(layout.name.clone(), id);
+        candidate
+            .layouts
+            .insert(id, StoredLayout { layout, signature });
+        self.store
+            .save(&encode_registry(&candidate))
+            .map_err(|e| e.to_string())?;
+        *guard = candidate;
+        Ok(id)
+    }
+
+    /// Signature recorded for a layout ID.
+    pub fn signature_of(&self, id: &[u8; 16]) -> Option<[u8; 32]> {
+        self.state
+            .lock()
+            .expect("registry lock")
+            .layouts
+            .get(id)
+            .map(|s| s.signature)
+    }
+
+    /// Recompute every signature and fingerprint in memory.
+    pub fn verify_all(&self) -> Result<(), String> {
+        let guard = self.state.lock().expect("registry lock");
+        for (id, stored) in &guard.layouts {
+            if layout_id(&stored.layout) != *id {
+                return Err("registry fingerprint mismatch".into());
+            }
+            if !verify_layout_signature(&stored.layout, &self.key, &stored.signature) {
+                return Err("registry signature mismatch".into());
+            }
+        }
+        Ok(())
+    }
+
+    /// Layout by content ID.
+    pub fn get_by_id(&self, id: &[u8; 16]) -> Option<V8Layout> {
+        self.state
+            .lock()
+            .expect("registry lock")
+            .layouts
+            .get(id)
+            .map(|s| s.layout.clone())
+    }
+
+    /// Layout by registered name.
+    pub fn get_by_name(&self, name: &str) -> Option<V8Layout> {
+        let guard = self.state.lock().expect("registry lock");
+        let id = guard.names.get(name)?;
+        guard.layouts.get(id).map(|s| s.layout.clone())
+    }
+
+    /// Content ID registered under a name.
+    pub fn id_of(&self, name: &str) -> Option<[u8; 16]> {
+        self.state
+            .lock()
+            .expect("registry lock")
+            .names
+            .get(name)
+            .copied()
+    }
+
+    /// Number of distinct content IDs.
+    pub fn len(&self) -> usize {
+        self.state.lock().expect("registry lock").layouts.len()
+    }
+
+    /// True when no layouts are registered.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 }

@@ -202,6 +202,13 @@ declaration under an existing name is an error; registering the same
 declaration twice is idempotent. This prevents the name-keyed state footgun:
 two structurally different layouts cannot share a registry entry.
 
+`PersistentLayoutRegistry` stores the same mapping durably. Each record is
+`HMAC-SHA256(key, "genoid-registry-v1\0" || layout_id || encoded_layout)`
+over the canonical declaration encoding, persisted through a
+`DurableStore` before registration becomes visible. Loading revalidates
+every layout, fingerprint, and signature: any tampered byte, wrong key, or
+truncation is a load error, never a silent repair.
+
 `plan_migration(old, new)` returns:
 
 - `Identical` when the IDs match;

@@ -31,8 +31,8 @@ pub use pool::{
     GENO_POOL_DEFAULT,
 };
 pub use registry::{
-    layout_id, layout_id_hex, plan_migration, FieldMap, LayoutRegistry, MigrationPlan,
-    MigrationStatus,
+    layout_id, layout_id_hex, layout_signature, plan_migration, verify_layout_signature, FieldMap,
+    LayoutRegistry, MigrationPlan, MigrationStatus, PersistentLayoutRegistry,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
 pub use secure::{hmac_sha256, mask, seal, unmask, verify};

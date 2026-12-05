@@ -240,6 +240,18 @@ let plan = plan_migration(&dbkey_layout(), &dbkey_layout());
 assert_eq!(plan.status, MigrationStatus::Identical);
 ```
 
+### `PersistentLayoutRegistry`
+
+Sign and persist registered layouts. Loading verifies every fingerprint and HMAC; any tampered byte fails the load.
+
+```rust
+use genoid::{dbkey_layout, FileStore, PersistentLayoutRegistry};
+
+let reg = PersistentLayoutRegistry::new(FileStore::new("registry.bin"), [7u8; 32]).unwrap();
+let id = reg.register(dbkey_layout()).unwrap();
+assert!(reg.verify_all().is_ok());
+```
+
 ### `plan_layout(&Workload)` / `FillPlan::compile` / `Interpreter`
 
 Allocate a layout from field roles, cardinalities, and query weights, lower it
