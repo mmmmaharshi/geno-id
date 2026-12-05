@@ -111,12 +111,16 @@ theorem bytes_eq_of_bits (a b : Bytes) (hsize : a.size = b.size)
       omega
     have hmod : (8 * j + (7 - i)) % 8 = 7 - i := by
       rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
-    have e1 : readBit a (8 * j + (7 - i)) = a[j].val.testBit i := by
+    have hraw : readBit a (8 * j + (7 - i)) = a[j].val.testBit (7 - (7 - i)) := by
       simp only [readBit, hdiv, hmod, dif_pos hj1]
-      rw [show 7 - (7 - i) = i from by omega]
-    have e2 : readBit b (8 * j + (7 - i)) = b[j].val.testBit i := by
+    have e1 : readBit a (8 * j + (7 - i)) = a[j].val.testBit i := by
+      convert hraw using 2
+      omega
+    have hrawb : readBit b (8 * j + (7 - i)) = b[j].val.testBit (7 - (7 - i)) := by
       simp only [readBit, hdiv, hmod, dif_pos hj2]
-      rw [show 7 - (7 - i) = i from by omega]
+    have e2 : readBit b (8 * j + (7 - i)) = b[j].val.testBit i := by
+      convert hrawb using 2
+      omega
     rw [← e1, ← e2]
     exact hbit _ hp
   done
