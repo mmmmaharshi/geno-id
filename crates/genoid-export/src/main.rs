@@ -9,6 +9,18 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let sweep_dir = arg("pg-sweep-dir", "");
+    if !sweep_dir.is_empty() {
+        let rows: usize = arg("rows", "100000").parse().unwrap_or(100_000);
+        let sweep = genoid_export::pg::pg_position_sweep(rows).expect("pg sweep");
+        std::fs::create_dir_all(&sweep_dir).expect("sweep dir");
+        std::fs::write(format!("{sweep_dir}/sweep.sql"), &sweep.schema).expect("sweep.sql");
+        for (name, csv) in &sweep.fixtures {
+            std::fs::write(format!("{sweep_dir}/{name}.csv"), csv).expect("sweep csv");
+        }
+        println!("wrote {sweep_dir}/sweep.sql and 3 fixtures");
+        return;
+    }
     let cost_bench = arg("cost-bench", "");
     if !cost_bench.is_empty() {
         let rows: usize = arg("rows", "50000").parse().unwrap_or(50_000);
@@ -19,12 +31,17 @@ fn main() {
         std::fs::create_dir_all("results").ok();
         std::fs::write("results/cost-model-bench.json", &report).expect("cost-bench");
         let v: serde_json::Value = serde_json::from_str(&report).unwrap();
-        println!(
-            "smith range {:.1} ms, calibrated range {:.1} ms, measured speedup {:.2}x",
-            v["smith"]["rangeMs"].as_f64().unwrap(),
-            v["calibrated"]["rangeMs"].as_f64().unwrap(),
-            v["measuredRangeSpeedup"].as_f64().unwrap()
-        );
+        for key in ["prefix", "pinned"] {
+            let row = &v[key];
+            println!(
+                "{}: smith range {:.1} ms, calibrated range {:.1} ms, measured {:.2}x, predicted {:.2}x",
+                key,
+                row["smith"]["rangeMs"].as_f64().unwrap(),
+                row["calibrated"]["rangeMs"].as_f64().unwrap(),
+                row["measuredRangeSpeedup"].as_f64().unwrap(),
+                row["predicted"]["speedup"].as_f64().unwrap()
+            );
+        }
         println!("wrote results/cost-model-bench.json");
         return;
     }

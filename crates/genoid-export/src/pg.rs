@@ -215,3 +215,73 @@ pub fn pg_fixture(layout: &V8Layout, table: &str, n: usize) -> Result<String, St
     }
     Ok(s)
 }
+
+/// Schema and CSV fixtures for the PostgreSQL position sweep.
+pub struct PositionSweep {
+    /// Extension plus three tables and the prefix helper.
+    pub schema: String,
+    /// (table suffix, CSV body) for shard_first, shard_52, shard_56.
+    pub fixtures: Vec<(String, String)>,
+}
+
+fn sweep_shard(start: usize) -> V8Field {
+    V8Field {
+        name: "shard".into(),
+        start,
+        length: 8,
+        ftype: FieldType::Shard,
+        constraint: Some(Constraint {
+            allowed: Some(vec![0, 1, 2, 3, 4]),
+            ..Default::default()
+        }),
+        value: None,
+    }
+}
+
+fn sweep_timestamp(start: usize) -> V8Field {
+    V8Field {
+        name: "timestamp".into(),
+        start,
+        length: 48,
+        ftype: FieldType::TimestampMs,
+        constraint: None,
+        value: None,
+    }
+}
+
+/// Build the three layouts and seeded CSVs used by scripts/pg-position-sweep.ps1.
+pub fn pg_position_sweep(rows: usize) -> Result<PositionSweep, String> {
+    let rows = rows.max(1);
+    let layouts = vec![
+        (
+            "shard_first",
+            genoid::complete_layout("shard_first", vec![sweep_shard(0), sweep_timestamp(66)]),
+        ),
+        (
+            "shard_52",
+            genoid::complete_layout("shard_52", vec![sweep_timestamp(0), sweep_shard(52)]),
+        ),
+        (
+            "shard_56",
+            genoid::complete_layout("shard_56", vec![sweep_timestamp(0), sweep_shard(56)]),
+        ),
+    ];
+    let mut schema = pg_extension_sql();
+    schema.push_str(
+        "CREATE OR REPLACE FUNCTION genoid.prefix_uuid(v integer) RETURNS uuid\n         LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$\n         SELECT (substr(h,1,8)||'-'||substr(h,9,4)||'-'||substr(h,13,4)||'-'||substr(h,17,4)||'-'||substr(h,21,12))::uuid\n         FROM (SELECT lpad(to_hex(v),2,'0')||repeat('00',15) AS h) x\n$$;\n",
+    );
+    for (name, _) in &layouts {
+        schema.push_str(&format!(
+            "CREATE TABLE sweep_{name} (id genoid.v8 PRIMARY KEY);\n"
+        ));
+    }
+    let mut fixtures = Vec::new();
+    for (name, layout) in layouts {
+        validate_layout(&layout)?;
+        let mut rng = genoid::SeededRng::new(0xDEADBEEF, 0x4F15F00D);
+        let ids = genoid::gen_structured_many_seeded_at(&layout, rows, 1_700_000_000_000, &mut rng);
+        let csv = ids.join("\n") + "\n";
+        fixtures.push((name.to_string(), csv));
+    }
+    Ok(PositionSweep { schema, fixtures })
+}

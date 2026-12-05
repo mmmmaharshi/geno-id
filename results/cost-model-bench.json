@@ -1,33 +1,69 @@
 {
-  "calibrated": {
-    "insertRowsPerSec": 498119.59851560363,
-    "order": [
-      "range",
-      "point"
-    ],
-    "pointUs": 9.993999999999998,
-    "rangeMatches": 39023,
-    "rangeMode": "prefix-index",
-    "rangeMs": 0.042205000000000006
+  "pinned": {
+    "calibrated": {
+      "insertRowsPerSec": 349613.4324277646,
+      "order": [
+        "timestamp",
+        "range",
+        "point"
+      ],
+      "pointUs": 14.2825,
+      "rangeMatches": 9786,
+      "rangeMode": "full-scan",
+      "rangeMs": 39.217154
+    },
+    "measuredRangeSpeedup": 0.7988343570265195,
+    "predicted": {
+      "calibratedMs": 4560.964009999741,
+      "smithMs": 5278.501989999939,
+      "speedup": 1.1573215615003807
+    },
+    "queries": 200,
+    "rows": 50000,
+    "smith": {
+      "insertRowsPerSec": 482047.58388110006,
+      "order": [
+        "timestamp",
+        "point",
+        "range"
+      ],
+      "pointUs": 10.1965,
+      "rangeMatches": 9639,
+      "rangeMode": "full-scan",
+      "rangeMs": 31.32801
+    }
   },
-  "measuredRangeSpeedup": 665.8901078071318,
-  "predicted": {
-    "calibratedMs": 1488.3869899999156,
-    "smithMs": 4556.00698999974,
-    "speedup": 3.061036558778304
-  },
-  "queries": 200,
-  "rows": 50000,
-  "smith": {
-    "insertRowsPerSec": 425760.919916074,
-    "order": [
-      "point",
-      "range"
-    ],
-    "pointUs": 10.625499999999999,
-    "rangeMatches": 9686,
-    "rangeMode": "full-scan",
-    "rangeMs": 28.103892000000002
+  "prefix": {
+    "calibrated": {
+      "insertRowsPerSec": 493207.5456808829,
+      "order": [
+        "range",
+        "point"
+      ],
+      "pointUs": 9.6805,
+      "rangeMatches": 39023,
+      "rangeMode": "prefix-index",
+      "rangeMs": 0.0414255
+    },
+    "measuredRangeSpeedup": 684.4418051683142,
+    "predicted": {
+      "calibratedMs": 1488.3869899999156,
+      "smithMs": 4556.00698999974,
+      "speedup": 3.061036558778304
+    },
+    "queries": 200,
+    "rows": 50000,
+    "smith": {
+      "insertRowsPerSec": 489922.778371673,
+      "order": [
+        "point",
+        "range"
+      ],
+      "pointUs": 9.709,
+      "rangeMatches": 9686,
+      "rangeMode": "full-scan",
+      "rangeMs": 28.353343999999996
+    }
   },
   "source": "results/db-sqlite-composite.json"
 }

@@ -274,9 +274,24 @@ The end-to-end SQLite benchmark is `results/cost-model-bench.json`. On
 - Smith (point first): point 10.6 us, range full scan 28.1 ms;
 - calibrated (range first): point 10.0 us, range prefix index 0.042 ms.
 
-Predicted 3.06x; measured 666x. The model under-predicts because the composite
+Predicted 3.06x; measured 684x. The model under-predicts because the composite
 prefix cost was measured at a 20% selectivity while the benchmark queries
 select 1/256 of the rows.
+
+The timestamp-pinned workload in the same artifact has no prefix field. Smith
+measures 31.3 ms and calibrated 39.2 ms (0.80x): the predicted 1.16x is not
+realized when both plans must full-scan. The cost model is a prefix-vs-scan
+model, not a smooth bit-offset model.
+
+PostgreSQL position sweep (`results/cost-model-pg.json`, 100k rows):
+
+- shard first: point 11.9 us, range 7.96 ms;
+- shard at 52: point 12.1 us, range 585.5 ms;
+- shard at 56: point 11.4 us, range 592.3 ms.
+
+Fit: point slope 0, range slope 1.71 ms/bit; the 52 to 56 difference is about
+1%, while the prefix-vs-scan gap is about 73x. `fit_from_pg_sweep` consumes
+these coefficients.
 
 ## 13. Integrity and encryption
 

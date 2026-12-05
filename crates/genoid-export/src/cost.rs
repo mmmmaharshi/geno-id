@@ -355,23 +355,39 @@ fn bench_plan(
     })
 }
 
-/// End-to-end SQLite benchmark of the Smith plan versus the calibrated plan.
+/// Fit the PG position sweep coefficients.
 ///
-/// The workload has only the point and range fields, so the calibrated plan
-/// can put the range field at bit 0 (a BLOB prefix) while the Smith plan
-/// leaves it at bit 2. Range evaluation is then a PK prefix range versus a
-/// full scan with a bit filter.
-pub fn cost_model_bench(sqlite_path: &str, rows: usize, queries: usize) -> Result<String, String> {
-    let model = fit_from_sqlite_composite(sqlite_path)?;
-    let workload = Workload {
+/// The measured 52 -> 56 slope is noise-level and sometimes negative, so the
+/// stored model clamps it to zero. The prefix-vs-scan gap is the signal.
+pub fn fit_from_pg_sweep(path: &str) -> Result<CostModel, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let text = text.trim_start_matches('\u{feff}');
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("{path}: {e}"))?;
+    let f = |key: &str| num(&v, &["fit", key]);
+    Ok(CostModel {
+        point_prefix_us: f("pointPrefixUs")?,
+        point_at_52_us: f("pointAt52Us")?,
+        point_slope_us_per_bit: f("pointSlopeUsPerBit")?.max(0.0),
+        range_prefix_ms: f("rangePrefixMs")?,
+        range_at_52_ms: f("rangeAt52Ms")?,
+        range_slope_ms_per_bit: f("rangeSlopeMsPerBit")?.max(0.0),
+        ..CostModel::default()
+    })
+}
+
+fn prefix_workload(rows: usize) -> Workload {
+    Workload {
         fields: vec![
             spec("point", Role::Lookup, 4, 1000),
             spec("range", Role::Lookup, 256, 200),
         ],
         n_ids: rows.max(1) as u64,
         collision_tau: 0.01,
-    };
-    let trace = Trace {
+    }
+}
+
+fn prefix_trace() -> Trace {
+    Trace {
         queries: vec![
             TraceQuery {
                 field: "point".into(),
@@ -386,20 +402,60 @@ pub fn cost_model_bench(sqlite_path: &str, rows: usize, queries: usize) -> Resul
                 selectivity: 0.2,
             },
         ],
-    };
-    let smith = plan_layout("cost_smith", &workload)?;
-    let calibrated = plan_layout_with_cost("cost_calibrated", &workload, &trace, &model)?;
-    let smith_pred = expected_cost(&smith.layout, &trace, &model);
+    }
+}
+
+fn pinned_workload(rows: usize) -> Workload {
+    Workload {
+        fields: vec![
+            spec("timestamp", Role::Timestamp, 0, 0),
+            spec("point", Role::Lookup, 4, 1000),
+            spec("range", Role::Lookup, 256, 200),
+        ],
+        n_ids: rows.max(1) as u64,
+        collision_tau: 0.01,
+    }
+}
+
+fn pinned_trace() -> Trace {
+    Trace {
+        queries: vec![
+            TraceQuery {
+                field: "point".into(),
+                kind: QueryKind::Point,
+                count: 1000,
+                selectivity: 0.001,
+            },
+            TraceQuery {
+                field: "range".into(),
+                kind: QueryKind::Range,
+                count: 200,
+                selectivity: 0.2,
+            },
+        ],
+    }
+}
+
+fn bench_pair(
+    name: &str,
+    workload: &Workload,
+    trace: &Trace,
+    model: &CostModel,
+    rows: usize,
+    queries: usize,
+) -> Result<Value, String> {
+    let smith = plan_layout(&format!("{name}_smith"), workload)?;
+    let calibrated = plan_layout_with_cost(&format!("{name}_cal"), workload, trace, model)?;
+    let smith_pred = expected_cost(&smith.layout, trace, model);
     let cal_pred = calibrated
         .report
         .expected_cost_ms
         .ok_or_else(|| "calibrated plan has no cost".to_string())?;
     let smith_meas = bench_plan(&smith.layout, rows, queries)?;
     let cal_meas = bench_plan(&calibrated.layout, rows, queries)?;
-    let report = json!({
+    Ok(json!({
         "rows": rows,
         "queries": queries,
-        "source": sqlite_path,
         "predicted": {
             "smithMs": smith_pred,
             "calibratedMs": cal_pred,
@@ -408,6 +464,38 @@ pub fn cost_model_bench(sqlite_path: &str, rows: usize, queries: usize) -> Resul
         "smith": smith_meas.json(),
         "calibrated": cal_meas.json(),
         "measuredRangeSpeedup": if cal_meas.range_ms > 0.0 { smith_meas.range_ms / cal_meas.range_ms } else { 0.0 },
+    }))
+}
+
+/// End-to-end SQLite benchmark of the Smith plan versus the calibrated plan.
+///
+/// Two workloads are measured:
+/// - prefix: no timestamp, so the calibrated plan can put the range field at
+///   bit 0 and range queries use a BLOB prefix index;
+/// - pinned: timestamp first, so both plans full-scan for a range predicate
+///   and the fitted position slope predicts only a small difference.
+pub fn cost_model_bench(sqlite_path: &str, rows: usize, queries: usize) -> Result<String, String> {
+    let model = fit_from_sqlite_composite(sqlite_path)?;
+    let prefix = bench_pair(
+        "prefix",
+        &prefix_workload(rows),
+        &prefix_trace(),
+        &model,
+        rows,
+        queries,
+    )?;
+    let pinned = bench_pair(
+        "pinned",
+        &pinned_workload(rows),
+        &pinned_trace(),
+        &model,
+        rows,
+        queries,
+    )?;
+    let report = json!({
+        "source": sqlite_path,
+        "prefix": prefix,
+        "pinned": pinned,
     });
     serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
 }

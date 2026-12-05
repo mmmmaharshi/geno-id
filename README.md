@@ -270,7 +270,15 @@ Run the end-to-end SQLite benchmark of the two plans:
 cargo run -q -p genoid-export -- --cost-bench=1 --rows=50000 --queries=200
 ```
 
-Measured on this host: Smith range 28.1 ms, calibrated range 0.042 ms (666x) at point-lookup parity.
+Measured on this host: prefix workload Smith range 28.4 ms, calibrated 0.041 ms (684x); timestamp-pinned workload Smith 31.3 ms, calibrated 39.2 ms (0.80x). The predicted 1.16x for the pinned plan is not realized when both plans full-scan.
+
+PostgreSQL position sweep:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-position-sweep.ps1 -Rows 100000
+```
+
+Writes `results/cost-model-pg.json`. Shard-first range 7.96 ms vs shard-at-52 585.5 ms; the 52-to-56 slope is ~1%.
 
 ## PostgreSQL
 

@@ -1,7 +1,7 @@
 //! PostgreSQL DDL generator tests (no server needed).
 
 use genoid::{dbkey_layout, validate_id};
-use genoid_export::pg::{pg_ddl, pg_extension_sql, pg_fixture};
+use genoid_export::pg::{pg_ddl, pg_extension_sql, pg_fixture, pg_position_sweep};
 
 #[test]
 fn extension_sql_has_core_objects() {
@@ -58,5 +58,22 @@ fn fixture_ids_are_valid_and_counted() {
             .next()
             .unwrap();
         assert!(validate_id(id, &layout), "{id}");
+    }
+}
+
+#[test]
+fn position_sweep_generates_three_fixtures() {
+    let sweep = pg_position_sweep(10).unwrap();
+    assert!(sweep.schema.contains("CREATE TABLE sweep_shard_first"));
+    assert!(sweep.schema.contains("CREATE TABLE sweep_shard_52"));
+    assert!(sweep.schema.contains("CREATE TABLE sweep_shard_56"));
+    assert_eq!(sweep.fixtures.len(), 3);
+    for (name, csv) in &sweep.fixtures {
+        assert_eq!(csv.lines().count(), 10, "{name}");
+        for line in csv.lines() {
+            let b = genoid::uuid_to_bytes(line).unwrap();
+            assert_eq!(b[6] >> 4, 0x8);
+            assert_eq!(b[8] >> 6, 0b10);
+        }
     }
 }

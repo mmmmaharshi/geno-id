@@ -1,0 +1,12 @@
+﻿==> generate 100000 fixtures
+==> initdb 55432
+==> postgres start
+==> apply sweep schema
+==> load shard_first
+  shard_first: point 11.89 us, range 7.96 ms, insert 67,622 rows/s
+==> load shard_52
+  shard_52: point 12.07 us, range 585.47 ms, insert 49,149 rows/s
+==> load shard_56
+  shard_56: point 11.44 us, range 592.32 ms, insert 1,14,829 rows/s
+==> fit: point 11.89 us -> 12.07 us (+0.00/bit), range 7.96 ms -> 585.47 ms (+1.71/bit)
+PG POSITION SWEEP PASS

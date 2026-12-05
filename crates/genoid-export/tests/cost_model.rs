@@ -2,7 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use genoid_export::cost::{cost_model_bench, cost_model_report, fit_from_sqlite_composite};
+use genoid_export::cost::{
+    cost_model_bench, cost_model_report, fit_from_pg_sweep, fit_from_sqlite_composite,
+};
 use serde_json::Value;
 
 fn root() -> PathBuf {
@@ -19,6 +21,13 @@ fn sqlite_path() -> String {
 fn pg_path() -> String {
     root()
         .join("results/db-native.json")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn pg_fit_path() -> String {
+    root()
+        .join("results/cost-model-pg.json")
         .to_string_lossy()
         .into_owned()
 }
@@ -86,13 +95,52 @@ fn calibrated_mixed_plan_beats_smith() {
 fn sqlite_bench_shows_a_measured_range_win() {
     let report = cost_model_bench(&sqlite_path(), 2_000, 40).unwrap();
     let v: Value = serde_json::from_str(&report).unwrap();
-    let smith = v["smith"]["rangeMs"].as_f64().unwrap();
-    let calibrated = v["calibrated"]["rangeMs"].as_f64().unwrap();
+    let prefix = &v["prefix"];
+    let smith = prefix["smith"]["rangeMs"].as_f64().unwrap();
+    let calibrated = prefix["calibrated"]["rangeMs"].as_f64().unwrap();
     assert!(
         calibrated < smith,
         "calibrated {calibrated} ms vs smith {smith} ms"
     );
-    assert!(v["predicted"]["speedup"].as_f64().unwrap() > 1.5);
-    assert_eq!(v["smith"]["rangeMode"], "full-scan");
-    assert_eq!(v["calibrated"]["rangeMode"], "prefix-index");
+    assert!(prefix["predicted"]["speedup"].as_f64().unwrap() > 1.5);
+    assert_eq!(prefix["smith"]["rangeMode"], "full-scan");
+    assert_eq!(prefix["calibrated"]["rangeMode"], "prefix-index");
+}
+
+#[test]
+fn pinned_bench_is_measured_and_near_parity() {
+    let report = cost_model_bench(&sqlite_path(), 2_000, 40).unwrap();
+    let v: Value = serde_json::from_str(&report).unwrap();
+    let pinned = &v["pinned"];
+    let smith = pinned["smith"]["rangeMs"].as_f64().unwrap();
+    let calibrated = pinned["calibrated"]["rangeMs"].as_f64().unwrap();
+    let ratio = smith / calibrated;
+    assert!((0.5..2.0).contains(&ratio), "ratio {ratio}");
+    let sp = pinned["smith"]["pointUs"].as_f64().unwrap();
+    let cp = pinned["calibrated"]["pointUs"].as_f64().unwrap();
+    assert!(
+        (sp / cp).clamp(0.5, 2.0) == sp / cp,
+        "point parity {sp}/{cp}"
+    );
+}
+
+#[test]
+fn pg_fit_uses_archived_position_coefficients() {
+    let m = fit_from_pg_sweep(&pg_fit_path()).unwrap();
+    assert!(
+        (m.range_prefix_ms - 7.81).abs() < 2.0,
+        "{}",
+        m.range_prefix_ms
+    );
+    assert!(
+        (m.range_at_52_ms - 590.0).abs() < 80.0,
+        "{}",
+        m.range_at_52_ms
+    );
+    assert!(
+        m.range_slope_ms_per_bit >= 0.0 && m.range_slope_ms_per_bit < 5.0,
+        "{}",
+        m.range_slope_ms_per_bit
+    );
+    assert!(m.point_prefix_us > 0.0);
 }
