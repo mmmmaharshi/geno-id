@@ -48,3 +48,6 @@ lean/lake-packages/
 .agents/
 agent/
 .commandcode/
+
+# Python conformance
+__pycache__/
