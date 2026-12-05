@@ -134,7 +134,7 @@ parts.append(
 parts.append('<div class="grid">')
 for k, v, cls in [
     ("Core conformance", "16 / 16 PASS", "pass"),
-    ("Lean model", "151 theorems", "pass"),
+    ("Lean model", "160 theorems", "pass"),
     ("Nine gates", "ALL PASSED", "pass"),
     ("PostgreSQL live", "200 rows / 5 partitions", "pass"),
     ("Nine environments", "9 / 9 PASS", "pass"),
@@ -318,7 +318,7 @@ commands = [
     "cargo test -p genoid --test compiler               14 passed",
     "cargo test -p genoid-export --test pg_ddl           6 passed",
     "cargo test -p genoid-export --test cost_model       6 passed",
-    "lean/check-axioms.sh                                151 theorems, propext/Quot.sound",
+    "lean/check-axioms.sh                                160 theorems, propext/Quot.sound",
     "cargo run -q -p genoid-tool -- gates                ALL GATES PASSED",
     "scripts/pg-live-test.ps1                            PG LIVE TEST PASS",
     "scripts/pg-position-sweep.ps1 -Rows 100000          PG POSITION SWEEP PASS",

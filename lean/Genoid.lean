@@ -7,3 +7,4 @@ import Genoid.Rng
 import Genoid.Layout
 import Genoid.Uniform
 import Genoid.Bounded
+import Genoid.Alloc
