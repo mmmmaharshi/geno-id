@@ -45,7 +45,7 @@ impl std::str::FromStr for FieldType {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 /// Optional per-field value constraint.
 pub struct Constraint {
     /// Values the field may take; violations are repaired by bounded redraw.
@@ -58,7 +58,7 @@ pub struct Constraint {
     pub monotonic: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 /// One declarative v8 field.
 pub struct V8Field {
     /// Field name, unique within the layout.
@@ -75,7 +75,7 @@ pub struct V8Field {
     pub value: Option<u64>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 /// A named declarative v8 layout.
 pub struct V8Layout {
     /// Layout name, used in generation-mode and evidence records.

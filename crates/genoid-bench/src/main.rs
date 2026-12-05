@@ -3,8 +3,9 @@ use std::collections::HashSet;
 
 use genoid::{
     allowed_ok, complete_layout, conformance_layout, dbkey_layout, gen_genoid, gen_hash_uuid,
-    gen_math_random, gen_structured_single, gen_v4_native, gen_v7, read_field_u64, uuid_to_bytes,
-    FieldType, GenoPool, OsRng, SeededRng, StructuredGenerator, V8Field,
+    gen_math_random, gen_structured_single, gen_v4_native, gen_v7, plan_layout, read_field_u64,
+    uuid_to_bytes, validate_id, FieldSpec, FieldType, FillPlan, GenoPool, Interpreter, OsRng, Role,
+    SeededRng, StructuredGenerator, V8Field, Workload,
 };
 use genoid_bench::{
     bench_repeated, collision_test, collision_test_sorted, compare_bench, e1_composition,
@@ -22,6 +23,7 @@ fn main() {
         "repair-grid" => run_repair_grid(),
         "scaled" => run_scaled(),
         "showdown" => run_showdown(),
+        "plan" => run_plan(),
         _ => run_ci(),
     }
 }
@@ -587,5 +589,71 @@ fn run_showdown() {
 
     if checks.iter().any(|(_, _, pass)| !pass) {
         std::process::exit(1);
+    }
+}
+
+fn run_plan() {
+    let workload = Workload {
+        fields: vec![
+            FieldSpec {
+                name: "timestamp".into(),
+                role: Role::Timestamp,
+                cardinality: 0,
+                width: None,
+                weight: 0,
+            },
+            FieldSpec {
+                name: "tenant".into(),
+                role: Role::Lookup,
+                cardinality: 8,
+                width: None,
+                weight: 7987,
+            },
+            FieldSpec {
+                name: "region".into(),
+                role: Role::Lookup,
+                cardinality: 4,
+                width: None,
+                weight: 1530,
+            },
+            FieldSpec {
+                name: "counter".into(),
+                role: Role::Counter,
+                cardinality: 0,
+                width: None,
+                weight: 0,
+            },
+        ],
+        n_ids: 200_000,
+        collision_tau: 0.01,
+    };
+    let planned = plan_layout("tenant_heavy", &workload).unwrap();
+    println!("=== GenoID planner ===");
+    println!("  order:   {:?}", planned.report.order);
+    println!("  widths:  {:?}", planned.report.widths);
+    println!(
+        "  residual {} bits (needs {})",
+        planned.report.residual_bits, planned.report.required_residual
+    );
+    for f in &planned.layout.fields {
+        if !f.name.starts_with("rand_") {
+            println!(
+                "  {} @ {}..{} {:?}",
+                f.name,
+                f.start,
+                f.start + f.length,
+                f.ftype
+            );
+        }
+    }
+    let plan = FillPlan::compile(&planned.layout).unwrap();
+    println!("  plan fingerprint: {:02x?}", plan.fingerprint());
+    let mut interp = Interpreter::new(plan, SeededRng::new(1, 2));
+    for _ in 0..5 {
+        let id = interp.next_id_at(1_700_000_000_000);
+        println!("  {id}  valid={}", validate_id(&id, &planned.layout));
+        if !validate_id(&id, &planned.layout) {
+            std::process::exit(1);
+        }
     }
 }

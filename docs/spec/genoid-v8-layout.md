@@ -215,7 +215,38 @@ This is a read/mapping plan, not a key rewrite. A moved field is incompatible
 because the old bits are at the wrong offset; a full rewrite requires a
 database-side migration and is out of scope for v1.
 
-## 11. Conformance
+## 11. Compiler IR and allocation
+
+`FillPlan::compile(layout)` lowers a validated layout to an ordered list of
+`FillStep`s. Each step carries the field and one operation: `entropy`,
+`timestamp-ms`, `timestamp-us`, `counter{slot}`, `fixed`, or `bounded`.
+
+The canonical text encoding is `genoid-fill-plan-v1`, the layout ID and
+name, the residual bit count, then one line per step.
+`FillPlan::fingerprint()` is SHA-256 of that text, truncated to 16 bytes.
+Two plans with the same canonical bytes are the same plan.
+
+`Interpreter::new(plan, entropy)` is the reference semantics: one 16-byte
+entropy fill, typed fields written, bounded fields kept or repaired with exact
+draws, version and variant stamped. Counters and the clock follow section 7.
+
+`plan_layout(name, workload)` allocates:
+
+- timestamp width 48 (or explicit), counter width 16 (or explicit);
+- partition/lookup width `ceil(log2 cardinality)` (an explicit width is a
+  floor);
+- timestamps pinned first, counters pinned last, the rest sorted by
+  `weight / width` descending (Smith);
+- forced bits skipped;
+- residual `122 - sum(widths)` at least the birthday bound
+  `ceil(log2(n(n-1)) - log2(2 tau))`;
+- gaps filled with entropy by `complete_layout`.
+
+`plan_from_trace` sums query counts per field, sets range fields to
+partition and point fields to lookup, then calls `plan_layout`. The
+birthday bound supersedes the ratio printed in the earlier manuscript.
+
+## 12. Conformance
 
 The Rust conformance suite is `crates/genoid/tests/conformance.rs`. It
 checks:
@@ -241,7 +272,7 @@ An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
 
-## 12. Non-goals in v1
+## 13. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.
 - Multi-node counter leases.

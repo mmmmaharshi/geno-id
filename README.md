@@ -201,6 +201,28 @@ let plan = plan_migration(&dbkey_layout(), &dbkey_layout());
 assert_eq!(plan.status, MigrationStatus::Identical);
 ```
 
+### `plan_layout(&Workload)` / `FillPlan::compile` / `Interpreter`
+
+Allocate a layout from field roles, cardinalities, and query weights, lower it
+to a canonical fill plan, and run the reference interpreter.
+
+```rust
+use genoid::{plan_layout, FieldSpec, FillPlan, Interpreter, Role, SeededRng, Workload};
+
+let planned = plan_layout("tenant_heavy", &Workload {
+    fields: vec![
+        FieldSpec { name: "timestamp".into(), role: Role::Timestamp, cardinality: 0, width: None, weight: 0 },
+        FieldSpec { name: "tenant".into(), role: Role::Lookup, cardinality: 8, width: None, weight: 7987 },
+        FieldSpec { name: "counter".into(), role: Role::Counter, cardinality: 0, width: None, weight: 0 },
+    ],
+    n_ids: 200_000,
+    collision_tau: 0.01,
+}).unwrap();
+let plan = FillPlan::compile(&planned.layout).unwrap();
+let mut interp = Interpreter::new(plan, SeededRng::new(1, 2));
+let id = interp.next_id_at(1_700_000_000_000);
+```
+
 ### `validate_id(uuid, &layout) -> bool`
 
 Check that a UUID is v8, has the RFC 9562 variant, and satisfies every declared fixed value and non-monotonic constraint. It never panics.

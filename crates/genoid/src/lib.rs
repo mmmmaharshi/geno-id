@@ -3,6 +3,7 @@
 
 pub mod baselines;
 mod bounded;
+mod compiler;
 mod generators;
 mod pool;
 mod registry;
@@ -10,6 +11,11 @@ mod rng;
 mod structured;
 mod uuid;
 pub use bounded::{bounded_u128, bounded_u64};
+pub use compiler::{
+    plan_from_trace, plan_layout, required_residual, BitAllocationReport, FieldSpec, FillOp,
+    FillPlan, FillStep, Interpreter, PlannedLayout, Query, QueryKind, Role, Workload,
+    FILL_PLAN_VERSION,
+};
 pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};
 pub use pool::{
     gen_genoid, mutate_child, scramble_byte, BufferedV8, GenoPool, GENO_ENTRY_BYTES,

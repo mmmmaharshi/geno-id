@@ -43,7 +43,7 @@ fn low(x: u64, n: u64) -> u64 {
 }
 
 fn ceil_div(a: u128, n: u64) -> u64 {
-    ((a + n as u128 - 1) / n as u128) as u64
+    a.div_ceil(n as u128) as u64
 }
 
 fn start(y: u64, n: u64) -> u64 {
