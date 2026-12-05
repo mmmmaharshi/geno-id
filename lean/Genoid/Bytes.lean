@@ -66,17 +66,21 @@ theorem forceVersionNibble : ∀ b : Byte, (b.val % 16 + 0x80) / 16 = 8 := by
     have hb := h b
     omega
   exact h16
+  done
 
 /-- Variant top bits are forced to `10` for every input byte. -/
 theorem forceVariantTop : ∀ b : Byte, (b.val % 64 + 0x80) / 64 = 2 := by
   intro b
   have hb : b.val % 64 < 64 := Nat.mod_lt _ (by omega)
   omega
+  done
 
 /-- `scramble_byte(0xAB) = 0xF6` (matches the Rust unit test). -/
 theorem scramble_known_AB : scrambleByte ⟨0xAB, by omega⟩ = 0xF6 := by
   decide
+  done
 
 /-- `scramble_byte(0x00) = 0x00`. -/
 theorem scramble_known_00 : scrambleByte ⟨0, by omega⟩ = 0 := by
   decide
+  done

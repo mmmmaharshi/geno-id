@@ -16,10 +16,12 @@ def hexVal (c : Nat) : Nat :=
 theorem hexRoundtripFin (n : Fin 16) : hexVal (hexDigit n.val) = n.val := by
   revert n
   decide
+  done
 
 /-- Nibble codec roundtrip: parse (format n) = n. -/
-theorem hexRoundtrip (n : Nat) (h : n < 16) : hexVal (hexDigit n) = n :=
-  hexRoundtripFin ⟨n, h⟩
+theorem hexRoundtrip (n : Nat) (h : n < 16) : hexVal (hexDigit n) = n := by
+  exact hexRoundtripFin ⟨n, h⟩
+  done
 
 /-- Byte codec roundtrip through both nibbles (format/parse inverse). -/
 theorem byteRoundtrip (b : Byte) :
@@ -29,6 +31,7 @@ theorem byteRoundtrip (b : Byte) :
   have h1 : b.val / 16 < 16 := by omega
   have h2 : b.val % 16 < 16 := Nat.mod_lt _ (by omega)
   exact ⟨hexRoundtrip _ h1, hexRoundtrip _ h2⟩
+  done
 
 /-- Hex digits of every byte, high nibble first (32 digits for 16 bytes). -/
 def toHex (b : Bytes) : List Nat :=
@@ -40,6 +43,7 @@ def mkByte (v : Nat) : Option Byte := if h : v < 256 then some ⟨v, h⟩ else n
 theorem mkByte_self (x : Byte) : mkByte x.val = some x := by
   unfold mkByte
   rw [dif_pos x.2]
+  done
 
 /-- Decode hex digit pairs into bytes; `none` on a dangling digit or overflow. -/
 def fromHexAux : List Nat → List Byte → Option (List Byte)
@@ -78,6 +82,7 @@ theorem fromHexAux_toHex : ∀ (l : List Byte) (acc : List Byte),
       simp only [List.cons_append, List.nil_append, fromHexAux, hx, mkByte_self]]
     rw [ih (x :: acc)]
     simp [List.reverse_cons, List.append_assoc]
+  done
 
 /-- Format-then-parse is the identity on 16-byte buffers: the parse half of the
 UUID text codec is exact (hyphen placement is fixed syntax). -/
@@ -85,3 +90,4 @@ theorem fromHex_toHex (b : Bytes) : fromHex (toHex b) = some b := by
   unfold fromHex toHex
   rw [fromHexAux_toHex b.toList []]
   simp
+  done

@@ -9,6 +9,7 @@ theorem inRangeB_sound {f : Field} (h : inRangeB f = true) : inRange f := by
   unfold inRangeB at h
   unfold inRange
   exact of_decide_eq_true h
+  done
 
 /-- Bits forced by `force_version_variant`; a declared field must not cover them. -/
 def forcedBits : List Nat := [48, 49, 50, 51, 64, 65]
@@ -20,6 +21,7 @@ theorem hitsForcedB_sound {f : Field} (h : hitsForcedB f = true) :
     ∃ b, b ∈ forcedBits ∧ f.start ≤ b ∧ b < f.start + f.length := by
   rcases List.any_eq_true.mp h with ⟨b, hb, hd⟩
   exact ⟨b, hb, of_decide_eq_true hd⟩
+  done
 
 /-- Pairwise-disjointness check, equivalent to the bit-coverage scan in
 `validate_layout` (an interval set has no bit collision iff all pairs are disjoint). -/
@@ -34,6 +36,7 @@ theorem disjointB_true_iff (f g : Field) :
   · by_cases h2 : g.start + g.length ≤ f.start
     · simp [h1, h2]
     · simp [h1, h2]
+  done
 
 def noOverlapB : List Field → Bool
   | [] => true
@@ -64,6 +67,7 @@ theorem noOverlapB_sound : ∀ (l : List Field), noOverlapB l = true →
         · exact Or.inr hh
         · exact Or.inl hh
       · exact ih h2 f hf' g hg' hne
+  done
 
 /-- The validation predicate, mirroring the checks in `validate_layout`
 (bounds, forced-bit reservation, no overlap; names/widths are checked separately). -/
@@ -82,6 +86,7 @@ theorem layoutOKB_sound (l : List Field) (h : layoutOKB l = true) :
   intro f hf' hcontra
   have := (List.all_eq_true.mp hf) f hf'
   simp [hcontra] at this
+  done
 
 /-- Counter values emitted within one tick: strictly increasing. -/
 def counters : Nat → Nat → List Nat
@@ -102,6 +107,7 @@ theorem counters_ge : ∀ (c n y : Nat), y ∈ counters c n → c ≤ y := by
     · omega
     · have := ih (c + 1) y hy'
       omega
+  done
 
 /-- Monotonic counters: within a tick, later IDs have strictly larger counter values. -/
 theorem counters_strict : ∀ (c n : Nat), (counters c n).Pairwise (· < ·) := by
@@ -116,3 +122,4 @@ theorem counters_strict : ∀ (c n : Nat), (counters c n).Pairwise (· < ·) := 
       have h1 : c + 1 ≤ y := counters_ge (c + 1) k y hy
       omega
     · exact ih (c + 1)
+  done

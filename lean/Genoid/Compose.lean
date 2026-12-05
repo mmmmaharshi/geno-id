@@ -5,34 +5,40 @@ theorem testBit_setBit_self (x : Fin 256) (i : Fin 8) :
     (setBit x.val i.val).testBit i.val = true := by
   revert x i
   decide
+  done
 
 set_option maxRecDepth 10000 in
 theorem testBit_setBit_ne (x : Fin 256) (i j : Fin 8) :
   i.val ≠ j.val → (setBit x.val i.val).testBit j.val = x.val.testBit j.val := by
   revert x i j
   decide
+  done
 
 set_option maxRecDepth 10000 in
 theorem testBit_clearBit_self (x : Fin 256) (i : Fin 8) :
     (clearBit x.val i.val).testBit i.val = false := by
   revert x i
   decide
+  done
 
 set_option maxRecDepth 10000 in
 theorem testBit_clearBit_ne (x : Fin 256) (i j : Fin 8) :
   i.val ≠ j.val → (clearBit x.val i.val).testBit j.val = x.val.testBit j.val := by
   revert x i j
   decide
+  done
 
 set_option maxRecDepth 10000 in
 theorem setBit_lt (x : Fin 256) (i : Fin 8) : setBit x.val i.val < 256 := by
   revert x i
   decide
+  done
 
 set_option maxRecDepth 10000 in
 theorem clearBit_lt (x : Fin 256) (i : Fin 8) : clearBit x.val i.val < 256 := by
   revert x i
   decide
+  done
 
 def copyField (dst src : Bytes) (start : Nat) : Nat → Bytes
   | 0 => dst
@@ -45,12 +51,14 @@ theorem writeBit_size (b : Bytes) (p : Nat) (w : Bool) :
   split
   next => simp
   next => rfl
+  done
 
 theorem copyField_size (dst src : Bytes) (start n : Nat) :
   (copyField dst src start n).size = dst.size := by
   induction n with
   | zero => rfl
   | succ n ih => simp only [copyField, writeBit_size, ih]
+  done
 
 theorem readBit_writeBit_same (b : Bytes) (p : Nat) (h : p / 8 < b.size)
     (w : Bool) : readBit (writeBit b p w) p = w := by
@@ -73,6 +81,7 @@ theorem readBit_writeBit_same (b : Bytes) (p : Nat) (h : p / 8 < b.size)
     rw [Nat.mod_eq_of_lt (b := 256)]
     exact testBit_setBit_self _ ⟨_, h8⟩
     exact setBit_lt _ ⟨_, h8⟩
+  done
 theorem readBit_writeBit_ne (b : Bytes) (p q : Nat) (hp : p / 8 < b.size)
     (hq : q / 8 < b.size) (w : Bool) (hne : p ≠ q) :
     readBit (writeBit b p w) q = readBit b q := by
@@ -105,6 +114,7 @@ theorem readBit_writeBit_ne (b : Bytes) (p q : Nat) (hp : p / 8 < b.size)
       exact setBit_lt _ ⟨_, by omega⟩
     · simp only [Array.size_set]
       rw [dif_pos hq, Array.getElem_set, if_neg hbyte]
+  done
 theorem getField_writeBit_other (b : Bytes) (p q len : Nat) (w : Bool)
     (hp : p / 8 < b.size) (hle : q + len ≤ p)
     (hq : ∀ i, i < len → (q + i) / 8 < b.size) :
@@ -120,6 +130,7 @@ theorem getField_writeBit_other (b : Bytes) (p q len : Nat) (w : Bool)
     have ihn := ih hle2 (fun i hi => hq i (by omega))
     simp only [getField]
     rw [readBit_writeBit_ne _ _ _ hp (hq n (by omega)) _ (by omega), ihn]
+  done
 
 
 /-- Reading a bit untouched by a `copyField` returns the old bit. -/
@@ -144,6 +155,7 @@ theorem copyField_read_other (dst src : Bytes) (fs fl q : Nat)
     simp only [copyField]
     rw [readBit_writeBit_ne _ _ _ hmid hsqm _ (hne n (by omega))]
     exact ih (fun i hi => hdst i (by omega)) (fun i hi => hne i (by omega))
+  done
 
 theorem copyField_preserves (dst src : Bytes) (start len : Nat)
     (hd : ∀ i, i < len → (start + i) / 8 < dst.size)
@@ -167,6 +179,7 @@ theorem copyField_preserves (dst src : Bytes) (start len : Nat)
     have ihn := ih (fun i hi => hd i (by omega)) (fun i hi => hs i (by omega))
     simp only [copyField, getField]
     rw [readBit_writeBit_same _ _ hmid _, getField_writeBit_other _ _ _ _ _ hmid (by omega) hq2, ihn]
+  done
 /-- Writing disjoint bits preserves reads of another field. -/
 theorem copyField_disjoint (dst src : Bytes) (fs fl gs gl : Nat)
     (hdf : ∀ i, i < fl → (fs + i) / 8 < dst.size)
@@ -186,6 +199,7 @@ theorem copyField_disjoint (dst src : Bytes) (fs fl gs gl : Nat)
     have ihn := ih (fun i hi => hdg i (by omega)) (fun i j hii hij => hdis i j hii (by omega))
     simp only [getField]
     rw [hbit, ihn]
+  done
 /-- A declarative v8 field: bit offset plus width (MSB-first). -/
 structure Field where
   start : Nat
@@ -204,6 +218,7 @@ def defaultBytes : Bytes := (List.replicate 16 (⟨0, by omega⟩ : Fin 256)).to
 
 theorem defaultBytes_size : defaultBytes.size = 16 := by
   decide
+  done
 
 /-- Compose a child: field `(i, f)` comes from parent A iff bit `i` of `sel` is set. -/
 def composeAux (a b : Bytes) (sel : Nat) : List (Nat × Field) → Bytes → Bytes
@@ -265,6 +280,7 @@ theorem composeAux_preserves (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)
     have hih := ih _ hacc' htail_valid htail_disj
     rw [hih]
     exact hstep
+  done
 
 
 
@@ -340,6 +356,7 @@ theorem composeAux_select (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
         intro p hp hne
         exact hdisj p (List.Mem.tail _ hp) hne
       exact ih _ hmem_tl hacc' htail_valid htail_nodup htail_disj
+  done
 
 theorem writeField_size : ∀ (b : Bytes) (start len v : Nat),
     (writeField b start v len).size = b.size := by
@@ -347,6 +364,7 @@ theorem writeField_size : ∀ (b : Bytes) (start len v : Nat),
   induction len with
   | zero => intro v; rfl
   | succ n ih => intro v; simp only [writeField, writeBit_size, ih]
+  done
 
 /-- Writing an `len`-bit value and reading it back yields that value. -/
 theorem getField_writeField : ∀ (b : Bytes) (start len v : Nat),
@@ -385,6 +403,7 @@ theorem getField_writeField : ∀ (b : Bytes) (start len v : Nat),
     · rw [if_neg h]
       have hz : v % 2 = 0 := by omega
       omega
+  done
 
 theorem split_mod (q r m : Nat) (hr : r < 2) (hm : 0 < m) :
     (2 * q + r) % (2 * m) = 2 * (q % m) + r := by
@@ -393,6 +412,7 @@ theorem split_mod (q r m : Nat) (hr : r < 2) (hm : 0 < m) :
   rw [Nat.add_mod, Nat.mul_mod_mul_left, Nat.mod_eq_of_lt hr2, Nat.mod_eq_of_lt]
   have := Nat.mod_lt q hm
   omega
+  done
 
 /-- Writing any value and reading it back yields its low `len` bits,
 i.e. Rust's truncation is matched exactly, not only on in-range values. -/
@@ -438,6 +458,7 @@ theorem getField_writeField_mod : ∀ (b : Bytes) (start len v : Nat),
       exact split_mod (v / 2) (v % 2) (2 ^ n) hr (Nat.pow_pos (by omega))
     rw [hmod]
     omega
+  done
 
 /-- Crossover cannot create a value. If neither parent can supply value `v` at
 field `g`, the child cannot either: selection copies, it does not invent.
@@ -458,3 +479,4 @@ theorem compose_field_ne (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
   cases sel.testBit j with
   | false => simp; exact hnb
   | true => simp; exact hna
+  done

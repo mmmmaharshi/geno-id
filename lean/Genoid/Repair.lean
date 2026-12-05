@@ -42,6 +42,7 @@ theorem redraw_mem (c : Constraint) (v next : Nat) (hne : c.allowed ≠ []) :
         exact hmem
       · simp only [redraw, hmem]
         exact List.getElem_mem _
+  done
 
 /-- Redraw-then-clamp repair of one value.
 Mirrors the non-fixed arm of `repair_constraints`. -/
@@ -73,16 +74,19 @@ theorem repairValue_range (c : Constraint) (hv : CValid c) (v next : Nat) :
       | some hi =>
         simp only [repairValue, rangeOk, CValid] at hv ⊢
         exact ⟨Nat.le_min.mpr ⟨hv, Nat.le_max_left _ _⟩, Nat.min_le_left _ _⟩
+  done
 
 theorem max_mem_or (a b : Nat) : max a b = a ∨ max a b = b := by
   by_cases h : a ≤ b
   · exact Or.inr (Nat.max_eq_right h)
   · exact Or.inl (Nat.max_eq_left (by omega))
+  done
 
 theorem min_mem_or (a b : Nat) : min a b = a ∨ min a b = b := by
   by_cases h : a ≤ b
   · exact Or.inl (Nat.min_eq_left h)
   · exact Or.inr (Nat.min_eq_right (by omega))
+  done
 
 /-- A repair either lands in the allowed set or is pinned to a declared bound.
 This is the exact conditional guarantee: a clamp can leave the allowed list,
@@ -119,6 +123,7 @@ theorem repairValue_mem (c : Constraint) (v next : Nat) (hne : c.allowed ≠ [])
               simp only [repairValue] at hmin hmax ⊢
               rw [hmin, hmax]
               exact hr)
+  done
 
 /-- One-field repair: monotonic skip, fixed overwrite, else redraw+clamp.
 Mirrors `repair_constraints` per-field step. -/
@@ -152,6 +157,7 @@ theorem repairField_admits (f : RField) (hv : CValid f.c) (v next : Nat) :
         | none =>
           simp only [admitsOut]
           exact repairValue_range _ hv _ _
+  done
 
 /-- An admissible output either keeps the value, or names the bound/allowed source. -/
 def inAdmissibleSet (f : RField) (v : Nat) : Prop :=
@@ -176,6 +182,7 @@ theorem repairField_inAdmissibleSet (f : RField) (v next : Nat) (hne : f.c.allow
         | none =>
           simp only [inAdmissibleSet]
           exact repairValue_mem _ _ _ hne
+  done
 
 /-- Entropy draws to repair one field: one redraw, or none. -/
 def repairDraws (f : RField) (v next : Nat) : Nat :=
@@ -192,6 +199,7 @@ theorem repairDraws_le_one (f : RField) (v next : Nat) : repairDraws f v next �
   · split
     · omega
     · split <;> omega
+  done
 
 /-- Entropy budget over a layout: one bounded draw per field. -/
 def repairCost : List (RField × Nat × Nat) → Nat
@@ -206,6 +214,7 @@ theorem repairCost_le (l : List (RField × Nat × Nat)) : repairCost l ≤ l.len
     simp only [repairCost, List.length_cons]
     have := repairDraws_le_one f v n
     omega
+  done
 
 /-- Expected trials for rejection sampling over `k` constrained 6-bit fields:
 each draw satisfies a field with probability `1/64`, so the expected number of
@@ -225,6 +234,7 @@ theorem repair_beats_rejection (l : List (RField × Nat × Nat)) (hne : l ≠ []
   have hpow : l.length < 64 ^ l.length := Nat.lt_pow_self (n := l.length) (by omega)
   simp only [rejectionTrials]
   omega
+  done
 
 /-- Repair count over a layout: one bounded step per field. -/
 def repairCount : List (RField × Nat × Nat) → Nat
@@ -242,6 +252,7 @@ theorem repairCount_le (l : List (RField × Nat × Nat)) :
     cases heq : (repairField f v n == v) with
     | true => simp; omega
     | false => simp; omega
+  done
 
 /-- Every field in the layout ends admissible (for valid constraints). -/
 theorem repairAll_admits (l : List (RField × Nat × Nat))
@@ -250,3 +261,4 @@ theorem repairAll_admits (l : List (RField × Nat × Nat))
   intro t ht
   obtain ⟨f, v, n⟩ := t
   exact repairField_admits _ (hv _ ht) _ _
+  done

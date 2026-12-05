@@ -1,3 +1,4 @@
+import Genoid.Convert
 import Genoid.Compose
 import Genoid.Mutate
 
@@ -12,6 +13,7 @@ theorem Array.set_self {α : Type} (xs : Array α) (i : Nat) (h : i < xs.size) :
     · subst hji
       simp
     · rw [if_neg hji]
+  done
 
 /-- Writing the bit that is already in place does nothing. -/
 theorem writeBit_readBit_self (b : Bytes) (p : Nat) (h : p / 8 < b.size) :
@@ -32,21 +34,25 @@ theorem writeBit_readBit_self (b : Bytes) (p : Nat) (h : p / 8 < b.size) :
   rw [show (⟨(if readBit b p then setBit else clearBit) (b[p / 8]).val (7 - p % 8) % 256,
       Nat.mod_lt _ (by omega)⟩ : Byte) = b[p / 8] from Fin.ext hv]
   exact Array.set_self b (p / 8) h
+  done
 
 theorem getField_succ (b : Bytes) (start n : Nat) :
     getField b start (n + 1)
       = getField b start n * 2 + (if readBit b (start + n) then 1 else 0) := by
   cases h : readBit b (start + n) <;> simp [getField, h]
+  done
 
 theorem getField_div2 (b : Bytes) (start n : Nat) :
     getField b start (n + 1) / 2 = getField b start n := by
   rw [getField_succ]
   split <;> omega
+  done
 
 theorem getField_mod2 (b : Bytes) (start n : Nat) :
     getField b start (n + 1) % 2 = (if readBit b (start + n) then 1 else 0) := by
   rw [getField_succ]
   split <;> omega
+  done
 
 /-- Storing a field's own value leaves the buffer unchanged.
 Thus a field write is a retraction: every value is reachable, and re-writing the
@@ -64,6 +70,7 @@ theorem writeField_restore (b : Bytes) (start len : Nat)
     have hbit : decide ((if readBit b (start + n) then 1 else 0) = 1) = readBit b (start + n) := by
       cases readBit b (start + n) <;> simp
     rw [hbit, writeBit_readBit_self _ _ (hb n (by omega))]
+  done
 
 /-- A byte is determined by its eight bits. Core Lean lacks this bridge, so we
 build it from Nat.eq_of_testBit_eq and the bound that a byte is below 2^8. -/
@@ -87,6 +94,7 @@ theorem byte_ext (x y : Byte)
       have hbound : y.val < 2 ^ 8 := by omega
       exact Nat.lt_of_lt_of_le hbound hle
     rw [hx, hy]
+  done
 
 /-- A buffer is determined by its bits, for any size. -/
 theorem bytes_eq_of_bits (a b : Bytes) (hsize : a.size = b.size)
@@ -111,6 +119,7 @@ theorem bytes_eq_of_bits (a b : Bytes) (hsize : a.size = b.size)
       rw [show 7 - (7 - i) = i from by omega]
     rw [← e1, ← e2]
     exact hbit _ hp
+  done
 
 /-- Bit number j of a field, counting from the most significant end. -/
 theorem readBit_writeField_inside : ∀ (len : Nat) (b : Bytes) (start v j : Nat),
@@ -141,6 +150,7 @@ theorem readBit_writeField_inside : ∀ (len : Nat) (b : Bytes) (start v j : Nat
       rw [hdiff, ih b start (v / 2) j (fun i hi => hb i (by omega)) hj', Nat.testBit_div_two]
       congr 1
       omega
+  done
 
 /-- A position outside the written field keeps its old bit. -/
 theorem readBit_writeField_outside : ∀ (len : Nat) (b : Bytes) (start v p : Nat),
@@ -162,6 +172,7 @@ theorem readBit_writeField_outside : ∀ (len : Nat) (b : Bytes) (start v p : Na
         (by rw [writeField_size]; exact hb n (by omega))
         (by rw [writeField_size]; exact hp) _ hne
     rw [hdiff, ih b start (v / 2) p (fun i hi => hb i (by omega)) hp (by omega)]
+  done
 
 /-- A field write depends only on bits outside the field: if two buffers agree
 outside the field, writing the same value into both gives equal buffers. -/
@@ -194,6 +205,7 @@ theorem writeField_congr_outside (b c : Bytes) (start v len : Nat)
       rw [readBit_writeField_outside len c start v p (fun i hi => by rw [hsize]; exact hb i hi) hc houtp,
           readBit_writeField_outside len b start v p hb hpb houtp,
           hout p (by omega) houtp]
+  done
 
 /-- Overwriting a field with the value it already holds, after any write to that
 field, restores the original buffer. This is the round trip that makes the field
@@ -211,6 +223,7 @@ theorem writeField_overwrite (b : Bytes) (start len v w : Nat)
     omega
   rw [writeField_congr_outside b (writeField b start w len) start v len hsize hout hb, ← hv]
   exact writeField_restore b start len hb
+  done
 
 theorem getField_lt (b : Bytes) (start len : Nat) : getField b start len < 2 ^ len := by
   induction len with
@@ -221,6 +234,7 @@ theorem getField_lt (b : Bytes) (start len : Nat) : getField b start len < 2 ^ l
       split <;> omega
     have hpow : (2 : Nat) ^ (n + 1) = 2 ^ n * 2 := Nat.pow_succ 2 n
     omega
+  done
 
 /-- No-bias theorem for a declared field: for any two in-range values v and w,
 mapping a buffer whose field holds v to the buffer whose field holds w is a
@@ -234,6 +248,7 @@ theorem field_fiber_bijection (b : Bytes) (start len v w : Nat)
       ∧ writeField (writeField b start w len) start v len = b := by
   refine ⟨getField_writeField b start len w hw hb, ?_⟩
   exact writeField_overwrite b start len v w hb hv
+  done
 
 /-- Bit extraction: a field bit is the corresponding bit of the field value.
 Derived from the inside-write lemma and the restore lemma. -/
@@ -245,6 +260,7 @@ theorem readBit_getField (b : Bytes) (start len j : Nat)
       = readBit (writeField b start (getField b start len) len) (start + j) := by rw [hrest]
     _ = (getField b start len).testBit (len - 1 - j) :=
         readBit_writeField_inside len b start (getField b start len) j hb hj
+  done
 
 /-- Every bit of the 128-bit space is covered by some declared field. -/
 def Covers (fs : List (Nat × Field)) : Prop :=
@@ -269,6 +285,7 @@ theorem bits_eq_of_fields (x y : Bytes) (hx : x.size = 16) (hy : y.size = 16)
   rw [show f.start + (p - f.start) = p from by omega] at ex
   rw [show f.start + (p - f.start) = p from by omega] at ey
   rw [ex, ey, hfields i f hi]
+  done
 
 theorem composeAux_size (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (acc : Bytes)
     (hacc : acc.size = 16) : (composeAux a b sel fs acc).size = 16 := by
@@ -277,10 +294,12 @@ theorem composeAux_size (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (ac
   | cons hd tl ih =>
     simp only [composeAux]
     exact ih _ (by rw [copyField_size]; exact hacc)
+  done
 
 theorem compose_size (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) :
-    (compose fs a b sel).size = 16 :=
-  composeAux_size a b sel fs defaultBytes defaultBytes_size
+    (compose fs a b sel).size = 16 := by
+  exact composeAux_size a b sel fs defaultBytes defaultBytes_size
+  done
 
 /-- The selected field of a composed child is the chosen parent's field. -/
 theorem compose_field (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (i : Nat) (f : Field)
@@ -294,6 +313,7 @@ theorem compose_field (a b : Bytes) (sel : Nat) (fs : List (Nat × Field)) (i : 
       = getField (if sel.testBit i then a else b) f.start f.length := by
   unfold compose
   exact composeAux_select a b sel fs i f defaultBytes hmem defaultBytes_size ha hb hvalid hf hnodup hdisj
+  done
 
 /-- Crossover is invertible on any covered layout: recomposing the two children
 (a-selector and its complement) returns the original parent. Thus crossover
@@ -333,6 +353,7 @@ theorem compose_inverse (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
     · simp only [hsel, Bool.false_eq_true, reduceIte]
       rw [h3]
       simp [hsel]
+  done
 
 theorem compose_inverse_b (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
     (ha : a.size = 16) (hb : b.size = 16)
@@ -341,8 +362,9 @@ theorem compose_inverse_b (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
     (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
       p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
     (hcov : Covers fs) :
-    compose fs (compose fs b a sel) (compose fs a b sel) sel = b :=
-  compose_inverse b a sel fs hb ha hvalid hnodup hdisjG hcov
+    compose fs (compose fs b a sel) (compose fs a b sel) sel = b := by
+  exact compose_inverse b a sel fs hb ha hvalid hnodup hdisjG hcov
+  done
 
 /-- Crossover is a bijection on the pair of parents: the child and its
 complement-drawn twin recover the originals exactly. Therefore a uniform pair
@@ -356,17 +378,19 @@ theorem compose_roundtrip (a b : Bytes) (sel : Nat) (fs : List (Nat × Field))
       p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
     (hcov : Covers fs) :
     compose fs (compose fs a b sel) (compose fs b a sel) sel = a
-      ∧ compose fs (compose fs b a sel) (compose fs a b sel) sel = b :=
-  ⟨compose_inverse a b sel fs ha hb hvalid hnodup hdisjG hcov,
+      ∧ compose fs (compose fs b a sel) (compose fs a b sel) sel = b := by
+  exact ⟨compose_inverse a b sel fs ha hb hvalid hnodup hdisjG hcov,
    compose_inverse_b a b sel fs ha hb hvalid hnodup hdisjG hcov⟩
+  done
 
 /-- Mutation is a permutation of the 16-byte space (it is its own inverse),
 so it preserves the counting measure exactly. -/
 theorem mutation_permutation (child : Bytes) (h : child.size = 16) (mutPos : Nat)
     (mixByte : Byte) (useScramble : Bool) :
     mutateChild (mutateChild child h mutPos mixByte useScramble)
-        (by rw [mutateChild_size]; exact h) mutPos mixByte useScramble = child :=
-  mutateChild_cancel child h mutPos mixByte useScramble
+        (by rw [mutateChild_size]; exact h) mutPos mixByte useScramble = child := by
+  exact mutateChild_cancel child h mutPos mixByte useScramble
+  done
 
 /-- The fiber template: for target value y and free twin t, the pair that
 composes to y. -/
@@ -380,8 +404,9 @@ theorem fiberMap_mem (fs : List (Nat × Field)) (sel : Nat)
     (hdisjG : ∀ p ∈ fs, ∀ q ∈ fs, p ≠ q →
       p.2.start + p.2.length ≤ q.2.start ∨ q.2.start + q.2.length ≤ p.2.start)
     (hcov : Covers fs) (y : Bytes) (hy : y.size = 16) (t : Bytes) (ht : t.size = 16) :
-    compose fs (fiberMap fs sel y t).1 (fiberMap fs sel y t).2 sel = y :=
-  compose_inverse y t sel fs hy ht hvalid hnodup hdisjG hcov
+    compose fs (fiberMap fs sel y t).1 (fiberMap fs sel y t).2 sel = y := by
+  exact compose_inverse y t sel fs hy ht hvalid hnodup hdisjG hcov
+  done
 
 /-- The template is injective into the fiber. -/
 theorem fiberMap_inj (fs : List (Nat × Field)) (sel : Nat)
@@ -399,6 +424,7 @@ theorem fiberMap_inj (fs : List (Nat × Field)) (sel : Nat)
   rw [h] at e1
   rw [← e2]
   exact e1.symm
+  done
 
 /-- The template hits every point of the fiber. -/
 theorem fiberMap_surj (fs : List (Nat × Field)) (sel : Nat)
@@ -418,6 +444,7 @@ theorem fiberMap_surj (fs : List (Nat × Field)) (sel : Nat)
   · show compose fs (compose fs b a sel) y sel = b
     rw [← hF]
     exact compose_inverse_b a b sel fs ha hb hvalid hnodup hdisjG hcov
+  done
 
 /-- Uniformity of the crossover output: for every value y, the fiber of y is in
 bijection with the fixed template space of 16-byte buffers. The template does not
@@ -443,9 +470,11 @@ theorem compose_uniform (fs : List (Nat × Field)) (sel : Nat)
   · intro a b ha hb hF
     obtain ⟨t, hts, hG⟩ := fiberMap_surj fs sel hvalid hnodup hdisjG hcov y hy a b ha hb hF
     exact ⟨⟨t, hts⟩, hG⟩
+  done
 
 theorem fvv_size (b : Bytes) : (forceVersionVariant b).size = b.size := by
   simp only [forceVersionVariant, Array.size_set!]
+  done
 
 theorem fvv_get6 (b : Bytes) (hb : b.size = 16) :
     (forceVersionVariant b)[6]?
@@ -455,6 +484,7 @@ theorem fvv_get6 (b : Bytes) (hb : b.size = 16) :
   have h6 : (b[6]? : Option Byte) = some (b[6]'(by omega)) := Array.getElem?_eq_getElem (by omega)
   simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
     h6, h6lt, h8ne6, reduceIte, Option.map_some, Option.getD_some, Array.size_setIfInBounds]
+  done
 
 theorem fvv_get8 (b : Bytes) (hb : b.size = 16) :
     (forceVersionVariant b)[8]?
@@ -464,6 +494,7 @@ theorem fvv_get8 (b : Bytes) (hb : b.size = 16) :
   have h8 : (b[8]? : Option Byte) = some (b[8]'(by omega)) := Array.getElem?_eq_getElem (by omega)
   simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
     h8, h8lt, reduceIte, Option.map_some, Option.getD_some, Array.size_setIfInBounds]
+  done
 
 theorem fvv_get_other (b : Bytes) (j : Nat) (hj6 : j ≠ 6) (hj8 : j ≠ 8) :
     (forceVersionVariant b)[j]? = b[j]? := by
@@ -471,6 +502,7 @@ theorem fvv_get_other (b : Bytes) (j : Nat) (hj6 : j ≠ 6) (hj8 : j ≠ 8) :
   have h6nej : (6 : Nat) ≠ j := by omega
   simp only [forceVersionVariant, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds,
     h8nej, h6nej, reduceIte, Array.size_setIfInBounds]
+  done
 
 /-- Buffers are equal when all their optional reads agree. -/
 theorem bytes_eq_of_getElem? (a b : Bytes) (hsize : a.size = b.size)
@@ -483,18 +515,21 @@ theorem bytes_eq_of_getElem? (a b : Bytes) (hsize : a.size = b.size)
     have hh := h j
     rw [h1, h2] at hh
     exact Option.some.inj hh
+  done
 
 theorem ver_byte_bound (m : Fin 64) (b : Byte) : (m.val / 4) * 16 + b.val % 16 < 256 := by
   have hm : m.val < 64 := m.isLt
   have hb : b.val < 256 := b.isLt
   have hmod : b.val % 16 < 16 := Nat.mod_lt _ (by omega)
   omega
+  done
 
 theorem var_byte_bound (m : Fin 64) (b : Byte) : (m.val % 4) * 64 + b.val % 64 < 256 := by
   have hm : m.val < 64 := m.isLt
   have hb : b.val < 256 := b.isLt
   have hmod : b.val % 64 < 64 := Nat.mod_lt _ (by omega)
   omega
+  done
 
 /-- Fill the six forced positions (version nibble, variant top bits) with a
 chosen pattern. -/
@@ -506,6 +541,7 @@ def forceModel (y : Bytes) (hy : y.size = 16) (m : Fin 64) : Bytes :=
 theorem forceModel_size (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
     (forceModel y hy m).size = y.size := by
   simp only [forceModel, Array.size_setIfInBounds]
+  done
 
 theorem forceModel_get6 (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
     (forceModel y hy m)[6]?
@@ -514,6 +550,7 @@ theorem forceModel_get6 (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
   have h8ne6 : (8 : Nat) ≠ 6 := by omega
   simp only [forceModel, Array.getElem?_setIfInBounds, reduceIte, h8ne6, h6lt,
     Array.size_setIfInBounds]
+  done
 
 theorem forceModel_get8 (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
     (forceModel y hy m)[8]?
@@ -521,6 +558,7 @@ theorem forceModel_get8 (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
   have h8lt : 8 < y.size := by rw [hy]; omega
   simp only [forceModel, Array.getElem?_setIfInBounds, reduceIte, h8lt,
     Array.size_setIfInBounds]
+  done
 
 theorem forceModel_get6_val (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
     ((forceModel y hy m)[6]'(by rw [forceModel_size, hy]; omega)).val
@@ -531,6 +569,7 @@ theorem forceModel_get6_val (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
   have h := forceModel_get6 y hy m
   rw [h2] at h
   exact congrArg Fin.val (Option.some.inj h)
+  done
 
 theorem forceModel_get8_val (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
     ((forceModel y hy m)[8]'(by rw [forceModel_size, hy]; omega)).val
@@ -541,6 +580,7 @@ theorem forceModel_get8_val (y : Bytes) (hy : y.size = 16) (m : Fin 64) :
   have h := forceModel_get8 y hy m
   rw [h2] at h
   exact congrArg Fin.val (Option.some.inj h)
+  done
 
 theorem forceModel_other (y : Bytes) (hy : y.size = 16) (m : Fin 64) (j : Nat)
     (hj6 : j ≠ 6) (hj8 : j ≠ 8) : (forceModel y hy m)[j]? = y[j]? := by
@@ -548,6 +588,7 @@ theorem forceModel_other (y : Bytes) (hy : y.size = 16) (m : Fin 64) (j : Nat)
   have h6nej : (6 : Nat) ≠ j := by omega
   simp only [forceModel, Array.getElem?_setIfInBounds, reduceIte, h8nej, h6nej,
     Array.size_setIfInBounds]
+  done
 
 /-- Filling the forced positions always yields a buffer that the force step maps
 to the same admissible buffer. -/
@@ -594,6 +635,7 @@ theorem fvv_forceModel (y : Bytes) (hy : y.size = 16) (hfix : forceVersionVarian
           exact Nat.mod_eq_of_lt hr
         rw [hmod]
       · rw [fvv_get_other _ j hj6 hj8, forceModel_other y hy m j hj6 hj8]
+  done
 
 /-- Distinct patterns give distinct buffers: the free six bits are recoverable. -/
 theorem forceModel_inj (y : Bytes) (hy : y.size = 16) (m1 m2 : Fin 64)
@@ -620,6 +662,7 @@ theorem forceModel_inj (y : Bytes) (hy : y.size = 16) (m1 m2 : Fin 64)
   have hr6 : (y[6]'(by rw [hy]; omega)).val % 16 < 16 := Nat.mod_lt _ (by omega)
   have hr8 : (y[8]'(by rw [hy]; omega)).val % 64 < 64 := Nat.mod_lt _ (by omega)
   omega
+  done
 
 /-- Every buffer that the force step maps to y is obtained by filling the six
 free positions: the fiber is exhausted by forceModel. -/
@@ -659,7 +702,7 @@ theorem forceModel_surj (y : Bytes) (hy : y.size = 16)
         omega
       suffices ∀ a b c : Nat, b / 64 < 4 → c % 16 = a % 16 →
           (a / 16 * 4 + b / 64) / 4 * 16 + c % 16 = a by
-        exact this _ _ _ hx8div hy6mod
+        convert this _ _ _ hx8div hy6mod using 1
       intro a b c hb hc
       omega
     · by_cases hj8 : j = 8
@@ -679,12 +722,13 @@ theorem forceModel_surj (y : Bytes) (hy : y.size = 16)
           omega
         suffices ∀ a b c : Nat, b / 64 < 4 → c % 64 = b % 64 →
             (a / 16 * 4 + b / 64) % 4 * 64 + c % 64 = b by
-          exact this _ _ _ hx8div hy8mod
+          convert this _ _ _ hx8div hy8mod using 1
         intro a b c hb hc
         omega
       · rw [forceModel_other y hy ⟨_, by omega⟩ j hj6 hj8]
         rw [← hFx]
         exact fvv_get_other x j hj6 hj8
+  done
 
 /-- The forced version and variant bits are a 64-to-1 quotient. For any buffer y
 that the force step fixes, the fiber of y is in bijection with Fin 64: the six
@@ -694,11 +738,12 @@ theorem fvv_fiber_bijection (y : Bytes) (hy : y.size = 16) (hfix : forceVersionV
     ∃ G : Fin 64 → Bytes,
       (∀ m, forceVersionVariant (G m) = y)
       ∧ Function.Injective G
-      ∧ (∀ x, x.size = 16 → forceVersionVariant x = y → ∃ m, G m = x) :=
-  ⟨forceModel y hy,
+      ∧ (∀ x, x.size = 16 → forceVersionVariant x = y → ∃ m, G m = x) := by
+  exact ⟨forceModel y hy,
    fun m => fvv_forceModel y hy hfix m,
    fun m1 m2 h => forceModel_inj y hy m1 m2 h,
    fun x hx hFx => forceModel_surj y hy x hx hFx⟩
+  done
 
 /-- The full pipeline fiber. For an admissible value y, the pairs of parents that
 compose and then force to y are in bijection with a template that does not depend
@@ -752,6 +797,7 @@ theorem pipeline_fiber (fs : List (Nat × Field)) (sel : Nat)
     obtain ⟨t, hts, hfm⟩ := fiberMap_surj fs sel hvalid hnodup hdisjG hcov
       (forceModel y hy m) (by rw [forceModel_size, hy]) a b ha hb hm.symm
     exact ⟨(m, ⟨t, hts⟩), by simpa using hfm⟩
+  done
 
 theorem fvv_byte6_val (b : Bytes) (hb : b.size = 16) :
     ((forceVersionVariant b)[6]'(by rw [fvv_size, hb]; omega)).val
@@ -762,6 +808,7 @@ theorem fvv_byte6_val (b : Bytes) (hb : b.size = 16) :
   have h := fvv_get6 b hb
   rw [h2] at h
   exact congrArg Fin.val (Option.some.inj h)
+  done
 
 theorem fvv_byte8_val (b : Bytes) (hb : b.size = 16) :
     ((forceVersionVariant b)[8]'(by rw [fvv_size, hb]; omega)).val
@@ -772,6 +819,7 @@ theorem fvv_byte8_val (b : Bytes) (hb : b.size = 16) :
   have h := fvv_get8 b hb
   rw [h2] at h
   exact congrArg Fin.val (Option.some.inj h)
+  done
 
 theorem fvv_byte_other_val (b : Bytes) (hb : b.size = 16) (j : Nat) (hj : j < 16)
     (hj6 : j ≠ 6) (hj8 : j ≠ 8) :
@@ -783,6 +831,7 @@ theorem fvv_byte_other_val (b : Bytes) (hb : b.size = 16) (j : Nat) (hj : j < 16
   have h := fvv_get_other b j hj6 hj8
   rw [h2, Array.getElem?_eq_getElem (by rw [hb]; omega)] at h
   exact congrArg Fin.val (Option.some.inj h)
+  done
 
 /-- Locality of the force step: it rewrites bytes 6 and 8 and copies every
 other byte. Two buffers whose optional reads agree therefore force to the same
@@ -823,3 +872,4 @@ theorem fvv_locality (b c : Bytes) (hb : b.size = 16) (hc : c.size = 16)
         rw [hv]
       · rw [fvv_get_other b j hj6 hj8, fvv_get_other c j hj6 hj8]
         exact ho j
+  done

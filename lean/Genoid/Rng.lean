@@ -23,21 +23,34 @@ theorem rngNext_bound (s : Nat) :
   refine ⟨Nat.mod_lt _ (by omega), Nat.xor_lt_two_pow (n := 32) ?_ ?_⟩
   · exact Nat.mod_lt _ (by omega)
   · exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (Nat.mod_lt _ (by omega))
+  done
 
 /-- Golden: seed (0, 0) initializes to 0 (Rust ground truth). -/
-theorem rng_golden_init_zero : rngInit 0 0 = 0 := by decide
+theorem rng_golden_init_zero : rngInit 0 0 = 0 := by
+  decide
+  done
 
 /-- Golden: first step from seed (0, 0) (Rust ground truth). -/
-theorem rng_golden_00_a : rngNext (rngInit 0 0) = (2654435769, 3140639042) := by decide
+theorem rng_golden_00_a : rngNext (rngInit 0 0) = (2654435769, 3140639042) := by
+  decide
+  done
 
 /-- Golden: second step from seed (0, 0) (Rust ground truth). -/
-theorem rng_golden_00_b : rngNext 2654435769 = (1013904242, 2614113004) := by decide
+theorem rng_golden_00_b : rngNext 2654435769 = (1013904242, 2614113004) := by
+  decide
+  done
 
 /-- Golden: init from the export golden seeds (Rust ground truth). -/
-theorem rng_golden_dead_init : rngInit 0xDEADBEEF 0x4F15F00D = 3778863556 := by decide
+theorem rng_golden_dead_init : rngInit 0xDEADBEEF 0x4F15F00D = 3778863556 := by
+  decide
+  done
 
 /-- Golden: first step from the export golden seeds (Rust ground truth). -/
-theorem rng_golden_dead_a : rngNext 3778863556 = (2138332029, 3126139716) := by decide
+theorem rng_golden_dead_a : rngNext 3778863556 = (2138332029, 3126139716) := by
+  decide
+  done
 
 /-- Golden: second step from the export golden seeds (Rust ground truth). -/
-theorem rng_golden_dead_b : rngNext 2138332029 = (497800502, 1389193734) := by decide
+theorem rng_golden_dead_b : rngNext 2138332029 = (497800502, 1389193734) := by
+  decide
+  done

@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
-# Fail unless every theorem in Genoid/*.lean depends only on propext and Quot.sound.
+# Fail unless every theorem in Genoid/*.lean depends only on propext and Quot.sound,
+# and every proof ends with done.
 set -eu
 cd "$(dirname "$0")"
 tmp="Genoid/__axioms.lean"
@@ -19,3 +20,10 @@ if grep -E "depends on axioms" "$out" | grep -vE "depends on axioms: \[(propext,
   exit 1
 fi
 echo "AXIOMS OK: $count theorems, propext/Quot.sound only"
+
+done_count=$(grep -rhoE "^[[:space:]]+done[[:space:]]*$" Genoid --include="*.lean" | wc -l | tr -d ' ')
+[ "$done_count" -eq "$theorems" ] || {
+  echo "every proof must end with done: $done_count for $theorems theorems" >&2
+  exit 1
+}
+echo "DONE OK: $done_count proofs closed with done"
