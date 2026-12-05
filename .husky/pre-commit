@@ -1,3 +1,7 @@
 cargo clippy --workspace -- -D warnings
 cargo run -q -p genoid-tool -- check-paper paper/paper.tex
 cargo run -q -p genoid-tool -- verify-evidence .
+
+if command -v lake >/dev/null 2>&1; then
+  sh lean/check-axioms.sh
+fi
