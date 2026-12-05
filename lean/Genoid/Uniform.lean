@@ -647,10 +647,6 @@ theorem forceModel_surj (y : Bytes) (hy : y.size = 16)
       rw [forceModel_get6 y hy ⟨_, by omega⟩, Array.getElem?_eq_getElem (by rw [hx]; omega)]
       congr 1
       apply Fin.ext
-      show ((x[6]'(by rw [hx]; omega)).val / 16 * 4
-            + (x[8]'(by rw [hx]; omega)).val / 64) / 4 * 16
-            + (y[6]'(by rw [hy]; omega)).val % 16
-          = (x[6]'(by rw [hx]; omega)).val
       have hy6mod : (y[6]'(by rw [hy]; omega)).val % 16
           = (x[6]'(by rw [hx]; omega)).val % 16 := by
         have h6v : (y[6]'(by rw [hy]; omega)).val
@@ -661,24 +657,16 @@ theorem forceModel_surj (y : Bytes) (hy : y.size = 16)
           exact congrArg Fin.val (Option.some.inj hy6)
         have := Nat.mod_lt (x[6]'(by rw [hx]; omega)).val (by omega : 0 < 16)
         omega
-      have hm4 : ((x[6]'(by rw [hx]; omega)).val / 16 * 4
-          + (x[8]'(by rw [hx]; omega)).val / 64) / 4
-          = (x[6]'(by rw [hx]; omega)).val / 16 := by omega
-      have hx6dec : (x[6]'(by rw [hx]; omega)).val
-          = 16 * ((x[6]'(by rw [hx]; omega)).val / 16)
-            + (x[6]'(by rw [hx]; omega)).val % 16 := by
-        have := Nat.div_add_mod (x[6]'(by rw [hx]; omega)).val 16
-        omega
+      suffices ∀ a b c : Nat, b / 64 < 4 → c % 16 = a % 16 →
+          (a / 16 * 4 + b / 64) / 4 * 16 + c % 16 = a by
+        exact this _ _ _ hx8div hy6mod
+      intro a b c hb hc
       omega
     · by_cases hj8 : j = 8
       · subst hj8
         rw [forceModel_get8 y hy ⟨_, by omega⟩, Array.getElem?_eq_getElem (by rw [hx]; omega)]
         congr 1
         apply Fin.ext
-        show ((x[6]'(by rw [hx]; omega)).val / 16 * 4
-              + (x[8]'(by rw [hx]; omega)).val / 64) % 4 * 64
-              + (y[8]'(by rw [hy]; omega)).val % 64
-            = (x[8]'(by rw [hx]; omega)).val
         have hy8mod : (y[8]'(by rw [hy]; omega)).val % 64
             = (x[8]'(by rw [hx]; omega)).val % 64 := by
           have h8v : (y[8]'(by rw [hy]; omega)).val
@@ -689,14 +677,10 @@ theorem forceModel_surj (y : Bytes) (hy : y.size = 16)
             exact congrArg Fin.val (Option.some.inj hy8)
           have := Nat.mod_lt (x[8]'(by rw [hx]; omega)).val (by omega : 0 < 64)
           omega
-        have hm4 : ((x[6]'(by rw [hx]; omega)).val / 16 * 4
-            + (x[8]'(by rw [hx]; omega)).val / 64) % 4
-            = (x[8]'(by rw [hx]; omega)).val / 64 := by omega
-        have hx8dec : (x[8]'(by rw [hx]; omega)).val
-            = 64 * ((x[8]'(by rw [hx]; omega)).val / 64)
-              + (x[8]'(by rw [hx]; omega)).val % 64 := by
-          have := Nat.div_add_mod (x[8]'(by rw [hx]; omega)).val 64
-          omega
+        suffices ∀ a b c : Nat, b / 64 < 4 → c % 64 = b % 64 →
+            (a / 16 * 4 + b / 64) % 4 * 64 + c % 64 = b by
+          exact this _ _ _ hx8div hy8mod
+        intro a b c hb hc
         omega
       · rw [forceModel_other y hy ⟨_, by omega⟩ j hj6 hj8]
         rw [← hFx]
