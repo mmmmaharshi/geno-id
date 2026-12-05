@@ -103,7 +103,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-server-dev-all
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-common postgresql-server-dev-18=18.3-1 postgresql-client-18=18.3-1
       - run: make -C native -j2
       - run: ls -l native/*.so
 
