@@ -3,9 +3,11 @@
 use std::collections::HashSet;
 
 use genoid::{
-    dbkey_layout, plan_from_trace, plan_from_trace_cost, plan_layout, plan_layout_with_cost,
-    read_field_u64, required_residual, uuid_to_bytes, validate_id, CostModel, FieldSpec, FillPlan,
-    Interpreter, Query, QueryKind, Role, SeededRng, Trace, TraceQuery, Workload,
+    complete_layout, conformance_layout, dbkey_layout, generate_rust, multitenant_layout,
+    plan_from_trace, plan_from_trace_cost, plan_layout, plan_layout_with_cost, read_field_u64,
+    required_residual, uuid_to_bytes, validate_id, CompiledFill, Constraint, CostModel, FieldSpec,
+    FieldType, FillPlan, Interpreter, Query, QueryKind, Role, SeededRng, Trace, TraceQuery,
+    V8Field, Workload,
 };
 
 fn spec(name: &str, role: Role, cardinality: u64, weight: u64) -> FieldSpec {
@@ -358,4 +360,127 @@ fn trace_cost_sets_roles_and_weights() {
         planned.report.expected_cost_ms.unwrap(),
         42.0 * CostModel::default().range_ms(52, 0.3)
     );
+}
+
+fn packed_layout() -> genoid::V8Layout {
+    complete_layout(
+        "packed",
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "a".into(),
+                start: 52,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some(vec![1, 2, 3, 4, 5]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "b".into(),
+                start: 66,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    min: Some(10),
+                    max: Some(245),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "c".into(),
+                start: 74,
+                length: 4,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some(vec![7, 9]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+fn assert_compiled_matches(layout: &genoid::V8Layout) {
+    let plan = FillPlan::compile(layout).unwrap();
+    for seed in [1u32, 42, 0xDEAD_BEEF] {
+        let mut reference = Interpreter::new(plan.clone(), SeededRng::new(seed, seed ^ 0x9E37));
+        let mut compiled = CompiledFill::new(plan.clone(), SeededRng::new(seed, seed ^ 0x9E37));
+        for tick in [1000u64, 1000, 999, 1001, 1001, 2000, 2000] {
+            let expected = reference.next_id_at(tick);
+            let actual = compiled.next_id_at(tick);
+            assert_eq!(
+                actual, expected,
+                "layout {} seed {seed} tick {tick}",
+                layout.name
+            );
+            assert!(validate_id(&actual, layout), "{actual}");
+        }
+    }
+}
+
+#[test]
+fn compiled_fill_matches_reference_interpreter() {
+    assert_compiled_matches(&dbkey_layout());
+    assert_compiled_matches(&multitenant_layout());
+    assert_compiled_matches(&conformance_layout());
+    assert_compiled_matches(&packed_layout());
+    let planned = plan_layout("tenant_heavy", &tenant_workload()).unwrap();
+    assert_compiled_matches(&planned.layout);
+}
+
+#[test]
+fn packed_groups_form_one_joint_draw() {
+    let plan = FillPlan::compile(&packed_layout()).unwrap();
+    assert_eq!(plan.groups.len(), 1);
+    assert_eq!(plan.groups[0].len(), 3);
+    let source = generate_rust(&plan);
+    assert!(source.contains("bounded_u128(entropy, 2360)"), "{source}");
+    assert!(source.contains("allowed_"), "{source}");
+    assert!(source.contains("Generated from fill plan"), "{source}");
+    assert_eq!(source, generate_rust(&plan), "codegen is deterministic");
+}
+
+#[test]
+fn oversized_domain_stays_a_singleton_group() {
+    let layout = complete_layout(
+        "huge-range",
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "wide".into(),
+                start: 66,
+                length: 40,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    min: Some(0),
+                    max: Some((1u64 << 40) - 1),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    );
+    let plan = FillPlan::compile(&layout).unwrap();
+    assert_eq!(plan.groups.len(), 1);
+    assert_eq!(plan.groups[0].len(), 1);
+    assert_compiled_matches(&layout);
 }

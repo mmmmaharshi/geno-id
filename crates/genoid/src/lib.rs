@@ -15,10 +15,10 @@ mod structured;
 mod uuid;
 pub use bounded::{bounded_u128, bounded_u64};
 pub use compiler::{
-    expected_cost, plan_from_trace, plan_from_trace_cost, plan_layout, plan_layout_with_cost,
-    required_residual, BitAllocationReport, CostModel, FieldSpec, FillOp, FillPlan, FillStep,
-    Interpreter, PlannedLayout, Query, QueryKind, Role, Trace, TraceQuery, Workload,
-    FILL_PLAN_VERSION,
+    domain_size, expected_cost, generate_rust, plan_from_trace, plan_from_trace_cost, plan_layout,
+    plan_layout_with_cost, required_residual, BitAllocationReport, CompiledFill, CostModel,
+    FieldSpec, FillOp, FillPlan, FillStep, Interpreter, PlannedLayout, Query, QueryKind, Role,
+    Trace, TraceQuery, Workload, FILL_PLAN_VERSION,
 };
 pub use dist::{
     AllocError, CounterAllocator, DistributedGenerator, DurableStore, FileStore,

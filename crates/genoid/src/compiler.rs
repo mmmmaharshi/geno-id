@@ -4,13 +4,13 @@ use std::collections::{BTreeMap, HashSet};
 
 use sha2::{Digest, Sha256};
 
-use crate::bounded::bounded_u64;
+use crate::bounded::{bounded_u128, bounded_u64};
 use crate::generators::now_ms;
 use crate::registry::layout_id;
 use crate::rng::Entropy;
 use crate::structured::{
-    complete_layout, force_version_variant, repair_constraints_entropy, validate_layout,
-    Constraint, FieldType, V8Field, V8Layout,
+    complete_layout, force_version_variant, validate_layout, Constraint, FieldType, V8Field,
+    V8Layout,
 };
 use crate::{to_uuid_string, write_field_value};
 
@@ -70,6 +70,9 @@ pub struct FillPlan {
     pub layout_name: String,
     /// Ordered fill operations.
     pub steps: Vec<FillStep>,
+    /// Packed bounded groups, as indices into steps. Each group draws one
+    /// joint index and splits it by mixed-radix divmod.
+    pub groups: Vec<Vec<usize>>,
     /// Bits left to entropy after typed fields.
     pub residual_bits: usize,
 }
@@ -132,11 +135,13 @@ impl FillPlan {
             .filter(|s| !matches!(s.op, FillOp::Entropy))
             .map(|s| s.field.length)
             .sum();
+        let groups = compute_groups(&steps);
         Ok(Self {
             version: FILL_PLAN_VERSION,
             layout_id: layout_id(layout),
             layout_name: layout.name.clone(),
             steps,
+            groups,
             residual_bits: 122usize.saturating_sub(used),
         })
     }
@@ -149,6 +154,18 @@ impl FillPlan {
         let _ = writeln!(s, "genoid-fill-plan-v{}", self.version);
         let _ = writeln!(s, "layout {} {}", hex16(&self.layout_id), self.layout_name);
         let _ = writeln!(s, "residual {}", self.residual_bits);
+        let _ = write!(s, "groups");
+        for group in &self.groups {
+            let _ = write!(s, " [");
+            for (i, idx) in group.iter().enumerate() {
+                if i > 0 {
+                    let _ = write!(s, ",");
+                }
+                let _ = write!(s, "{idx}");
+            }
+            let _ = write!(s, "]");
+        }
+        let _ = writeln!(s);
         for step in &self.steps {
             let f = &step.field;
             let _ = write!(
@@ -213,10 +230,111 @@ fn max_for_len(len: usize) -> u64 {
     }
 }
 
+fn field_max_u128(len: usize) -> u128 {
+    if len >= 128 {
+        u128::MAX
+    } else {
+        (1u128 << len) - 1
+    }
+}
+
+/// Number of admissible values of a bounded field.
+pub fn domain_size(field: &V8Field) -> u128 {
+    let Some(c) = &field.constraint else {
+        return field_max_u128(field.length) + 1;
+    };
+    if let Some(a) = &c.allowed {
+        return (a.len() as u128).max(1);
+    }
+    match (c.min, c.max) {
+        (Some(mn), Some(mx)) => mx as u128 - mn as u128 + 1,
+        (Some(mn), None) => field_max_u128(field.length) - mn as u128 + 1,
+        (None, Some(mx)) => mx as u128 + 1,
+        (None, None) => field_max_u128(field.length) + 1,
+    }
+}
+
+/// Greedily pack consecutive bounded steps into joint-draw groups whose
+/// domain product fits in 32 bits. A single oversized domain stays singleton.
+fn compute_groups(steps: &[FillStep]) -> Vec<Vec<usize>> {
+    let mut groups = Vec::new();
+    let mut current: Vec<usize> = Vec::new();
+    let mut product: u128 = 1;
+    for (i, step) in steps.iter().enumerate() {
+        if step.op != FillOp::Bounded {
+            continue;
+        }
+        let d = domain_size(&step.field).max(1);
+        if current.is_empty() {
+            current.push(i);
+            product = d;
+            continue;
+        }
+        match product.checked_mul(d) {
+            Some(p) if p <= (1u128 << 32) => {
+                current.push(i);
+                product = p;
+            }
+            _ => {
+                groups.push(std::mem::take(&mut current));
+                current.push(i);
+                product = d;
+            }
+        }
+    }
+    if !current.is_empty() {
+        groups.push(current);
+    }
+    groups
+}
+
+fn value_for_index(field: &V8Field, index: u64) -> u64 {
+    let Some(c) = &field.constraint else {
+        return index;
+    };
+    if let Some(a) = &c.allowed {
+        return a[index as usize];
+    }
+    match (c.min, c.max) {
+        (Some(mn), _) => mn + index,
+        (None, Some(_)) => index,
+        (None, None) => index,
+    }
+}
+
+fn counter_maxes(plan: &FillPlan) -> Vec<u64> {
+    plan.steps
+        .iter()
+        .filter_map(|s| match s.op {
+            FillOp::Counter { .. } => Some(max_for_len(s.field.length)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn init_counter_values<E: Entropy + ?Sized>(counters: &mut [u64], maxes: &[u64], entropy: &mut E) {
+    for i in 0..maxes.len() {
+        let half = maxes[i] / 2 + 1;
+        counters[i] = bounded_u64(entropy, half);
+    }
+}
+
+fn advance_counter_values(counters: &mut [u64], maxes: &[u64], tick: &mut u64) {
+    let exhausted = maxes.iter().enumerate().any(|(i, &m)| counters[i] >= m);
+    if exhausted {
+        *tick = tick.saturating_add(1);
+        counters.fill(0);
+        return;
+    }
+    for i in 0..maxes.len() {
+        counters[i] = counters[i].saturating_add(1).min(maxes[i]);
+    }
+}
+
 /// Reference interpreter for a fill plan.
 ///
 /// The interpreter is the direct-fill semantics: one entropy draw, typed
-/// fields written, bounded fields repaired with exact draws, version stamped.
+/// fields written, packed bounded groups drawn jointly, version stamped.
 /// The stateful counter and clock rules match StructuredGenerator.
 pub struct Interpreter<E: Entropy> {
     plan: FillPlan,
@@ -230,14 +348,7 @@ pub struct Interpreter<E: Entropy> {
 impl<E: Entropy> Interpreter<E> {
     /// Build an interpreter for a compiled plan.
     pub fn new(plan: FillPlan, entropy: E) -> Self {
-        let maxes = plan
-            .steps
-            .iter()
-            .filter_map(|s| match s.op {
-                FillOp::Counter { .. } => Some(max_for_len(s.field.length)),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
+        let maxes = counter_maxes(&plan);
         let counters = vec![0; maxes.len()];
         Self {
             plan,
@@ -256,26 +367,10 @@ impl<E: Entropy> Interpreter<E> {
 
     fn advance(&mut self) {
         if !self.started {
-            for i in 0..self.maxes.len() {
-                let half = self.maxes[i] / 2 + 1;
-                self.counters[i] = bounded_u64(&mut self.entropy, half);
-            }
+            init_counter_values(&mut self.counters, &self.maxes, &mut self.entropy);
             self.started = true;
         }
-        let exhausted = self
-            .maxes
-            .iter()
-            .enumerate()
-            .any(|(i, &m)| self.counters[i] >= m);
-        if exhausted {
-            self.tick = self.tick.saturating_add(1);
-            self.counters.fill(0);
-            return;
-        }
-        for i in 0..self.maxes.len() {
-            let m = self.maxes[i];
-            self.counters[i] = self.counters[i].saturating_add(1).min(m);
-        }
+        advance_counter_values(&mut self.counters, &self.maxes, &mut self.tick);
     }
 
     /// Fill one 16-byte value at an explicit clock.
@@ -299,13 +394,24 @@ impl<E: Entropy> Interpreter<E> {
                 FillOp::Fixed => {
                     write_field_value(&mut b, &step.field, step.field.value.unwrap_or(0))
                 }
-                FillOp::Bounded => {
-                    let one = V8Layout {
-                        name: "step".into(),
-                        fields: vec![step.field.clone()],
-                    };
-                    repair_constraints_entropy(&one, &mut b, &mut self.entropy);
-                }
+                FillOp::Bounded => {}
+            }
+        }
+        for group in &self.plan.groups {
+            let product: u128 = group
+                .iter()
+                .map(|&i| domain_size(&self.plan.steps[i].field))
+                .product();
+            let mut j = bounded_u128(&mut self.entropy, product);
+            let mut indices = vec![0u64; group.len()];
+            for pos in (0..group.len()).rev() {
+                let d = domain_size(&self.plan.steps[group[pos]].field);
+                indices[pos] = (j % d) as u64;
+                j /= d;
+            }
+            for (pos, &si) in group.iter().enumerate() {
+                let f = &self.plan.steps[si].field;
+                write_field_value(&mut b, f, value_for_index(f, indices[pos]));
             }
         }
         force_version_variant(&mut b);
@@ -324,6 +430,245 @@ impl<E: Entropy> Interpreter<E> {
     }
 }
 
+/// AOT-compiled form of a fill plan.
+///
+/// Execution mirrors the reference interpreter operation for operation, so
+/// both consume entropy identically and produce byte-identical IDs for the
+/// same seeded stream. The difference is representation: masks, widths, and
+/// group products are precomputed once instead of being rediscovered by
+/// walking layout declarations on every ID.
+pub struct CompiledFill<E: Entropy> {
+    plan: FillPlan,
+    entropy: E,
+    tick: u64,
+    counters: Vec<u64>,
+    maxes: Vec<u64>,
+    started: bool,
+}
+
+impl<E: Entropy> CompiledFill<E> {
+    /// Compile a plan for execution.
+    pub fn new(plan: FillPlan, entropy: E) -> Self {
+        let maxes = counter_maxes(&plan);
+        let counters = vec![0; maxes.len()];
+        Self {
+            plan,
+            entropy,
+            tick: 0,
+            counters,
+            maxes,
+            started: false,
+        }
+    }
+
+    /// The plan this form was compiled from.
+    pub fn plan(&self) -> &FillPlan {
+        &self.plan
+    }
+
+    fn advance(&mut self) {
+        if !self.started {
+            init_counter_values(&mut self.counters, &self.maxes, &mut self.entropy);
+            self.started = true;
+        }
+        advance_counter_values(&mut self.counters, &self.maxes, &mut self.tick);
+    }
+
+    /// Fill one 16-byte value at an explicit clock.
+    pub fn next_at(&mut self, now: u64) -> [u8; 16] {
+        if now > self.tick {
+            self.tick = now;
+        }
+        self.advance();
+        let mut b = [0u8; 16];
+        self.entropy.fill(&mut b);
+        for step in &self.plan.steps {
+            match step.op {
+                FillOp::Entropy | FillOp::Bounded => {}
+                FillOp::TimestampMs => write_field_value(&mut b, &step.field, self.tick),
+                FillOp::TimestampUs => {
+                    write_field_value(&mut b, &step.field, self.tick.saturating_mul(1000))
+                }
+                FillOp::Counter { slot } => {
+                    write_field_value(&mut b, &step.field, self.counters[slot])
+                }
+                FillOp::Fixed => {
+                    write_field_value(&mut b, &step.field, step.field.value.unwrap_or(0))
+                }
+            }
+        }
+        for group in &self.plan.groups {
+            let product: u128 = group
+                .iter()
+                .map(|&i| domain_size(&self.plan.steps[i].field))
+                .product();
+            let mut j = bounded_u128(&mut self.entropy, product);
+            let mut indices = vec![0u64; group.len()];
+            for pos in (0..group.len()).rev() {
+                let d = domain_size(&self.plan.steps[group[pos]].field);
+                indices[pos] = (j % d) as u64;
+                j /= d;
+            }
+            for (pos, &si) in group.iter().enumerate() {
+                let f = &self.plan.steps[si].field;
+                write_field_value(&mut b, f, value_for_index(f, indices[pos]));
+            }
+        }
+        force_version_variant(&mut b);
+        b
+    }
+
+    /// Fill one UUID text at an explicit clock.
+    pub fn next_id_at(&mut self, now: u64) -> String {
+        let b = self.next_at(now);
+        to_uuid_string(&b)
+    }
+
+    /// Fill one UUID text at the host clock.
+    pub fn next_id(&mut self) -> String {
+        self.next_id_at(now_ms())
+    }
+}
+
+fn rust_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn gen_value_expr(field: &V8Field, index_var: &str, step: usize) -> String {
+    match &field.constraint {
+        Some(c) if c.allowed.is_some() => format!("allowed_{step}[{index_var} as usize]"),
+        Some(c) => match c.min {
+            Some(mn) if mn != 0 => format!("{mn} + {index_var}"),
+            _ => index_var.to_string(),
+        },
+        None => index_var.to_string(),
+    }
+}
+
+/// Generate equivalent Rust source for a fill plan.
+///
+/// The generated function is stateless: callers pass the tick and counter
+/// values for one ID. Counter initialization and tick advancement remain the
+/// caller's state machine, exactly as in `CompiledFill`.
+pub fn generate_rust(plan: &FillPlan) -> String {
+    use std::fmt::Write;
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "// Generated from fill plan {}. Do not edit.",
+        hex16(&plan.fingerprint())
+    );
+    let _ = writeln!(s, "#[allow(unused_variables)]");
+    let _ = writeln!(s, "pub fn fill<E: genoid::Entropy>(entropy: &mut E, tick: u64, counters: &[u64]) -> [u8; 16] {{");
+    let _ = writeln!(s, "    let mut b = [0u8; 16];");
+    let _ = writeln!(s, "    entropy.fill(&mut b);");
+    let _ = writeln!(
+        s,
+        "    let w = |b: &mut [u8; 16], start: usize, length: usize, name: &str, value: u64| {{"
+    );
+    let _ = writeln!(
+        s,
+        "        genoid::write_field_value(b, &genoid::V8Field {{"
+    );
+    let _ = writeln!(s, "            name: name.to_string(), start, length,");
+    let _ = writeln!(
+        s,
+        "            ftype: genoid::FieldType::Random, constraint: None, value: None,"
+    );
+    let _ = writeln!(s, "        }}, value);");
+    let _ = writeln!(s, "    }};");
+    for step in &plan.steps {
+        let f = &step.field;
+        match step.op {
+            FillOp::Entropy | FillOp::Bounded => {}
+            FillOp::TimestampMs => {
+                let _ = writeln!(
+                    s,
+                    "    w(&mut b, {}, {}, \"{}\", tick);",
+                    f.start,
+                    f.length,
+                    rust_escape(&f.name)
+                );
+            }
+            FillOp::TimestampUs => {
+                let _ = writeln!(
+                    s,
+                    "    w(&mut b, {}, {}, \"{}\", tick.saturating_mul(1000));",
+                    f.start,
+                    f.length,
+                    rust_escape(&f.name)
+                );
+            }
+            FillOp::Counter { slot } => {
+                let _ = writeln!(
+                    s,
+                    "    w(&mut b, {}, {}, \"{}\", counters[{slot}]);",
+                    f.start,
+                    f.length,
+                    rust_escape(&f.name)
+                );
+            }
+            FillOp::Fixed => {
+                let _ = writeln!(
+                    s,
+                    "    w(&mut b, {}, {}, \"{}\", {});",
+                    f.start,
+                    f.length,
+                    rust_escape(&f.name),
+                    f.value.unwrap_or(0)
+                );
+            }
+        }
+    }
+    for group in &plan.groups {
+        for &si in group {
+            let f = &plan.steps[si].field;
+            if let Some(c) = &f.constraint {
+                if let Some(a) = &c.allowed {
+                    let vals: Vec<String> = a.iter().map(|v| v.to_string()).collect();
+                    let _ = writeln!(
+                        s,
+                        "    let allowed_{si}: [u64; {}] = [{}];",
+                        a.len(),
+                        vals.join(", ")
+                    );
+                }
+            }
+        }
+        let product: u128 = group
+            .iter()
+            .map(|&i| domain_size(&plan.steps[i].field))
+            .product();
+        let _ = writeln!(
+            s,
+            "    let mut j = genoid::bounded_u128(entropy, {product});"
+        );
+        for pos in (0..group.len()).rev() {
+            let si = group[pos];
+            let d = domain_size(&plan.steps[si].field);
+            if pos == 0 {
+                let _ = writeln!(s, "    let idx_{si} = (j % {d}) as u64;");
+            } else {
+                let _ = writeln!(s, "    let idx_{si} = (j % {d}) as u64; j /= {d};");
+            }
+        }
+        for &si in group {
+            let f = &plan.steps[si].field;
+            let expr = gen_value_expr(f, &format!("idx_{si}"), si);
+            let _ = writeln!(
+                s,
+                "    w(&mut b, {}, {}, \"{}\", {expr});",
+                f.start,
+                f.length,
+                rust_escape(&f.name)
+            );
+        }
+    }
+    let _ = writeln!(s, "    genoid::force_version_variant(&mut b);");
+    let _ = writeln!(s, "    b");
+    let _ = writeln!(s, "}}");
+    s
+}
 /// Field role in a planned layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {

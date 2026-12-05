@@ -234,8 +234,15 @@ name, the residual bit count, then one line per step.
 Two plans with the same canonical bytes are the same plan.
 
 `Interpreter::new(plan, entropy)` is the reference semantics: one 16-byte
-entropy fill, typed fields written, bounded fields kept or repaired with exact
-draws, version and variant stamped. Counters and the clock follow section 7.
+entropy fill, typed fields written, bounded groups drawn jointly (one exact
+draw per group, split by mixed-radix divmod), version and variant stamped.
+Counters and the clock follow section 7. Groups are greedy over consecutive
+bounded fields with domain product at most 2^32; an oversized domain stays a
+singleton. `CompiledFill` executes the same operations from precomputed
+group products and matches the interpreter byte-for-byte on a shared entropy
+stream. `generate_rust(plan)` emits equivalent stateless Rust source; the
+differential suite pins interpreter/compiled equality across layouts, seeds,
+and tick jumps.
 
 `plan_layout(name, workload)` allocates:
 

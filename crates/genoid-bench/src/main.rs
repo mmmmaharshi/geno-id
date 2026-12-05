@@ -3,9 +3,9 @@ use std::collections::HashSet;
 
 use genoid::{
     allowed_ok, complete_layout, conformance_layout, dbkey_layout, gen_genoid, gen_hash_uuid,
-    gen_math_random, gen_structured_single, gen_v4_native, gen_v7, plan_layout, read_field_u64,
-    uuid_to_bytes, validate_id, FieldSpec, FieldType, FillPlan, GenoPool, Interpreter, OsRng, Role,
-    SeededRng, StructuredGenerator, V8Field, Workload,
+    gen_math_random, gen_structured_single, gen_v4_native, gen_v7, generate_rust, plan_layout,
+    read_field_u64, uuid_to_bytes, validate_id, Constraint, FieldSpec, FieldType, FillPlan,
+    GenoPool, Interpreter, OsRng, Role, SeededRng, StructuredGenerator, V8Field, Workload,
 };
 use genoid_bench::{
     bench_repeated, collision_test, collision_test_sorted, compare_bench, e1_composition,
@@ -24,6 +24,7 @@ fn main() {
         "scaled" => run_scaled(),
         "showdown" => run_showdown(),
         "plan" => run_plan(),
+        "codegen" => run_codegen(),
         _ => run_ci(),
     }
 }
@@ -656,4 +657,56 @@ fn run_plan() {
             std::process::exit(1);
         }
     }
+}
+
+fn run_codegen() {
+    let layout = complete_layout(
+        "packed",
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "a".into(),
+                start: 52,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some(vec![1, 2, 3, 4, 5]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "b".into(),
+                start: 66,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    min: Some(10),
+                    max: Some(245),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "c".into(),
+                start: 74,
+                length: 4,
+                ftype: FieldType::Shard,
+                constraint: Some(Constraint {
+                    allowed: Some(vec![7, 9]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    );
+    let plan = FillPlan::compile(&layout).unwrap();
+    print!("{}", generate_rust(&plan));
 }

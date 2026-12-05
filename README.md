@@ -272,8 +272,11 @@ let planned = plan_layout("tenant_heavy", &Workload {
     collision_tau: 0.01,
 }).unwrap();
 let plan = FillPlan::compile(&planned.layout).unwrap();
-let mut interp = Interpreter::new(plan, SeededRng::new(1, 2));
+let mut interp = Interpreter::new(plan.clone(), SeededRng::new(1, 2));
 let id = interp.next_id_at(1_700_000_000_000);
+let mut compiled = genoid::CompiledFill::new(plan.clone(), SeededRng::new(1, 2));
+assert_eq!(compiled.next_id_at(1_700_000_000_000), id);
+let source = genoid::generate_rust(&plan);
 ```
 
 ### `seal` / `verify` / `mask` / `unmask`
