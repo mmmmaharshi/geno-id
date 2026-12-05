@@ -524,12 +524,25 @@ fn decode_layout(bytes: &[u8]) -> Result<V8Layout, String> {
     Ok(V8Layout { name, fields })
 }
 
-fn sign_encoded(id: &[u8; 16], encoded: &[u8], key: &[u8; 32]) -> [u8; 32] {
-    let mut data = Vec::with_capacity(32 + encoded.len());
+pub(crate) fn signature_message(id: &[u8; 16], encoded: &[u8]) -> Vec<u8> {
+    let mut data = Vec::with_capacity(19 + 16 + encoded.len());
     data.extend_from_slice(b"genoid-registry-v1\0");
     data.extend_from_slice(id);
     data.extend_from_slice(encoded);
-    hmac_sha256(key, &data)
+    data
+}
+
+pub(crate) fn sign_encoded(id: &[u8; 16], encoded: &[u8], key: &[u8; 32]) -> [u8; 32] {
+    hmac_sha256(key, &signature_message(id, encoded))
+}
+
+pub(crate) fn signature_valid(
+    id: &[u8; 16],
+    encoded: &[u8],
+    key: &[u8; 32],
+    signature: &[u8; 32],
+) -> bool {
+    &sign_encoded(id, encoded, key) == signature
 }
 
 /// HMAC signature over a layout declaration.
@@ -539,7 +552,7 @@ pub fn layout_signature(layout: &V8Layout, key: &[u8; 32]) -> [u8; 32] {
 
 /// True when the signature matches the layout under this key.
 pub fn verify_layout_signature(layout: &V8Layout, key: &[u8; 32], signature: &[u8; 32]) -> bool {
-    &layout_signature(layout, key) == signature
+    signature_valid(&layout_id(layout), &encode_layout(layout), key, signature)
 }
 
 #[derive(Debug, Clone)]

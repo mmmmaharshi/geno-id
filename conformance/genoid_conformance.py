@@ -10,6 +10,7 @@ results/conformance-python.json and exits non-zero on any failure.
 """
 
 import hashlib
+import hmac
 import json
 import re
 import sys
@@ -723,6 +724,19 @@ def complete_layout(layout):
     return {"name": layout["name"], "fields": fields}
 
 
+def check_signature_vectors():
+    # Rust layout_signature(dbkey_layout(), key=[7u8; 32]) cross-check (spec 10).
+    layout = complete_layout(SHIPPED_LAYOUTS["dbkey"])
+    msg = (
+        b"genoid-registry-v1\x00"
+        + bytes.fromhex(layout_id_hex(layout))
+        + canonical_layout(layout)
+    )
+    sig = hmac.new(bytes([7] * 32), msg, hashlib.sha256).hexdigest()
+    expected = "9973f923f1e455408342541b637429ffb194ebed18bde4e309da47d1d447c400"
+    return [("layout_signature[dbkey,key=07*32] byte-exact", sig == expected)]
+
+
 def check_layout_ids():
     return [
         (
@@ -737,6 +751,7 @@ def check_layout_ids():
 def main():
     lemire = check_lemire()
     layout_ids = check_layout_ids()
+    signatures = check_signature_vectors()
     layouts = check_invalid_layouts()
     gen = check_generator()
     golden = check_golden()
@@ -756,10 +771,16 @@ def main():
         "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8",
         "lemire_section4": [{"case": n, "pass": p} for n, p in lemire],
         "layout_id_section10": [{"case": n, "pass": p} for n, p in layout_ids],
+        "signature_section10": [{"case": n, "pass": p} for n, p in signatures],
         "layout_validation_section3": [{"case": n, "pass": p} for n, p in layouts],
         "generator_properties_sections5_7": [{"case": n, "pass": p} for n, p in gen],
         "golden_corpus": golden,
-        "pass": ok(lemire) and ok(layout_ids) and ok(layouts) and ok(gen) and golden_ok,
+        "pass": ok(lemire)
+        and ok(layout_ids)
+        and ok(signatures)
+        and ok(layouts)
+        and ok(gen)
+        and golden_ok,
     }
     out = ROOT / "results" / "conformance-python.json"
     out.parent.mkdir(parents=True, exist_ok=True)

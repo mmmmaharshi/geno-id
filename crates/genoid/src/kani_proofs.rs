@@ -1,6 +1,10 @@
 use crate::bounded::{bounded_u128, bounded_u64};
-use crate::dist::{alloc_transition, lease_matches, renew_transition, AllocError, Lease};
+use crate::dist::{
+    alloc_transition, lease_matches, renew_transition, temp_path_for, AllocError, Lease,
+};
+use crate::registry::signature_message;
 use crate::rng::Entropy;
+use std::os::unix::ffi::OsStringExt;
 
 struct TwoWords {
     xs: [u64; 2],
@@ -192,4 +196,16 @@ fn renew_transition_branches() {
         Err(AllocError::Invalid(_)) => assert!(now.checked_add(ttl).is_none()),
         Err(_) => assert!(false),
     }
+}
+
+#[kani::proof]
+#[kani::unwind(48)]
+fn signature_message_framing() {
+    let id: [u8; 16] = kani::any();
+    let enc: [u8; 8] = kani::any();
+    let m = signature_message(&id, &enc);
+    assert!(m.len() == 43);
+    assert!(&m[0..19] == b"genoid-registry-v1\0");
+    assert!(&m[19..35] == &id);
+    assert!(&m[35..43] == &enc);
 }

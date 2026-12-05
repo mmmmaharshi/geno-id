@@ -231,6 +231,10 @@ impl FileStore {
     }
 }
 
+pub(crate) fn temp_path_for(path: &Path, pid: u32) -> PathBuf {
+    path.with_extension(format!("tmp{pid}"))
+}
+
 impl DurableStore for FileStore {
     fn load(&self) -> Result<Option<Vec<u8>>, AllocError> {
         match fs::read(&self.path) {
@@ -247,9 +251,7 @@ impl DurableStore for FileStore {
                 fs::create_dir_all(parent).map_err(|e| AllocError::Store(e.to_string()))?;
             }
         }
-        let tmp = self
-            .path
-            .with_extension(format!("tmp{}", std::process::id()));
+        let tmp = temp_path_for(&self.path, std::process::id());
         {
             let mut file = OpenOptions::new()
                 .create(true)
@@ -1054,5 +1056,39 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
         }
         self.leases.iter_mut().for_each(|l| *l = None);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod temp_path_tests {
+    use super::temp_path_for;
+    use std::path::Path;
+
+    #[test]
+    fn temp_path_is_sibling_with_pid_extension() {
+        for (raw, pid) in [
+            ("alloc.bin", 4242u32),
+            ("state", 7),
+            ("a.b.c", 99),
+            (".hidden", 5),
+        ] {
+            let path = Path::new(raw);
+            let tmp = temp_path_for(path, pid);
+            assert_eq!(tmp.parent(), path.parent(), "{raw}");
+            assert_eq!(tmp.file_stem(), path.file_stem(), "{raw}");
+            assert_eq!(
+                tmp.extension().map(|e| e.to_string_lossy()),
+                Some(format!("tmp{pid}").into()),
+                "{raw}"
+            );
+            assert_ne!(tmp, path, "{raw}");
+        }
+        let nested = Path::new("dir/sub/alloc.bin");
+        let tmp = temp_path_for(nested, 4242);
+        assert_eq!(tmp.parent(), nested.parent());
+        assert_eq!(
+            tmp.extension().map(|e| e.to_string_lossy()),
+            Some("tmp4242".into())
+        );
     }
 }

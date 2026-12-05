@@ -57,6 +57,27 @@
       "domain": "expires/now/ttl any u64, ttl >= 1",
       "properties": "Ok(v) iff expires > now and v == now+ttl (no overflow); Expired iff expires <= now; Invalid iff now+ttl overflows; no other outcome",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "signature_message_framing",
+      "target": "crates/genoid/src/registry.rs signature_message (extracted framing used by sign_encoded)",
+      "domain": "id any [u8; 16], encoded any [u8; 8]",
+      "properties": "message is exactly domain||id||encoded: length 43, prefix genoid-registry-v1 NUL at [0..19], id at [19..35], encoded at [35..43] (unwind 48 for byte copies)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "temp_path_for (unit test, not Kani)",
+      "target": "crates/genoid/src/dist.rs temp_path_for used by FileStore::save",
+      "domain": "representative paths: bare, dotted, hidden, nested; pid in {5,7,99,4242}",
+      "properties": "same parent dir, same file stem, extension == tmp{pid}, result != original path",
+      "result": "cargo test dist::temp_path_tests PASS (Kani over std Path internals does not terminate in reasonable time; fsync/rename ordering remains chaos-test evidence)"
+    },
+    {
+      "name": "layout_signature byte-exactness (Python cross-check, not Kani)",
+      "target": "crates/genoid/src/registry.rs layout_signature + secure::hmac_sha256",
+      "domain": "dbkey layout (completed), key = 0x07 * 32",
+      "properties": "HMAC-SHA256 over domain||layout_id||canonical(layout) equals Rust-computed signature 9973f923f1e455408342541b637429ffb194ebed18bde4e309da47d1d447c400, recomputed independently in Python (hmac/hashlib)",
+      "result": "pass (conformance/genoid_conformance.py signature_section10)"
     }
   ],
   "pass": true

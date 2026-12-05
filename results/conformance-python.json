@@ -49,6 +49,12 @@
       "pass": true
     }
   ],
+  "signature_section10": [
+    {
+      "case": "layout_signature[dbkey,key=07*32] byte-exact",
+      "pass": true
+    }
+  ],
   "layout_validation_section3": [
     {
       "case": "valid dbkey layout accepted",
