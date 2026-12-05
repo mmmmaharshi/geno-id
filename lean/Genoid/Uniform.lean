@@ -191,7 +191,10 @@ theorem writeField_congr_outside (b c : Bytes) (start v len : Nat)
       rw [show start + (p - start) = p from by omega] at e1
       rw [show start + (p - start) = p from by omega] at e2
       rw [e1, e2]
-    · have houtp : p < start ∨ start + len ≤ p := by omega
+    · have houtp : p < start ∨ start + len ≤ p := by
+        rcases Nat.lt_or_ge p start with h | h
+        · exact Or.inl h
+        · exact Or.inr (Nat.le_of_not_lt (fun hlt => hin ⟨h, hlt⟩))
       rw [readBit_writeField_outside len c start v p (fun i hi => by rw [hsize]; exact hb i hi) hc houtp,
           readBit_writeField_outside len b start v p hb hpb houtp,
           hout p (by omega) houtp]

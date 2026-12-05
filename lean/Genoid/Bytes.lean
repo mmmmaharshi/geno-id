@@ -75,8 +75,8 @@ theorem forceVariantTop : ∀ b : Byte, (b.val % 64 + 0x80) / 64 = 2 := by
 
 /-- `scramble_byte(0xAB) = 0xF6` (matches the Rust unit test). -/
 theorem scramble_known_AB : scrambleByte ⟨0xAB, by omega⟩ = 0xF6 := by
-  native_decide
+  decide
 
 /-- `scramble_byte(0x00) = 0x00`. -/
 theorem scramble_known_00 : scrambleByte ⟨0, by omega⟩ = 0 := by
-  native_decide
+  decide
