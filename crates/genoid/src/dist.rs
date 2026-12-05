@@ -43,6 +43,44 @@ pub struct HybridLogicalClock {
     logical: u32,
 }
 
+pub(crate) fn hlc_step(physical_ms: u64, logical: u32, at: u64) -> (u64, u32) {
+    if at > physical_ms {
+        (at, 0)
+    } else {
+        match logical.checked_add(1) {
+            Some(v) => (physical_ms, v),
+            None => (physical_ms.saturating_add(1), 0),
+        }
+    }
+}
+
+pub(crate) fn hlc_observe(
+    local_phys: u64,
+    local_log: u32,
+    remote_phys: u64,
+    remote_log: u32,
+    now_ms: u64,
+) -> (u64, u32) {
+    let physical = now_ms.max(local_phys).max(remote_phys);
+    if physical > local_phys && physical > remote_phys {
+        (physical, 0)
+    } else if physical == local_phys && physical == remote_phys {
+        (local_phys, local_log.max(remote_log).saturating_add(1))
+    } else if physical == local_phys {
+        hlc_step(local_phys, local_log, physical)
+    } else {
+        (physical, remote_log.saturating_add(1))
+    }
+}
+
+pub(crate) fn hlc_advance(physical_ms: u64, logical: u32, to: u64) -> (u64, u32) {
+    if to > physical_ms {
+        (to, 0)
+    } else {
+        (physical_ms, logical)
+    }
+}
+
 impl HybridLogicalClock {
     /// Create a clock for one node.
     pub fn new(node_id: u16) -> Self {
@@ -63,18 +101,9 @@ impl HybridLogicalClock {
     }
 
     fn step(&mut self, physical_ms: u64) {
-        if physical_ms > self.physical_ms {
-            self.physical_ms = physical_ms;
-            self.logical = 0;
-        } else {
-            match self.logical.checked_add(1) {
-                Some(v) => self.logical = v,
-                None => {
-                    self.physical_ms = self.physical_ms.saturating_add(1);
-                    self.logical = 0;
-                }
-            }
-        }
+        let (p, l) = hlc_step(self.physical_ms, self.logical, physical_ms);
+        self.physical_ms = p;
+        self.logical = l;
     }
 
     /// Advance the clock at a wall-clock reading.
@@ -85,33 +114,23 @@ impl HybridLogicalClock {
 
     /// Observe a remote timestamp and return the updated local timestamp.
     pub fn observe(&mut self, remote: &HybridTimestamp, now_ms: u64) -> HybridTimestamp {
-        let physical = now_ms.max(self.physical_ms).max(remote.physical_ms);
-        if physical > self.physical_ms && physical > remote.physical_ms {
-            self.physical_ms = physical;
-            self.logical = 0;
-        } else if physical == self.physical_ms && physical == remote.physical_ms {
-            self.logical = self.logical.max(remote.logical).saturating_add(1);
-            if self.logical == 0 {
-                self.physical_ms = self.physical_ms.saturating_add(1);
-            }
-        } else if physical == self.physical_ms {
-            self.step(physical);
-        } else {
-            self.physical_ms = physical;
-            self.logical = remote.logical.saturating_add(1);
-            if self.logical == 0 {
-                self.physical_ms = self.physical_ms.saturating_add(1);
-            }
-        }
+        let (p, l) = hlc_observe(
+            self.physical_ms,
+            self.logical,
+            remote.physical_ms,
+            remote.logical,
+            now_ms,
+        );
+        self.physical_ms = p;
+        self.logical = l;
         self.peek()
     }
 
     /// Move the physical component forward; used when an allocator is ahead.
     pub fn advance_to(&mut self, physical_ms: u64) {
-        if physical_ms > self.physical_ms {
-            self.physical_ms = physical_ms;
-            self.logical = 0;
-        }
+        let (p, l) = hlc_advance(self.physical_ms, self.logical, physical_ms);
+        self.physical_ms = p;
+        self.logical = l;
     }
 }
 

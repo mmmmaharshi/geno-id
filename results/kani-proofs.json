@@ -78,6 +78,27 @@
       "domain": "dbkey layout (completed), key = 0x07 * 32",
       "properties": "HMAC-SHA256 over domain||layout_id||canonical(layout) equals Rust-computed signature 9973f923f1e455408342541b637429ffb194ebed18bde4e309da47d1d447c400, recomputed independently in Python (hmac/hashlib)",
       "result": "pass (conformance/genoid_conformance.py signature_section10)"
+    },
+    {
+      "name": "hlc_step_strictly_increases",
+      "target": "crates/genoid/src/dist.rs hlc_step (extracted pure core of HybridLogicalClock::step/tick)",
+      "domain": "physical < u64::MAX, logical/at any",
+      "properties": "lexicographic (physical, logical) strictly increases; physical never decreases",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "hlc_observe_dominates_both",
+      "target": "crates/genoid/src/dist.rs hlc_observe (extracted pure core of HybridLogicalClock::observe)",
+      "domain": "all local/remote/now values symbolic",
+      "properties": "result >= remote lexicographically unconditionally; result >= local except the single saturated corner (physical=u64::MAX, logical=u32::MAX) where the step wrap resets logical to 0",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "hlc_advance_characterization",
+      "target": "crates/genoid/src/dist.rs hlc_advance (extracted pure core of HybridLogicalClock::advance_to)",
+      "domain": "all values symbolic",
+      "properties": "result == (to, 0) when to > physical else unchanged; never decreases lexicographically",
+      "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
   "pass": true

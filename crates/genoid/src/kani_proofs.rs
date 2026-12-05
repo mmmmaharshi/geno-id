@@ -1,6 +1,7 @@
 use crate::bounded::{bounded_u128, bounded_u64};
 use crate::dist::{
-    alloc_transition, lease_matches, renew_transition, temp_path_for, AllocError, Lease,
+    alloc_transition, hlc_advance, hlc_observe, hlc_step, lease_matches, renew_transition,
+    temp_path_for, AllocError, Lease,
 };
 use crate::registry::signature_message;
 use crate::rng::Entropy;
@@ -208,4 +209,41 @@ fn signature_message_framing() {
     assert!(&m[0..19] == b"genoid-registry-v1\0");
     assert!(&m[19..35] == &id);
     assert!(&m[35..43] == &enc);
+}
+
+#[kani::proof]
+fn hlc_step_strictly_increases() {
+    let phys: u64 = kani::any();
+    let log: u32 = kani::any();
+    let at: u64 = kani::any();
+    if phys == u64::MAX {
+        return;
+    }
+    let next = hlc_step(phys, log, at);
+    assert!(next > (phys, log));
+    assert!(next.0 >= phys);
+}
+
+#[kani::proof]
+fn hlc_observe_dominates_both() {
+    let lp: u64 = kani::any();
+    let ll: u32 = kani::any();
+    let rp: u64 = kani::any();
+    let rl: u32 = kani::any();
+    let now: u64 = kani::any();
+    let next = hlc_observe(lp, ll, rp, rl, now);
+    assert!(next >= (rp, rl));
+    if !(lp == u64::MAX && ll == u32::MAX) {
+        assert!(next >= (lp, ll));
+    }
+}
+
+#[kani::proof]
+fn hlc_advance_characterization() {
+    let phys: u64 = kani::any();
+    let log: u32 = kani::any();
+    let to: u64 = kani::any();
+    let next = hlc_advance(phys, log, to);
+    assert!(next == if to > phys { (to, 0) } else { (phys, log) });
+    assert!(next >= (phys, log));
 }

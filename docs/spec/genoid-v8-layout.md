@@ -482,7 +482,10 @@ bounds, the allocator allocation-pointer transition extracted as
 `alloc_transition` (the same transition `lean/Genoid/Alloc.lean` models),
 and the lease fencing core (`lease_matches` characterization and
 `renew_transition` branch correctness) used by `renew`/`validate`, plus
-`signature_message` framing for registry signing. The `FileStore` sibling
+`signature_message` framing for registry signing, and the hybrid-logical-
+clock cores (`hlc_step` strictly increases below the saturation corner;
+`hlc_observe` dominates the remote timestamp unconditionally and the
+local one except at `(u64::MAX, u32::MAX)`). The `FileStore` sibling
 temp-path properties are unit-tested (`temp_path_for`); the fsync/rename
 ordering itself is covered by the crash/chaos suites, not model-checked.
 Registry signature byte-exactness is cross-checked by the Python
