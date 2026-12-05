@@ -1,0 +1,28 @@
+﻿==> generate 50000 fixtures
+==> build native accelerator
+==> initdb 55802
+==> postgres start
+==> apply DDL + fixture, flatten to PK table
+  rows: 50000
+  timestamp prefix: 1700000000000.0000000000000000, matching rows: 1
+==> EXPLAIN without extension (expect Seq Scan)
+Seq Scan on events_flat
+  Filter: (genoid.bits(id, 0, 48) = 1700000000000.0000000000000000)
+==> EXPLAIN rewrite off (expect Seq Scan)
+LOAD
+SET
+Seq Scan on events_flat
+  Filter: (genoid.bits(id, 0, 48) = 1700000000000.0000000000000000)
+==> EXPLAIN rewrite on (expect PK Index Scan)
+LOAD
+Index Scan using events_flat_pkey on events_flat (actual time=0.007..0.007 rows=1.00 loops=1)
+  Index Cond: ((id >= '018bcfe5-6800-0000-0000-000000000000'::uuid) AND (id < '018bcfe5-6801-0000-0000-000000000000'::uuid))
+  Index Searches: 1
+  Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=99
+Planning Time: 1.741 ms
+Execution Time: 0.091 ms
+  count rewrite on: 1 (expected 1)
+  range count rewrite on: 50000 (expected 50000)
+PG PLANNER HOOK TEST PASS (port 55802, 50000 rows, bits prefix -> PK range)

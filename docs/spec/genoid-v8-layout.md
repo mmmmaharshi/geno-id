@@ -353,7 +353,13 @@ An optional native accelerator (`native/genoid_native.c`) replaces
 `pg_native_sql()` emits the `CREATE OR REPLACE` statements; the library is
 resolved through `dynamic_library_path`. Build it with `native/build.ps1`
 (Windows/MSVC) or `make -C native` (Unix), and exercise it live with
-`scripts/pg-live-test.ps1 -Native`.
+`scripts/pg-live-test.ps1 -Native`. Loading the library also installs a
+planner hook (`genoid.enable_planner_rewrite`, default on) that rewrites
+prefix predicates `genoid.bits(id, 0, L) <cmp> V` into primary-key ranges
+(`id >= lo AND id < hi`), because MSB-first bit order matches UUID memcmp
+order. `scripts/pg-planner-hook-test.ps1` proves it live on 50k rows:
+sequential scan with the rewrite off, primary-key index scan with it on,
+and identical counts for equality and range predicates.
 
 `scripts/pg-live-test.ps1` starts a throwaway PostgreSQL 18 cluster,
 applies `results/pg-extension.sql`, and asserts 200 rows, five partitions,

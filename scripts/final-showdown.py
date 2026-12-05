@@ -33,6 +33,7 @@ if not browser.get("results"):
     browser = load("results/browser-matrix-local.json", {})
 pg_log = read("results/pg-live-test.txt")
 planner_log = read("results/pg-planner-test.txt")
+hook_log = read("results/pg-planner-hook-test.txt")
 commit = (
     subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT)
     .decode()
@@ -221,6 +222,8 @@ parts.append("<h2>PostgreSQL v8 domain + pruning</h2>")
 parts.append("<pre>" + html.escape(pg_log.strip()) + "</pre>")
 parts.append("<h2>PostgreSQL planner (expression index + statistics)</h2>")
 parts.append("<pre>" + html.escape(planner_log.strip()) + "</pre>")
+parts.append("<h2>PostgreSQL planner hook (bits prefix -> PK range)</h2>")
+parts.append("<pre>" + html.escape(hook_log.strip()) + "</pre>")
 
 parts.append("<h2>Browser matrix (3 OS x 3 engines, CI)</h2>")
 browser_rows = []

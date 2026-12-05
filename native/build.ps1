@@ -36,7 +36,7 @@ $bat = Join-Path $OutDir "build.bat"
 $lines = @(
     "@echo off",
     "call $vsShort -arch=x64 -host_arch=x64 >nul",
-    "cl /nologo /LD /O2 /I$shim /I$incServer /I$incRoot $srcShort /Fe:$outDll /Fo:$OutDir\genoid_native.obj /link /LIBPATH:$libDir postgres.lib"
+    "cl /nologo /LD /O2 /I$shim /I$incServer/port/win32_msvc /I$incServer /I$incRoot $srcShort /Fe:$outDll /Fo:$OutDir\genoid_native.obj /link /LIBPATH:$libDir postgres.lib"
 )
 $lines | Set-Content -Path $bat -Encoding ascii
 & $bat

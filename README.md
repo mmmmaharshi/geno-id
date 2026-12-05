@@ -370,6 +370,8 @@ Build and load the optional native accelerator (same assertions):
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-live-test.ps1 -Native
 ```
 
+Loading the native library installs a planner hook (`genoid.enable_planner_rewrite`, default on) that rewrites prefix predicates `genoid.bits(id, 0, L) <cmp> V` into primary-key ranges (`id >= lo AND id < hi`), since MSB-first bit order matches UUID memcmp order. `scripts/pg-planner-hook-test.ps1 -Rows 50000` proves it on a live cluster: sequential scan with the rewrite off, PK index scan with it on, identical counts.
+
 ## Deterministic tests
 
 There is no embedded runtime. Generation always draws from the OS CSPRNG. Tests use a seeded RNG instead.
