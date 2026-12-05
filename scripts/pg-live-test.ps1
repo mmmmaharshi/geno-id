@@ -82,11 +82,11 @@ try {
     }
 
     Step "PG LIVE TEST PASS (port $port, 200 rows, 5 partitions, pruning)"
-    $logLines | Set-Content -Path "results/pg-live-test.log" -Encoding utf8
+    $logLines | Set-Content -Path "results/pg-live-test.txt" -Encoding utf8
 }
 catch {
     $logLines += "PG LIVE TEST FAIL: $_"
-    $logLines | Set-Content -Path "results/pg-live-test.log" -Encoding utf8
+    $logLines | Set-Content -Path "results/pg-live-test.txt" -Encoding utf8
     throw
 }
 finally {
