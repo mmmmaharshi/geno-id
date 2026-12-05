@@ -30,6 +30,9 @@ jobs:
             echo "::error::a proof is sorried"
             exit 1
           fi
+      - name: Axiom audit (propext and Quot.sound only)
+        working-directory: lean
+        run: sh check-axioms.sh
       - name: Parity vectors (model vs implementation)
         run: |
           PARITY_OUT="$GITHUB_WORKSPACE/rust-parity.txt" cargo test -q -p genoid --test model_parity

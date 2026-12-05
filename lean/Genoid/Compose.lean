@@ -88,8 +88,7 @@ theorem readBit_writeBit_ne (b : Bytes) (p q : Nat) (hp : p / 8 < b.size)
       rw [Array.getElem_set, if_pos hbyte]
       simp
       have hbeq : (b[p / 8] : Byte) = b[q / 8] := by congr 1
-      rw [hbeq]
-      rw [Nat.mod_eq_of_lt (b := 256)]
+      rw [hbeq, Nat.mod_eq_of_lt (b := 256)]
       exact testBit_clearBit_ne _ ⟨_, by omega⟩ ⟨_, h8⟩ hne
       exact clearBit_lt _ ⟨_, by omega⟩
     · rw [Array.getElem_set, if_neg hbyte]
@@ -98,12 +97,10 @@ theorem readBit_writeBit_ne (b : Bytes) (p q : Nat) (hp : p / 8 < b.size)
     by_cases hbyte : p / 8 = q / 8
     · have hne : 7 - p % 8 ≠ 7 - q % 8 := by omega
       simp only [Array.size_set]
-      rw [dif_pos hq]
-      rw [Array.getElem_set, if_pos hbyte]
+      rw [dif_pos hq, Array.getElem_set, if_pos hbyte]
       simp
       have hbeq : (b[p / 8] : Byte) = b[q / 8] := by congr 1
-      rw [hbeq]
-      rw [Nat.mod_eq_of_lt (b := 256)]
+      rw [hbeq, Nat.mod_eq_of_lt (b := 256)]
       exact testBit_setBit_ne _ ⟨_, by omega⟩ ⟨_, h8⟩ hne
       exact setBit_lt _ ⟨_, by omega⟩
     · simp only [Array.size_set]
@@ -122,8 +119,7 @@ theorem getField_writeBit_other (b : Bytes) (p q len : Nat) (w : Bool)
     have hle2 : q + n ≤ p := by omega
     have ihn := ih hle2 (fun i hi => hq i (by omega))
     simp only [getField]
-    rw [readBit_writeBit_ne _ _ _ hp (hq n (by omega)) _ (by omega)]
-    rw [ihn]
+    rw [readBit_writeBit_ne _ _ _ hp (hq n (by omega)) _ (by omega), ihn]
 
 
 /-- Reading a bit untouched by a `copyField` returns the old bit. -/
@@ -170,9 +166,7 @@ theorem copyField_preserves (dst src : Bytes) (start len : Nat)
       exact hd i (by omega)
     have ihn := ih (fun i hi => hd i (by omega)) (fun i hi => hs i (by omega))
     simp only [copyField, getField]
-    rw [readBit_writeBit_same _ _ hmid _]
-    rw [getField_writeBit_other _ _ _ _ _ hmid (by omega) hq2]
-    rw [ihn]
+    rw [readBit_writeBit_same _ _ hmid _, getField_writeBit_other _ _ _ _ _ hmid (by omega) hq2, ihn]
 /-- Writing disjoint bits preserves reads of another field. -/
 theorem copyField_disjoint (dst src : Bytes) (fs fl gs gl : Nat)
     (hdf : ∀ i, i < fl → (fs + i) / 8 < dst.size)
@@ -396,8 +390,7 @@ theorem split_mod (q r m : Nat) (hr : r < 2) (hm : 0 < m) :
     (2 * q + r) % (2 * m) = 2 * (q % m) + r := by
   have h2m : 0 < 2 * m := by omega
   have hr2 : r < 2 * m := by omega
-  rw [Nat.add_mod, Nat.mul_mod_mul_left, Nat.mod_eq_of_lt hr2]
-  rw [Nat.mod_eq_of_lt]
+  rw [Nat.add_mod, Nat.mul_mod_mul_left, Nat.mod_eq_of_lt hr2, Nat.mod_eq_of_lt]
   have := Nat.mod_lt q hm
   omega
 

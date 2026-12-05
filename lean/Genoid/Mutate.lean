@@ -33,8 +33,7 @@ theorem mutateChild_other (child : Bytes) (h : child.size = 16) (mutPos : Nat)
     (mutateChild child h mutPos mixByte useScramble)[i]'(by rw [mutateChild_size]; exact hi)
       = child[i]'hi := by
   unfold mutateChild
-  rw [Array.getElem_set]
-  rw [if_neg (Ne.symm hne)]
+  rw [Array.getElem_set, if_neg (Ne.symm hne)]
 
 /-- Target byte becomes old XOR mix. -/
 theorem mutateChild_target (child : Bytes) (h : child.size = 16) (mutPos : Nat)

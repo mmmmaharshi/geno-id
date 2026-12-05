@@ -48,9 +48,9 @@ Run `cargo run -q -p genoid-tool -- gates` (nine gates, tested order in `gate_cm
 Proof work follows the `leanprover/skills` set (pinned `7d3da02`, installed under
 `.agents/skills/`, gitignored; clone the repo there if missing): `lean-proof` when proving, `lean-mwe` to
 minimise an error you cannot fix, `lean-bisect` for toolchain regressions. The model
-stays zero-dependency and axiom-free (`propext`, `Quot.sound`). Run `lake build`
-inside `lean/` before committing; implementation parity is checked by
-`.github/workflows/lean.yml`. Parity is differential testing, never refinement —
+stays zero-dependency and axiom-free (`propext`, `Quot.sound`). Run `lake build` and
+`sh lean/check-axioms.sh` before committing; both, plus implementation parity,
+are CI gates in `.github/workflows/lean.yml`. Parity is differential testing, never refinement —
 do not describe it otherwise.
 
 ## Build and Deployment

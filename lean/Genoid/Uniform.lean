@@ -99,14 +99,10 @@ theorem bytes_eq_of_bits (a b : Bytes) (hsize : a.size = b.size)
     have hi8 : 7 - i < 8 := by omega
     have hp : 8 * j + (7 - i) < 8 * a.size := by omega
     have hdiv : (8 * j + (7 - i)) / 8 = j := by
-      rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega]
-      rw [Nat.add_mul_div_left (7 - i) j (by omega)]
-      rw [Nat.div_eq_of_lt (by omega)]
+      rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega, Nat.add_mul_div_left (7 - i) j (by omega), Nat.div_eq_of_lt (by omega)]
       omega
     have hmod : (8 * j + (7 - i)) % 8 = 7 - i := by
-      rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega]
-      rw [Nat.add_mul_mod_self_left]
-      rw [Nat.mod_eq_of_lt (by omega)]
+      rw [show 8 * j + (7 - i) = (7 - i) + 8 * j from by omega, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
     have e1 : readBit a (8 * j + (7 - i)) = a[j].val.testBit i := by
       simp only [readBit, hdiv, hmod, dif_pos hj1]
       rw [show 7 - (7 - i) = i from by omega]
@@ -213,8 +209,7 @@ theorem writeField_overwrite (b : Bytes) (start len v w : Nat)
     refine readBit_writeField_outside len b start w p hb ?_ h
     rw [Nat.div_lt_iff_lt_mul (by omega : 0 < 8)]
     omega
-  rw [writeField_congr_outside b (writeField b start w len) start v len hsize hout hb]
-  rw [← hv]
+  rw [writeField_congr_outside b (writeField b start w len) start v len hsize hout hb, ← hv]
   exact writeField_restore b start len hb
 
 theorem getField_lt (b : Bytes) (start len : Nat) : getField b start len < 2 ^ len := by
@@ -802,8 +797,7 @@ theorem fvv_byte_other_val (b : Bytes) (hb : b.size = 16) (j : Nat) (hj : j < 16
       = some ((forceVersionVariant b)[j]'(by rw [fvv_size, hb]; omega)) :=
     Array.getElem?_eq_getElem (by rw [fvv_size, hb]; omega)
   have h := fvv_get_other b j hj6 hj8
-  rw [h2] at h
-  rw [Array.getElem?_eq_getElem (by rw [hb]; omega)] at h
+  rw [h2, Array.getElem?_eq_getElem (by rw [hb]; omega)] at h
   exact congrArg Fin.val (Option.some.inj h)
 
 /-- Locality of the force step: it rewrites bytes 6 and 8 and copies every
