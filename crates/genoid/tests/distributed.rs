@@ -293,14 +293,21 @@ fn corrupt_persisted_state_is_rejected() {
     assert!(InMemoryCounterAllocator::new(&layout, store).is_err());
 }
 
-#[test]
-fn two_counter_layout_is_rejected() {
-    let other = complete_layout(
+fn multi_layout() -> V8Layout {
+    complete_layout(
         "two-counters",
         vec![
             V8Field {
-                name: "c1".into(),
+                name: "timestamp".into(),
                 start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "c1".into(),
+                start: 52,
                 length: 8,
                 ftype: FieldType::Counter,
                 constraint: Some(Constraint {
@@ -312,7 +319,7 @@ fn two_counter_layout_is_rejected() {
             V8Field {
                 name: "c2".into(),
                 start: 66,
-                length: 8,
+                length: 12,
                 ftype: FieldType::Counter,
                 constraint: Some(Constraint {
                     monotonic: true,
@@ -321,12 +328,110 @@ fn two_counter_layout_is_rejected() {
                 value: None,
             },
         ],
+    )
+}
+
+fn triple(layout: &V8Layout, id: &str) -> (u64, u64, u64) {
+    let b = uuid_to_bytes(id).unwrap();
+    let get =
+        |name: &str| read_field_u64(&b, layout.fields.iter().find(|f| f.name == name).unwrap());
+    (get("timestamp"), get("c1"), get("c2"))
+}
+
+#[test]
+fn two_counter_layout_is_supported() {
+    let layout = multi_layout();
+    let alloc = allocator(&layout);
+    assert_eq!(alloc.dimensions(), vec!["c1".to_string(), "c2".to_string()]);
+    // Dimensionless acquire is ambiguous for a multi-counter layout.
+    assert!(alloc.acquire("x", 1000, 1000, 4, 100).is_err());
+
+    let mut gens: Vec<_> = (0..2)
+        .map(|i| {
+            DistributedGenerator::new(
+                layout.clone(),
+                format!("m{i}"),
+                alloc.clone(),
+                SeededRng::new(90 + i, 91),
+                3,
+                10_000,
+            )
+            .unwrap()
+        })
+        .collect();
+    let clocks: [&[u64]; 2] = [&[1000, 1000, 1001, 1001], &[1000, 999, 1001, 1002]];
+    let mut seen = HashSet::new();
+    let mut prev: Vec<Option<(u64, u64, u64)>> = vec![None; 2];
+    for step in clocks[0].iter().zip(clocks[1].iter()) {
+        let step = [*step.0, *step.1];
+        for node in 0..2 {
+            let id = gens[node].next_id_at(step[node]).unwrap();
+            assert!(validate_id(&id, &layout), "{id}");
+            assert!(seen.insert(id.clone()));
+            let cur = triple(&layout, &id);
+            if let Some(p) = prev[node] {
+                assert!(cur > p, "node {node} went backwards: {p:?} -> {cur:?}");
+            }
+            prev[node] = Some(cur);
+            // Both leases must be aligned to the emitted tick.
+            for lease in gens[node].leases() {
+                assert_eq!(lease.as_ref().unwrap().tick, cur.0);
+            }
+        }
+    }
+    assert_eq!(seen.len(), 8);
+    assert_eq!(gens[0].counters().len(), 2);
+}
+
+#[test]
+fn multi_counter_restart_never_reuses_either_dimension() {
+    let layout = multi_layout();
+    let store = Arc::new(MemoryStore::new());
+    let alloc1 = Arc::new(InMemoryCounterAllocator::new(&layout, store.clone()).unwrap());
+    let mut before = DistributedGenerator::new(
+        layout.clone(),
+        "multi-node",
+        alloc1,
+        SeededRng::new(95, 96),
+        10,
+        10_000,
+    )
+    .unwrap();
+    let mut old = Vec::new();
+    for _ in 0..3 {
+        old.push(before.next_id_at(4000).unwrap());
+    }
+    let old_ends: Vec<u128> = before
+        .leases()
+        .iter()
+        .map(|l| l.as_ref().unwrap().end_exclusive)
+        .collect();
+
+    let snapshot = store.snapshot();
+    drop(before);
+    let alloc2 = Arc::new(
+        InMemoryCounterAllocator::new(&layout, MemoryStore::from_snapshot(snapshot)).unwrap(),
     );
-    let alloc = allocator(&dbkey_layout());
-    // Allocator construction itself must fail for a two-counter layout.
-    assert!(InMemoryCounterAllocator::new(&other, MemoryStore::new()).is_err());
+    let mut after = DistributedGenerator::new(
+        layout.clone(),
+        "multi-node",
+        alloc2,
+        SeededRng::new(97, 98),
+        10,
+        10_000,
+    )
+    .unwrap();
+    let first = after.next_id_at(4000).unwrap();
+    assert!(!old.contains(&first));
+    let (_, c1, c2) = triple(&layout, &first);
     assert!(
-        DistributedGenerator::new(other.clone(), "x", alloc, SeededRng::new(1, 1), 4, 100,)
-            .is_err()
+        c1 as u128 >= old_ends[0],
+        "c1 reused: {c1} < {:?}",
+        old_ends[0]
+    );
+    assert!(
+        c2 as u128 >= old_ends[1],
+        "c2 reused: {c2} < {:?}",
+        old_ends[1]
     );
 }

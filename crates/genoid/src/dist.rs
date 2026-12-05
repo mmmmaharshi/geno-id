@@ -19,7 +19,7 @@ use crate::structured::{
 use crate::{compose_structured_compiled, to_uuid_string, write_field_value};
 
 const STATE_MAGIC: &[u8; 16] = b"GENOID-ALLOC-1\0\0";
-const STATE_VERSION: u32 = 2;
+const STATE_VERSION: u32 = 3;
 
 /// A physical/logical timestamp from a hybrid logical clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -120,6 +120,8 @@ impl HybridLogicalClock {
 pub struct Lease {
     /// Per-node fencing sequence; reacquisition supersedes this node's older lease.
     pub epoch: u64,
+    /// Counter field this block belongs to.
+    pub dimension: String,
     /// Owning node.
     pub node_id: String,
     /// Tick the block belongs to.
@@ -272,7 +274,18 @@ impl DurableStore for FileStore {
 
 /// Coordinates counter blocks for one layout.
 pub trait CounterAllocator: Send + Sync {
-    /// Acquire a block of counter values for one tick.
+    /// Acquire a block for one counter dimension. An empty dimension means
+    /// the sole counter dimension, if the layout has exactly one.
+    fn acquire_dimension(
+        &self,
+        dimension: &str,
+        node_id: &str,
+        tick: u64,
+        now_ms: u64,
+        block_size: u64,
+        ttl_ms: u64,
+    ) -> Result<Lease, AllocError>;
+    /// Acquire a block from the sole counter dimension.
     fn acquire(
         &self,
         node_id: &str,
@@ -280,7 +293,9 @@ pub trait CounterAllocator: Send + Sync {
         now_ms: u64,
         block_size: u64,
         ttl_ms: u64,
-    ) -> Result<Lease, AllocError>;
+    ) -> Result<Lease, AllocError> {
+        self.acquire_dimension("", node_id, tick, now_ms, block_size, ttl_ms)
+    }
     /// Extend a live lease.
     fn renew(&self, lease: &Lease, now_ms: u64, ttl_ms: u64) -> Result<Lease, AllocError>;
     /// True when the lease is still the current, unexpired lease.
@@ -290,11 +305,39 @@ pub trait CounterAllocator: Send + Sync {
 }
 
 #[derive(Debug, Clone, Default)]
-struct AllocState {
+struct DimensionState {
     lease_seq: u64,
     next_tick: u64,
     next_counter: u128,
     leases: std::collections::BTreeMap<String, Lease>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct AllocState {
+    dimensions: std::collections::BTreeMap<String, DimensionState>,
+}
+
+fn counter_maxima(
+    layout: &V8Layout,
+) -> Result<std::collections::BTreeMap<String, u128>, AllocError> {
+    validate_layout(layout).map_err(AllocError::Invalid)?;
+    let mut out = std::collections::BTreeMap::new();
+    for f in &layout.fields {
+        if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
+            let max = if f.length >= 128 {
+                u128::MAX
+            } else {
+                (1u128 << f.length) - 1
+            };
+            out.insert(f.name.clone(), max);
+        }
+    }
+    if out.is_empty() {
+        return Err(AllocError::Invalid(
+            "distributed allocation needs a monotonic counter field".into(),
+        ));
+    }
+    Ok(out)
 }
 
 fn put_u32(out: &mut Vec<u8>, v: u32) {
@@ -311,22 +354,27 @@ fn put_u128(out: &mut Vec<u8>, v: u128) {
 }
 
 fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> {
-    let mut out = Vec::with_capacity(128);
+    let mut out = Vec::with_capacity(256);
     out.extend_from_slice(STATE_MAGIC);
     put_u32(&mut out, STATE_VERSION);
     out.extend_from_slice(layout_id);
-    put_u64(&mut out, state.lease_seq);
-    put_u64(&mut out, state.next_tick);
-    put_u128(&mut out, state.next_counter);
-    put_u32(&mut out, state.leases.len() as u32);
-    for lease in state.leases.values() {
-        put_u32(&mut out, lease.node_id.len() as u32);
-        out.extend_from_slice(lease.node_id.as_bytes());
-        put_u64(&mut out, lease.epoch);
-        put_u64(&mut out, lease.tick);
-        put_u128(&mut out, lease.start);
-        put_u128(&mut out, lease.end_exclusive);
-        put_u64(&mut out, lease.expires_at_ms);
+    put_u32(&mut out, state.dimensions.len() as u32);
+    for (name, dim) in &state.dimensions {
+        put_u32(&mut out, name.len() as u32);
+        out.extend_from_slice(name.as_bytes());
+        put_u64(&mut out, dim.lease_seq);
+        put_u64(&mut out, dim.next_tick);
+        put_u128(&mut out, dim.next_counter);
+        put_u32(&mut out, dim.leases.len() as u32);
+        for lease in dim.leases.values() {
+            put_u32(&mut out, lease.node_id.len() as u32);
+            out.extend_from_slice(lease.node_id.as_bytes());
+            put_u64(&mut out, lease.epoch);
+            put_u64(&mut out, lease.tick);
+            put_u128(&mut out, lease.start);
+            put_u128(&mut out, lease.end_exclusive);
+            put_u64(&mut out, lease.expires_at_ms);
+        }
     }
     out
 }
@@ -364,120 +412,197 @@ impl<'a> Cursor<'a> {
         let lo = self.u64()? as u128;
         Ok((hi << 64) | lo)
     }
+    fn string(&mut self) -> Result<String, AllocError> {
+        let len = self.u32()? as usize;
+        String::from_utf8(self.take(len)?.to_vec())
+            .map_err(|_| AllocError::Store("bad string encoding".into()))
+    }
     fn done(&self) -> bool {
         self.pos == self.bytes.len()
     }
 }
 
-fn decode_state(bytes: &[u8], expected_layout_id: &[u8; 16]) -> Result<AllocState, AllocError> {
+fn decode_lease(c: &mut Cursor<'_>, dimension: &str) -> Result<Lease, AllocError> {
+    let node_id = c.string()?;
+    Ok(Lease {
+        epoch: c.u64()?,
+        dimension: dimension.to_string(),
+        node_id,
+        tick: c.u64()?,
+        start: c.u128()?,
+        end_exclusive: c.u128()?,
+        expires_at_ms: c.u64()?,
+    })
+}
+
+fn decode_state(
+    bytes: &[u8],
+    expected_layout_id: &[u8; 16],
+    maxima: &std::collections::BTreeMap<String, u128>,
+) -> Result<AllocState, AllocError> {
     let mut c = Cursor { bytes, pos: 0 };
     if c.take(STATE_MAGIC.len())? != STATE_MAGIC.as_slice() {
         return Err(AllocError::Store("bad allocator magic".into()));
     }
-    if c.u32()? != STATE_VERSION {
-        return Err(AllocError::Store("bad allocator version".into()));
-    }
+    let version = c.u32()?;
     let id: [u8; 16] = c.take(16)?.try_into().expect("16 bytes");
     if &id != expected_layout_id {
         return Err(AllocError::Store(
             "allocator state is for another layout".into(),
         ));
     }
-    let lease_seq = c.u64()?;
-    let next_tick = c.u64()?;
-    let next_counter = c.u128()?;
-    let count = c.u32()? as usize;
-    let mut leases = std::collections::BTreeMap::new();
-    for _ in 0..count {
-        let len = c.u32()? as usize;
-        let node_id = String::from_utf8(c.take(len)?.to_vec())
-            .map_err(|_| AllocError::Store("bad node id encoding".into()))?;
-        let lease = Lease {
-            epoch: c.u64()?,
-            node_id: node_id.clone(),
-            tick: c.u64()?,
-            start: c.u128()?,
-            end_exclusive: c.u128()?,
-            expires_at_ms: c.u64()?,
-        };
-        if leases.insert(node_id, lease).is_some() {
-            return Err(AllocError::Store("duplicate lease node".into()));
+    let mut state = AllocState {
+        dimensions: maxima
+            .keys()
+            .map(|k| (k.clone(), DimensionState::default()))
+            .collect(),
+    };
+    match version {
+        3 => {
+            let count = c.u32()? as usize;
+            for _ in 0..count {
+                let name = c.string()?;
+                if !maxima.contains_key(&name) {
+                    return Err(AllocError::Store(format!(
+                        "persisted state has unknown dimension {name}"
+                    )));
+                }
+                let lease_seq = c.u64()?;
+                let next_tick = c.u64()?;
+                let next_counter = c.u128()?;
+                let lease_count = c.u32()? as usize;
+                let mut leases = std::collections::BTreeMap::new();
+                for _ in 0..lease_count {
+                    let lease = decode_lease(&mut c, &name)?;
+                    if leases.insert(lease.node_id.clone(), lease).is_some() {
+                        return Err(AllocError::Store("duplicate lease node".into()));
+                    }
+                }
+                state.dimensions.insert(
+                    name,
+                    DimensionState {
+                        lease_seq,
+                        next_tick,
+                        next_counter,
+                        leases,
+                    },
+                );
+            }
         }
+        2 => {
+            // Version 2 persisted one dimension without naming it. It can only
+            // be migrated when the layout still has exactly one counter.
+            if maxima.len() != 1 {
+                return Err(AllocError::Store(
+                    "version 2 allocator state cannot migrate to multiple counters".into(),
+                ));
+            }
+            let dimension = maxima.keys().next().expect("one dimension").clone();
+            let lease_seq = c.u64()?;
+            let next_tick = c.u64()?;
+            let next_counter = c.u128()?;
+            let count = c.u32()? as usize;
+            let mut leases = std::collections::BTreeMap::new();
+            for _ in 0..count {
+                let lease = decode_lease(&mut c, &dimension)?;
+                if leases.insert(lease.node_id.clone(), lease).is_some() {
+                    return Err(AllocError::Store("duplicate lease node".into()));
+                }
+            }
+            state.dimensions.insert(
+                dimension,
+                DimensionState {
+                    lease_seq,
+                    next_tick,
+                    next_counter,
+                    leases,
+                },
+            );
+        }
+        _ => return Err(AllocError::Store("bad allocator version".into())),
     }
     if !c.done() {
         return Err(AllocError::Store("trailing allocator state bytes".into()));
     }
-    Ok(AllocState {
-        lease_seq,
-        next_tick,
-        next_counter,
-        leases,
-    })
+    for (name, dim) in &state.dimensions {
+        let max = maxima[name];
+        if dim.next_counter > max + 1 {
+            return Err(AllocError::Store(format!(
+                "persisted counter for {name} is out of range"
+            )));
+        }
+    }
+    Ok(state)
 }
-
 /// Crash-safe counter allocator backed by a durable store.
 ///
 /// The candidate state is persisted before it becomes visible and before a
 /// lease is returned. A crash therefore leaves either the old state or a
 /// state whose next block starts after every returned block; gaps are safe,
-/// reuse is not.
+/// reuse is not. Every monotonic counter field is an independent dimension
+/// with its own allocation pointer and lease table in the same durable state.
 pub struct InMemoryCounterAllocator<S: DurableStore> {
     store: S,
     layout_id: [u8; 16],
-    counter_max: u128,
+    maxima: std::collections::BTreeMap<String, u128>,
     state: Mutex<AllocState>,
 }
 
 impl<S: DurableStore> InMemoryCounterAllocator<S> {
-    /// Build an allocator for a layout with exactly one monotonic counter.
+    /// Build an allocator for every monotonic counter in a layout.
     pub fn new(layout: &V8Layout, store: S) -> Result<Self, AllocError> {
-        validate_layout(layout).map_err(AllocError::Invalid)?;
-        let counters: Vec<&V8Field> = layout
-            .fields
-            .iter()
-            .filter(|f| {
-                f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic)
-            })
-            .collect();
-        let field = match counters.as_slice() {
-            [one] => *one,
-            [] => {
-                return Err(AllocError::Invalid(
-                    "distributed allocation needs one monotonic counter field".into(),
-                ))
-            }
-            _ => {
-                return Err(AllocError::Invalid(
-                    "distributed allocation supports one counter field in v1".into(),
-                ))
-            }
-        };
-        let counter_max = if field.length >= 128 {
-            u128::MAX
-        } else {
-            (1u128 << field.length) - 1
-        };
+        let maxima = counter_maxima(layout)?;
         let id = layout_id(layout);
         let state = match store.load()? {
-            Some(bytes) => decode_state(&bytes, &id)?,
-            None => AllocState::default(),
+            Some(bytes) => decode_state(&bytes, &id, &maxima)?,
+            None => AllocState {
+                dimensions: maxima
+                    .keys()
+                    .map(|k| (k.clone(), DimensionState::default()))
+                    .collect(),
+            },
         };
-        if state.next_counter > counter_max + 1 {
-            return Err(AllocError::Store(
-                "persisted counter is out of range".into(),
-            ));
-        }
         Ok(Self {
             store,
             layout_id: id,
-            counter_max,
+            maxima,
             state: Mutex::new(state),
         })
     }
 
-    /// Latest fencing sequence issued by this allocator.
+    /// Counter dimension names known to this allocator.
+    pub fn dimensions(&self) -> Vec<String> {
+        self.maxima.keys().cloned().collect()
+    }
+
+    /// Latest fencing sequence issued in any dimension.
     pub fn epoch(&self) -> u64 {
-        self.state.lock().expect("allocator lock").lease_seq
+        self.state
+            .lock()
+            .expect("allocator lock")
+            .dimensions
+            .values()
+            .map(|d| d.lease_seq)
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn resolve_dimension(&self, dimension: &str) -> Result<String, AllocError> {
+        if dimension.is_empty() {
+            return match self.maxima.keys().collect::<Vec<_>>().as_slice() {
+                [only] => Ok((*only).clone()),
+                _ => Err(AllocError::Invalid(
+                    "dimension is required for a multi-counter layout".into(),
+                )),
+            };
+        }
+        if self.maxima.contains_key(dimension) {
+            Ok(dimension.to_string())
+        } else {
+            Err(AllocError::Invalid(format!(
+                "unknown counter dimension {dimension}"
+            )))
+        }
     }
 
     fn persist(&self, state: &AllocState) -> Result<(), AllocError> {
@@ -490,15 +615,16 @@ impl<S: DurableStore> InMemoryCounterAllocator<S> {
 }
 
 impl<A: CounterAllocator + ?Sized> CounterAllocator for Arc<A> {
-    fn acquire(
+    fn acquire_dimension(
         &self,
+        dimension: &str,
         node_id: &str,
         tick: u64,
         now_ms: u64,
         block_size: u64,
         ttl_ms: u64,
     ) -> Result<Lease, AllocError> {
-        (**self).acquire(node_id, tick, now_ms, block_size, ttl_ms)
+        (**self).acquire_dimension(dimension, node_id, tick, now_ms, block_size, ttl_ms)
     }
     fn renew(&self, lease: &Lease, now_ms: u64, ttl_ms: u64) -> Result<Lease, AllocError> {
         (**self).renew(lease, now_ms, ttl_ms)
@@ -512,8 +638,9 @@ impl<A: CounterAllocator + ?Sized> CounterAllocator for Arc<A> {
 }
 
 impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
-    fn acquire(
+    fn acquire_dimension(
         &self,
+        dimension: &str,
         node_id: &str,
         tick: u64,
         now_ms: u64,
@@ -529,27 +656,30 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
         if ttl_ms == 0 {
             return Err(AllocError::Invalid("lease ttl must be positive".into()));
         }
+        let dimension = self.resolve_dimension(dimension)?;
+        let counter_max = self.maxima[&dimension];
         let mut guard = self.state.lock().expect("allocator lock");
         let mut candidate = guard.clone();
-        candidate.leases.retain(|_, l| l.expires_at_ms > now_ms);
-        let mut alloc_tick = tick.max(candidate.next_tick);
-        let mut start = if alloc_tick == candidate.next_tick {
-            candidate.next_counter
+        let dim = candidate.dimensions.entry(dimension.clone()).or_default();
+        dim.leases.retain(|_, l| l.expires_at_ms > now_ms);
+        let mut alloc_tick = tick.max(dim.next_tick);
+        let mut start = if alloc_tick == dim.next_tick {
+            dim.next_counter
         } else {
             0
         };
-        if start > self.counter_max {
+        if start > counter_max {
             alloc_tick = alloc_tick
                 .checked_add(1)
                 .ok_or_else(|| AllocError::Invalid("tick overflow".into()))?;
             start = 0;
         }
-        let limit = self.counter_max + 1;
+        let limit = counter_max + 1;
         let end = start.saturating_add(block_size as u128).min(limit);
         if end <= start {
             return Err(AllocError::Invalid("counter range exhausted".into()));
         }
-        let (next_tick, next_counter) = if end <= self.counter_max {
+        let (next_tick, next_counter) = if end <= counter_max {
             (alloc_tick, end)
         } else {
             (
@@ -559,7 +689,7 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
                 0,
             )
         };
-        let epoch = candidate
+        let epoch = dim
             .lease_seq
             .checked_add(1)
             .ok_or_else(|| AllocError::Invalid("epoch overflow".into()))?;
@@ -568,16 +698,17 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
             .ok_or_else(|| AllocError::Invalid("lease expiry overflow".into()))?;
         let lease = Lease {
             epoch,
+            dimension: dimension.clone(),
             node_id: node_id.to_string(),
             tick: alloc_tick,
             start,
             end_exclusive: end,
             expires_at_ms,
         };
-        candidate.lease_seq = epoch;
-        candidate.next_tick = next_tick;
-        candidate.next_counter = next_counter;
-        candidate.leases.insert(node_id.to_string(), lease.clone());
+        dim.lease_seq = epoch;
+        dim.next_tick = next_tick;
+        dim.next_counter = next_counter;
+        dim.leases.insert(node_id.to_string(), lease.clone());
         self.persist_locked(&candidate)?;
         *guard = candidate;
         Ok(lease)
@@ -587,10 +718,12 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
         if ttl_ms == 0 {
             return Err(AllocError::Invalid("lease ttl must be positive".into()));
         }
+        let dimension = self.resolve_dimension(&lease.dimension)?;
         let mut guard = self.state.lock().expect("allocator lock");
         let current = guard
-            .leases
-            .get(&lease.node_id)
+            .dimensions
+            .get(&dimension)
+            .and_then(|d| d.leases.get(&lease.node_id))
             .cloned()
             .ok_or(AllocError::Stale)?;
         if current.epoch != lease.epoch
@@ -609,6 +742,9 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
             .ok_or_else(|| AllocError::Invalid("lease expiry overflow".into()))?;
         let mut candidate = guard.clone();
         candidate
+            .dimensions
+            .get_mut(&dimension)
+            .expect("dimension exists")
             .leases
             .insert(renewed.node_id.clone(), renewed.clone());
         self.persist_locked(&candidate)?;
@@ -617,8 +753,15 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
     }
 
     fn validate(&self, lease: &Lease, now_ms: u64) -> Result<bool, AllocError> {
+        let Ok(dimension) = self.resolve_dimension(&lease.dimension) else {
+            return Ok(false);
+        };
         let guard = self.state.lock().expect("allocator lock");
-        let Some(current) = guard.leases.get(&lease.node_id) else {
+        let Some(current) = guard
+            .dimensions
+            .get(&dimension)
+            .and_then(|d| d.leases.get(&lease.node_id))
+        else {
             return Ok(false);
         };
         Ok(current.epoch == lease.epoch
@@ -629,58 +772,66 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
     }
 
     fn release(&self, lease: &Lease) -> Result<(), AllocError> {
+        let dimension = self.resolve_dimension(&lease.dimension)?;
         let mut guard = self.state.lock().expect("allocator lock");
-        let Some(current) = guard.leases.get(&lease.node_id) else {
+        let Some(current) = guard
+            .dimensions
+            .get(&dimension)
+            .and_then(|d| d.leases.get(&lease.node_id))
+            .cloned()
+        else {
             return Ok(());
         };
         if current.epoch != lease.epoch {
             return Err(AllocError::Stale);
         }
         let mut candidate = guard.clone();
-        candidate.leases.remove(&lease.node_id);
+        candidate
+            .dimensions
+            .get_mut(&dimension)
+            .expect("dimension exists")
+            .leases
+            .remove(&lease.node_id);
         self.persist_locked(&candidate)?;
         *guard = candidate;
         Ok(())
     }
 }
-
-fn counter_field(layout: &V8Layout) -> Result<Option<&V8Field>, String> {
-    let counters: Vec<&V8Field> = layout
+fn counter_fields_dist(layout: &V8Layout) -> Vec<V8Field> {
+    layout
         .fields
         .iter()
         .filter(|f| {
             f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic)
         })
-        .collect();
-    match counters.as_slice() {
-        [] => Ok(None),
-        [one] => Ok(Some(one)),
-        _ => Err("distributed generator supports one counter field in v1".into()),
-    }
+        .cloned()
+        .collect()
 }
 
-/// Generator whose monotonic counters come from a fenced lease.
+/// Generator whose monotonic counters come from fenced leases.
 ///
 /// A block is persisted by the allocator before any value in it is issued.
 /// If the process crashes inside a block, the next block starts after the
-/// persisted end, leaving a gap rather than reusing values. Values are
-/// unique across nodes; per-node order is strict in (tick, counter).
+/// persisted end, leaving a gap rather than reusing values. Every counter
+/// dimension gets its own disjoint range; all leases used for one ID are
+/// aligned to a single tick before anything is emitted.
 pub struct DistributedGenerator<E: Entropy, A: CounterAllocator> {
     layout: V8Layout,
     compiled: CompiledLayout,
-    counter: Option<V8Field>,
+    counters: Vec<V8Field>,
     entropy: E,
     allocator: Option<A>,
     node_id: String,
     block_size: u64,
     lease_ttl_ms: u64,
     hlc: HybridLogicalClock,
-    lease: Option<Lease>,
-    next_value: u128,
+    leases: Vec<Option<Lease>>,
+    next_values: Vec<u128>,
 }
 
 impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
-    /// Build a leased generator. The allocator must be for the same layout.
+    /// Build a leased generator. The allocator must cover every counter
+    /// dimension in the layout.
     pub fn new(
         layout: V8Layout,
         node_id: impl Into<String>,
@@ -704,32 +855,43 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             return Err("node id is too long".into());
         }
         let compiled = CompiledLayout::new(&layout)?;
-        let counter = counter_field(&layout)?.cloned();
-        let allocator = if counter.is_some() {
-            Some(allocator)
-        } else {
+        let counters = counter_fields_dist(&layout);
+        let allocator = if counters.is_empty() {
             None
+        } else {
+            Some(allocator)
         };
         let digest = Sha256::digest(node_id.as_bytes());
         let hlc_node = u16::from_be_bytes([digest[0], digest[1]]);
+        let n = counters.len();
         Ok(Self {
             layout,
             compiled,
-            counter,
+            counters,
             entropy,
             allocator,
             node_id,
             block_size,
             lease_ttl_ms,
             hlc: HybridLogicalClock::new(hlc_node),
-            lease: None,
-            next_value: 0,
+            leases: vec![None; n],
+            next_values: vec![0; n],
         })
     }
 
-    /// Current lease, if any.
+    /// Counter fields coordinated by this generator, in layout order.
+    pub fn counters(&self) -> &[V8Field] {
+        &self.counters
+    }
+
+    /// Current leases, aligned with counters().
+    pub fn leases(&self) -> &[Option<Lease>] {
+        &self.leases
+    }
+
+    /// First current lease, if any.
     pub fn lease(&self) -> Option<&Lease> {
-        self.lease.as_ref()
+        self.leases.iter().find_map(|l| l.as_ref())
     }
 
     /// Current hybrid timestamp.
@@ -747,47 +909,78 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
         crate::structured::read_structured_map(id, &self.layout)
     }
 
-    fn ensure_lease(&mut self, effective_tick: u64) -> Result<(u64, u128), String> {
-        if self.counter.is_none() {
-            return Ok((effective_tick, 0));
+    fn ensure_leases(&mut self, effective_tick: u64) -> Result<(u64, Vec<u128>), String> {
+        if self.counters.is_empty() {
+            return Ok((effective_tick, Vec::new()));
         }
-        let needs = match &self.lease {
-            None => true,
-            Some(l) => {
-                self.next_value >= l.end_exclusive
-                    || effective_tick > l.tick
-                    || effective_tick >= l.expires_at_ms
+        for _ in 0..100 {
+            let target = self
+                .leases
+                .iter()
+                .filter_map(|l| l.as_ref().map(|l| l.tick))
+                .fold(effective_tick, u64::max);
+            for i in 0..self.counters.len() {
+                let needs = match &self.leases[i] {
+                    None => true,
+                    Some(l) => {
+                        self.next_values[i] >= l.end_exclusive
+                            || target > l.tick
+                            || target >= l.expires_at_ms
+                    }
+                };
+                if needs {
+                    let dimension = self.counters[i].name.clone();
+                    let node_id = self.node_id.clone();
+                    let lease = self
+                        .allocator
+                        .as_ref()
+                        .expect("counter layout has an allocator")
+                        .acquire_dimension(
+                            &dimension,
+                            &node_id,
+                            target,
+                            effective_tick,
+                            self.block_size,
+                            self.lease_ttl_ms,
+                        )
+                        .map_err(|e| e.to_string())?;
+                    self.next_values[i] = lease.start;
+                    self.leases[i] = Some(lease);
+                }
             }
-        };
-        if needs {
-            let node_id = self.node_id.clone();
-            let block_size = self.block_size;
-            let ttl = self.lease_ttl_ms;
-            let lease = self
-                .allocator
-                .as_ref()
-                .expect("counter layout has an allocator")
-                .acquire(&node_id, effective_tick, effective_tick, block_size, ttl)
-                .map_err(|e| e.to_string())?;
-            self.next_value = lease.start;
-            self.hlc.advance_to(lease.tick);
-            self.lease = Some(lease);
+            let aligned = self
+                .leases
+                .iter()
+                .map(|l| l.as_ref().expect("lease acquired").tick)
+                .max()
+                .unwrap_or(target);
+            if self
+                .leases
+                .iter()
+                .all(|l| l.as_ref().expect("lease acquired").tick == aligned)
+            {
+                self.hlc.advance_to(aligned);
+                return Ok((aligned, self.next_values.clone()));
+            }
         }
-        let lease = self.lease.as_ref().expect("lease acquired");
-        Ok((lease.tick, self.next_value))
+        Err("could not align counter leases to one tick".into())
     }
 
     /// Generate one ID at an explicit clock.
     pub fn next_at(&mut self, now_ms: u64) -> Result<[u8; 16], String> {
         let stamp = self.hlc.tick(now_ms);
-        let (tick, counter) = self.ensure_lease(stamp.physical_ms)?;
+        let (tick, values) = self.ensure_leases(stamp.physical_ms)?;
         let write_typed = |bytes: &mut [u8]| {
             for f in &self.layout.fields {
                 let value = match f.ftype {
                     FieldType::TimestampMs => Some(tick),
                     FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
                     FieldType::Fixed => Some(f.value.unwrap_or(0)),
-                    FieldType::Counter => Some(counter as u64),
+                    FieldType::Counter => self
+                        .counters
+                        .iter()
+                        .position(|c| c.name == f.name)
+                        .map(|i| values[i] as u64),
                     _ => None,
                 };
                 if let Some(value) = value {
@@ -809,9 +1002,10 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             compose_structured_compiled(&self.compiled, &a, &b, u64::from_le_bytes(sel));
         repair_constraints_entropy(&self.layout, &mut child, &mut self.entropy);
         force_version_variant(&mut child);
-        let b = child;
-        self.next_value += 1;
-        Ok(b)
+        for v in &mut self.next_values {
+            *v += 1;
+        }
+        Ok(child)
     }
 
     /// Generate one UUID string at an explicit clock.
@@ -824,12 +1018,15 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
         self.next_id_at(crate::generators::now_ms())
     }
 
-    /// Release the current lease early.
+    /// Release the current leases early.
     pub fn release(&mut self) -> Result<(), String> {
-        if let (Some(allocator), Some(lease)) = (&self.allocator, &self.lease) {
-            allocator.release(lease).map_err(|e| e.to_string())?;
+        let leases: Vec<Lease> = self.leases.iter().filter_map(|l| l.clone()).collect();
+        if let Some(allocator) = &self.allocator {
+            for lease in &leases {
+                allocator.release(lease).map_err(|e| e.to_string())?;
+            }
         }
-        self.lease = None;
+        self.leases.iter_mut().for_each(|l| *l = None);
         Ok(())
     }
 }

@@ -31,9 +31,10 @@ fn esc(s: &str) -> String {
 
 fn lease_json(lease: &Lease) -> String {
     format!(
-        "{{\"epoch\":{},\"node_id\":\"{}\",\"tick\":{},\"start\":{},\"end_exclusive\":{},\"expires_at_ms\":{}}}",
+        "{{\"epoch\":{},\"node_id\":\"{}\",\"dimension\":\"{}\",\"tick\":{},\"start\":{},\"end_exclusive\":{},\"expires_at_ms\":{}}}",
         lease.epoch,
         esc(&lease.node_id),
+        esc(&lease.dimension),
         lease.tick,
         lease.start,
         lease.end_exclusive,
@@ -132,6 +133,7 @@ fn parse_string(body: &str, key: &str) -> Option<String> {
 fn parse_lease(body: &str) -> Option<Lease> {
     Some(Lease {
         epoch: parse_u64(body, "epoch")?,
+        dimension: parse_string(body, "dimension").unwrap_or_default(),
         node_id: parse_string(body, "node_id")?,
         tick: parse_u64(body, "tick")?,
         start: parse_u128(body, "start")?,
@@ -222,6 +224,7 @@ fn handle_connection<S: DurableStore>(
     };
     let response = match path.as_str() {
         "/acquire" => {
+            let dimension = parse_string(&body, "dimension").unwrap_or_default();
             let node_id = parse_string(&body, "node_id");
             let tick = parse_u64(&body, "tick");
             let now = parse_u64(&body, "now_ms");
@@ -229,7 +232,7 @@ fn handle_connection<S: DurableStore>(
             let ttl = parse_u64(&body, "ttl_ms");
             match (node_id, tick, now, block, ttl) {
                 (Some(node), Some(t), Some(n), Some(b), Some(tt)) => {
-                    match allocator.acquire(&node, t, n, b, tt) {
+                    match allocator.acquire_dimension(&dimension, &node, t, n, b, tt) {
                         Ok(lease) => format!("{{\"ok\":true,\"lease\":{}}}", lease_json(&lease)),
                         Err(e) => error_body(&e),
                     }
@@ -366,8 +369,9 @@ impl HttpCounterAllocator {
 }
 
 impl CounterAllocator for HttpCounterAllocator {
-    fn acquire(
+    fn acquire_dimension(
         &self,
+        dimension: &str,
         node_id: &str,
         tick: u64,
         now_ms: u64,
@@ -375,7 +379,8 @@ impl CounterAllocator for HttpCounterAllocator {
         ttl_ms: u64,
     ) -> Result<Lease, AllocError> {
         let body = format!(
-            "{{\"node_id\":\"{}\",\"tick\":{tick},\"now_ms\":{now_ms},\"block_size\":{block_size},\"ttl_ms\":{ttl_ms}}}",
+            "{{\"dimension\":\"{}\",\"node_id\":\"{}\",\"tick\":{tick},\"now_ms\":{now_ms},\"block_size\":{block_size},\"ttl_ms\":{ttl_ms}}}",
+            esc(dimension),
             esc(node_id)
         );
         let response = self.call("/acquire", &body)?;

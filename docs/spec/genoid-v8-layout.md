@@ -340,24 +340,28 @@ and an `EXPLAIN` plan that names only `events_p3`.
 
 ## 15. Distributed runtime
 
-`DistributedGenerator` coordinates one monotonic counter through a
-`CounterAllocator`. The allocator grants disjoint blocks concurrently to
-different nodes: the persisted allocation pointer advances before a lease is
-returned, so a crash can waste the rest of a block but can never reuse it.
+`DistributedGenerator` coordinates every monotonic counter through a
+`CounterAllocator`. Each counter field is an independent dimension with its
+own allocation pointer and leases in the same durable state. The allocator
+grants disjoint blocks concurrently to different nodes: the persisted pointer
+advances before a lease is returned, so a crash can waste the rest of a block
+but can never reuse it.
 
-- `Lease { epoch, node_id, tick, start, end_exclusive, expires_at_ms }` is a
-  fenced block for one tick. The epoch is a global allocation sequence; for a
-  given node, reacquisition supersedes the older record.
-- `InMemoryCounterAllocator` persists the whole state (sequence, next tick,
-  next counter, active leases) through a `DurableStore` before returning.
-  `MemoryStore` snapshots simulate crashes; `FileStore` writes a sibling
-  temp file, fsyncs, and renames.
+- `Lease { epoch, dimension, node_id, tick, start, end_exclusive, expires_at_ms }`
+  is a fenced block for one tick in one dimension. For a given node and
+  dimension, reacquisition supersedes the older record.
+- `InMemoryCounterAllocator` persists the whole state (per-dimension
+  sequence, next tick, next counter, active leases) through a
+  `DurableStore` before returning. `MemoryStore` snapshots simulate crashes;
+  `FileStore` writes a sibling temp file, fsyncs, and renames. Version 2
+  single-dimension state migrates when the layout still has one counter.
 - `HybridLogicalClock::tick/observe` keeps the physical component
   non-decreasing under backward wall-clock jumps and moves past remote
   timestamps.
-- The generator reacquires when its block is exhausted, its tick advances past
-  the lease tick, or the lease expires. It never emits from an expired lease.
-- v1 supports one monotonic counter field and one allocator per layout.
+- The generator aligns all dimension leases to one tick per ID and reacquires
+  when a block is exhausted, its tick advances past the lease tick, or the
+  lease expires. It never emits from an expired lease.
+- One allocator instance serves one layout, holding every counter dimension.
 - `HttpCounterAllocator` calls `serve_counter_allocator` over HTTP.
   The server is a thin front end over `InMemoryCounterAllocator`, so the
   persisted-before-return invariant is unchanged. Wire errors map back to
@@ -365,9 +369,10 @@ returned, so a crash can waste the rest of a block but can never reuse it.
 
 `crates/genoid/tests/distributed.rs` checks three interleaved nodes under
 skewed clocks, snapshot restart, file-store reopen, expiry fencing, and tick
-exhaustion. `crates/genoid/tests/distributed_http.rs` checks the HTTP
-allocator directly and as a multi-process chaos test: three worker processes
-are killed mid-block, one is restarted, and no counter value is reused.
+exhaustion, and two-counter layouts local and after snapshot restart.
+`crates/genoid/tests/distributed_http.rs` checks the HTTP allocator directly
+and as multi-process chaos tests (single- and two-counter): workers are killed
+mid-block, one is restarted, and no counter value is reused.
 
 ## 16. Conformance
 
@@ -405,6 +410,5 @@ path `gen_structured_many_seeded_at`.
 ## 17. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.
-- Multiple monotonic counters in one distributed layout.
 - Cross-language canonical JSON (the JS builder is a convenience over the
   Rust/WASM engine).

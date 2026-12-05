@@ -13,9 +13,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use genoid::{
-    dbkey_layout, read_field_u64, serve_counter_allocator, uuid_to_bytes, validate_id,
-    CounterAllocator, DistributedGenerator, FileStore, HttpCounterAllocator,
-    InMemoryCounterAllocator, OsRng,
+    complete_layout, dbkey_layout, read_field_u64, serve_counter_allocator, uuid_to_bytes,
+    validate_id, Constraint, CounterAllocator, DistributedGenerator, FieldType, FileStore,
+    HttpCounterAllocator, InMemoryCounterAllocator, OsRng, V8Field, V8Layout,
 };
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -26,12 +26,50 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("genoid-{tag}-{}-{nanos}", std::process::id()))
 }
 
-fn start_server(
+fn multi_layout() -> V8Layout {
+    complete_layout(
+        "two-counters",
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "c1".into(),
+                start: 52,
+                length: 8,
+                ftype: FieldType::Counter,
+                constraint: Some(Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "c2".into(),
+                start: 66,
+                length: 12,
+                ftype: FieldType::Counter,
+                constraint: Some(Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+fn start_server_with_layout(
+    layout: &V8Layout,
     store_path: &std::path::Path,
 ) -> (String, Arc<AtomicBool>, std::thread::JoinHandle<()>) {
-    let layout = dbkey_layout();
     let allocator =
-        Arc::new(InMemoryCounterAllocator::new(&layout, FileStore::new(store_path)).unwrap());
+        Arc::new(InMemoryCounterAllocator::new(layout, FileStore::new(store_path)).unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let stop = Arc::new(AtomicBool::new(false));
@@ -40,6 +78,12 @@ fn start_server(
         serve_counter_allocator(listener, allocator, stop2);
     });
     (format!("http://127.0.0.1:{port}"), stop, handle)
+}
+
+fn start_server(
+    store_path: &std::path::Path,
+) -> (String, Arc<AtomicBool>, std::thread::JoinHandle<()>) {
+    start_server_with_layout(&dbkey_layout(), store_path)
 }
 
 fn stop_server(stop: &AtomicBool, handle: std::thread::JoinHandle<()>) {
@@ -86,7 +130,7 @@ fn http_allocator_grants_disjoint_blocks_over_the_wire() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn spawn_worker(node: &str, url: &str, out: &std::path::Path, tick: u64) -> Child {
+fn spawn_worker(node: &str, url: &str, out: &std::path::Path, tick: u64, layout: &str) -> Child {
     let exe = std::env::current_exe().unwrap();
     Command::new(exe)
         .args(["--exact", "child_worker", "--nocapture", "--test-threads=1"])
@@ -95,6 +139,7 @@ fn spawn_worker(node: &str, url: &str, out: &std::path::Path, tick: u64) -> Chil
         .env("GENOID_CHILD_URL", url)
         .env("GENOID_CHILD_OUT", out)
         .env("GENOID_CHILD_TICK", tick.to_string())
+        .env("GENOID_CHILD_LAYOUT", layout)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -149,7 +194,11 @@ fn child_worker() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(1_700_000_000_000);
 
-    let layout = dbkey_layout();
+    let layout = if std::env::var("GENOID_CHILD_LAYOUT").ok().as_deref() == Some("multi") {
+        multi_layout()
+    } else {
+        dbkey_layout()
+    };
     let client = HttpCounterAllocator::new(&url)
         .unwrap()
         .with_timeout(Duration::from_secs(5));
@@ -189,7 +238,7 @@ fn multi_process_chaos_never_reuses_a_counter() {
     let mut outs: Vec<std::path::PathBuf> = Vec::new();
     for node in nodes {
         let out = dir.join(format!("{node}.ids"));
-        children.push(spawn_worker(node, &url, &out, tick));
+        children.push(spawn_worker(node, &url, &out, tick, "dbkey"));
         outs.push(out);
     }
 
@@ -201,7 +250,7 @@ fn multi_process_chaos_never_reuses_a_counter() {
     // Kill every worker mid-block, then restart n0 as a fresh process.
     kill_all(&mut children);
     let restart_out = dir.join("n0-restart.ids");
-    let mut restarted = spawn_worker("n0", &url, &restart_out, tick);
+    let mut restarted = spawn_worker("n0", &url, &restart_out, tick, "dbkey");
     let restarted_ready = wait_lines(&restart_out, 8, Duration::from_secs(60));
     let _ = restarted.kill();
     let _ = restarted.wait();
@@ -238,6 +287,83 @@ fn multi_process_chaos_never_reuses_a_counter() {
             if let Some(p) = prev {
                 assert!(
                     cur.0 > p.0 || (cur.0 == p.0 && cur.1 > p.1),
+                    "node {node} went backwards: {p:?} -> {cur:?} ({id})"
+                );
+            }
+            prev = Some(cur);
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn triple_of(layout: &V8Layout, id: &str) -> (u64, u64, u64) {
+    let b = uuid_to_bytes(id).unwrap();
+    let get =
+        |name: &str| read_field_u64(&b, layout.fields.iter().find(|f| f.name == name).unwrap());
+    (get("timestamp"), get("c1"), get("c2"))
+}
+
+#[test]
+fn multi_process_chaos_multi_counter_never_reuses() {
+    if std::env::var("GENOID_CHILD_MODE").ok().as_deref() == Some("1") {
+        return;
+    }
+    let dir = temp_dir("http-chaos-multi");
+    std::fs::create_dir_all(&dir).unwrap();
+    let layout = multi_layout();
+    let (url, stop, handle) = start_server_with_layout(&layout, &dir.join("alloc.bin"));
+
+    let tick = 1_700_000_000_000u64;
+    let mut children: Vec<Child> = Vec::new();
+    let mut outs: Vec<std::path::PathBuf> = Vec::new();
+    for node in ["m0", "m1"] {
+        let out = dir.join(format!("{node}.ids"));
+        children.push(spawn_worker(node, &url, &out, tick, "multi"));
+        outs.push(out);
+    }
+
+    let mut ready = true;
+    for out in &outs {
+        ready &= wait_lines(out, 12, Duration::from_secs(60));
+    }
+    kill_all(&mut children);
+
+    let restart_out = dir.join("m0-restart.ids");
+    let mut restarted = spawn_worker("m0", &url, &restart_out, tick, "multi");
+    let restarted_ready = wait_lines(&restart_out, 6, Duration::from_secs(60));
+    let _ = restarted.kill();
+    let _ = restarted.wait();
+    stop_server(&stop, handle);
+
+    assert!(ready, "workers did not produce enough ids: {outs:?}");
+    assert!(restarted_ready, "restarted worker did not produce ids");
+
+    let mut all: Vec<String> = Vec::new();
+    let mut per_node: Vec<Vec<String>> = vec![Vec::new(), Vec::new()];
+    for (i, out) in outs.iter().enumerate() {
+        let lines = read_lines(out);
+        assert!(!lines.is_empty(), "empty output for {:?}", out);
+        per_node[i].extend(lines.iter().cloned());
+        all.extend(lines);
+    }
+    let restart_lines = read_lines(&restart_out);
+    assert!(!restart_lines.is_empty());
+    per_node[0].extend(restart_lines.iter().cloned());
+    all.extend(restart_lines);
+
+    let unique: HashSet<&String> = all.iter().collect();
+    assert_eq!(unique.len(), all.len(), "duplicate ids across processes");
+    for id in &all {
+        assert!(validate_id(id, &layout), "invalid id {id}");
+    }
+    for (node, ids) in per_node.iter().enumerate() {
+        let mut prev: Option<(u64, u64, u64)> = None;
+        for id in ids {
+            let cur = triple_of(&layout, id);
+            if let Some(p) = prev {
+                assert!(
+                    cur > p,
                     "node {node} went backwards: {p:?} -> {cur:?} ({id})"
                 );
             }
