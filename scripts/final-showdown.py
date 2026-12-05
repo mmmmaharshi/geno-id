@@ -35,6 +35,7 @@ pg_log = read("results/pg-live-test.txt")
 planner_log = read("results/pg-planner-test.txt")
 hook_log = read("results/pg-planner-hook-test.txt")
 mh_log = read("results/multi-host-allocator.json")
+conf_log = read("results/conformance-python.json")
 commit = (
     subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT)
     .decode()
@@ -227,6 +228,8 @@ parts.append("<h2>PostgreSQL planner hook (bits prefix -> PK range)</h2>")
 parts.append("<pre>" + html.escape(hook_log.strip()) + "</pre>")
 parts.append("<h2>Multi-host allocator chaos (containers)</h2>")
 parts.append("<pre>" + html.escape(mh_log.strip()) + "</pre>")
+parts.append("<h2>Python spec conformance (independent implementation)</h2>")
+parts.append("<pre>" + html.escape(conf_log.strip()) + "</pre>")
 
 parts.append("<h2>Browser matrix (3 OS x 3 engines, CI)</h2>")
 browser_rows = []

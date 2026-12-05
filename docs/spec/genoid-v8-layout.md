@@ -442,6 +442,14 @@ An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
 
+An independent Python implementation (`conformance/genoid_conformance.py`,
+standard library only) implements sections 1-8 from this document alone. It
+validates the committed golden corpus (canonical v8 form and uniqueness for
+every stream, full layout validation for the dbkey streams of section 2,
+SHA256SUMS integrity), the section 4 bounded-draw vectors, the section 3
+invalid-layout classes, and the section 7 counter/clock properties. CI runs
+it on every push; the archived result is `results/conformance-python.json`.
+
 ## 17. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.

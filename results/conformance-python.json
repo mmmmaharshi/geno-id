@@ -1,0 +1,208 @@
+{
+  "implementation": "python-stdlib (conformance/genoid_conformance.py)",
+  "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8",
+  "lemire_section4": [
+    {
+      "case": "n=1 x=0 -> 0, no draw",
+      "pass": true
+    },
+    {
+      "case": "n=1 x=1 -> 0, no draw",
+      "pass": true
+    },
+    {
+      "case": "n=5 x=1 -> 0",
+      "pass": true
+    },
+    {
+      "case": "n=5 x=2 -> 0",
+      "pass": true
+    },
+    {
+      "case": "n=5 x=max -> 4",
+      "pass": true
+    },
+    {
+      "case": "n=5 x=0 rejected, x=1 -> 0 (2 draws)",
+      "pass": true
+    },
+    {
+      "case": "u128 n=2^64+1 mask-reject",
+      "pass": true
+    }
+  ],
+  "layout_validation_section3": [
+    {
+      "case": "valid dbkey layout accepted",
+      "pass": true
+    },
+    {
+      "case": "duplicate name rejected",
+      "pass": true
+    },
+    {
+      "case": "zero length rejected",
+      "pass": true
+    },
+    {
+      "case": "overflow past 128 rejected",
+      "pass": true
+    },
+    {
+      "case": "version bits covered rejected",
+      "pass": true
+    },
+    {
+      "case": "variant bits covered rejected",
+      "pass": true
+    },
+    {
+      "case": "counter 65 bits rejected",
+      "pass": true
+    },
+    {
+      "case": "min>max rejected",
+      "pass": true
+    },
+    {
+      "case": "allowed value too wide rejected",
+      "pass": true
+    },
+    {
+      "case": "empty allowed rejected",
+      "pass": true
+    },
+    {
+      "case": "allowed outside range rejected",
+      "pass": true
+    },
+    {
+      "case": "monotonic on shard rejected",
+      "pass": true
+    },
+    {
+      "case": "counter without monotonic rejected",
+      "pass": true
+    },
+    {
+      "case": "timestamp with constraint rejected",
+      "pass": true
+    },
+    {
+      "case": "fixed without value rejected",
+      "pass": true
+    },
+    {
+      "case": "fixed value too wide rejected",
+      "pass": true
+    },
+    {
+      "case": "constraint on wide field rejected",
+      "pass": true
+    },
+    {
+      "case": "overlap rejected",
+      "pass": true
+    },
+    {
+      "case": "valid counter accepted",
+      "pass": true
+    }
+  ],
+  "generator_properties_sections5_7": [
+    {
+      "case": "generated ids validate",
+      "pass": true
+    },
+    {
+      "case": "generated ids unique",
+      "pass": true
+    },
+    {
+      "case": "(tick,counter) non-decreasing",
+      "pass": true
+    },
+    {
+      "case": "fixed field written",
+      "pass": true
+    },
+    {
+      "case": "shard in allowed set",
+      "pass": true
+    },
+    {
+      "case": "counter stall advanced tick",
+      "pass": true
+    },
+    {
+      "case": "clock clamped under regression",
+      "pass": true
+    }
+  ],
+  "golden_corpus": {
+    "sha256sums_ok": true,
+    "files": {
+      "compiled-dbkey.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": 1000
+      },
+      "compiled-eventsourcing.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "compiled-multitenant.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "conformance-single-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "dbkey-single-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": 1000
+      },
+      "dbkey-two-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": 1000
+      },
+      "eventsourcing-single-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "eventsourcing-two-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "multitenant-single-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "multitenant-two-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      }
+    }
+  },
+  "pass": true
+}

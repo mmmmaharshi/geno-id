@@ -115,6 +115,22 @@ jobs:
           name: pg-planner-hook-linux
           path: results/pg-planner-hook-test-linux.txt
 
+  conformance-python:
+    name: python spec conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python conformance/genoid_conformance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformance-python
+          path: results/conformance-python.json
+
   browser-matrix:
     name: browser (${{ matrix.os }} / ${{ matrix.engine }})
     runs-on: ${{ matrix.os }}
