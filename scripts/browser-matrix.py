@@ -1,8 +1,11 @@
+import argparse
 import functools
 import http.server
 import json
 import os
+import platform
 import socketserver
+import sys
 import threading
 
 from playwright.sync_api import sync_playwright
@@ -20,14 +23,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--engine", choices=["chromium", "firefox", "webkit"])
+    parser.add_argument("--out", default="results/browser-matrix-local.json")
+    args = parser.parse_args()
+
+    engines = [args.engine] if args.engine else ["chromium", "firefox", "webkit"]
     handler = functools.partial(Handler, directory=ROOT)
     httpd = socketserver.TCPServer(("127.0.0.1", PORT), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     results = []
     try:
         with sync_playwright() as p:
-            for name in ["chromium", "firefox", "webkit"]:
-                entry = {"engine": name}
+            for name in engines:
+                entry = {"engine": name, "platform": platform.system()}
                 browser = None
                 try:
                     browser = getattr(p, name).launch(headless=True)
@@ -44,7 +53,7 @@ def main():
                     )
                     entry.update(data or {})
                     entry["pageErrors"] = errors
-                except Exception as e:  # keep the other engines
+                except Exception as e:
                     entry["error"] = str(e)
                 finally:
                     if browser is not None:
@@ -53,11 +62,19 @@ def main():
                 print(json.dumps(entry, indent=2))
     finally:
         httpd.shutdown()
-    out = {"platform": "windows", "results": results}
-    path = os.path.join(ROOT, "results", "browser-matrix-local.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(out, f, indent=2)
-    print(f"wrote {path}")
+
+    out = args.out if os.path.isabs(args.out) else os.path.join(ROOT, args.out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    report = {
+        "platform": platform.system(),
+        "commit": os.environ.get("GITHUB_SHA", "local"),
+        "results": results,
+    }
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    print(f"wrote {out}")
+    if any("error" in entry for entry in results):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

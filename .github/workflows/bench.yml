@@ -96,3 +96,45 @@ jobs:
           path: |
             results/rejection-sweep.json
             results/db-sqlite.json
+
+  browser-matrix:
+    name: browser (${{ matrix.os }} / ${{ matrix.engine }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright
+      - if: runner.os == 'Linux'
+        run: python -m playwright install-deps ${{ matrix.engine }}
+      - run: python -m playwright install ${{ matrix.engine }}
+      - run: python scripts/browser-matrix.py --engine ${{ matrix.engine }} --out results/browser-${{ matrix.os }}-${{ matrix.engine }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.os }}-${{ matrix.engine }}
+          path: results/browser-${{ matrix.os }}-${{ matrix.engine }}.json
+
+  browser-consolidate:
+    name: browser matrix (consolidate)
+    needs: browser-matrix
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: browser-artifacts
+          pattern: browser-*
+      - run: python scripts/consolidate-browser.py browser-artifacts results/browser-nine-env.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-nine-env
+          path: results/browser-nine-env.json
