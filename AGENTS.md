@@ -23,6 +23,11 @@ GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity bench
 - Test all crates: `cargo test --workspace` (~1min)
 - Lint: `cargo clippy --workspace -- -D warnings`
 - Paper gate: `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` (~5s)
+- Rebuild the npm WASM: the active `rustc` may be a standalone GNU install without the wasm sysroot. Point `RUSTC` at the rustup toolchain, then build and bind:
+  `$env:RUSTC='C:\Users\manoh\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe'`;
+  `cargo build --release -p genoid-wasm --target wasm32-unknown-unknown --target-dir target-wasm`;
+  `wasm-bindgen --target web --out-dir npm/genoid/wasm target-wasm/wasm32-unknown-unknown/release/genoid_wasm.wasm`;
+  `npm run bridge`.
 - Evidence gate: `cargo run -q -p genoid-tool -- verify-evidence .` (~5s)
 - Install TinyTeX once per machine (official `install-bin-windows` script from tinytex.yihui.org, installs to `%APPDATA%\TinyTeX`): `latexmk -pdf paper.tex` inside `paper/` must build with zero errors before committing any `paper/*.tex` change
 
