@@ -2,6 +2,7 @@
 name = "genoid-bench"
 version.workspace = true
 edition.workspace = true
+default-run = "genoid-bench"
 
 [dependencies]
 genoid = { path = "../genoid" }
@@ -12,6 +13,14 @@ genoid-shared = { path = "../genoid-shared" }
 [[bin]]
 name = "genoid-bench"
 path = "src/main.rs"
+
+[[bin]]
+name = "alloc_server"
+path = "src/bin/alloc_server.rs"
+
+[[bin]]
+name = "alloc_client"
+path = "src/bin/alloc_client.rs"
 
 [lib]
 name = "genoid_bench"

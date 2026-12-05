@@ -396,6 +396,11 @@ but can never reuse it.
   The server is a thin front end over `InMemoryCounterAllocator`, so the
   persisted-before-return invariant is unchanged. Wire errors map back to
   `AllocError` kinds (stale/expired/invalid/store).
+- Multi-host evidence (`scripts/multi-host-allocator-test.ps1`, Podman):
+  server container with the store volume plus two client containers on an
+  isolated network; clients SIGKILLed mid-stream and restarted, server
+  SIGKILLed and restarted on the same volume. 30,062 IDs across five
+  segments, all unique (`results/multi-host-allocator.json`).
 
 `crates/genoid/tests/distributed.rs` checks three interleaved nodes under
 skewed clocks, snapshot restart, file-store reopen, expiry fencing, and tick

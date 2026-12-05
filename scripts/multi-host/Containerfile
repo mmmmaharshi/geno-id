@@ -1,0 +1,10 @@
+FROM rust:1-slim AS builder
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY src ./src
+RUN cargo build --locked --release -p genoid-bench --bin alloc_server --bin alloc_client \
+    && cp target/release/alloc_server target/release/alloc_client /usr/local/bin/
+
+FROM debian:bookworm-slim
+COPY --from=builder /usr/local/bin/alloc_server /usr/local/bin/alloc_client /usr/local/bin/

@@ -1,0 +1,49 @@
+﻿{
+    "test":  "multi-host allocator chaos (podman containers)",
+    "image":  "genoid-alloc:test",
+    "network":  "genoid-mh-net",
+    "store":  "volume genoid-mh-store (server container only; clients reach it via HTTP)",
+    "segments":  [
+                     {
+                         "host":  "client-a1",
+                         "node":  "node-a",
+                         "lines":  4021,
+                         "outcome":  "killed mid-stream"
+                     },
+                     {
+                         "host":  "client-b1",
+                         "node":  "node-b",
+                         "lines":  6004,
+                         "outcome":  "killed mid-stream"
+                     },
+                     {
+                         "host":  "client-a2",
+                         "node":  "node-a",
+                         "lines":  8000,
+                         "outcome":  "completed"
+                     },
+                     {
+                         "host":  "client-b2",
+                         "node":  "node-b",
+                         "lines":  8000,
+                         "outcome":  "completed"
+                     },
+                     {
+                         "host":  "client-c1",
+                         "node":  "node-c",
+                         "lines":  4000,
+                         "outcome":  "completed after server restart"
+                     }
+                 ],
+    "kills":  [
+                  "SIGKILL client-a1",
+                  "SIGKILL client-b1",
+                  "SIGKILL alloc-server",
+                  "SIGKILL alloc-server (restarted on same volume)"
+              ],
+    "total_ids":  30062,
+    "unique_ids":  30062,
+    "duplicates":  0,
+    "all_v8":  true,
+    "pass":  true
+}

@@ -226,6 +226,8 @@ let client = HttpCounterAllocator::new("http://127.0.0.1:8765").unwrap();
 let mut gen = DistributedGenerator::new(layout, "node-1", client, OsRng, 1024, 30_000).unwrap();
 ```
 
+Multi-host evidence: `scripts/multi-host-allocator-test.ps1` runs the allocator server (`alloc_server` bin, `FileStore` on a shared volume) and two independent client containers (`alloc_client` bins) on an isolated Podman network, SIGKILLs both clients mid-stream and restarts them, then SIGKILLs and restarts the server on the same store. Archived result (`results/multi-host-allocator.json`): 30,062 IDs across five segments, all unique, zero duplicates.
+
 In JavaScript, the same generator runs over a synchronous host allocator object, and `seal`/`verify`/`mask`/`unmask`/`hmacSha256` are exported from all three entries (Node ESM, browser, CJS).
 
 ### `layout_id(&layout)` / `LayoutRegistry` / `plan_migration(old, new)`

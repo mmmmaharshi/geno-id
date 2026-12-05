@@ -1,0 +1,4 @@
+target/
+.git/
+.lake/
+node_modules/
