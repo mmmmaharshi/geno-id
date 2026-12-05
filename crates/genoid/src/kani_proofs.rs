@@ -1,5 +1,5 @@
-use crate::bounded::bounded_u64;
-use crate::dist::alloc_transition;
+use crate::bounded::{bounded_u128, bounded_u64};
+use crate::dist::{alloc_transition, lease_matches, renew_transition, AllocError, Lease};
 use crate::rng::Entropy;
 
 struct TwoWords {
@@ -106,5 +106,90 @@ fn alloc_transition_pointer_monotone() {
     assert!(nt > next_tick || (nt == next_tick && (next_counter as u128) <= nc));
     if req_tick <= next_tick && (next_counter as u128) < max_plus {
         assert!(start == next_counter as u128);
+    }
+}
+
+struct TwoWords128 {
+    xs: [u128; 2],
+    i: usize,
+}
+
+impl Entropy for TwoWords128 {
+    fn fill(&mut self, buf: &mut [u8]) {
+        for chunk in buf.chunks_mut(16) {
+            let v = self.next_u128().to_be_bytes();
+            chunk.copy_from_slice(&v[..chunk.len()]);
+        }
+    }
+    fn next_u128(&mut self) -> u128 {
+        let v = self.xs[self.i.min(1)];
+        self.i += 1;
+        v
+    }
+}
+
+#[kani::proof]
+fn bounded_u128_accepted_first() {
+    let x1: u128 = kani::any();
+    let n: u128 = (1u128 << 64) + 12345;
+    let mask: u128 = (1u128 << 65) - 1;
+    if (x1 & mask) >= n {
+        return;
+    }
+    let mut e = TwoWords128 { xs: [x1, x1], i: 0 };
+    let r = bounded_u128(&mut e, n);
+    assert!(r == (x1 & mask) && e.i == 1);
+}
+
+#[kani::proof]
+fn bounded_u128_reject_then_accept() {
+    let x1: u128 = kani::any();
+    let x2: u128 = kani::any();
+    let n: u128 = (1u128 << 100) + 7;
+    let mask: u128 = (1u128 << 101) - 1;
+    if (x1 & mask) < n || (x2 & mask) >= n {
+        return;
+    }
+    let mut e = TwoWords128 { xs: [x1, x2], i: 0 };
+    let r = bounded_u128(&mut e, n);
+    assert!(r == (x2 & mask) && e.i == 2);
+}
+
+fn any_lease() -> Lease {
+    Lease {
+        epoch: kani::any(),
+        dimension: "d".to_string(),
+        node_id: "n".to_string(),
+        tick: kani::any(),
+        start: kani::any(),
+        end_exclusive: kani::any(),
+        expires_at_ms: kani::any(),
+    }
+}
+
+#[kani::proof]
+fn lease_matches_characterization() {
+    let cur = any_lease();
+    let pres = any_lease();
+    let expected = cur.epoch == pres.epoch
+        && cur.tick == pres.tick
+        && cur.start == pres.start
+        && cur.end_exclusive == pres.end_exclusive;
+    assert!(lease_matches(&cur, &pres) == expected);
+}
+
+#[kani::proof]
+fn renew_transition_branches() {
+    let expires: u64 = kani::any();
+    let now: u64 = kani::any();
+    let ttl: u64 = kani::any();
+    if ttl == 0 {
+        return;
+    }
+    match renew_transition(expires, now, ttl) {
+        Ok(v) => assert!(expires > now && v == now + ttl),
+        Err(AllocError::Expired) => assert!(expires <= now),
+        Err(AllocError::Invalid(_)) => assert!(now.checked_add(ttl).is_none()),
+        Err(_) => assert!(false),
     }
 }

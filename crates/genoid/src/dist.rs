@@ -639,6 +639,26 @@ impl<A: CounterAllocator + ?Sized> CounterAllocator for Arc<A> {
 
 pub(crate) type AllocTransition = ((u64, u128, u128), (u64, u128));
 
+pub(crate) fn lease_matches(current: &Lease, presented: &Lease) -> bool {
+    current.epoch == presented.epoch
+        && current.tick == presented.tick
+        && current.start == presented.start
+        && current.end_exclusive == presented.end_exclusive
+}
+
+pub(crate) fn renew_transition(
+    current_expires: u64,
+    now_ms: u64,
+    ttl_ms: u64,
+) -> Result<u64, AllocError> {
+    if current_expires <= now_ms {
+        return Err(AllocError::Expired);
+    }
+    now_ms
+        .checked_add(ttl_ms)
+        .ok_or_else(|| AllocError::Invalid("lease expiry overflow".into()))
+}
+
 pub(crate) fn alloc_transition(
     counter_max: u128,
     next_tick: u64,
@@ -745,20 +765,11 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
             .and_then(|d| d.leases.get(&lease.node_id))
             .cloned()
             .ok_or(AllocError::Stale)?;
-        if current.epoch != lease.epoch
-            || current.tick != lease.tick
-            || current.start != lease.start
-            || current.end_exclusive != lease.end_exclusive
-        {
+        if !lease_matches(&current, lease) {
             return Err(AllocError::Stale);
         }
-        if current.expires_at_ms <= now_ms {
-            return Err(AllocError::Expired);
-        }
         let mut renewed = current.clone();
-        renewed.expires_at_ms = now_ms
-            .checked_add(ttl_ms)
-            .ok_or_else(|| AllocError::Invalid("lease expiry overflow".into()))?;
+        renewed.expires_at_ms = renew_transition(current.expires_at_ms, now_ms, ttl_ms)?;
         let mut candidate = guard.clone();
         candidate
             .dimensions
@@ -783,11 +794,7 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
         else {
             return Ok(false);
         };
-        Ok(current.epoch == lease.epoch
-            && current.tick == lease.tick
-            && current.start == lease.start
-            && current.end_exclusive == lease.end_exclusive
-            && now_ms < current.expires_at_ms)
+        Ok(lease_matches(current, lease) && now_ms < current.expires_at_ms)
     }
 
     fn release(&self, lease: &Lease) -> Result<(), AllocError> {
