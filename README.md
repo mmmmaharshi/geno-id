@@ -187,6 +187,24 @@ let id = gen.next_id();
 let fields = gen.read(&id).unwrap();
 ```
 
+### `DistributedGenerator`
+
+Generate unique, per-node monotonic IDs across processes. Counter blocks come
+from a crash-safe allocator and expire under a fencing sequence; the hybrid
+logical clock never moves backwards.
+
+```rust
+use genoid::{
+    dbkey_layout, DistributedGenerator, InMemoryCounterAllocator, MemoryStore, OsRng,
+};
+use std::sync::Arc;
+
+let layout = dbkey_layout();
+let alloc = Arc::new(InMemoryCounterAllocator::new(&layout, MemoryStore::new()).unwrap());
+let mut gen = DistributedGenerator::new(layout, "node-1", alloc, OsRng, 1024, 30_000).unwrap();
+let id = gen.next_id_at(1_700_000_000_000)?;
+```
+
 ### `layout_id(&layout)` / `LayoutRegistry` / `plan_migration(old, new)`
 
 Content-address a layout, register it with name-collision detection, and classify an old/new pair as `Identical`, `ReadCompatible`, or `Incompatible`.

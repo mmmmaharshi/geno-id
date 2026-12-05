@@ -4,6 +4,7 @@
 pub mod baselines;
 mod bounded;
 mod compiler;
+mod dist;
 mod generators;
 mod pool;
 mod registry;
@@ -17,6 +18,10 @@ pub use compiler::{
     required_residual, BitAllocationReport, CostModel, FieldSpec, FillOp, FillPlan, FillStep,
     Interpreter, PlannedLayout, Query, QueryKind, Role, Trace, TraceQuery, Workload,
     FILL_PLAN_VERSION,
+};
+pub use dist::{
+    AllocError, CounterAllocator, DistributedGenerator, DurableStore, FileStore,
+    HybridLogicalClock, HybridTimestamp, InMemoryCounterAllocator, Lease, MemoryStore,
 };
 pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};
 pub use pool::{

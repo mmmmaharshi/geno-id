@@ -331,7 +331,34 @@ The `genoid-export` crate emits SQL-only PostgreSQL objects:
 applies `results/pg-extension.sql`, and asserts 200 rows, five partitions,
 and an `EXPLAIN` plan that names only `events_p3`.
 
-## 15. Conformance
+## 15. Distributed runtime
+
+`DistributedGenerator` coordinates one monotonic counter through a
+`CounterAllocator`. The allocator grants disjoint blocks concurrently to
+different nodes: the persisted allocation pointer advances before a lease is
+returned, so a crash can waste the rest of a block but can never reuse it.
+
+- `Lease { epoch, node_id, tick, start, end_exclusive, expires_at_ms }` is a
+  fenced block for one tick. The epoch is a global allocation sequence; for a
+  given node, reacquisition supersedes the older record.
+- `InMemoryCounterAllocator` persists the whole state (sequence, next tick,
+  next counter, active leases) through a `DurableStore` before returning.
+  `MemoryStore` snapshots simulate crashes; `FileStore` writes a sibling
+  temp file, fsyncs, and renames.
+- `HybridLogicalClock::tick/observe` keeps the physical component
+  non-decreasing under backward wall-clock jumps and moves past remote
+  timestamps.
+- The generator reacquires when its block is exhausted, its tick advances past
+  the lease tick, or the lease expires. It never emits from an expired lease.
+- v1 supports one monotonic counter field and one allocator per layout. A
+  network allocator can implement `CounterAllocator` over any strongly
+  consistent store; the trait is the contract, not the process boundary.
+
+`crates/genoid/tests/distributed.rs` checks three interleaved nodes under
+skewed clocks, snapshot restart, file-store reopen, expiry fencing, and tick
+exhaustion.
+
+## 16. Conformance
 
 The Rust conformance suite is `crates/genoid/tests/conformance.rs`. It
 checks:
@@ -353,6 +380,8 @@ The registry suite is `crates/genoid/tests/registry.rs`; it checks stable
 fingerprints, offset/constraint/name sensitivity, name-collision rejection,
 and every migration verdict.
 
+The distributed suite is `crates/genoid/tests/distributed.rs`; see section 15.
+
 The three-engine browser matrix is `scripts/browser-matrix.py`; CI runs it
 on 3 OS x 3 engines and consolidates the cells into `browser-nine-env`,
 archived as `results/browser-nine-env.json`. Each cell validates 10,000
@@ -362,10 +391,9 @@ An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
 
-## 16. Non-goals in v1
+## 17. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.
-- Multi-node counter leases.
-- Authenticated or encrypted fields.
+- Multiple monotonic counters in one distributed layout.
 - Cross-language canonical JSON (the JS builder is a convenience over the
   Rust/WASM engine).
