@@ -375,11 +375,10 @@ mutate_root(Node *node)
     return expression_tree_mutator(node, genoid_mutator, NULL);
 }
 
-static PlannedStmt *
-genoid_planner(Query *parse, const char *query_string, int cursorOptions,
-               ParamListInfo boundParams)
+static void
+genoid_rewrite_query(Query *parse)
 {
-        if (genoid_planner_rewrite && parse->jointree != NULL)
+    if (genoid_planner_rewrite && parse->jointree != NULL)
     {
         resolve_oids();
         if (OidIsValid(uuid_ge_op) && OidIsValid(uuid_lt_op))
@@ -391,10 +390,28 @@ genoid_planner(Query *parse, const char *query_string, int cursorOptions,
                 parse->havingQual = mutate_root(parse->havingQual);
         }
     }
+}
+
+#if PG_VERSION_NUM >= 180000
+static PlannedStmt *
+genoid_planner(Query *parse, const char *query_string, int cursorOptions,
+               ParamListInfo boundParams)
+{
+    genoid_rewrite_query(parse);
     if (prev_planner_hook)
         return prev_planner_hook(parse, query_string, cursorOptions, boundParams);
     return standard_planner(parse, query_string, cursorOptions, boundParams);
 }
+#else
+static PlannedStmt *
+genoid_planner(Query *parse, int cursorOptions, ParamListInfo boundParams)
+{
+    genoid_rewrite_query(parse);
+    if (prev_planner_hook)
+        return prev_planner_hook(parse, cursorOptions, boundParams);
+    return standard_planner(parse, cursorOptions, boundParams);
+}
+#endif
 
 void
 _PG_init(void)

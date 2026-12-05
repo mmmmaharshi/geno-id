@@ -98,15 +98,22 @@ jobs:
             results/db-sqlite.json
 
   native:
-    name: native extension (postgres container)
+    name: native extension + planner hook (postgres container)
     runs-on: ubuntu-latest
-    container: postgres:17-bookworm
+    container: postgres:18-bookworm
     timeout-minutes: 20
     steps:
-      - run: apt-get update && apt-get install -y build-essential git postgresql-server-dev-17
+      - run: apt-get update && apt-get install -y build-essential git postgresql-server-dev-18
       - uses: actions/checkout@v4
       - run: make -C native with_llvm=no -j2
       - run: ls -l native/*.so
+      - name: planner-hook live test (Linux)
+        run: bash scripts/pg-planner-hook-test.sh 50000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pg-planner-hook-linux
+          path: results/pg-planner-hook-test-linux.txt
 
   browser-matrix:
     name: browser (${{ matrix.os }} / ${{ matrix.engine }})
