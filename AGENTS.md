@@ -43,6 +43,16 @@ Run `cargo run -q -p genoid-tool -- gates` (nine gates, tested order in `gate_cm
 - **File org:** `crates/genoid` (pure lib, no I/O in core paths) + `crates/genoid-bench` (harness + bench CLIs) + `crates/genoid-tool` (paper/evidence CLIs) + `crates/genoid-export` (export/DB CLIs) + `crates/genoid-stats`, `crates/genoid-shared`, `crates/genoid-wasm` (npm bridge).
 - **Imports/exports:** bins depend on lib crates by path; no network deps beyond crates.io. (Version nibble `0x8` is covered by `version_variant_nibbles` tests.)
 
+## Lean model (`lean/`)
+
+Proof work follows the `leanprover/skills` set (pinned `7d3da02`, installed under
+`.agents/skills/`, gitignored; clone the repo there if missing): `lean-proof` when proving, `lean-mwe` to
+minimise an error you cannot fix, `lean-bisect` for toolchain regressions. The model
+stays zero-dependency and axiom-free (`propext`, `Quot.sound`). Run `lake build`
+inside `lean/` before committing; implementation parity is checked by
+`.github/workflows/lean.yml`. Parity is differential testing, never refinement —
+do not describe it otherwise.
+
 ## Build and Deployment
 
 - **Build:** `cargo build --workspace` (target/ is gitignored).
