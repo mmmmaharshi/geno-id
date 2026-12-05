@@ -142,6 +142,19 @@ jobs:
           name: kani-proofs
           path: kani-output.txt
 
+  multi-host:
+    name: multi-host allocator (docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/multi-host-allocator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-host-allocator-linux
+          path: results/multi-host-allocator-linux.json
+
   conformance-python:
     name: python spec conformance
     runs-on: ubuntu-latest
