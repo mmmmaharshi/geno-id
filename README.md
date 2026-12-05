@@ -187,6 +187,20 @@ let id = gen.next_id();
 let fields = gen.read(&id).unwrap();
 ```
 
+### `layout_id(&layout)` / `LayoutRegistry` / `plan_migration(old, new)`
+
+Content-address a layout, register it with name-collision detection, and classify an old/new pair as `Identical`, `ReadCompatible`, or `Incompatible`.
+
+```rust
+use genoid::{layout_id_hex, plan_migration, LayoutRegistry, MigrationStatus, dbkey_layout};
+
+let id = layout_id_hex(&dbkey_layout());
+let mut reg = LayoutRegistry::new();
+reg.register(dbkey_layout()).unwrap();
+let plan = plan_migration(&dbkey_layout(), &dbkey_layout());
+assert_eq!(plan.status, MigrationStatus::Identical);
+```
+
 ### `validate_id(uuid, &layout) -> bool`
 
 Check that a UUID is v8, has the RFC 9562 variant, and satisfies every declared fixed value and non-monotonic constraint. It never panics.

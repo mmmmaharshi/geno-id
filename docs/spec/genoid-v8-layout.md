@@ -178,13 +178,39 @@ A layout declares, at most, these contracts:
   unless the layout places the ordering fields above all varying fields.
 - **Extraction**: every declared field is readable without parsing the rest
   of the key.
-- **Evolution**: layout names are not embedded in v1; a registry keyed by
-  layout name is required when more than one layout is in use.
+- **Evolution**: layout IDs are content-addressed (section 10); the registry
+  maps ID and name to a declaration, and the migration planner classifies
+  old/new pairs.
 - **Leakage**: timestamp, shard, tenant, and counter are visible by design.
   Embedded fields are claims, not capabilities; authorization must verify
   them against session state.
 
-## 10. Conformance
+## 10. Layout identity and migration
+
+The layout ID is `SHA-256("genoid-layout-v1\0" || canonical(layout))[0..16]`.
+The canonical encoding covers the layout name, field declaration order, field
+names, offsets, widths, types, constraints, and fixed values. The hex form is
+lowercase.
+
+A registry maps ID to a declaration and name to an ID. Registering a different
+declaration under an existing name is an error; registering the same
+declaration twice is idempotent. This prevents the name-keyed state footgun:
+two structurally different layouts cannot share a registry entry.
+
+`plan_migration(old, new)` returns:
+
+- `Identical` when the IDs match;
+- `ReadCompatible` when every new field has an old source with the same
+  offset, width, and type, the new constraint accepts every value the old
+  constraint admitted, and fixed values are unchanged; removed fields are
+  ignored;
+- `Incompatible` otherwise, with a reason.
+
+This is a read/mapping plan, not a key rewrite. A moved field is incompatible
+because the old bits are at the wrong offset; a full rewrite requires a
+database-side migration and is out of scope for v1.
+
+## 11. Conformance
 
 The Rust conformance suite is `crates/genoid/tests/conformance.rs`. It
 checks:
@@ -202,11 +228,15 @@ checks:
 - direct v8 uniqueness and version bits;
 - rejection of every invalid-layout class in section 3.
 
+The registry suite is `crates/genoid/tests/registry.rs`; it checks stable
+fingerprints, offset/constraint/name sensitivity, name-collision rejection,
+and every migration verdict.
+
 An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
 
-## 11. Non-goals in v1
+## 12. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.
 - Multi-node counter leases.

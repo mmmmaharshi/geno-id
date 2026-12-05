@@ -25,8 +25,9 @@ paper.pdf
 # generated live-panel exports (spec lives in TEMP per AGENTS.md)
 out/
 
-# Rust build artifacts (workspace + golden-check)
+# Rust build artifacts (workspace + golden-check + wasm cross-build)
 /target/
+/target-wasm/
 src/golden-check/target/
 
 # Lean build artifacts (lake packages + build output). The manifest is tracked:

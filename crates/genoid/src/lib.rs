@@ -5,6 +5,7 @@ pub mod baselines;
 mod bounded;
 mod generators;
 mod pool;
+mod registry;
 mod rng;
 mod structured;
 mod uuid;
@@ -13,6 +14,10 @@ pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_
 pub use pool::{
     gen_genoid, mutate_child, scramble_byte, BufferedV8, GenoPool, GENO_ENTRY_BYTES,
     GENO_POOL_DEFAULT,
+};
+pub use registry::{
+    layout_id, layout_id_hex, plan_migration, FieldMap, LayoutRegistry, MigrationPlan,
+    MigrationStatus,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
 pub use structured::{

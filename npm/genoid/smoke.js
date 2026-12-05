@@ -139,6 +139,8 @@ assert.equal(MAX, "ffffffff-ffff-ffff-ffff-ffffffffffff");
 assert.equal(validateLayout(DBKEY_LAYOUT), true);
 assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
 assert.equal(validateLayout("garbage"), false);
+assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 0, length: 8, type: "shard", constraint: { allowed: [300] } }] }), false, "out-of-width allowed rejected");
+assert.equal(validateLayout({ name: "x", fields: [{ name: "c", start: 0, length: 8, type: "counter" }] }), false, "counter without monotonic rejected");
 
 // BigInt reads: exact integers, same fields as readStructured
 const bigSample = genStructuredGenoID(CONFORMANCE_LAYOUT);
@@ -146,6 +148,27 @@ const bigMap = readStructuredBigInt(bigSample, CONFORMANCE_LAYOUT);
 assert.equal(typeof bigMap.wide, "bigint", "wide field is bigint");
 assert.equal(bigMap.kind, 9n, "fixed field exact");
 assert.equal(bigMap.wide, BigInt(readStructured(bigSample, CONFORMANCE_LAYOUT).wide), "matches number read where safe");
+assert.ok(bigMap.window >= 100n && bigMap.window <= 4999n, "range window in bounds");
+
+// Counter stall: 70k IDs at one millisecond must exhaust the 16-bit counter,
+// advance the tick, and reset the counter to 0, never wrap in place.
+const many = genStructuredMany(DBKEY_LAYOUT, 70_000);
+const ticks = new Set();
+let resets = 0;
+let prev = null;
+for (const id of many) {
+  const m = readStructured(id, DBKEY_LAYOUT);
+  const ts = m.timestamp;
+  const c = m.counter;
+  ticks.add(ts);
+  if (prev) {
+    assert.ok(ts > prev.ts || (ts === prev.ts && c > prev.c), "monotonic (timestamp, counter)");
+    if (ts > prev.ts && c === 0) resets++;
+  }
+  prev = { ts, c };
+}
+assert.ok(ticks.size > 1, "counter exhausted to the next tick");
+assert.ok(resets > 0, "counter reset to 0 on a new tick");
 
 // builder: fluent assembly equals the hand-written layout
 const built = layout("dbkey").timestamp("timestamp", 0, 48).shard("shard", 52, 8, [1, 2, 3, 4, 5]).counter("counter", 66, 16).build();
