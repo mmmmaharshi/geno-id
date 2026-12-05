@@ -1,0 +1,95 @@
+{
+  "platform": "windows",
+  "results": [
+    {
+      "engine": "chromium",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+      "genoid": {
+        "n": 50000,
+        "ms": 214.09999990463257,
+        "ops": 233535.73107086268,
+        "sink": 3510884
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 221.60000014305115,
+        "ops": 225631.76880741477,
+        "sink": 3507498
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 208.89999985694885,
+        "ops": 23934.897096332767,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "firefox",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:157.0) Gecko/20100101 Firefox/157.0",
+      "genoid": {
+        "n": 50000,
+        "ms": 140,
+        "ops": 357142.85714285716,
+        "sink": 3504546
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 211,
+        "ops": 236966.82464454978,
+        "sink": 3504846
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 310,
+        "ops": 16129.032258064515,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": []
+    },
+    {
+      "engine": "webkit",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "genoid": {
+        "n": 50000,
+        "ms": 48,
+        "ops": 1041666.6666666667,
+        "sink": 3508501
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 47,
+        "ops": 1063829.7872340425,
+        "sink": 3510195
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 172,
+        "ops": 29069.767441860462,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": []
+    }
+  ]
+}

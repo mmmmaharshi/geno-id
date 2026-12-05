@@ -1,6 +1,6 @@
 // GenoID npm entry for browsers and bundlers: engine loads asynchronously.
 // Await init() once after import; sync calls before that throw a clear Error.
-import init, {
+import wasmInit, {
   genGenoID as wasmGenGenoID,
   genV4Native as wasmGenV4Native,
   genV7 as wasmGenV7,
@@ -26,7 +26,7 @@ const asError = (e) => {
 
 let ready = false;
 let loadError = null;
-const readyP = init().then(
+const readyP = wasmInit().then(
   () => { ready = true; return true; },
   (e) => { loadError = asError(e); throw loadError; },
 );
@@ -114,8 +114,6 @@ export const { layout } = createLayoutBuilder((name, fields) => call(wasmComplet
 
 export const NIL = "00000000-0000-0000-0000-000000000000";
 export const MAX = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-
-export const { layout } = createLayoutBuilder((name, fields) => call(wasmCompleteLayout, name, fields));
 
 export const DBKEY_LAYOUT = {
   name: "dbkey",

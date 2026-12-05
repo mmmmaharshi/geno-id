@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>GenoID browser benchmark</title></head>
+<body>
+<h1>GenoID browser benchmark</h1>
+<p id="status">running...</p>
+<script type="module">
+import {
+  init, genGenoID, genV4Native, genStructuredGenoID, genStructuredMany,
+  DBKEY_LAYOUT, validate, version,
+} from "../npm/genoid/index.browser.js";
+
+function bench(fn, n) {
+  let sink = 0;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) {
+    const s = fn();
+    sink += s.charCodeAt(0);
+  }
+  const ms = performance.now() - t0;
+  return { n, ms, ops: (n / ms) * 1000, sink };
+}
+
+try {
+  await init();
+  const genoid = bench(genGenoID, 50000);
+  const v4 = bench(genV4Native, 50000);
+  const structured = bench(() => genStructuredGenoID(DBKEY_LAYOUT), 5000);
+  const batch = genStructuredMany(DBKEY_LAYOUT, 5000);
+
+  const ids = new Set();
+  let versionOk = 0;
+  const sample = 10000;
+  for (let i = 0; i < sample; i++) {
+    const id = genGenoID();
+    ids.add(id);
+    if (version(id) === 8) versionOk++;
+  }
+  const collisions = sample - ids.size;
+
+  let structuredOk = 0;
+  for (const id of batch.slice(0, 1000)) {
+    if (version(id) === 8) structuredOk++;
+  }
+
+  window.__results = {
+    userAgent: navigator.userAgent,
+    genoid,
+    v4,
+    structured,
+    batchCount: batch.length,
+    collisions,
+    versionOk,
+    sample,
+    structuredOk,
+    validateDbkey: validate(genGenoID()) && validate(genGenoID()),
+    structuredBatchOk: batch.every((id) => version(id) === 8),
+  };
+  document.getElementById("status").textContent = "done";
+} catch (e) {
+  window.__error = String(e && e.stack || e);
+  document.getElementById("status").textContent = "error";
+}
+window.__done = true;
+</script>
+</body>
+</html>

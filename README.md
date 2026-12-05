@@ -280,6 +280,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-position-sweep.ps
 
 Writes `results/cost-model-pg.json`. Shard-first range 7.96 ms vs shard-at-52 585.5 ms; the 52-to-56 slope is ~1%.
 
+## Browser matrix
+
+Run the three-engine browser benchmark (Chromium, Firefox, WebKit via Playwright):
+
+```
+python scripts/browser-matrix.py
+```
+
+Writes `results/browser-matrix-local.json`. The current Windows run validates 10,000 version-8 IDs per engine with 0 collisions and no page errors; the browser entry had two duplicate declarations that the matrix caught and the fix removes.
+
 ## PostgreSQL
 
 Generate a partitioned table, per-field extractors, checks, and 200 seeded rows:

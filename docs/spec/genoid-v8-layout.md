@@ -353,6 +353,10 @@ The registry suite is `crates/genoid/tests/registry.rs`; it checks stable
 fingerprints, offset/constraint/name sensitivity, name-collision rejection,
 and every migration verdict.
 
+The three-engine browser matrix is `scripts/browser-matrix.py`; it writes
+`results/browser-matrix-local.json`. Each engine validates 10,000 version-8
+IDs with zero collisions and no page errors.
+
 An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
