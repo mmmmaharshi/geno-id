@@ -1,6 +1,6 @@
 # GenoID
 
-Novel GA-inspired UUIDv8 algorithm benchmarked against v4, v7, SHA-256 hash-derived, and Math.random baselines.
+Declarative RFC 9562 v8 UUID layouts with exact bounded-draw repair, benchmarked against v4, v7, SHA-256 hash-derived, and a real Xorshift128+ baseline.
 
 ## Start here (next action)
 
@@ -10,9 +10,9 @@ Novel GA-inspired UUIDv8 algorithm benchmarked against v4, v7, SHA-256 hash-deri
 
 ## Project Overview
 
-GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The proposed algorithm (`geno`) is a pooled CSPRNG with byte-level GA crossover/mutation. The research contribution is the **structured (declarative v8 layout) framework** — GA helps UUIDs through *composition*, not randomness (see `results/`).
+GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The default `geno` generator is a direct 16-byte OS CSPRNG draw; a plain buffer is the throughput path. The legacy 256-entry GA pool is an ablation only: it consumes 34 bytes per ID, and a plain buffer matches it at half the entropy. The research contribution is the **structured (declarative v8 layout) framework** with exact bounded-draw repair (see `docs/spec/genoid-v8-layout.md`).
 
-**Algorithms in `crates/genoid`:** `v4`, `v7`, `hash`, `mr` (insecure baseline), `geno` (pooled CSPRNG + byte-level GA crossover/mutation, RFC 9562 v8). Headless browser-parity: `cargo run -q -p genoid-bench -- browser`.
+**Algorithms in `crates/genoid`:** `v4`, `v7`, `hash`, `mr` (real Xorshift128+ baseline), `geno` (direct CSPRNG, RFC 9562 v8), `legacy pool` (GA ablation). Headless browser-parity: `cargo run -q -p genoid-bench -- browser`. Showdown: `cargo run -q -p genoid-bench --release -- showdown`.
 
 **Key tech:** Rust workspace (7 crates), Cargo (build/test/lint), changesets.
 

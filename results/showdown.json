@@ -1,0 +1,108 @@
+{
+  "checks": [
+    {
+      "name": "Allowed-set uniformity",
+      "observed": "chi2=4.280, df=4",
+      "pass": true
+    },
+    {
+      "name": "Range uniformity",
+      "observed": "chi2=8.142, df=9",
+      "pass": true
+    },
+    {
+      "name": "Monotonic counter",
+      "observed": "0 inversions, 3 tick bumps",
+      "pass": true
+    },
+    {
+      "name": "Counter resets on tick",
+      "observed": "3 resets",
+      "pass": true
+    },
+    {
+      "name": "Clamped clock",
+      "observed": "1700000000003 -> 1700000000003",
+      "pass": true
+    },
+    {
+      "name": "Constraint violations",
+      "observed": "0",
+      "pass": true
+    },
+    {
+      "name": "Collisions (200k)",
+      "observed": "0",
+      "pass": true
+    }
+  ],
+  "collisions": 0,
+  "monotonic": {
+    "clockRegressionPass": true,
+    "inversions": 0,
+    "resets": 3,
+    "tickBumps": 3
+  },
+  "throughput": [
+    {
+      "ci95": [
+        4293150.838764288,
+        4686620.626321479
+      ],
+      "name": "platform v4",
+      "opsPerSec": 4489885.732542884,
+      "trials": 5
+    },
+    {
+      "ci95": [
+        2989618.53798199,
+        5571413.251724231
+      ],
+      "name": "genoid v8 (direct)",
+      "opsPerSec": 4280515.89485311,
+      "trials": 5
+    },
+    {
+      "ci95": [
+        7997601.61037132,
+        9952754.631335082
+      ],
+      "name": "buffered v8 (no GA)",
+      "opsPerSec": 8975178.1208532,
+      "trials": 5
+    },
+    {
+      "ci95": [
+        6879996.987539944,
+        8762973.942675177
+      ],
+      "name": "legacy GA pool",
+      "opsPerSec": 7821485.46510756,
+      "trials": 5
+    },
+    {
+      "ci95": [
+        324172.4906679028,
+        337129.5226191725
+      ],
+      "name": "structured single",
+      "opsPerSec": 330651.00664353766,
+      "trials": 5
+    },
+    {
+      "ci95": [
+        787856.9697084257,
+        1067183.35431194
+      ],
+      "name": "structured stream",
+      "opsPerSec": 927520.1620101829,
+      "trials": 5
+    }
+  ],
+  "uniformity": {
+    "allowedChi2Df4": 4.27985,
+    "draws": 200000,
+    "rangeChi2Df9": 8.142399999999999
+  },
+  "violations": 0
+}

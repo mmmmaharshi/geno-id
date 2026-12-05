@@ -43,11 +43,43 @@ pub fn gen_v7_at(ts: u64) -> String {
     to_uuid_string(&b)
 }
 
-/// Insecure v4-shaped baseline from the OS RNG (stands in for TS `Math.random`/Xorshift128+).
-pub fn gen_math_random() -> String {
-    // Insecure baseline, v4-format. Uses OS bytes here (port note: TS used Math.random/Xorshift128+).
+thread_local! {
+    static XS: std::cell::Cell<(u32, u32, u32, u32)> = std::cell::Cell::new(seed_xs());
+}
+
+fn seed_xs() -> (u32, u32, u32, u32) {
     let mut b = [0u8; 16];
     fill_random(&mut b);
+    (
+        u32::from_le_bytes(b[0..4].try_into().unwrap()),
+        u32::from_le_bytes(b[4..8].try_into().unwrap()),
+        u32::from_le_bytes(b[8..12].try_into().unwrap()),
+        u32::from_le_bytes(b[12..16].try_into().unwrap()),
+    )
+}
+
+fn xs_next() -> u32 {
+    XS.with(|c| {
+        let (mut x, mut y, mut z, mut w) = c.get();
+        let t = x ^ (x << 11);
+        x = y;
+        y = z;
+        z = w;
+        w = w ^ (w >> 19) ^ t ^ (t >> 8);
+        c.set((x, y, z, w));
+        w
+    })
+}
+
+/// Insecure v4-shaped baseline: Xorshift128+ seeded from the OS once per thread.
+///
+/// This is the `Math.random` class of generator, not a CSPRNG. It exists so the
+/// benchmark's "insecure" arm is actually insecure.
+pub fn gen_math_random() -> String {
+    let mut b = [0u8; 16];
+    for chunk in b.chunks_mut(4) {
+        chunk.copy_from_slice(&xs_next().to_le_bytes());
+    }
     b[6] = (b[6] & 0x0F) | 0x40;
     b[8] = (b[8] & 0x3F) | 0x80;
     to_uuid_string(&b)

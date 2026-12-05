@@ -139,8 +139,8 @@ module.exports = {
   CONFORMANCE_LAYOUT: {
     name: "conformance",
     fields: [
-      { name: "window", start: 0, length: 12, type: "shard", constraint: { min: 100, max: 4999 } },
-      { name: "kind", start: 12, length: 4, type: "fixed", value: 9 },
+      { name: "window", start: 0, length: 16, type: "shard", constraint: { min: 100, max: 4999 } },
+      { name: "kind", start: 16, length: 4, type: "fixed", value: 9 },
       { name: "wide", start: 66, length: 40, type: "random" },
     ],
   },

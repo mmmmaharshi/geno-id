@@ -1,7 +1,10 @@
 //! genoid-bench CLI: CI/full/structured/browser/rejection/repair-grid/scaled runs.
+use std::collections::HashSet;
+
 use genoid::{
-    dbkey_layout, gen_hash_uuid, gen_math_random, gen_structured_single, gen_v4_native, gen_v7,
-    GenoPool,
+    allowed_ok, complete_layout, conformance_layout, dbkey_layout, gen_genoid, gen_hash_uuid,
+    gen_math_random, gen_structured_single, gen_v4_native, gen_v7, read_field_u64, uuid_to_bytes,
+    FieldType, GenoPool, OsRng, SeededRng, StructuredGenerator, V8Field,
 };
 use genoid_bench::{
     bench_repeated, collision_test, collision_test_sorted, compare_bench, e1_composition,
@@ -18,6 +21,7 @@ fn main() {
         "rejection" => run_rejection(),
         "repair-grid" => run_repair_grid(),
         "scaled" => run_scaled(),
+        "showdown" => run_showdown(),
         _ => run_ci(),
     }
 }
@@ -58,13 +62,15 @@ fn run_ci() {
     let n_sync = 50_000;
     let trials = 5;
     let v4 = bench_repeated(gen_v4_native, n_sync, trials);
+    let base = bench_repeated(gen_genoid, n_sync, trials);
     let mut pool = GenoPool::new(64);
-    let base = bench_repeated(|| pool.next_id(), n_sync, trials);
+    let pooled = bench_repeated(|| pool.next_id(), n_sync, trials);
     let layout = dbkey_layout();
     let structured = bench_repeated(|| gen_structured_single(&layout), 10_000, trials);
     for (name, s) in [
         ("v4-native", &v4),
         ("genoid-v8", &base),
+        ("legacy-pool", &pooled),
         ("genoid-structured", &structured),
     ] {
         println!(
@@ -78,17 +84,24 @@ fn run_ci() {
         cmp.t, cmp.df, cmp.p, cmp.d
     );
     let n_coll = 20_000;
+    let c1 = collision_test(gen_genoid, n_coll);
     let mut pool2 = GenoPool::new(64);
-    let c1 = collision_test_sorted(|| pool2.next_id(), n_coll);
+    let c3 = collision_test_sorted(|| pool2.next_id(), n_coll);
     println!(
         "  collisions genoid-v8 n={} -> {} PASS={}",
         n_coll,
         c1,
         c1 == 0
     );
+    println!(
+        "  collisions legacy-pool n={} -> {} PASS={}",
+        n_coll,
+        c3,
+        c3 == 0
+    );
     let c2 = collision_test(|| gen_structured_single(&layout), 20_000);
     println!("  collisions structured n=20000 -> {} PASS={}", c2, c2 == 0);
-    if c1 != 0 || c2 != 0 {
+    if c1 != 0 || c2 != 0 || c3 != 0 {
         std::process::exit(1);
     }
 }
@@ -112,7 +125,8 @@ fn run_browser() {
     let v7 = genoid_bench::bench_repeated(gen_v7, n_sync, trials);
     let hash = genoid_bench::bench_repeated(gen_hash_uuid, 5_000, 3);
     let mr = genoid_bench::bench_repeated(gen_math_random, n_sync, trials);
-    let base = genoid_bench::bench_repeated(|| pool.next_id(), n_sync, trials);
+    let base = genoid_bench::bench_repeated(gen_genoid, n_sync, trials);
+    let pooled = genoid_bench::bench_repeated(|| pool.next_id(), n_sync, trials);
     let structured =
         genoid_bench::bench_repeated(|| gen_structured_single(&layout), 10_000, trials);
     let rows = [
@@ -121,6 +135,7 @@ fn run_browser() {
         ("hash", hash),
         ("mr", mr),
         ("geno", base),
+        ("legacy-pool", pooled),
         ("geno-struct", structured),
     ];
     for (name, s) in &rows {
@@ -136,8 +151,9 @@ fn run_browser() {
         ("v7", genoid_bench::collision_test(gen_v7, n_coll)),
         ("hash", genoid_bench::collision_test(gen_hash_uuid, 2_000)),
         ("mr", genoid_bench::collision_test(gen_math_random, n_coll)),
+        ("geno", genoid_bench::collision_test(gen_genoid, n_coll)),
         (
-            "geno",
+            "legacy-pool",
             genoid_bench::collision_test_sorted(|| p2.next_id(), n_coll),
         ),
         (
@@ -249,6 +265,327 @@ fn run_scaled() {
         r.n, r.collisions, r.ops_per_sec, r.table_mb
     );
     if r.collisions != 0 {
+        std::process::exit(1);
+    }
+}
+const SHOWDOWN_CSS: &str = r#"
+:root { color-scheme: dark; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+       background: #0b1020; color: #e8ecf5; margin: 0; padding: 32px; }
+h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 18px; margin: 32px 0 12px; color: #a9b4cc; text-transform: uppercase; letter-spacing: .08em; }
+.sub { color: #7f8aa3; margin-bottom: 24px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 10px; max-width: 980px; }
+.row { display: grid; grid-template-columns: 180px 1fr 140px; align-items: center; gap: 14px; }
+.label { color: #c6cee0; font-size: 14px; }
+.track { height: 22px; background: #161d33; border-radius: 6px; overflow: hidden; }
+.bar { height: 100%; background: linear-gradient(90deg, #3d7eff, #6ee7ff); border-radius: 6px; }
+.val { text-align: right; font-variant-numeric: tabular-nums; color: #9fb0d0; font-size: 14px; }
+table { border-collapse: collapse; max-width: 980px; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #1d2740; }
+th { color: #8f9bb5; font-weight: 600; }
+.pass { color: #4ade80; font-weight: 700; }
+.fail { color: #f87171; font-weight: 700; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #16213c; color: #8ea4cc; font-size: 12px; }
+.note { color: #7f8aa3; font-size: 13px; margin-top: 8px; }
+code { background: #141b2e; padding: 1px 5px; border-radius: 4px; }
+"#;
+
+fn showdown_chi(counts: &[u32], expected: f64) -> f64 {
+    counts
+        .iter()
+        .map(|&c| {
+            let d = c as f64 - expected;
+            d * d / expected
+        })
+        .sum()
+}
+
+fn showdown_bar(name: &str, ops: f64, max: f64) -> String {
+    let pct = if max > 0.0 { ops / max * 100.0 } else { 0.0 };
+    format!(
+        "<div class=\"row\"><span class=\"label\">{}</span><div class=\"track\"><div class=\"bar\" style=\"width:{:.1}%\"></div></div><span class=\"val\">{:.0} ops/s</span></div>",
+        name, pct, ops
+    )
+}
+
+fn showdown_check(name: &str, observed: &str, pass: bool) -> String {
+    format!(
+        "<tr><td>{}</td><td>{}</td><td class=\"{}\">{}</td></tr>",
+        name,
+        observed,
+        if pass { "pass" } else { "fail" },
+        if pass { "PASS" } else { "FAIL" }
+    )
+}
+
+fn run_showdown() {
+    let trials = 5usize;
+    let n = 50_000usize;
+    let layout = dbkey_layout();
+
+    let v4 = genoid_bench::bench_repeated(gen_v4_native, n, trials);
+    let direct = genoid_bench::bench_repeated(gen_genoid, n, trials);
+    let mut buffered = genoid::BufferedV8::new(256);
+    let buffered_stat = genoid_bench::bench_repeated(|| buffered.next_id(), n, trials);
+    let mut pool = GenoPool::new(256);
+    let pooled = genoid_bench::bench_repeated(|| pool.next_id(), n, trials);
+    let single = genoid_bench::bench_repeated(|| gen_structured_single(&layout), n / 2, trials);
+    let mut stream = StructuredGenerator::new(layout.clone(), OsRng).unwrap();
+    let streaming = genoid_bench::bench_repeated(|| stream.next_id(), n, trials);
+    let arms = [
+        ("platform v4", &v4),
+        ("genoid v8 (direct)", &direct),
+        ("buffered v8 (no GA)", &buffered_stat),
+        ("legacy GA pool", &pooled),
+        ("structured single", &single),
+        ("structured stream", &streaming),
+    ];
+    let max_ops = arms.iter().map(|(_, s)| s.mean).fold(0.0, f64::max);
+
+    let allowed = complete_layout(
+        "uniform5",
+        vec![V8Field {
+            name: "s".into(),
+            start: 0,
+            length: 8,
+            ftype: FieldType::Shard,
+            constraint: Some(genoid::Constraint {
+                allowed: Some(vec![1, 2, 3, 4, 5]),
+                ..Default::default()
+            }),
+            value: None,
+        }],
+    );
+    let draws = 200_000u32;
+    let mut g = StructuredGenerator::new(allowed.clone(), SeededRng::new(3, 4)).unwrap();
+    let mut counts = [0u32; 5];
+    for _ in 0..draws {
+        let id = g.next_at(1_700_000_000_000);
+        let b = uuid_to_bytes(&id).unwrap();
+        let v = read_field_u64(&b, allowed.fields.iter().find(|f| f.name == "s").unwrap());
+        counts[(v - 1) as usize] += 1;
+    }
+    let chi_allowed = showdown_chi(&counts, draws as f64 / 5.0);
+
+    let conf = conformance_layout();
+    let mut g = StructuredGenerator::new(conf.clone(), SeededRng::new(5, 6)).unwrap();
+    let mut buckets = [0u32; 10];
+    for _ in 0..draws {
+        let id = g.next_at(1_700_000_000_000);
+        let b = uuid_to_bytes(&id).unwrap();
+        let v = read_field_u64(&b, conf.fields.iter().find(|f| f.name == "window").unwrap());
+        let bucket = ((v - 100) * 10 / 4900).min(9) as usize;
+        buckets[bucket] += 1;
+    }
+    let chi_range = showdown_chi(&buckets, draws as f64 / 10.0);
+
+    let mut g = StructuredGenerator::new(dbkey_layout(), SeededRng::new(11, 12)).unwrap();
+    let tick = 1_700_000_000_000u64;
+    let mut prev: Option<(u64, u64)> = None;
+    let mut inversions = 0usize;
+    let mut ticks = HashSet::new();
+    let mut resets = 0usize;
+    let mut last_ts = 0u64;
+    for _ in 0..200_000 {
+        let id = g.next_at(tick);
+        let b = uuid_to_bytes(&id).unwrap();
+        let ts = read_field_u64(
+            &b,
+            layout
+                .fields
+                .iter()
+                .find(|f| f.name == "timestamp")
+                .unwrap(),
+        );
+        let c = read_field_u64(
+            &b,
+            layout.fields.iter().find(|f| f.name == "counter").unwrap(),
+        );
+        ticks.insert(ts);
+        if let Some((pts, pc)) = prev {
+            if !(ts > pts || (ts == pts && c > pc)) {
+                inversions += 1;
+            }
+            if ts > pts && c == 0 {
+                resets += 1;
+            }
+        }
+        prev = Some((ts, c));
+        last_ts = ts;
+    }
+    let regress_id = g.next_at(1_000);
+    let regress_ts = read_field_u64(
+        &uuid_to_bytes(&regress_id).unwrap(),
+        layout
+            .fields
+            .iter()
+            .find(|f| f.name == "timestamp")
+            .unwrap(),
+    );
+    let clock_ok = regress_ts >= last_ts;
+    let tick_bumps = ticks.len().saturating_sub(1);
+
+    let mut violations = 0usize;
+    for l in [
+        dbkey_layout(),
+        genoid::multitenant_layout(),
+        genoid::eventsourcing_layout(),
+        conformance_layout(),
+    ] {
+        let mut gen = StructuredGenerator::new(l.clone(), SeededRng::new(17, 18)).unwrap();
+        for _ in 0..20_000 {
+            let id = gen.next_at(1_700_000_000_000);
+            let b = uuid_to_bytes(&id).unwrap();
+            for f in &l.fields {
+                if let Some(c) = &f.constraint {
+                    if !c.monotonic && !allowed_ok(c, read_field_u64(&b, f)) {
+                        violations += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    let mut seen = HashSet::with_capacity(200_000);
+    let mut g = StructuredGenerator::new(layout.clone(), SeededRng::new(21, 22)).unwrap();
+    for _ in 0..200_000 {
+        seen.insert(g.next_at(1_700_000_000_000));
+    }
+    let collisions = 200_000 - seen.len();
+
+    println!("=== GenoID Showdown ===");
+    for (name, s) in arms {
+        println!(
+            "  {:20} {:>10.0} ops/s  CI[{:.0},{:.0}]",
+            name, s.mean, s.ci95.0, s.ci95.1
+        );
+    }
+    println!("  uniformity allowed chi2={chi_allowed:.3} (df=4)");
+    println!("  uniformity range   chi2={chi_range:.3} (df=9)");
+    println!("  monotonic inversions={inversions} tick_bumps={tick_bumps} resets={resets}");
+    println!("  clock regression after {last_ts} -> {regress_ts}: pass={clock_ok}");
+    println!("  constraint violations={violations} collisions={collisions}");
+
+    let checks = [
+        (
+            "Allowed-set uniformity",
+            format!("chi2={chi_allowed:.3}, df=4"),
+            chi_allowed < 20.0,
+        ),
+        (
+            "Range uniformity",
+            format!("chi2={chi_range:.3}, df=9"),
+            chi_range < 30.0,
+        ),
+        (
+            "Monotonic counter",
+            format!("{inversions} inversions, {tick_bumps} tick bumps"),
+            inversions == 0 && tick_bumps > 0,
+        ),
+        (
+            "Counter resets on tick",
+            format!("{resets} resets"),
+            resets > 0,
+        ),
+        (
+            "Clamped clock",
+            format!("{last_ts} -> {regress_ts}"),
+            clock_ok,
+        ),
+        (
+            "Constraint violations",
+            format!("{violations}"),
+            violations == 0,
+        ),
+        (
+            "Collisions (200k)",
+            format!("{collisions}"),
+            collisions == 0,
+        ),
+    ];
+
+    let json = serde_json::json!({
+        "throughput": arms.iter().map(|(name, s)| serde_json::json!({
+            "name": name, "opsPerSec": s.mean, "ci95": [s.ci95.0, s.ci95.1], "trials": s.trials
+        })).collect::<Vec<_>>(),
+        "uniformity": { "allowedChi2Df4": chi_allowed, "rangeChi2Df9": chi_range, "draws": draws },
+        "monotonic": { "inversions": inversions, "tickBumps": tick_bumps, "resets": resets, "clockRegressionPass": clock_ok },
+        "violations": violations,
+        "collisions": collisions,
+        "checks": checks.iter().map(|(name, observed, pass)| serde_json::json!({
+            "name": name, "observed": observed, "pass": pass
+        })).collect::<Vec<_>>(),
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        "results/showdown.json",
+        serde_json::to_string_pretty(&json).unwrap() + "\n",
+    )
+    .unwrap();
+
+    let mut html = String::new();
+    html.push_str("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>GenoID Showdown</title><style>");
+    html.push_str(SHOWDOWN_CSS);
+    html.push_str("</style></head><body>");
+    html.push_str("<h1>GenoID Showdown</h1>");
+    html.push_str("<div class=\"sub\">Same-rig microbenchmarks and conformance checks. Ratios only; no cross-host claim.</div>");
+    html.push_str("<h2>Throughput</h2><div class=\"grid\">");
+    for (name, s) in arms {
+        html.push_str(&showdown_bar(name, s.mean, max_ops));
+    }
+    html.push_str("</div>");
+    html.push_str(
+        "<h2>Conformance checks</h2><table><tr><th>Check</th><th>Observed</th><th>Result</th></tr>",
+    );
+    for (name, observed, pass) in &checks {
+        html.push_str(&showdown_check(name, observed, *pass));
+    }
+    html.push_str("</table>");
+    html.push_str(
+        "<h2>What changed</h2><table><tr><th>Defect</th><th>Before</th><th>After</th></tr>",
+    );
+    for (defect, before, after) in [
+        (
+            "Allowed-set draw",
+            "index modulo (biased)",
+            "Lemire exact bounded draw",
+        ),
+        (
+            "Range draw",
+            "clamp (endpoint mass)",
+            "uniform draw over [min,max]",
+        ),
+        (
+            "Counter",
+            "wrap at 2^l (order inversion)",
+            "stall to next tick, reset to 0",
+        ),
+        ("Clock", "raw now (regresses)", "max(now, last)"),
+        (
+            "Fixed field",
+            "skipped when unconstrained",
+            "always written",
+        ),
+        ("v8 default", "34-byte GA pool", "16-byte direct CSPRNG"),
+        (
+            "Layout validation",
+            "permissive",
+            "out-of-width/ambiguous rejected",
+        ),
+    ] {
+        html.push_str(&format!(
+            "<tr><td>{}</td><td><code>{}</code></td><td>{}</td></tr>",
+            defect, before, after
+        ));
+    }
+    html.push_str("</table>");
+    html.push_str("<div class=\"note\">Reproduce: <code>cargo run -q -p genoid-bench -- showdown</code> and <code>cargo test -p genoid --test conformance</code>.</div>");
+    html.push_str("</body></html>");
+    std::fs::write("results/showdown.html", html).unwrap();
+    println!("wrote results/showdown.json and results/showdown.html");
+
+    if checks.iter().any(|(_, _, pass)| !pass) {
         std::process::exit(1);
     }
 }

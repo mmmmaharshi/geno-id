@@ -345,12 +345,8 @@ pub fn e1_composition(n: usize) -> E1Result {
                     write_field_value(parent, f, f.value.unwrap_or(0));
                 }
             }
-            let mut st = 0x12345678u32;
-            let draw = |b: u32| {
-                st = st.wrapping_mul(1664525).wrapping_add(1013904223);
-                st % b.max(1)
-            };
-            repair_constraints(&layout, parent, draw);
+            let mut entropy = SeededRng::new(0x12345678, 0x9E3779B9);
+            repair_constraints_entropy(&layout, parent, &mut entropy);
             force_version_variant(parent);
         }
         let mut sb = [0u8; 4];
@@ -406,16 +402,12 @@ pub fn e2_repair_vs_rejection() -> Vec<E2Row> {
         let layout = complete_layout(&format!("k{}", k), fields);
         let n_ga = 20_000usize;
         let mut total_repairs = 0usize;
+        let mut entropy = SeededRng::new(0x9E3779B9, k as u32);
         for _ in 0..n_ga {
             let mut bytes = [0u8; 16];
             getrandom::fill(&mut bytes).unwrap();
             force_version_variant(&mut bytes);
-            let mut st = 0x9E3779B9u32;
-            let draw = |b: u32| {
-                st = st.wrapping_mul(1664525).wrapping_add(1013904223);
-                st % b.max(1)
-            };
-            total_repairs += repair_constraints(&layout, &mut bytes, draw);
+            total_repairs += repair_constraints_entropy(&layout, &mut bytes, &mut entropy);
         }
         let analytic = 64f64.powi(k as i32);
         rows.push(E2Row {
@@ -585,17 +577,13 @@ pub fn rejection_sweep(ids: usize) -> Vec<RejectionCell> {
             let layout = genoid::complete_layout(&format!("rej_k{}_m{}", k, m), fields);
             // geno repairs
             let mut repairs = 0usize;
+            let mut entropy = SeededRng::new(0x9E3779B9, (k as u32) ^ (m as u32));
             let t0 = std::time::Instant::now();
             for _ in 0..ids {
                 let mut b = [0u8; 16];
                 getrandom::fill(&mut b).unwrap();
                 genoid::force_version_variant(&mut b);
-                let mut st = 0x9E3779B9u32;
-                let draw = |bd: u32| {
-                    st = st.wrapping_mul(1664525).wrapping_add(1013904223);
-                    st % bd.max(1)
-                };
-                repairs += genoid::repair_constraints(&layout, &mut b, draw);
+                repairs += genoid::repair_constraints_entropy(&layout, &mut b, &mut entropy);
             }
             let geno_ns = t0.elapsed().as_nanos() as f64 / ids as f64;
             let analytic = (256.0 / m as f64).powi(k as i32);

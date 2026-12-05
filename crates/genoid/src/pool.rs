@@ -1,8 +1,5 @@
 //! Pooled GenoID generation: GA crossover/mutation over a CSPRNG pool.
 
-use std::cell::RefCell;
-use std::sync::{Mutex, OnceLock};
-
 use crate::rng::{fill_random, SeededRng};
 use crate::to_uuid_string;
 
@@ -83,21 +80,51 @@ impl GenoPool {
     }
 }
 
-fn global_pool() -> &'static Mutex<GenoPool> {
-    static POOL: OnceLock<Mutex<GenoPool>> = OnceLock::new();
-    POOL.get_or_init(|| Mutex::new(GenoPool::new(GENO_POOL_DEFAULT)))
+/// Buffered v8 generator: one OS CSPRNG fill per `capacity` IDs, 16 bytes per ID.
+///
+/// This is the recommended high-throughput path. It has no crossover layer and
+/// consumes half the entropy of the legacy `GenoPool`.
+pub struct BufferedV8 {
+    buf: Vec<u8>,
+    pos: usize,
 }
 
-thread_local! {
-    static LOCAL_POOL: RefCell<GenoPool> = RefCell::new(GenoPool::new(GENO_POOL_DEFAULT));
+impl BufferedV8 {
+    /// Create a buffer holding `capacity` IDs (at least one).
+    pub fn new(capacity: usize) -> Self {
+        let cap = capacity.max(1);
+        let mut buf = vec![0u8; 16 * cap];
+        fill_random(&mut buf);
+        Self { buf, pos: 0 }
+    }
+
+    /// Next v8 UUID; refills the whole buffer when it is exhausted.
+    pub fn next_id(&mut self) -> String {
+        if self.pos + 16 > self.buf.len() {
+            fill_random(&mut self.buf);
+            self.pos = 0;
+        }
+        let s = self.pos;
+        self.pos += 16;
+        let mut b = [0u8; 16];
+        b.copy_from_slice(&self.buf[s..s + 16]);
+        b[6] = (b[6] % 16) + 0x80;
+        b[8] = (b[8] % 64) + 0x80;
+        to_uuid_string(&b)
+    }
 }
 
-/// Global singleton matching TS genGenoID(): pooled CSPRNG, refills every N IDs.
-/// Thread-local pooled GenoID (v8, version nibble 8) with the process-wide pool as fallback.
+/// Standard v8 UUID from the OS CSPRNG: 122 random bits, version nibble 8.
+///
+/// The legacy GenoPool remains available for the ablation benchmark, but it is
+/// no longer the default path: a direct 16-byte draw is exactly uniform and
+/// consumes half the entropy.
 pub fn gen_genoid() -> String {
-    LOCAL_POOL
-        .try_with(|pool| pool.borrow_mut().next_id())
-        .unwrap_or_else(|_| global_pool().lock().unwrap().next_id())
+    let mut b = [0u8; 16];
+    fill_random(&mut b);
+    b[6] = (b[6] % 16) + 0x80;
+    b[8] = (b[8] % 64) + 0x80;
+    to_uuid_string(&b)
 }
 #[cfg(test)]
 mod pool_tests {

@@ -12,7 +12,7 @@ Import the package. The Rust engine powers the `import ... from "@manohar_mahars
 
 ```js
 import { genGenoID, genStructuredGenoID, completeLayout } from "@manohar_maharshi/genoid";
-const id = genGenoID(); // v8 UUID from the Rust pooled CSPRNG
+const id = genGenoID(); // v8 UUID from a direct 16-byte OS CSPRNG draw
 const layout = completeLayout("mine", [
   { name: "tenant", start: 0, length: 12, type: "shard", constraint: { allowed: [1, 2, 3] } },
 ]);
@@ -130,19 +130,26 @@ Run `cargo run -q -p genoid-bench -- ci` to see the full table across 3 operatin
 
 All entry points live in the `genoid` crate (`crates/genoid`).
 
-### `gen_genoid() -> String` / `GenoPool::next_id()`
+### `gen_genoid() -> String`
 
-Generate a standard v8 UUID with 122 random bits. Generation draws from a pooled CSPRNG with byte-level crossover/mutation.
+Generate a standard v8 UUID with 122 random bits from a direct 16-byte OS CSPRNG draw.
+The legacy `GenoPool` (a 34-byte-per-ID crossover/mutation buffer) remains for the ablation benchmark only; a plain buffered CSPRNG matches it and consumes half the entropy.
 
 ```rust
 let id = genoid::gen_genoid();
+
+// Recommended high-throughput path: one OS fill per 256 IDs.
+let mut buffered = genoid::BufferedV8::new(256);
+let id2 = buffered.next_id();
+
+// Legacy GA ablation, retained for the benchmark only.
 let mut pool = genoid::GenoPool::new(256);
-let id2 = pool.next_id();
+let id3 = pool.next_id();
 ```
 
 ### `complete_layout(name, fields) -> V8Layout` + `validate_layout`
 
-Declare a structured layout. `validate_layout` rejects overlaps, out-of-range fields, duplicate names, empty names, zero-length fields, `min>max` ranges, valueless `fixed` fields, and fields that cover the forced version/variant bits.
+Declare a structured layout. `validate_layout` rejects overlaps, out-of-range fields, duplicate names, empty names, zero-length fields, `min>max` ranges, valueless `fixed` fields, allowed/min/max values that do not fit the field width, empty allowed sets, `monotonic` on a non-counter field, counters without `monotonic`, timestamp constraints, and fields that cover the forced version/variant bits.
 
 ```rust
 use genoid::{complete_layout, validate_layout, V8Field, FieldType, Constraint};
@@ -154,7 +161,7 @@ validate_layout(&layout).unwrap();
 
 ### `gen_structured_single(&layout) -> String`
 
-Generate a UUID that follows the layout. All constraints are satisfied by repair (O(k), no rejection).
+Generate a UUID that follows the layout. All constraints are satisfied by exact bounded draws: allowed sets draw uniformly from the set, ranges draw uniformly from `[min, max]`, and fixed fields are always written. Repair is O(k) with no rejection tail.
 
 ```rust
 let id = genoid::gen_structured_single(&layout);
@@ -162,10 +169,30 @@ let id = genoid::gen_structured_single(&layout);
 
 ### `gen_structured_many(&layout, n) -> Vec<String>`
 
-Generate a batch. Monotonic counters advance exactly +1 per ID across the batch. Consecutive singles restart from fresh randomness. The `_at` variants (`gen_v7_at`, `gen_structured_single_at`, `gen_structured_many_at`) take an explicit millisecond clock for hosts without one.
+Generate a batch. Monotonic counters advance once per ID; on exhaustion they stall to the next millisecond and reset to 0 instead of wrapping. The `_at` variants (`gen_v7_at`, `gen_structured_single_at`, `gen_structured_many_at`) take an explicit millisecond clock for hosts without one.
 
 ```rust
 let ids = genoid::gen_structured_many(&layout, 1000);
+```
+
+### `StructuredGenerator::next_id()`
+
+Use this for a stream of keys. The clock never moves backwards (`max(now, last)`) and counters persist across calls, so the sequence stays monotonic.
+
+```rust
+use genoid::{dbkey_layout, OsRng, StructuredGenerator};
+
+let mut gen = StructuredGenerator::new(dbkey_layout(), OsRng).unwrap();
+let id = gen.next_id();
+let fields = gen.read(&id).unwrap();
+```
+
+### `validate_id(uuid, &layout) -> bool`
+
+Check that a UUID is v8, has the RFC 9562 variant, and satisfies every declared fixed value and non-monotonic constraint. It never panics.
+
+```rust
+assert!(genoid::validate_id(&id, &layout));
 ```
 
 ### `read_structured_map(uuid, &layout) -> HashMap<String, u128>`
@@ -197,8 +224,7 @@ GenoID uses the operating system CSPRNG (`getrandom`).
 Each pool refill draws fresh entropy.
 Minimum entropy is 122 bits (same as UUIDv4).
 
-**Pool forward secrecy.** The base pool refills every 256 UUIDs (`GenoPool::new(256)`). Structured batches draw fresh entropy per 256-ID buffer fill.
-An adversary who reads the process memory predicts at most one refill window of future UUIDs. Smaller pools shrink that window.
+**Buffered-path forward secrecy.** `gen_genoid()` draws directly, so there is no pool to compromise. The legacy `GenoPool` refills every 256 UUIDs; an adversary who reads the process memory predicts at most one refill window. A plain buffered CSPRNG has the same exposure with a smaller buffer and no crossover layer, which is why it is the recommended high-throughput path.
 
 **Metadata leakage.** Structured layouts expose the timestamp, shard, counter, and tenant by design.
 This is consistent with RFC 9562 section 8.

@@ -2,8 +2,9 @@
 
 use std::collections::HashSet;
 
+use crate::bounded::{bounded_u128, bounded_u64};
 use crate::generators::now_ms;
-use crate::rng::fill_random;
+use crate::rng::{Entropy, OsRng};
 use crate::{to_uuid_string, uuid_to_bytes};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,6 +150,9 @@ pub fn force_version_variant(bytes: &mut [u8]) {
 
 /// Reject empty or duplicate names, zero-length or out-of-range fields, min>max ranges, valueless fixed fields, and overlaps.
 pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
+    if layout.fields.len() > 64 {
+        return Err("a layout may declare at most 64 fields".into());
+    }
     let mut seen = HashSet::new();
     for f in &layout.fields {
         if f.name.is_empty() {
@@ -163,15 +167,83 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
         if f.start + f.length > 128 {
             return Err(format!("field {} exceeds 128-bit UUID", f.name));
         }
+        let field_max = field_max_u64(f.length);
+        if matches!(
+            f.ftype,
+            FieldType::Counter | FieldType::TimestampMs | FieldType::TimestampUs
+        ) && f.length > 64
+        {
+            return Err(format!(
+                "field {}: type {:?} is 64-bit at most",
+                f.name, f.ftype
+            ));
+        }
         if let Some(c) = &f.constraint {
+            if c.monotonic && f.ftype != FieldType::Counter {
+                return Err(format!(
+                    "field {}: monotonic requires a counter field",
+                    f.name
+                ));
+            }
+            if f.length > 64 && (c.allowed.is_some() || c.min.is_some() || c.max.is_some()) {
+                return Err(format!(
+                    "field {}: constraints on fields wider than 64 bits are unsupported",
+                    f.name
+                ));
+            }
             if let (Some(mn), Some(mx)) = (c.min, c.max) {
                 if mn > mx {
                     return Err(format!("field {} min>max", f.name));
                 }
             }
+            if let Some(mn) = c.min {
+                if mn > field_max {
+                    return Err(format!("field {}: min {} exceeds width", f.name, mn));
+                }
+            }
+            if let Some(mx) = c.max {
+                if mx > field_max {
+                    return Err(format!("field {}: max {} exceeds width", f.name, mx));
+                }
+            }
+            if let Some(a) = &c.allowed {
+                if a.is_empty() {
+                    return Err(format!("field {}: allowed set must not be empty", f.name));
+                }
+                for &v in a {
+                    if v > field_max {
+                        return Err(format!(
+                            "field {}: allowed value {} exceeds width",
+                            f.name, v
+                        ));
+                    }
+                    if c.min.is_some_and(|mn| v < mn) || c.max.is_some_and(|mx| v > mx) {
+                        return Err(format!(
+                            "field {}: allowed value {} outside min/max",
+                            f.name, v
+                        ));
+                    }
+                }
+            }
         }
-        if f.ftype == FieldType::Fixed && f.value.is_none() {
-            return Err(format!("fixed field {} needs value", f.name));
+        if f.ftype == FieldType::Fixed {
+            let v = f
+                .value
+                .ok_or_else(|| format!("fixed field {} needs value", f.name))?;
+            if v > field_max {
+                return Err(format!("fixed field {} value {} exceeds width", f.name, v));
+            }
+        }
+        if matches!(f.ftype, FieldType::TimestampMs | FieldType::TimestampUs)
+            && f.constraint.is_some()
+        {
+            return Err(format!(
+                "field {}: timestamp fields cannot carry constraints",
+                f.name
+            ));
+        }
+        if f.ftype == FieldType::Counter && !f.constraint.as_ref().is_some_and(|c| c.monotonic) {
+            return Err(format!("field {}: counter must be monotonic", f.name));
         }
     }
     let mut covered = [false; 128];
@@ -266,20 +338,43 @@ pub fn allowed_ok(c: &Constraint, v: u64) -> bool {
     true
 }
 
-/// Repair violated fields in place, one independent draw per field (monotonic fields skipped, fixed fields written directly, ranges clamped); returns the repair count.
-pub fn repair_constraints(
+#[inline]
+fn field_max_u64(len: usize) -> u64 {
+    if len >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << len) - 1
+    }
+}
+
+struct ClosureEntropy<F>(F);
+
+impl<F: FnMut(u32) -> u32> Entropy for ClosureEntropy<F> {
+    fn fill(&mut self, buf: &mut [u8]) {
+        for chunk in buf.chunks_mut(4) {
+            let v = (self.0)(u32::MAX);
+            let b = v.to_le_bytes();
+            let n = chunk.len();
+            chunk.copy_from_slice(&b[..n]);
+        }
+    }
+}
+
+/// Repair violated fields in place with exact bounded draws; returns the repair count.
+///
+/// Allowed sets draw uniformly from the set; ranges draw uniformly from
+/// [min, max] (or the half-open field edge when one bound is absent). Fixed
+/// fields are always written. Monotonic fields are advanced by the generator,
+/// not here.
+pub fn repair_constraints_entropy<E: Entropy + ?Sized>(
     layout: &V8Layout,
     bytes: &mut [u8],
-    mut next_int: impl FnMut(u32) -> u32,
+    entropy: &mut E,
 ) -> usize {
     let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("repair needs 16 bytes"));
     let mut repairs = 0;
     let mut dirty = false;
     for f in &layout.fields {
-        let Some(c) = &f.constraint else { continue };
-        if c.monotonic {
-            continue;
-        }
         let m = mask_u128(f.length);
         let s = shift_u128(f.start, f.length);
         let get = (w >> s) & m;
@@ -292,47 +387,46 @@ pub fn repair_constraints(
             }
             continue;
         }
-        let mut v = get as u64;
-        let mut changed = false;
-        if let Some(a) = &c.allowed {
-            if !a.is_empty() && !a.contains(&v) {
-                let idx = next_int(a.len() as u32) as usize % a.len();
-                v = a[idx];
-                changed = true;
-            }
+        let Some(c) = &f.constraint else { continue };
+        if c.monotonic || allowed_ok(c, get as u64) {
+            continue;
         }
-        match (c.min, c.max) {
-            (Some(mn), Some(mx)) => {
-                let cv = v.clamp(mn, mx);
-                if cv != v {
-                    v = cv;
-                    changed = true;
-                }
+        let next = if let Some(a) = &c.allowed {
+            if a.is_empty() {
+                continue;
             }
-            (Some(mn), None) => {
-                if v < mn {
-                    v = mn;
-                    changed = true;
-                }
-            }
-            (None, Some(mx)) => {
-                if v > mx {
-                    v = mx;
-                    changed = true;
-                }
-            }
-            (None, None) => {}
-        }
-        if changed {
-            w = (w & !(m << s)) | ((v as u128 & m) << s);
-            repairs += 1;
-            dirty = true;
-        }
+            a[bounded_u64(entropy, a.len() as u64) as usize] as u128
+        } else if let (Some(mn), Some(mx)) = (c.min, c.max) {
+            mn as u128 + bounded_u128(entropy, mx.saturating_sub(mn) as u128 + 1)
+        } else if let Some(mn) = c.min {
+            let hi = field_max_u64(f.length);
+            mn as u128 + bounded_u128(entropy, hi.saturating_sub(mn) as u128 + 1)
+        } else if let Some(mx) = c.max {
+            bounded_u128(entropy, mx as u128 + 1)
+        } else {
+            continue;
+        };
+        w = (w & !(m << s)) | ((next & m) << s);
+        repairs += 1;
+        dirty = true;
     }
     if dirty {
         bytes[..16].copy_from_slice(&w.to_be_bytes());
     }
     repairs
+}
+
+/// Legacy closure-based repair.
+///
+/// The closure must return a uniform u32 for the given bound; new code should
+/// call repair_constraints_entropy, which enforces exactness itself.
+pub fn repair_constraints(
+    layout: &V8Layout,
+    bytes: &mut [u8],
+    next_int: impl FnMut(u32) -> u32,
+) -> usize {
+    let mut entropy = ClosureEntropy(next_int);
+    repair_constraints_entropy(layout, bytes, &mut entropy)
 }
 
 /// Assemble a child by copying each field from parent A or B per bit of `field_select`; then force version/variant.
@@ -419,117 +513,207 @@ fn shift_u128(start: usize, len: usize) -> u32 {
     (128 - (start + len)) as u32
 }
 
-/// Batched OS randomness: one syscall per 256 IDs instead of three per ID.
-struct RandBuf {
-    buf: Vec<u8>,
-    pos: usize,
+struct CounterField {
+    field: usize,
+    max: u64,
 }
 
-impl RandBuf {
-    fn new(cap_ids: usize) -> Self {
-        let mut buf = vec![0u8; 40 * cap_ids.clamp(1, 256)];
-        fill_random(&mut buf);
-        Self { buf, pos: 0 }
-    }
-    fn take(&mut self, n: usize) -> &[u8] {
-        if self.pos + n > self.buf.len() {
-            fill_random(&mut self.buf);
-            self.pos = 0;
-        }
-        let s = self.pos;
-        self.pos += n;
-        &self.buf[s..s + n]
-    }
-}
-
-/// Generate `n` structured UUIDs with a caller-supplied timestamp; monotonic counters advance across the batch.
-pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<String> {
-    let compiled = CompiledLayout::new(layout).expect("invalid layout");
-    let mut out = Vec::with_capacity(n);
-    // counter plan: field index + rollover max, state in a plain vec (no hash/format per ID).
-    let mut ctr_plan: Vec<(usize, u64)> = Vec::new();
-    let mut ctr_slot: Vec<Option<usize>> = vec![None; layout.fields.len()];
-    for (i, f) in layout.fields.iter().enumerate() {
-        if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
-            let max = if f.length >= 64 {
-                u64::MAX
+fn counter_fields(layout: &V8Layout) -> Vec<CounterField> {
+    layout
+        .fields
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
+                Some(CounterField {
+                    field: i,
+                    max: field_max_u64(f.length),
+                })
             } else {
-                (1u64 << f.length) - 1
-            };
-            ctr_slot[i] = Some(ctr_plan.len());
-            ctr_plan.push((i, max));
+                None
+            }
+        })
+        .collect()
+}
+
+struct GenState {
+    tick: u64,
+    counters: Vec<u64>,
+    started: bool,
+}
+
+fn init_counters<E: Entropy + ?Sized>(
+    state: &mut GenState,
+    fields: &[CounterField],
+    entropy: &mut E,
+) {
+    for (k, cf) in fields.iter().enumerate() {
+        let half = cf.max / 2 + 1;
+        state.counters[k] = bounded_u64(entropy, half);
+    }
+    state.started = true;
+}
+
+fn advance_counters(state: &mut GenState, fields: &[CounterField]) {
+    let exhausted = fields
+        .iter()
+        .enumerate()
+        .any(|(k, cf)| state.counters[k] >= cf.max);
+    if exhausted {
+        state.tick = state.tick.saturating_add(1);
+        state.counters.fill(0);
+        return;
+    }
+    for (k, cf) in fields.iter().enumerate() {
+        state.counters[k] = state.counters[k].saturating_add(1).min(cf.max);
+    }
+}
+
+fn write_typed_fields(
+    layout: &V8Layout,
+    bytes: &mut [u8],
+    tick: u64,
+    counters: &[u64],
+    fields: &[CounterField],
+) {
+    let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("needs 16 bytes"));
+    for (i, f) in layout.fields.iter().enumerate() {
+        let v = match f.ftype {
+            FieldType::TimestampMs => Some(tick),
+            FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
+            FieldType::Fixed => Some(f.value.unwrap_or(0)),
+            FieldType::Counter => fields
+                .iter()
+                .position(|cf| cf.field == i)
+                .map(|k| counters[k]),
+            _ => None,
+        };
+        if let Some(v) = v {
+            let m = mask_u128(f.length);
+            let s = shift_u128(f.start, f.length);
+            w = (w & !(m << s)) | ((v as u128 & m) << s);
         }
     }
-    let mut ctr_state: Vec<u64> = vec![0; ctr_plan.len()];
-    let mut ctr_init = false;
-    let mut rand = RandBuf::new(n);
+    bytes[..16].copy_from_slice(&w.to_be_bytes());
+}
+
+fn gen_many_state<E: Entropy + ?Sized>(
+    layout: &V8Layout,
+    compiled: &CompiledLayout,
+    fields: &[CounterField],
+    state: &mut GenState,
+    n: usize,
+    entropy: &mut E,
+) -> Vec<String> {
+    let mut out = Vec::with_capacity(n);
     for _ in 0..n {
+        if !state.started {
+            init_counters(state, fields, entropy);
+        }
+        advance_counters(state, fields);
         let mut a = [0u8; 16];
         let mut b = [0u8; 16];
-        a.copy_from_slice(rand.take(16));
-        b.copy_from_slice(rand.take(16));
-        // monotonic counters advance once per emitted ID (not per parent),
-        // so composition from either parent yields the same sequence value.
-        if !ctr_plan.is_empty() {
-            if !ctr_init {
-                for (k, &(fi, max)) in ctr_plan.iter().enumerate() {
-                    ctr_state[k] = read_field_u64(&a, &layout.fields[fi]) % (max / 2 + 1);
-                }
-                ctr_init = true;
-            }
-            for (k, &(_, max)) in ctr_plan.iter().enumerate() {
-                ctr_state[k] = (ctr_state[k] + 1) % (max + 1);
-            }
-        }
-        // populate typed fields in BOTH parents (fixes single-parent bug)
+        entropy.fill(&mut a);
+        entropy.fill(&mut b);
         for parent in [&mut a, &mut b] {
-            let mut w = u128::from_be_bytes(*parent);
-            for (fi, f) in layout.fields.iter().enumerate() {
-                match f.ftype {
-                    FieldType::TimestampMs => {
-                        let m = mask_u128(f.length);
-                        let s = shift_u128(f.start, f.length);
-                        w = (w & !(m << s)) | ((now as u128 & m) << s);
-                    }
-                    FieldType::Fixed => {
-                        let m = mask_u128(f.length);
-                        let s = shift_u128(f.start, f.length);
-                        w = (w & !(m << s)) | ((f.value.unwrap_or(0) as u128 & m) << s);
-                    }
-                    FieldType::Counter => {
-                        if let Some(k) = ctr_slot[fi] {
-                            let m = mask_u128(f.length);
-                            let s = shift_u128(f.start, f.length);
-                            w = (w & !(m << s)) | ((ctr_state[k] as u128 & m) << s);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            *parent = w.to_be_bytes();
-            let mut tmp = *parent;
-            let mut rng_state = (now as u32) ^ 0x9E3779B9;
-            let draw = |bound: u32| -> u32 {
-                rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);
-                rng_state % bound.max(1)
-            };
-            repair_constraints(layout, &mut tmp, draw);
-            *parent = tmp;
+            write_typed_fields(layout, parent, state.tick, &state.counters, fields);
+            repair_constraints_entropy(layout, parent, entropy);
         }
         let mut sel = [0u8; 8];
-        sel.copy_from_slice(rand.take(8));
-        let field_select = u64::from_le_bytes(sel);
-        let mut child = compose_structured_compiled(&compiled, &a, &b, field_select);
-        let mut rng_state = field_select as u32 ^ 0x85EBCA6B;
-        let draw = |bound: u32| -> u32 {
-            rng_state = rng_state.wrapping_mul(1664525).wrapping_add(1013904223);
-            rng_state % bound.max(1)
-        };
-        repair_constraints(layout, &mut child, draw);
+        entropy.fill(&mut sel);
+        let mut child = compose_structured_compiled(compiled, &a, &b, u64::from_le_bytes(sel));
+        repair_constraints_entropy(layout, &mut child, entropy);
         force_version_variant(&mut child);
         out.push(to_uuid_string(&child));
     }
     out
+}
+
+/// Generate `n` structured UUIDs from the OS CSPRNG at a caller-supplied timestamp.
+///
+/// Counters advance once per emitted ID and stall to the next millisecond on
+/// exhaustion instead of wrapping. Use StructuredGenerator for a sequence that
+/// stays monotonic across calls.
+pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<String> {
+    let mut entropy = OsRng;
+    gen_structured_many_seeded_at(layout, n, now, &mut entropy)
+}
+
+/// Generate `n` structured UUIDs from an explicit entropy source.
+pub fn gen_structured_many_seeded_at<E: Entropy + ?Sized>(
+    layout: &V8Layout,
+    n: usize,
+    now: u64,
+    entropy: &mut E,
+) -> Vec<String> {
+    let compiled = CompiledLayout::new(layout).expect("invalid layout");
+    let fields = counter_fields(layout);
+    let mut state = GenState {
+        tick: now,
+        counters: vec![0; fields.len()],
+        started: false,
+    };
+    gen_many_state(layout, &compiled, &fields, &mut state, n, entropy)
+}
+
+/// Stateful structured generator.
+///
+/// The clock never moves backwards, and monotonic counters persist across
+/// calls. This is the production API for a stream of keys; the free functions
+/// are one-shot helpers.
+pub struct StructuredGenerator<E: Entropy> {
+    layout: V8Layout,
+    compiled: CompiledLayout,
+    fields: Vec<CounterField>,
+    state: GenState,
+    entropy: E,
+}
+
+impl<E: Entropy> StructuredGenerator<E> {
+    /// Build a generator from a validated layout and an entropy source.
+    pub fn new(layout: V8Layout, entropy: E) -> Result<Self, String> {
+        let compiled = CompiledLayout::new(&layout)?;
+        let fields = counter_fields(&layout);
+        let state = GenState {
+            tick: 0,
+            counters: vec![0; fields.len()],
+            started: false,
+        };
+        Ok(Self {
+            layout,
+            compiled,
+            fields,
+            state,
+            entropy,
+        })
+    }
+
+    /// Next ID at the host clock.
+    pub fn next_id(&mut self) -> String {
+        self.next_at(now_ms())
+    }
+
+    /// Next ID at an explicit clock; the generator never moves backwards.
+    pub fn next_at(&mut self, now: u64) -> String {
+        if now > self.state.tick {
+            self.state.tick = now;
+        }
+        gen_many_state(
+            &self.layout,
+            &self.compiled,
+            &self.fields,
+            &mut self.state,
+            1,
+            &mut self.entropy,
+        )
+        .pop()
+        .unwrap()
+    }
+
+    /// Read the declared fields of an ID generated by this layout.
+    pub fn read(&self, id: &str) -> Result<std::collections::HashMap<String, u128>, String> {
+        read_structured_map(id, &self.layout)
+    }
 }
 
 /// Shipped dbkey layout: 48-bit timestamp, 8-bit shard (1-5), 16-bit monotonic counter.
@@ -638,7 +822,7 @@ pub fn conformance_layout() -> V8Layout {
             V8Field {
                 name: "window".into(),
                 start: 0,
-                length: 12,
+                length: 16,
                 ftype: FieldType::Shard,
                 constraint: Some(Constraint {
                     min: Some(100),
@@ -649,7 +833,7 @@ pub fn conformance_layout() -> V8Layout {
             },
             V8Field {
                 name: "kind".into(),
-                start: 12,
+                start: 16,
                 length: 4,
                 ftype: FieldType::Fixed,
                 constraint: None,
@@ -671,6 +855,33 @@ pub fn conformance_layout() -> V8Layout {
 pub fn get_structured_generation_mode() -> &'static str {
     "structured-direct-v8"
 }
+/// True when `uuid` is a v8 UUID that satisfies every declared fixed value and
+/// non-monotonic constraint. Monotonic fields are sequence state and are not
+/// checked here.
+pub fn validate_id(uuid: &str, layout: &V8Layout) -> bool {
+    if validate_layout(layout).is_err() {
+        return false;
+    }
+    let Ok(b) = uuid_to_bytes(uuid) else {
+        return false;
+    };
+    if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 {
+        return false;
+    }
+    for f in &layout.fields {
+        let v = get_field_value(&b, f);
+        if f.ftype == FieldType::Fixed && v != f.value.unwrap_or(0) as u128 {
+            return false;
+        }
+        if let Some(c) = &f.constraint {
+            if !c.monotonic && !allowed_ok(c, v as u64) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// Read every declared field of a UUID into name → value; rejects malformed UUID text.
 pub fn read_structured_map(
     uuid: &str,

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GenoID Showdown</title><style>
+:root { color-scheme: dark; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+       background: #0b1020; color: #e8ecf5; margin: 0; padding: 32px; }
+h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 18px; margin: 32px 0 12px; color: #a9b4cc; text-transform: uppercase; letter-spacing: .08em; }
+.sub { color: #7f8aa3; margin-bottom: 24px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 10px; max-width: 980px; }
+.row { display: grid; grid-template-columns: 180px 1fr 140px; align-items: center; gap: 14px; }
+.label { color: #c6cee0; font-size: 14px; }
+.track { height: 22px; background: #161d33; border-radius: 6px; overflow: hidden; }
+.bar { height: 100%; background: linear-gradient(90deg, #3d7eff, #6ee7ff); border-radius: 6px; }
+.val { text-align: right; font-variant-numeric: tabular-nums; color: #9fb0d0; font-size: 14px; }
+table { border-collapse: collapse; max-width: 980px; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #1d2740; }
+th { color: #8f9bb5; font-weight: 600; }
+.pass { color: #4ade80; font-weight: 700; }
+.fail { color: #f87171; font-weight: 700; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #16213c; color: #8ea4cc; font-size: 12px; }
+.note { color: #7f8aa3; font-size: 13px; margin-top: 8px; }
+code { background: #141b2e; padding: 1px 5px; border-radius: 4px; }
+</style></head><body><h1>GenoID Showdown</h1><div class="sub">Same-rig microbenchmarks and conformance checks. Ratios only; no cross-host claim.</div><h2>Throughput</h2><div class="grid"><div class="row"><span class="label">platform v4</span><div class="track"><div class="bar" style="width:50.0%"></div></div><span class="val">4489886 ops/s</span></div><div class="row"><span class="label">genoid v8 (direct)</span><div class="track"><div class="bar" style="width:47.7%"></div></div><span class="val">4280516 ops/s</span></div><div class="row"><span class="label">buffered v8 (no GA)</span><div class="track"><div class="bar" style="width:100.0%"></div></div><span class="val">8975178 ops/s</span></div><div class="row"><span class="label">legacy GA pool</span><div class="track"><div class="bar" style="width:87.1%"></div></div><span class="val">7821485 ops/s</span></div><div class="row"><span class="label">structured single</span><div class="track"><div class="bar" style="width:3.7%"></div></div><span class="val">330651 ops/s</span></div><div class="row"><span class="label">structured stream</span><div class="track"><div class="bar" style="width:10.3%"></div></div><span class="val">927520 ops/s</span></div></div><h2>Conformance checks</h2><table><tr><th>Check</th><th>Observed</th><th>Result</th></tr><tr><td>Allowed-set uniformity</td><td>chi2=4.280, df=4</td><td class="pass">PASS</td></tr><tr><td>Range uniformity</td><td>chi2=8.142, df=9</td><td class="pass">PASS</td></tr><tr><td>Monotonic counter</td><td>0 inversions, 3 tick bumps</td><td class="pass">PASS</td></tr><tr><td>Counter resets on tick</td><td>3 resets</td><td class="pass">PASS</td></tr><tr><td>Clamped clock</td><td>1700000000003 -> 1700000000003</td><td class="pass">PASS</td></tr><tr><td>Constraint violations</td><td>0</td><td class="pass">PASS</td></tr><tr><td>Collisions (200k)</td><td>0</td><td class="pass">PASS</td></tr></table><h2>What changed</h2><table><tr><th>Defect</th><th>Before</th><th>After</th></tr><tr><td>Allowed-set draw</td><td><code>index modulo (biased)</code></td><td>Lemire exact bounded draw</td></tr><tr><td>Range draw</td><td><code>clamp (endpoint mass)</code></td><td>uniform draw over [min,max]</td></tr><tr><td>Counter</td><td><code>wrap at 2^l (order inversion)</code></td><td>stall to next tick, reset to 0</td></tr><tr><td>Clock</td><td><code>raw now (regresses)</code></td><td>max(now, last)</td></tr><tr><td>Fixed field</td><td><code>skipped when unconstrained</code></td><td>always written</td></tr><tr><td>v8 default</td><td><code>34-byte GA pool</code></td><td>16-byte direct CSPRNG</td></tr><tr><td>Layout validation</td><td><code>permissive</code></td><td>out-of-width/ambiguous rejected</td></tr></table><div class="note">Reproduce: <code>cargo run -q -p genoid-bench -- showdown</code> and <code>cargo test -p genoid --test conformance</code>.</div></body></html>

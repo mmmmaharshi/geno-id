@@ -2,23 +2,28 @@
 #![deny(missing_docs)]
 
 pub mod baselines;
+mod bounded;
 mod generators;
 mod pool;
 mod rng;
 mod structured;
 mod uuid;
+pub use bounded::{bounded_u128, bounded_u64};
 pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};
 pub use pool::{
-    gen_genoid, mutate_child, scramble_byte, GenoPool, GENO_ENTRY_BYTES, GENO_POOL_DEFAULT,
+    gen_genoid, mutate_child, scramble_byte, BufferedV8, GenoPool, GENO_ENTRY_BYTES,
+    GENO_POOL_DEFAULT,
 };
-pub use rng::SeededRng;
+pub use rng::{Entropy, OsRng, SeededRng};
 pub use structured::{
     allowed_ok, complete_layout, compose_structured, compose_structured_compiled,
     conformance_layout, copy_field, dbkey_layout, eventsourcing_layout, force_version_variant,
-    gen_structured_many, gen_structured_many_at, gen_structured_single, gen_structured_single_at,
-    get_field_value, get_structured_generation_mode, multitenant_layout, read_field_u64,
-    read_structured_map, repair_constraints, validate_layout, write_field_value, CompiledLayout,
-    Constraint, FieldType, V8Field, V8Layout,
+    gen_structured_many, gen_structured_many_at, gen_structured_many_seeded_at,
+    gen_structured_single, gen_structured_single_at, get_field_value,
+    get_structured_generation_mode, multitenant_layout, read_field_u64, read_structured_map,
+    repair_constraints, repair_constraints_entropy, validate_id, validate_layout,
+    write_field_value, CompiledLayout, Constraint, FieldType, StructuredGenerator, V8Field,
+    V8Layout,
 };
 pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
 

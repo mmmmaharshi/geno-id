@@ -373,12 +373,8 @@ pub fn golden_seeded(layout_name: &str, n: usize, seed0: u32, seed1: u32) -> Vec
         rng.fill(&mut sb);
         let sel = u64::from_le_bytes(sb);
         let mut child = genoid::compose_structured(&layout, &a, &b, sel);
-        let mut st = sel as u32 ^ 0x85EBCA6B;
-        let draw = |bound: u32| {
-            st = st.wrapping_mul(1664525).wrapping_add(1013904223);
-            st % bound.max(1)
-        };
-        genoid::repair_constraints(&layout, &mut child, draw);
+        let mut entropy = genoid::SeededRng::new(sel as u32, (sel >> 32) as u32);
+        genoid::repair_constraints_entropy(&layout, &mut child, &mut entropy);
         genoid::force_version_variant(&mut child);
         out.push(genoid::to_uuid_string(&child));
     }

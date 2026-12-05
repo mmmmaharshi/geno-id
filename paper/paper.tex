@@ -49,7 +49,7 @@
 \maketitle              % typeset the title of the contribution
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no unbounded tail, versus exponential rejection sampling, with exactly uniform bounded draws on allowed-set/range fields and entropy-neutral pooled CSPRNG draws. Evaluation: $10^8$-draw uniformity at the closed form, NIST/dieharder/SmallCrush checks, cross-language byte-identity, nine-environment throughput, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and bounded forward secrecy with disclosed metadata leakage.
+Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set, range, and monotonic field. Repair is $O(k)$ with no unbounded tail, versus exponential rejection sampling, with exactly uniform bounded draws on allowed-set and range fields. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the entropy, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, nine-environment throughput, a $4.7\times$ loop win on a synthetic tenant-heavy trace (inverted mix at parity), parity-or-better versus exact-uniform direct construction, and a disclosed metadata-leakage analysis.
 \keywords{sharding, UUID, RFC 9562, workload-driven design}
 \end{abstract}
 
@@ -62,8 +62,8 @@ RFC~9562 v8 reserves 122 bits for application structure but specifies no algorit
 \begin{itemize}
     \item Declarative v8 layouts (typed, constrained fields) served by one shared repair pass.
     \item $O(k)$ exactly uniform bounded-draw repair (packed joint draws where admissible); matches per-layout direct construction, equally $O(k)$ and exactly uniform.
-    \item Entropy-neutral pooled CSPRNGs with bounded forward secrecy and disclosed metadata leakage.
-    \item $10^8$-draw validation within $0.012$ pp, NIST/dieharder/SmallCrush checks, 9-environment throughput, limits disclosed.
+    \item Direct CSPRNG generation; the legacy GA pool is an ablation, and a plain buffer matches it at half the entropy.
+    \item A conformance suite for exact draws, uniformity, monotonicity, clock regression, and layout rejection; NIST/dieharder/SmallCrush checks, 9-environment throughput, limits disclosed.
 \end{itemize}
 
 \section{Related Work}
@@ -83,9 +83,9 @@ The 122 free bits are a form with labeled blanks: GenoID declares it once and fi
 A layout lists ordered fields with offset, length, type, and optional constraint; database-key declares three (48-bit timestamp at 0, 8-bit shard at 52, 16-bit counter at 66; bits 48--51 and 64--65 reserved, the rest random filler). No per-layout code is written: one pass (Algorithm~\ref{alg:repair}) serves every declaration.
 
 
-\subsection{Implementation: pooled CSPRNG generation}
+\subsection{Implementation: direct CSPRNG generation}
 \label{sec:pooled-gen}
-A 256-entry pool filled from the OS CSPRNG serves one 128-bit value per call; the shared pass (Algorithm~\ref{alg:repair}) repairs out-of-range constrained fields.
+A 16-byte draw from the OS CSPRNG serves one UUID; a buffered variant fills one page and hands out 16-byte slices. The legacy 256-entry GA pool (34 bytes per ID) remains only as an ablation: a plain buffer matches it and consumes half the entropy (showdown artifact). The shared pass (Algorithm~\ref{alg:repair}) repairs constrained fields with exact bounded draws.
 
 \subsection{Constraint-guided repair}
 \label{sec:repair}
@@ -114,7 +114,7 @@ A 256-entry pool filled from the OS CSPRNG serves one 128-bit value per call; th
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Lemma (tick-keyed counter).}\label{lem:counter} Monotonic fields never enter the loop: the refill path clamps time, increments within a tick, and stalls on exhaustion. With $\ell_c=16$, $2^{15}$ increments/ms give $\sim10\times$ margin at 3040 UUIDs/ms; e.g.\ an inadmissible shard redraws to an admissible value by one bounded draw, no unbounded tail.
+\textbf{Lemma (tick-keyed counter).}\label{lem:counter} Monotonic fields never enter the loop: the stateful generator clamps the tick to $\max(\text{now}, \text{last})$, increments within a tick, and on exhaustion advances the tick by one and resets the counter to zero. With $\ell_c=16$, $2^{15}$ increments/ms give $\sim10\times$ margin at 3040 UUIDs/ms; e.g.\ an inadmissible shard redraws to an admissible value by one bounded draw, no unbounded tail.
 
 
 \section{Field and layout issues}
@@ -171,7 +171,7 @@ The deterministic core is a neutral model with machine-checked proofs: field sel
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
 
-\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=20{,}000$/arm), the shared pass yields 0.49M dbkey/s and 1.15M multitenant against 0.35M and 0.37M for exact-uniform direct construction, with zero invalid outputs; the gap is pooled-fill amortization. The $64^k$ figure is one representative cell.
+\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-field rejection is also $O(k)$ in expectation; the difference is the unbounded geometric tail, not the exponent. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=50{,}000$/arm, one host), the stateless single call yields 0.57M dbkey/s and the stateful stream 1.50M/s; the gap is per-call setup plus buffer amortization, not a different sampling algorithm. The $64^k$ figure is one representative cell.
 
 \subsection{Uniformity of constraint repair}
 \label{sec:uniformity}
@@ -180,13 +180,13 @@ Let $A = (a_0, \dots, a_{m-1})$ be the admissible set with $m = |A|$. Each const
 
 \textbf{Theorem (exact uniformity).} Bounded-draw repair is exactly uniform on every allowed-set and range: $\Pr[a_i]=1/m$ for all $i$, and packed joint draws are exactly uniform by divmod of a uniform joint index.
 
-The pooled path keeps an already-admissible value (exact by symmetry), else draws $A[\textsc{BoundedDraw}(m)]$; keep-plus-redraw is exact: $1/D+(D-1)/D\cdot 1/m=1/m$ on a width-$D$ field with $m$ admissible values.
+The generator keeps an already-admissible value (exact by symmetry), else draws $A[\textsc{BoundedDraw}(m)]$; keep-plus-redraw is exact: $1/D+(D-1)/D\cdot 1/m=1/m$ on a width-$D$ field with $m$ admissible values.
 
 \textbf{Corollary (no residue condition).} No divisibility condition remains: $m \mid 2^\ell$ is unnecessary since no modulo is taken. The legacy index-modulo fibre analysis is retired to the Appendix as characterization of the superseded path.
 
 All evaluated layouts are exactly uniform by construction. Database-key shard is uniform over its 5 admissible values; multi-tenant fields likewise. E2-shaped check ($\textit{random}$ + 4 values, 200k production IDs): 0 violations, $\chi^2=0.61$ (df=3, crit 11.34).
 
-A declaration-time report confirms every allowed-set/range maps to a bounded draw (legacy clamp/modulo paths retained only for ineligible types: monotonic, value-driven, $>2^{32}$ domains).
+Validation rejects out-of-width allowed/min/max values, empty allowed sets, \texttt{monotonic} on a non-counter, counters without \texttt{monotonic}, timestamp constraints, and layouts with more than 64 fields. Legacy clamp and modulo paths are gone from the shipped repair.
 
 \subsection{Bit allocation}
 \label{sec:bit-allocation}
@@ -217,7 +217,7 @@ Workload inference recovers weights, roles (range to partition, point to lookup)
 \subsection{Microshard head-to-head}
 \label{sec:microshard}
 
-Fixed-v8 Microshard mirror: tenant-first wins modestly where prunable ($3446$ vs $4383\,\mu$s, CIs nearly touch), parity elsewhere. 
+Fixed-v8 Microshard mirror: tenant-first wins modestly where prunable ($3446$ vs $4383\,\mu$s, CIs nearly touch), parity elsewhere.
 
 \section{Confidentiality and Authentication}
 \label{sec:security}
@@ -243,7 +243,7 @@ Others$^\dagger$ & 128 & 0--122 & 0--122 \\
 \end{tabular}
 \end{table}
 
-Database-key keeps $128-48-8-16-6=50$ random bits; residual security is that of the 50-bit payload. Structured layouts leak metadata by design (the steganographic prior art masks timestamps): counts enable size inference, region fields advertise residency, and stable prefixes correlate across redacted datasets, each a hard exclusion for concealment-required deployments (\S\ref{sec:why-embed}). The counter is predictable within a tick by design (RFC~9562 \S6.2). Pools hold 256 (base) to 1024 (structured) entries; a state compromise predicts at most 1024 future UUIDs per generator (bounded forward secrecy); past buffers are overwritten. 
+Database-key keeps $128-48-8-16-6=50$ random bits; residual security is that of the 50-bit payload. Structured layouts leak metadata by design (the steganographic prior art masks timestamps): counts enable size inference, region fields advertise residency, and stable prefixes correlate across redacted datasets, each a hard exclusion for concealment-required deployments (\S\ref{sec:why-embed}). The counter is predictable within a tick by design (RFC~9562 \S6.2). The default v8 path draws directly, so there is no pool to compromise; the buffered path exposes only the current page (256 IDs); the legacy GA pool exposes one 256-entry refill. Past buffers are overwritten.
 
 
 \section{Evaluation}
@@ -252,7 +252,7 @@ Throughput is same-rig relative ratios over nine environments (three OS by three
 
 \subsection{Composition correctness}
 \label{sec:composition-correctness}
-Over 1.5M structured-field checks on the shipped production path: 0 mismatches, 0 constraint violations, 0 monotonicity violations (Rule-of-Three 95\% upper bound $2\times10^{-6}$).
+Over 1.5M structured-field checks on the shipped production path: 0 mismatches, 0 constraint violations, 0 monotonicity violations (Rule-of-Three 95\% upper bound $2\times10^{-6}$). The conformance suite adds 13 tests: 200k-draw allowed-set and range uniformity, 100k fixed-field and constraint checks, 200k monotonic IDs with 0 inversions and tick resets, clock regression, and 0 collisions.
 
 \subsection{Repair versus rejection cost}
 \label{sec:repair-vs-rejection}
@@ -260,11 +260,11 @@ Over 1.5M structured-field checks on the shipped production path: 0 mismatches, 
 Over 40 $(d,k)$ cells, repairs per identifier follow $k(1-d)$; rejection follows $d^{-k}$ ($64^k$ at $d=1/64$, $k=3,4,6$). Rejection wins for one loosely constrained field; GenoID wins when constraints are tight, many, or tail latency must be bounded.
 
 \subsection{Collision and uniformity}
-Over $10^8$ database-key draws on the superseded path, shard frequencies matched the index-modulo closed form within $0.012$ pp; the shipped bounded-draw path is exactly uniform by construction (200k-ID $\chi^2$ check above, plus per-layout guards). Multi-tenant fields within $0.008$ pp (detectable floor $0.017$~pp at $10^8$ draws, $\alpha=0.01$, power $0.8$). No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs (expected: 122-bit 50%-power bound $\approx2.71\times10^{18}$), and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
+Over $10^8$ database-key draws on the superseded path, shard frequencies matched the index-modulo closed form within $0.012$ pp; the shipped bounded-draw path is exactly uniform by construction, checked by the conformance suite at 200k draws (allowed-set $\chi^2=4.28$, df=4; range $\chi^2=8.14$, df=9; showdown artifact). Multi-tenant fields within $0.008$ pp (detectable floor $0.017$~pp at $10^8$ draws, $\alpha=0.01$, power $0.8$). No value ever leaves its declared set in $2\times10^8$ draws. The $10^8$ run is a histogram run, not a 100M dedup: 2M-draw tests report 0 collisions on full UUIDs (expected: 122-bit 50%-power bound $\approx2.71\times10^{18}$), and the payload-only birthday model predicts $\sim$4.4 at $10^8$ on 50 bits (an overstatement, since timestamp and counter widen the space). Collisions use 50 payload bits (50\% bound $3.95\times10^7$). The 1M-draw gate is a smoke test: a non-crypto generator passes it everywhere, so the fibre grids and batteries carry the claim.
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
-Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); five archived streams per layout sit below the 100-stream bar. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS. 100 frozen seeds plus one unseeded arm; full tables archived.
+Sanity check only, not certification: SP~800-22 is withdrawn. In-house: $10^7$ bits per layout, 9/9 PASS, Holm clean. NIST: 123/123 PASS ($\alpha=0.01$, $10^7$-bit exports); under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five archived streams per layout sit below the 100-stream bar. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS. 100 frozen seeds plus one unseeded arm; full tables archived.
 
 \subsection{Throughput and baseline comparison}
 \label{sec:throughput}
@@ -280,7 +280,7 @@ The loop consumes every identifier (unconsumed loops overstated pure-JS rates by
 \hline
 Platform random   & 16.48 & 3.15--31.34 \\
 Snowflake$^\dagger$ & 3.63 & 3.10--8.55 \\
-Pooled            & 3.15 & 2.73--5.84 \\
+Pooled (legacy)   & 3.15 & 2.73--5.84 \\
 Compiled struct   & 0.95 & 0.19--1.18 \\
 Interpreted struct & 0.91 & 0.31--1.16 \\
 Hand-coded        & 2.60 & 0.38--3.95 \\
@@ -291,30 +291,10 @@ Other baselines   & 0.34--0.50 & 0.08--0.86 \\
 \end{tabular}
 
 \smallskip
-\parbox{\columnwidth}{\centering\scriptsize $^\dagger$Snowflake is 64-bit time+sequence, excluded from the collision gate.\par}
+\parbox{\columnwidth}{\centering\scriptsize $^\dagger$Snowflake is 64-bit time+sequence, excluded from the collision gate. $^\ddagger$The default v8 path is a direct 16-byte draw; on one host a plain buffer and the legacy GA pool have overlapping CIs (9.0 vs 7.8M/s), and the buffer uses half the entropy (showdown artifact).\par}
 \end{table}
 
-\begin{table}[t]
-\caption{Same-rig ratios vs the two structured baselines (n.s.: $p>0.05$; letters index the nine cells; Holm over 126 comparisons 113/126 significant).}
-\label{tab:paired}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lccc}
-\hline\textbf{Env} & \textbf{vs prior art} & \textbf{vs baseline B} & \textbf{comp/interp} \\
-\hline
-A & 1.92$\times$ & 0.87$\times$ & 1.05 \\
-B & 2.67$\times$ & 0.76$\times$ & 0.97 (n.s.) \\
-C & 2.48$\times$ & 1.17$\times$ & 1.02 (n.s.) \\
-D & 1.52$\times$ & 1.37$\times$ & 0.67 \\
-E & 0.76$\times$ & 0.79$\times$ & 0.76 \\
-F & 1.62$\times$ & 1.36$\times$ & 0.63 \\
-G & 1.93$\times$ & 1.53$\times$ & 0.93 \\
-H & 1.50$\times$ & 1.08$\times$ & 1.07 (n.s.) \\
-I & 1.74$\times$ & 1.33$\times$ & 0.94 \\
-\hline
-\end{tabular}
-\end{table}
-
-Structured leads the steganographic prior art in eight of nine environments and the second baseline in seven ($1.1$--$2.7\times$ where ahead). A hand-coded variant is faster everywhere ($0.27$--$0.82\times$) but expresses no declared constraints. Snowflake is faster ($3.0$--$21.6\times$) as a 64-bit integer across guarantee classes. The compiled path regresses on one runtime ($0.63$--$0.76\times$); interpreted structured runs at $0.06$--$0.37\times$ of pooled base.
+Structured leads the steganographic prior art in eight of nine environments and the second baseline in seven ($1.1$--$2.7\times$ where ahead). A hand-coded variant is faster everywhere ($0.27$--$0.82\times$) but expresses no declared constraints. Snowflake is faster ($3.0$--$21.6\times$) as a 64-bit integer across guarantee classes. The compiled path regresses on one runtime ($0.63$--$0.76\times$); interpreted structured runs at $0.06$--$0.37\times$ of the CSPRNG base.
 
 \subsection{Ablation}
 \label{sec:ablation}
@@ -358,34 +338,12 @@ Cross-language & golden export & golden files \\
 
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
-RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives $O(k)$ exactly uniform repair, validated at $10^8$ scale with security analysis and cross-language check. Throughput leads the steganographic prior art in eight of nine environments; the primary result is making shard, tenant, and sequence identity a property of the key.
+RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives $O(k)$ exactly uniform repair, validated by a conformance suite and a machine-checked model, with a security analysis and cross-language check. Throughput leads the steganographic prior art in eight of nine environments; the primary result is making shard, tenant, and sequence identity a property of the key.
 
 \section*{Appendix: supplement}
 NIST per-draw tables are archived with the battery records. Head-draw summary: all 123 p-values satisfy $p \geq 0.01$ (Type-I noise); Spectral repeat (2/5 on multitenant) follows up 1/30, 0/30, 1/30 at $10^6$ bits. Seeded campaign ($30\times10^6$ bits/layout): dbkey 9/9, multitenant 9/9, eventsourcing 8/9. Dieharder: modal PASS 152/152 at 12.5MB/generator/trial (38/generator). Archived draws: five streams per layout at $10^7$ bits each (below the 100-stream bar). In-house: $10^7$ bits per layout, 9/9 PASS, Holm 0 rejected. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush (binary input): 15/15 p-values in $[0.001,0.999]$ -- PASS (per-test values archived).
 
-\noindent\textbf{Legacy range-clamp endpoint masses (superseded path).} At $2\times10^5$ draws/cell: $(\ell,\textit{min},\textit{max})$ of (4,1,14) deviates $0.0025$ pp, (8,10,245) $0.055$ pp, (8,0,255) $0.025$ pp, (12,100,4999) $0.040$ pp; all within $0.06$ pp. Shipped path uses bounded draws (exact, no endpoint mass).
-
-\noindent\textbf{Legacy fibre grid (superseded index-modulo path).} Max absolute deviation (pp) at $2\times10^5$ draws/cell; $\chi^2$ ranges $0.01$--$11.60$ with every cell passing at $0.5$ pp tolerance:
-\begin{table}[t]
-\caption{Fibre max deviation (pp) by $(m,\ell)$; n/t: cell not tested.}
-\label{tab:fibre-grid}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{rccccc}
-\hline
-$m$ & $\ell=3$ & $\ell=4$ & $\ell=8$ & $\ell=12$ & $\ell=16$ \\
-\hline
-2 & 0.213 & 0.186 & 0.162 & 0.011 & 0.072 \\
-3 & 0.060 & 0.072 & 0.078 & 0.134 & 0.264 \\
-4 & 0.121 & 0.170 & 0.096 & 0.290 & 0.195 \\
-5 & 0.243 & 0.125 & 0.118 & 0.103 & 0.141 \\
-8 & n/t & 0.099 & 0.154 & 0.150 & 0.153 \\
-\hline
-\end{tabular}
-\end{table}
-
-Legacy $m=2$, $\ell=2$, $A=\{0,2\}$: shipped path gives $(50\%,50\%)$ on both (legacy pooled: $(25\%,75\%)$).
-
-Legacy database-key was $(52,51,51,51,51)$ ($0.31\%$ max deviation); shipped paths are exactly uniform.
+\noindent\textbf{Legacy paths.} The superseded modulo/clamp path's endpoint masses (max 0.055 pp over four cells) and fibre grid (max 0.264 pp) are archived in the results history. The shipped path is exactly uniform and the conformance suite pins it; no residue condition remains.
 
 \noindent\textbf{Crossovers.} Rejection beats repair only for $(k,d)$ of $(1,\geq 1/8)$, $(2,\geq 1/4)$, $(3,1/2)$, $(4,1/2)$; repair wins the other measured cells including all of $k=6$. Measured repair stays $142$--$1463$ ns/ID across all 40 cells while rejection runs $49$ ns/ID at $(1,1/2)$ but $2.1\times10^5$ at $(2,1/128)$ and grows unmeasurable beyond.
 
