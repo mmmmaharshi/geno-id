@@ -6,6 +6,7 @@ mod bounded;
 mod compiler;
 mod dist;
 mod generators;
+mod net;
 mod pool;
 mod registry;
 mod rng;
@@ -24,6 +25,7 @@ pub use dist::{
     HybridLogicalClock, HybridTimestamp, InMemoryCounterAllocator, Lease, MemoryStore,
 };
 pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};
+pub use net::{serve_counter_allocator, HttpCounterAllocator};
 pub use pool::{
     gen_genoid, mutate_child, scramble_byte, BufferedV8, GenoPool, GENO_ENTRY_BYTES,
     GENO_POOL_DEFAULT,

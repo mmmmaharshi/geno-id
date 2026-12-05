@@ -205,6 +205,27 @@ let mut gen = DistributedGenerator::new(layout, "node-1", alloc, OsRng, 1024, 30
 let id = gen.next_id_at(1_700_000_000_000)?;
 ```
 
+### `HttpCounterAllocator`
+
+Run the same allocator as an HTTP lease service for multi-process and
+multi-host deployments:
+
+```rust
+use genoid::{HttpCounterAllocator, InMemoryCounterAllocator, FileStore, serve_counter_allocator};
+use std::sync::{Arc, atomic::AtomicBool};
+use std::net::TcpListener;
+
+let alloc = Arc::new(
+    InMemoryCounterAllocator::new(&layout, FileStore::new("alloc.bin")).unwrap(),
+);
+let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+let stop = Arc::new(AtomicBool::new(false));
+std::thread::spawn(move || serve_counter_allocator(listener, alloc, stop));
+
+let client = HttpCounterAllocator::new("http://127.0.0.1:8765").unwrap();
+let mut gen = DistributedGenerator::new(layout, "node-1", client, OsRng, 1024, 30_000).unwrap();
+```
+
 ### `layout_id(&layout)` / `LayoutRegistry` / `plan_migration(old, new)`
 
 Content-address a layout, register it with name-collision detection, and classify an old/new pair as `Identical`, `ReadCompatible`, or `Incompatible`.

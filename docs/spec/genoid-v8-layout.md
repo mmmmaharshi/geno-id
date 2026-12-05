@@ -357,13 +357,17 @@ returned, so a crash can waste the rest of a block but can never reuse it.
   timestamps.
 - The generator reacquires when its block is exhausted, its tick advances past
   the lease tick, or the lease expires. It never emits from an expired lease.
-- v1 supports one monotonic counter field and one allocator per layout. A
-  network allocator can implement `CounterAllocator` over any strongly
-  consistent store; the trait is the contract, not the process boundary.
+- v1 supports one monotonic counter field and one allocator per layout.
+- `HttpCounterAllocator` calls `serve_counter_allocator` over HTTP.
+  The server is a thin front end over `InMemoryCounterAllocator`, so the
+  persisted-before-return invariant is unchanged. Wire errors map back to
+  `AllocError` kinds (stale/expired/invalid/store).
 
 `crates/genoid/tests/distributed.rs` checks three interleaved nodes under
 skewed clocks, snapshot restart, file-store reopen, expiry fencing, and tick
-exhaustion.
+exhaustion. `crates/genoid/tests/distributed_http.rs` checks the HTTP
+allocator directly and as a multi-process chaos test: three worker processes
+are killed mid-block, one is restarted, and no counter value is reused.
 
 ## 16. Conformance
 
