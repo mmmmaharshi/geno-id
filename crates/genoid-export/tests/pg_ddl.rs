@@ -26,6 +26,10 @@ fn dbkey_ddl_has_extractors_checks_and_partitions() {
         "id genoid.v8",
         "CHECK (genoid.dbkey_shard(id) IN (1, 2, 3, 4, 5))",
         "CREATE INDEX events_partition_idx ON events ((genoid.dbkey_shard(id)))",
+        "CREATE INDEX events_timestamp_idx ON events ((genoid.dbkey_timestamp(id)))",
+        "CREATE INDEX events_counter_idx ON events ((genoid.dbkey_counter(id)))",
+        "CREATE STATISTICS events_shard_stats ON (genoid.dbkey_shard(id)) FROM events",
+        "-- ANALYZE events;",
     ] {
         assert!(s.contains(needle), "missing {needle}\n{s}");
     }
@@ -37,6 +41,8 @@ fn non_partitioned_table_has_a_primary_key() {
     let s = pg_ddl(&dbkey_layout(), "events", None).unwrap();
     assert!(s.contains("id genoid.v8 PRIMARY KEY"));
     assert!(!s.contains("PARTITION BY"));
+    assert!(s.contains("CREATE INDEX events_shard_idx ON events ((genoid.dbkey_shard(id)))"));
+    assert!(s.contains("CREATE STATISTICS events_shard_stats"));
 }
 
 #[test]

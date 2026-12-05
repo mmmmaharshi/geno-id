@@ -32,6 +32,7 @@ browser = load("results/browser-nine-env.json", {})
 if not browser.get("results"):
     browser = load("results/browser-matrix-local.json", {})
 pg_log = read("results/pg-live-test.txt")
+planner_log = read("results/pg-planner-test.txt")
 commit = (
     subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT)
     .decode()
@@ -218,6 +219,8 @@ parts.append(bar("range: shard at 56", pg_56, max(pg_first, pg_52, pg_56), "ms",
 
 parts.append("<h2>PostgreSQL v8 domain + pruning</h2>")
 parts.append("<pre>" + html.escape(pg_log.strip()) + "</pre>")
+parts.append("<h2>PostgreSQL planner (expression index + statistics)</h2>")
+parts.append("<pre>" + html.escape(planner_log.strip()) + "</pre>")
 
 parts.append("<h2>Browser matrix (3 OS x 3 engines, CI)</h2>")
 browser_rows = []

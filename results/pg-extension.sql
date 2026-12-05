@@ -40,6 +40,10 @@ CREATE TABLE events_p3 PARTITION OF events FOR VALUES IN (3);
 CREATE TABLE events_p4 PARTITION OF events FOR VALUES IN (4);
 CREATE TABLE events_p5 PARTITION OF events FOR VALUES IN (5);
 CREATE INDEX events_partition_idx ON events ((genoid.dbkey_shard(id)));
+CREATE INDEX events_timestamp_idx ON events ((genoid.dbkey_timestamp(id)));
+CREATE INDEX events_counter_idx ON events ((genoid.dbkey_counter(id)));
+CREATE STATISTICS events_shard_stats ON (genoid.dbkey_shard(id)) FROM events;
+-- ANALYZE events; -- run after loading data
 INSERT INTO events (id, payload) VALUES
   ('018bcfe5-6800-8046-8a59-dd1e6d6bdc4c', NULL),
   ('018bcfe5-6800-805e-8a5a-35f60089a991', NULL),

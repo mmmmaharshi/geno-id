@@ -336,6 +336,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-position-sweep.ps
 
 Writes `results/cost-model-pg.json`. Shard-first range 7.96 ms vs shard-at-52 585.5 ms; the 52-to-56 slope is ~1%.
 
+The generated DDL also includes one expression index per declared field and expression statistics for bounded fields. `scripts/pg-planner-test.ps1 -Rows 50000` proves the planner uses the shard index with accurate selectivity on a live PostgreSQL 18 cluster.
+
 ## Browser matrix
 
 Run the three-engine browser benchmark (Chromium, Firefox, WebKit via Playwright):

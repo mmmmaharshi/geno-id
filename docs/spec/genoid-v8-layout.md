@@ -341,6 +341,11 @@ The `genoid-export` crate emits SQL-only PostgreSQL objects:
 - `pg_ddl(layout, table, partition_by)` emits the extension, table checks,
   and, when a shard field is named, `PARTITION BY LIST (<shard>(id))` plus
   one child per allowed value and an expression index.
+- Planner objects follow the table: one expression index per declared field
+  and expression statistics (`CREATE STATISTICS`) for every bounded field,
+  so selectivity estimation sees the same expressions queries use. Run
+  `ANALYZE` after loading. `scripts/pg-planner-test.ps1` proves the
+  planner picks the generated index with accurate estimates on 50k rows.
 - `pg_fixture(layout, table, n)` emits seeded inserts.
 
 An optional native accelerator (`native/genoid_native.c`) replaces

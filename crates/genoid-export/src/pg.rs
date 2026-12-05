@@ -161,6 +161,7 @@ pub fn pg_ddl(
         .map(|c| format!("    CHECK ({c})"))
         .collect::<Vec<_>>()
         .join(",\n");
+    let partition_name = partition_by.map(|s| s.to_string());
     match partition_by {
         None => {
             s.push_str(&format!(
@@ -198,6 +199,39 @@ pub fn pg_ddl(
             ));
         }
     }
+    // Planner objects: one expression index per declared field (the
+    // partition field already has its index) and expression statistics for
+    // every bounded field, so selectivity estimation sees the same
+    // expressions the queries use.
+    for f in &layout.fields {
+        if f.name.starts_with("rand_") || partition_name.as_deref() == Some(f.name.as_str()) {
+            continue;
+        }
+        s.push_str(&format!(
+            "CREATE INDEX {}_{}_idx ON {} (({}(id)));\n",
+            table,
+            ident(&f.name),
+            table,
+            field_fn(layout, f)
+        ));
+    }
+    for f in &layout.fields {
+        if f.name.starts_with("rand_") {
+            continue;
+        }
+        if let Some(c) = &f.constraint {
+            if c.allowed.is_some() || c.min.is_some() || c.max.is_some() {
+                s.push_str(&format!(
+                    "CREATE STATISTICS {}_{}_stats ON ({}(id)) FROM {};\n",
+                    table,
+                    ident(&f.name),
+                    field_fn(layout, f),
+                    table
+                ));
+            }
+        }
+    }
+    s.push_str(&format!("-- ANALYZE {table}; -- run after loading data\n"));
     Ok(s)
 }
 

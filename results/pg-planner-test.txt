@@ -1,0 +1,19 @@
+﻿==> generate 50000 fixtures
+==> initdb 55432
+==> postgres start
+==> apply planner DDL + fixture
+  rows: 50000
+  shard index present: 1
+  expression statistics objects: 1
+==> EXPLAIN
+Index Scan using events_shard_idx on events (actual time=0.087..7.827 rows=9900.00 loops=1)
+  Index Cond: (genoid.bits((id)::uuid, 52, 8) = '3'::numeric)
+  Index Searches: 1
+  Buffers: shared hit=298
+Planning:
+  Buffers: shared hit=240
+Planning Time: 14.203 ms
+Execution Time: 8.414 ms
+  estimated rows: 9900, actual: 9900
+  selectivity error: 0.0%
+PG PLANNER TEST PASS (port 55432, 50000 rows, index + statistics)
