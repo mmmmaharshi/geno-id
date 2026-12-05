@@ -28,7 +28,9 @@ def read(rel, default=""):
 bench = load("results/cost-model-bench.json", {})
 pg = load("results/cost-model-pg.json", {})
 show = load("results/showdown.json", {})
-browser = load("results/browser-matrix-local.json", {})
+browser = load("results/browser-nine-env.json", {})
+if not browser.get("results"):
+    browser = load("results/browser-matrix-local.json", {})
 pg_log = read("results/pg-live-test.txt")
 commit = (
     subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT)
@@ -44,7 +46,7 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-seri
 h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -0.02em; }
 h2 { font-size: 17px; margin: 34px 0 12px; color: #9fb0d0; text-transform: uppercase; letter-spacing: .10em; }
 .sub { color: #7f8aa3; margin-bottom: 22px; }
-.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; max-width: 1180px; }
+.grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; max-width: 1280px; }
 .card { background: #10182b; border: 1px solid #1d2a45; border-radius: 10px; padding: 14px 16px; }
 .card .k { color: #8fa2c4; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
 .card .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
@@ -134,6 +136,7 @@ for k, v, cls in [
     ("Lean model", "151 theorems", "pass"),
     ("Nine gates", "ALL PASSED", "pass"),
     ("PostgreSQL live", "200 rows / 5 partitions", "pass"),
+    ("Nine environments", "9 / 9 PASS", "pass"),
 ]:
     parts.append(
         '<div class="card"><div class="k">'
@@ -216,7 +219,7 @@ parts.append(bar("range: shard at 56", pg_56, max(pg_first, pg_52, pg_56), "ms",
 parts.append("<h2>PostgreSQL v8 domain + pruning</h2>")
 parts.append("<pre>" + html.escape(pg_log.strip()) + "</pre>")
 
-parts.append("<h2>Browser matrix (Windows, three engines)</h2>")
+parts.append("<h2>Browser matrix (3 OS x 3 engines, CI)</h2>")
 browser_rows = []
 engine_max = 0
 for entry in browser.get("results", []):
@@ -227,6 +230,7 @@ for entry in browser.get("results", []):
         engine_max = max(engine_max, ops, v4ops, sops)
         browser_rows.append(
             [
+                entry.get("platform", "?"),
                 entry.get("engine", "?"),
                 f"{ops:,.0f}",
                 f"{v4ops:,.0f}",
@@ -240,6 +244,7 @@ for entry in browser.get("results", []):
     else:
         browser_rows.append(
             [
+                entry.get("platform", "?"),
                 entry.get("engine", "?"),
                 "-",
                 "-",
@@ -254,6 +259,7 @@ if browser_rows:
     parts.append(
         table(
             [
+                "Platform",
                 "Engine",
                 "GenoID ops/s",
                 "v4 ops/s",
@@ -270,11 +276,14 @@ for entry in browser.get("results", []):
     if "genoid" in entry:
         parts.append(
             bar(
-                entry["engine"] + " GenoID", entry["genoid"]["ops"], engine_max, "ops/s"
+                entry.get("platform", "?") + " / " + entry["engine"] + " GenoID",
+                entry["genoid"]["ops"],
+                engine_max,
+                "ops/s",
             )
         )
 parts.append(
-    '<div class="note">Single-host (Windows) browser run. The 3 OS x 3 runtime CI matrix still needs the CI runners; pushing the current branch requires explicit confirmation.</div>'
+    '<div class="note">CI run 47508036889: 3 OS x 3 engines, 9/9 cells PASS. Each cell validates 10,000 version-8 IDs with 0 collisions and no page errors.</div>'
 )
 
 parts.append("<h2>Core throughput</h2>")

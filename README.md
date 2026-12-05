@@ -288,7 +288,7 @@ Run the three-engine browser benchmark (Chromium, Firefox, WebKit via Playwright
 python scripts/browser-matrix.py
 ```
 
-Writes `results/browser-matrix-local.json`. The current Windows run validates 10,000 version-8 IDs per engine with 0 collisions and no page errors; the browser entry had two duplicate declarations that the matrix caught and the fix removes.
+Writes `results/browser-matrix-local.json`. CI (`.github/workflows/bench.yml`) runs the same page on 3 OS x 3 engines; the consolidated artifact is `browser-nine-env`, archived here as `results/browser-nine-env.json`. All 9 cells validate 10,000 version-8 IDs with 0 collisions and no page errors. The browser entry had two duplicate declarations that the matrix caught and the fix removes.
 
 ## PostgreSQL
 

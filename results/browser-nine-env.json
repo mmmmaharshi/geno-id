@@ -1,0 +1,303 @@
+{
+  "platforms": [
+    "Darwin",
+    "Linux",
+    "Windows"
+  ],
+  "engines": [
+    "chromium",
+    "firefox",
+    "webkit"
+  ],
+  "cells": 9,
+  "results": [
+    {
+      "engine": "chromium",
+      "platform": "Darwin",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "genoid": {
+        "n": 50000,
+        "ms": 61.10000000000582,
+        "ops": 818330.6055645702,
+        "sink": 3498114
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 59.89999999999418,
+        "ops": 834724.5409015836,
+        "sink": 3512637
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 107.80000000000291,
+        "ops": 46382.189239330844,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-macos-latest-chromium"
+    },
+    {
+      "engine": "firefox",
+      "platform": "Darwin",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:159.0) Gecko/20100101 Firefox/159.0",
+      "genoid": {
+        "n": 50000,
+        "ms": 93,
+        "ops": 537634.4086021505,
+        "sink": 3503427
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 89,
+        "ops": 561797.7528089888,
+        "sink": 3502793
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 345,
+        "ops": 14492.753623188406,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-macos-latest-firefox"
+    },
+    {
+      "engine": "webkit",
+      "platform": "Darwin",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "genoid": {
+        "n": 50000,
+        "ms": 42,
+        "ops": 1190476.1904761903,
+        "sink": 3502113
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 35,
+        "ops": 1428571.4285714286,
+        "sink": 3503714
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 83,
+        "ops": 60240.96385542169,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-macos-latest-webkit"
+    },
+    {
+      "engine": "chromium",
+      "platform": "Linux",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "genoid": {
+        "n": 50000,
+        "ms": 95.30000000001746,
+        "ops": 524658.9716683194,
+        "sink": 3510261
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 84.5,
+        "ops": 591715.976331361,
+        "sink": 3505001
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 115.89999999999418,
+        "ops": 43140.63848145169,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-ubuntu-latest-chromium"
+    },
+    {
+      "engine": "firefox",
+      "platform": "Linux",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0",
+      "genoid": {
+        "n": 50000,
+        "ms": 89,
+        "ops": 561797.7528089888,
+        "sink": 3511206
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 69,
+        "ops": 724637.6811594203,
+        "sink": 3506793
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 138,
+        "ops": 36231.884057971016,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-ubuntu-latest-firefox"
+    },
+    {
+      "engine": "webkit",
+      "platform": "Linux",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "genoid": {
+        "n": 50000,
+        "ms": 156,
+        "ops": 320512.8205128205,
+        "sink": 3500955
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 113,
+        "ops": 442477.8761061947,
+        "sink": 3505579
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 353,
+        "ops": 14164.3059490085,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-ubuntu-latest-webkit"
+    },
+    {
+      "engine": "chromium",
+      "platform": "Windows",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+      "genoid": {
+        "n": 50000,
+        "ms": 143.29999999998836,
+        "ops": 348918.3531054017,
+        "sink": 3504927
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 116,
+        "ops": 431034.4827586207,
+        "sink": 3501019
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 145.20000000001164,
+        "ops": 34435.261707986225,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-windows-latest-chromium"
+    },
+    {
+      "engine": "firefox",
+      "platform": "Windows",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) Gecko/20100101 Firefox/159.0",
+      "genoid": {
+        "n": 50000,
+        "ms": 86,
+        "ops": 581395.3488372093,
+        "sink": 3513481
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 73,
+        "ops": 684931.506849315,
+        "sink": 3505873
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 163,
+        "ops": 30674.846625766873,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-windows-latest-firefox"
+    },
+    {
+      "engine": "webkit",
+      "platform": "Windows",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "genoid": {
+        "n": 50000,
+        "ms": 67,
+        "ops": 746268.6567164179,
+        "sink": 3498539
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 62,
+        "ops": 806451.6129032258,
+        "sink": 3514678
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 119,
+        "ops": 42016.80672268908,
+        "sink": 240000
+      },
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "pageErrors": [],
+      "artifact": "browser-windows-latest-webkit"
+    }
+  ]
+}
