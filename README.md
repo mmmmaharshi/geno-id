@@ -254,6 +254,16 @@ println!("{} {}", m["shard"], m["counter"]); // → 3 14
 
 The crate includes these layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
 
+## Calibrated planner
+
+Fit the measured field-position costs and write the before/after report:
+
+```
+cargo run -q -p genoid-export -- --cost-model=1
+```
+
+The report at `results/cost-model.json` contains the fitted coefficients, the SQLite/PostgreSQL source measurements, and the predicted cost of the Smith plan versus the cost-optimized plan.
+
 ## PostgreSQL
 
 Generate a partitioned table, per-field extractors, checks, and 200 seeded rows:

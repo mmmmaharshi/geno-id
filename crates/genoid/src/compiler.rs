@@ -386,7 +386,7 @@ pub struct Workload {
 }
 
 /// Allocation report alongside the compiled layout.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BitAllocationReport {
     /// Field order after Smith sorting and pinning.
     pub order: Vec<String>,
@@ -398,6 +398,8 @@ pub struct BitAllocationReport {
     pub required_residual: usize,
     /// Content ID of the produced layout.
     pub layout_id: [u8; 16],
+    /// Expected cost in milliseconds under the supplied trace and model.
+    pub expected_cost_ms: Option<f64>,
 }
 
 /// Compiled layout plus its allocation report.
@@ -453,13 +455,122 @@ fn width_for(spec: &FieldSpec) -> Result<usize, String> {
     Ok(w)
 }
 
-/// Allocate a layout from a workload.
+/// Measured per-operation cost model.
 ///
-/// Timestamps are pinned first, counters last, and the remaining fields are
-/// sorted by Smith's rule (weight / width descending). The allocator skips the
-/// forced version/variant bits, rejects a plan whose residual bits fall below
-/// the birthday bound, and fills every remaining gap with entropy.
-pub fn plan_layout(name: &str, workload: &Workload) -> Result<PlannedLayout, String> {
+/// The position coefficients are fitted from results/db-sqlite-composite.json:
+/// embedded (shard at bit 52) vs embedded56 (shard at bit 56) for the bit
+/// slope, and composite shard-first for the prefix range cost. Selectivity
+/// scales the range cost around the measured 20% baseline.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CostModel {
+    /// Point lookup with the field in the leading bytes.
+    pub point_prefix_us: f64,
+    /// Point lookup with the field at bit 52.
+    pub point_at_52_us: f64,
+    /// Extra point cost per bit after 52.
+    pub point_slope_us_per_bit: f64,
+    /// Range scan with the field in the leading bytes.
+    pub range_prefix_ms: f64,
+    /// Range scan with the field at bit 52.
+    pub range_at_52_ms: f64,
+    /// Extra range cost per bit after 52.
+    pub range_slope_ms_per_bit: f64,
+    /// Selectivity the measured range costs were taken at.
+    pub scan_reference_selectivity: f64,
+    /// Fixed scan overhead as a fraction of the baseline.
+    pub scan_floor: f64,
+}
+
+impl Default for CostModel {
+    fn default() -> Self {
+        Self {
+            point_prefix_us: 11.71,
+            point_at_52_us: 11.71,
+            point_slope_us_per_bit: 0.62,
+            range_prefix_ms: 7.38,
+            range_at_52_ms: 22.72,
+            range_slope_ms_per_bit: 1.8075,
+            scan_reference_selectivity: 0.2,
+            scan_floor: 0.25,
+        }
+    }
+}
+
+impl CostModel {
+    /// Point lookup cost in microseconds.
+    pub fn point_us(&self, start: usize) -> f64 {
+        if start < 52 {
+            self.point_prefix_us
+        } else {
+            (self.point_at_52_us + self.point_slope_us_per_bit * (start as f64 - 52.0))
+                .max(self.point_prefix_us)
+        }
+    }
+
+    /// Range scan base cost in milliseconds before the selectivity factor.
+    pub fn range_base_ms(&self, start: usize) -> f64 {
+        if start < 52 {
+            self.range_prefix_ms
+        } else {
+            (self.range_at_52_ms + self.range_slope_ms_per_bit * (start as f64 - 52.0))
+                .max(self.range_prefix_ms)
+        }
+    }
+
+    /// Range scan cost in milliseconds at the given selectivity.
+    pub fn range_ms(&self, start: usize, selectivity: f64) -> f64 {
+        let s = selectivity.clamp(0.0, 1.0);
+        let reference =
+            (self.scan_floor + (1.0 - self.scan_floor) * self.scan_reference_selectivity).max(1e-9);
+        self.range_base_ms(start) * (self.scan_floor + (1.0 - self.scan_floor) * s) / reference
+    }
+
+    /// Expected cost contribution of one trace query, in milliseconds.
+    pub fn field_cost(&self, start: usize, kind: QueryKind, count: u64, selectivity: f64) -> f64 {
+        let n = count as f64;
+        match kind {
+            QueryKind::Point => n * self.point_us(start) / 1000.0,
+            QueryKind::Range => n * self.range_ms(start, selectivity),
+        }
+    }
+}
+
+/// One trace query with selectivity.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraceQuery {
+    /// Field the predicate touches.
+    pub field: String,
+    /// Point or range.
+    pub kind: QueryKind,
+    /// Observation count.
+    pub count: u64,
+    /// Expected fraction of rows matched by a range predicate.
+    pub selectivity: f64,
+}
+
+/// A query trace used by the calibrated allocator.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trace {
+    /// Observed queries.
+    pub queries: Vec<TraceQuery>,
+}
+
+/// Expected cost of a layout under a trace and cost model, in milliseconds.
+pub fn expected_cost(layout: &V8Layout, trace: &Trace, model: &CostModel) -> f64 {
+    trace
+        .queries
+        .iter()
+        .filter_map(|q| {
+            layout
+                .fields
+                .iter()
+                .find(|f| f.name == q.field)
+                .map(|f| model.field_cost(f.start, q.kind, q.count, q.selectivity))
+        })
+        .sum()
+}
+
+fn prepare_widths(workload: &Workload) -> Result<(Vec<usize>, usize, usize), String> {
     if workload.fields.is_empty() {
         return Err("workload has no fields".into());
     }
@@ -487,28 +598,17 @@ pub fn plan_layout(name: &str, workload: &Workload) -> Result<PlannedLayout, Str
             "residual {residual} bits is below the {required}-bit collision budget"
         ));
     }
-    let mut order: Vec<usize> = (0..workload.fields.len())
-        .filter(|&i| widths[i] > 0)
-        .collect();
-    order.sort_by(|&a, &b| {
-        let rank = |r: Role| match r {
-            Role::Timestamp => 0u8,
-            Role::Counter => 2u8,
-            _ => 1u8,
-        };
-        rank(workload.fields[a].role)
-            .cmp(&rank(workload.fields[b].role))
-            .then_with(|| {
-                let wa = workload.fields[a].weight as f64 / widths[a] as f64;
-                let wb = workload.fields[b].weight as f64 / widths[b] as f64;
-                wb.partial_cmp(&wa)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| workload.fields[a].name.cmp(&workload.fields[b].name))
-            })
-    });
+    Ok((widths, residual, required))
+}
+
+fn place_fields(
+    workload: &Workload,
+    widths: &[usize],
+    order: &[usize],
+) -> Result<Vec<V8Field>, String> {
     let mut fields = Vec::with_capacity(order.len());
     let mut cursor = 0usize;
-    for &i in &order {
+    for &i in order {
         let w = widths[i];
         cursor = skip_forced(cursor, w);
         if cursor + w > 128 {
@@ -558,8 +658,22 @@ pub fn plan_layout(name: &str, workload: &Workload) -> Result<PlannedLayout, Str
         });
         cursor += w;
     }
+    Ok(fields)
+}
+
+fn build_planned(
+    name: &str,
+    workload: &Workload,
+    widths: &[usize],
+    residual: usize,
+    required: usize,
+    order: &[usize],
+    cost: Option<(f64, &CostModel, &Trace)>,
+) -> Result<PlannedLayout, String> {
+    let fields = place_fields(workload, widths, order)?;
     let layout = complete_layout(name, fields);
     validate_layout(&layout)?;
+    let expected = cost.map(|(_, model, trace)| expected_cost(&layout, trace, model));
     let report = BitAllocationReport {
         order: order
             .iter()
@@ -574,11 +688,167 @@ pub fn plan_layout(name: &str, workload: &Workload) -> Result<PlannedLayout, Str
         residual_bits: residual,
         required_residual: required,
         layout_id: layout_id(&layout),
+        expected_cost_ms: expected,
     };
     Ok(PlannedLayout { layout, report })
 }
 
-/// Turn a query trace into field weights and roles, then allocate.
+fn smith_order(workload: &Workload, widths: &[usize]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..workload.fields.len())
+        .filter(|&i| widths[i] > 0)
+        .collect();
+    order.sort_by(|&a, &b| {
+        let rank = |r: Role| match r {
+            Role::Timestamp => 0u8,
+            Role::Counter => 2u8,
+            _ => 1u8,
+        };
+        rank(workload.fields[a].role)
+            .cmp(&rank(workload.fields[b].role))
+            .then_with(|| {
+                let wa = workload.fields[a].weight as f64 / widths[a] as f64;
+                let wb = workload.fields[b].weight as f64 / widths[b] as f64;
+                wb.partial_cmp(&wa)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| workload.fields[a].name.cmp(&workload.fields[b].name))
+            })
+    });
+    order
+}
+
+/// Allocate a layout from a workload.
+///
+/// Timestamps are pinned first, counters last, and the remaining fields are
+/// sorted by Smith's rule (weight / width descending). The allocator skips the
+/// forced version/variant bits, rejects a plan whose residual bits fall below
+/// the birthday bound, and fills every remaining gap with entropy.
+pub fn plan_layout(name: &str, workload: &Workload) -> Result<PlannedLayout, String> {
+    let (widths, residual, required) = prepare_widths(workload)?;
+    let order = smith_order(workload, &widths);
+    build_planned(name, workload, &widths, residual, required, &order, None)
+}
+
+fn permutations(items: &[usize]) -> Vec<Vec<usize>> {
+    if items.len() > 6 {
+        return vec![items.to_vec()];
+    }
+    if items.is_empty() {
+        return vec![Vec::new()];
+    }
+    let mut out = Vec::new();
+    for i in 0..items.len() {
+        let mut rest = items.to_vec();
+        let x = rest.remove(i);
+        for mut p in permutations(&rest) {
+            p.insert(0, x);
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// Allocate a layout by measured expected cost.
+///
+/// Timestamps stay pinned first and counters last; every permutation of the
+/// remaining fields (up to six) is scored with the cost model and the trace.
+/// The winning layout records its expected cost in the report.
+pub fn plan_layout_with_cost(
+    name: &str,
+    workload: &Workload,
+    trace: &Trace,
+    model: &CostModel,
+) -> Result<PlannedLayout, String> {
+    let (widths, residual, required) = prepare_widths(workload)?;
+    let known: HashSet<&str> = workload.fields.iter().map(|f| f.name.as_str()).collect();
+    for q in &trace.queries {
+        if !known.contains(q.field.as_str()) {
+            return Err(format!("trace names unknown field {}", q.field));
+        }
+    }
+    let mut front = Vec::new();
+    let mut middle = Vec::new();
+    let mut back = Vec::new();
+    for (i, spec) in workload.fields.iter().enumerate() {
+        if widths[i] == 0 {
+            continue;
+        }
+        match spec.role {
+            Role::Timestamp => front.push(i),
+            Role::Counter => back.push(i),
+            _ => middle.push(i),
+        }
+    }
+    let mut best: Option<PlannedLayout> = None;
+    let mut best_cost = f64::INFINITY;
+    for perm in permutations(&middle) {
+        let mut order = front.clone();
+        order.extend(perm);
+        order.extend(back.iter().copied());
+        let planned = build_planned(
+            name,
+            workload,
+            &widths,
+            residual,
+            required,
+            &order,
+            Some((0.0, model, trace)),
+        )?;
+        let c = planned.report.expected_cost_ms.unwrap_or(f64::INFINITY);
+        if c < best_cost {
+            best_cost = c;
+            best = Some(planned);
+        }
+    }
+    best.ok_or_else(|| "no allocatable field".into())
+}
+
+/// Turn a trace into field weights and roles, then allocate by measured cost.
+pub fn plan_from_trace_cost(
+    name: &str,
+    mut fields: Vec<FieldSpec>,
+    trace: &Trace,
+    n_ids: u64,
+    collision_tau: f64,
+    model: &CostModel,
+) -> Result<PlannedLayout, String> {
+    let known: HashSet<String> = fields.iter().map(|f| f.name.clone()).collect();
+    for q in &trace.queries {
+        if !known.contains(&q.field) {
+            return Err(format!("trace names unknown field {}", q.field));
+        }
+    }
+    for f in &mut fields {
+        let mut weight = 0u64;
+        let mut role = None;
+        for q in &trace.queries {
+            if q.field == f.name {
+                weight += q.count;
+                role = Some(match q.kind {
+                    QueryKind::Range => Role::Partition,
+                    QueryKind::Point => Role::Lookup,
+                });
+            }
+        }
+        f.weight = weight;
+        if let Some(r) = role {
+            if !matches!(f.role, Role::Timestamp | Role::Counter) {
+                f.role = r;
+            }
+        }
+    }
+    plan_layout_with_cost(
+        name,
+        &Workload {
+            fields,
+            n_ids,
+            collision_tau,
+        },
+        trace,
+        model,
+    )
+}
+
+/// Turn a query trace into field weights and roles, then allocate by Smith order.
 pub fn plan_from_trace(
     name: &str,
     mut fields: Vec<FieldSpec>,

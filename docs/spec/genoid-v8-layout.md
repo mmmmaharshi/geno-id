@@ -246,7 +246,29 @@ draws, version and variant stamped. Counters and the clock follow section 7.
 partition and point fields to lookup, then calls `plan_layout`. The
 birthday bound supersedes the ratio printed in the earlier manuscript.
 
-## 12. Integrity and encryption
+## 12. Calibrated cost model
+
+`CostModel` fits field-position costs from `results/db-sqlite-composite.json`:
+
+- point at bit 52: 11.71 us, slope 0.62 us/bit;
+- range at bit 52: 22.72 ms, slope 1.81 ms/bit;
+- prefix range (shard first): 7.38 ms;
+- selectivity scales the range cost around the measured 0.2 baseline.
+
+PostgreSQL p50s are reported as a cross-check, not used in the fit, because
+the engines have different absolute scales.
+
+`TraceQuery { field, kind, count, selectivity }` is the planner input.
+`plan_layout_with_cost` pins timestamps first and counters last, evaluates every
+permutation of up to six middle fields, and returns the minimum expected cost.
+`plan_from_trace_cost` derives weights and roles from the trace.
+
+`results/cost-model.json` archives the fit and the before/after: the mixed
+point/range trace moves from `[timestamp, point, range]` to
+`[timestamp, range, point]`, 5278.5 to 4561.0 ms predicted (1.16x). The
+tenant-heavy trace is unchanged at 31515.3 ms.
+
+## 13. Integrity and encryption
 
 A layout may declare one `mac` field (32 or 64 bits) and any number of
 `encrypted` fields (1..64 bits). The generator fills both with entropy;
@@ -264,7 +286,7 @@ A layout may declare one `mac` field (32 or 64 bits) and any number of
 
 The key is a caller-supplied 32 bytes; the layout ID domain-separates layouts.
 
-## 13. PostgreSQL integration
+## 14. PostgreSQL integration
 
 The `genoid-export` crate emits SQL-only PostgreSQL objects:
 
@@ -282,7 +304,7 @@ The `genoid-export` crate emits SQL-only PostgreSQL objects:
 applies `results/pg-extension.sql`, and asserts 200 rows, five partitions,
 and an `EXPLAIN` plan that names only `events_p3`.
 
-## 14. Conformance
+## 15. Conformance
 
 The Rust conformance suite is `crates/genoid/tests/conformance.rs`. It
 checks:
@@ -308,7 +330,7 @@ An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
 
-## 15. Non-goals in v1
+## 16. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.
 - Multi-node counter leases.

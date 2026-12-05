@@ -1,0 +1,83 @@
+//! Cost-model fit and before/after report tests.
+
+use std::path::{Path, PathBuf};
+
+use genoid_export::cost::{cost_model_report, fit_from_sqlite_composite};
+use serde_json::Value;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn sqlite_path() -> String {
+    root()
+        .join("results/db-sqlite-composite.json")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn pg_path() -> String {
+    root()
+        .join("results/db-native.json")
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[test]
+fn fit_matches_archived_sqlite_points() {
+    let m = fit_from_sqlite_composite(&sqlite_path()).unwrap();
+    assert!(
+        (m.point_at_52_us - 11.71).abs() < 0.1,
+        "{}",
+        m.point_at_52_us
+    );
+    assert!(
+        (m.point_slope_us_per_bit - 0.62).abs() < 0.05,
+        "{}",
+        m.point_slope_us_per_bit
+    );
+    assert!(
+        (m.range_at_52_ms - 22.72).abs() < 0.1,
+        "{}",
+        m.range_at_52_ms
+    );
+    assert!(
+        (m.range_slope_ms_per_bit - 1.8075).abs() < 0.05,
+        "{}",
+        m.range_slope_ms_per_bit
+    );
+    assert!(
+        (m.range_prefix_ms - 7.38).abs() < 0.1,
+        "{}",
+        m.range_prefix_ms
+    );
+}
+
+#[test]
+fn report_contains_measured_sources_and_model() {
+    let report = cost_model_report(&sqlite_path(), &pg_path()).unwrap();
+    let v: Value = serde_json::from_str(&report).unwrap();
+    assert!(v["measured"]["sqlite_composite"]["embeddedRangeMs"]
+        .as_f64()
+        .is_some());
+    assert!(v["measured"]["postgres"]["structuredPointP50"]
+        .as_f64()
+        .is_some());
+    assert!(v["model"]["rangeAt52Ms"].as_f64().is_some());
+}
+
+#[test]
+fn calibrated_mixed_plan_beats_smith() {
+    let report = cost_model_report(&sqlite_path(), &pg_path()).unwrap();
+    let v: Value = serde_json::from_str(&report).unwrap();
+    let mixed = v["beforeAfter"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["trace"] == "mixed_point_range")
+        .unwrap();
+    let smith = mixed["smith"]["expectedCostMs"].as_f64().unwrap();
+    let calibrated = mixed["calibrated"]["expectedCostMs"].as_f64().unwrap();
+    assert!(calibrated < smith, "smith {smith} calibrated {calibrated}");
+    assert_eq!(mixed["calibrated"]["order"][0], "timestamp");
+}

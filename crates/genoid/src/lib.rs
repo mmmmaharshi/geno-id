@@ -13,8 +13,9 @@ mod structured;
 mod uuid;
 pub use bounded::{bounded_u128, bounded_u64};
 pub use compiler::{
-    plan_from_trace, plan_layout, required_residual, BitAllocationReport, FieldSpec, FillOp,
-    FillPlan, FillStep, Interpreter, PlannedLayout, Query, QueryKind, Role, Workload,
+    expected_cost, plan_from_trace, plan_from_trace_cost, plan_layout, plan_layout_with_cost,
+    required_residual, BitAllocationReport, CostModel, FieldSpec, FillOp, FillPlan, FillStep,
+    Interpreter, PlannedLayout, Query, QueryKind, Role, Trace, TraceQuery, Workload,
     FILL_PLAN_VERSION,
 };
 pub use generators::{gen_hash_uuid, gen_math_random, gen_v4_native, gen_v7, gen_v7_at};

@@ -9,6 +9,26 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let cost_model = arg("cost-model", "");
+    if !cost_model.is_empty() {
+        let sqlite = arg("sqlite-results", "results/db-sqlite-composite.json");
+        let pg = arg("pg-results", "results/db-native.json");
+        let report = genoid_export::cost::cost_model_report(&sqlite, &pg).expect("cost model");
+        std::fs::create_dir_all("results").ok();
+        std::fs::write("results/cost-model.json", &report).expect("cost-model");
+        let v: serde_json::Value = serde_json::from_str(&report).unwrap();
+        for row in v["beforeAfter"].as_array().unwrap() {
+            println!(
+                "{}: smith {:.1} ms -> calibrated {:.1} ms ({:.2}x)",
+                row["trace"].as_str().unwrap(),
+                row["smith"]["expectedCostMs"].as_f64().unwrap(),
+                row["calibrated"]["expectedCostMs"].as_f64().unwrap(),
+                row["speedup"].as_f64().unwrap()
+            );
+        }
+        println!("wrote results/cost-model.json");
+        return;
+    }
     let pg_layout = arg("pg-ddl", "");
     if !pg_layout.is_empty() {
         let layout = match pg_layout.as_str() {

@@ -3,8 +3,9 @@
 use std::collections::HashSet;
 
 use genoid::{
-    dbkey_layout, plan_from_trace, plan_layout, read_field_u64, required_residual, uuid_to_bytes,
-    validate_id, FieldSpec, FillPlan, Interpreter, Query, QueryKind, Role, SeededRng, Workload,
+    dbkey_layout, plan_from_trace, plan_from_trace_cost, plan_layout, plan_layout_with_cost,
+    read_field_u64, required_residual, uuid_to_bytes, validate_id, CostModel, FieldSpec, FillPlan,
+    Interpreter, Query, QueryKind, Role, SeededRng, Trace, TraceQuery, Workload,
 };
 
 fn spec(name: &str, role: Role, cardinality: u64, weight: u64) -> FieldSpec {
@@ -223,4 +224,137 @@ fn interpreter_generates_valid_monotonic_ids() {
         }
         prev = Some((ts, c));
     }
+}
+
+#[test]
+fn cost_model_matches_measured_position_points() {
+    let m = CostModel::default();
+    assert!((m.point_us(52) - 11.71).abs() < 0.01);
+    assert!((m.point_us(56) - 14.19).abs() < 0.05);
+    assert!((m.range_base_ms(52) - 22.72).abs() < 0.01);
+    assert!((m.range_base_ms(56) - 29.95).abs() < 0.01);
+    assert!((m.range_base_ms(0) - 7.38).abs() < 0.01);
+    assert!(m.range_ms(0, 0.01) < m.range_ms(0, 0.5));
+}
+
+#[test]
+fn calibrated_trace_uses_query_kind_not_just_weight() {
+    let workload = Workload {
+        fields: vec![
+            spec("timestamp", Role::Timestamp, 0, 0),
+            spec("point", Role::Lookup, 4, 1000),
+            spec("range", Role::Lookup, 256, 200),
+        ],
+        n_ids: 1_000,
+        collision_tau: 0.01,
+    };
+    let trace = Trace {
+        queries: vec![
+            TraceQuery {
+                field: "point".into(),
+                kind: QueryKind::Point,
+                count: 1000,
+                selectivity: 0.001,
+            },
+            TraceQuery {
+                field: "range".into(),
+                kind: QueryKind::Range,
+                count: 200,
+                selectivity: 0.2,
+            },
+        ],
+    };
+    let model = CostModel::default();
+    let smith = plan_layout("mixed", &workload).unwrap();
+    assert_eq!(smith.report.order, vec!["timestamp", "point", "range"]);
+    let calibrated = plan_layout_with_cost("mixed", &workload, &trace, &model).unwrap();
+    assert_eq!(calibrated.report.order, vec!["timestamp", "range", "point"]);
+    let smith_cost = genoid::expected_cost(&smith.layout, &trace, &model);
+    let calibrated_cost = calibrated.report.expected_cost_ms.unwrap();
+    assert!(
+        calibrated_cost < smith_cost,
+        "calibrated {calibrated_cost} vs smith {smith_cost}"
+    );
+}
+
+#[test]
+fn calibrated_time_trace_keeps_timestamp_first() {
+    let workload = Workload {
+        fields: vec![
+            spec("timestamp", Role::Timestamp, 0, 1000),
+            spec("tenant", Role::Lookup, 8, 1),
+            spec("counter", Role::Counter, 0, 0),
+        ],
+        n_ids: 200_000,
+        collision_tau: 0.01,
+    };
+    let trace = Trace {
+        queries: vec![
+            TraceQuery {
+                field: "timestamp".into(),
+                kind: QueryKind::Range,
+                count: 1000,
+                selectivity: 0.2,
+            },
+            TraceQuery {
+                field: "tenant".into(),
+                kind: QueryKind::Range,
+                count: 1,
+                selectivity: 0.2,
+            },
+        ],
+    };
+    let planned = plan_layout_with_cost("time", &workload, &trace, &CostModel::default()).unwrap();
+    assert_eq!(planned.report.order.first().unwrap(), "timestamp");
+    assert!(planned.report.expected_cost_ms.unwrap().is_finite());
+}
+
+#[test]
+fn calibrated_trace_rejects_unknown_field() {
+    let workload = Workload {
+        fields: vec![spec("tenant", Role::Lookup, 8, 0)],
+        n_ids: 1_000,
+        collision_tau: 0.01,
+    };
+    let trace = Trace {
+        queries: vec![TraceQuery {
+            field: "missing".into(),
+            kind: QueryKind::Point,
+            count: 1,
+            selectivity: 0.001,
+        }],
+    };
+    let err = plan_layout_with_cost("bad", &workload, &trace, &CostModel::default()).unwrap_err();
+    assert!(err.contains("unknown field"), "{err}");
+}
+
+#[test]
+fn trace_cost_sets_roles_and_weights() {
+    let fields = vec![
+        spec("timestamp", Role::Timestamp, 0, 0),
+        spec("tenant", Role::Lookup, 8, 0),
+        spec("counter", Role::Counter, 0, 0),
+    ];
+    let trace = Trace {
+        queries: vec![TraceQuery {
+            field: "tenant".into(),
+            kind: QueryKind::Range,
+            count: 42,
+            selectivity: 0.3,
+        }],
+    };
+    let planned = plan_from_trace_cost(
+        "traced",
+        fields,
+        &trace,
+        200_000,
+        0.01,
+        &CostModel::default(),
+    )
+    .unwrap();
+    assert!(planned.report.order.contains(&"tenant".to_string()));
+    assert_eq!(
+        planned.report.expected_cost_ms.unwrap(),
+        42.0 * CostModel::default().range_ms(52, 0.3)
+    );
 }

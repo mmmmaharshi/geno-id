@@ -4,6 +4,7 @@ use genoid::{uuid_to_bytes, FieldType, V8Field, V8Layout};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
+pub mod cost;
 pub mod pg;
 
 pub const STANDARD_FREE_MASK: [u8; 16] = [

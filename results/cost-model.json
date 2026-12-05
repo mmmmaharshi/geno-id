@@ -1,0 +1,77 @@
+{
+  "beforeAfter": [
+    {
+      "calibrated": {
+        "expectedCostMs": 31515.29015624876,
+        "order": [
+          "timestamp",
+          "tenant",
+          "region",
+          "counter"
+        ]
+      },
+      "improvementMs": 0.0,
+      "smith": {
+        "expectedCostMs": 31515.29015624876,
+        "order": [
+          "timestamp",
+          "tenant",
+          "region",
+          "counter"
+        ]
+      },
+      "speedup": 1.0,
+      "trace": "tenant_heavy"
+    },
+    {
+      "calibrated": {
+        "expectedCostMs": 4560.964009999741,
+        "order": [
+          "timestamp",
+          "range",
+          "point"
+        ]
+      },
+      "improvementMs": 717.5379800001974,
+      "smith": {
+        "expectedCostMs": 5278.501989999939,
+        "order": [
+          "timestamp",
+          "point",
+          "range"
+        ]
+      },
+      "speedup": 1.1573215615003807,
+      "trace": "mixed_point_range"
+    }
+  ],
+  "measured": {
+    "postgres": {
+      "shardfirstPointP50": 13.786798000001,
+      "shardfirstRangeP50": 12.757509999995818,
+      "structuredPointP50": 13.719434999999066,
+      "structuredRangeP50": 13.037718999999925
+    },
+    "sqlite_composite": {
+      "compositePrefixRangeMs": 7.383379999999579,
+      "embedded56PointUs": 14.189500000000407,
+      "embedded56RangeMs": 29.946430000000692,
+      "embeddedPointUs": 11.710989999999583,
+      "embeddedRangeMs": 22.7214799999987
+    }
+  },
+  "model": {
+    "pointAt52Us": 11.710989999999583,
+    "pointPrefixUs": 11.710989999999583,
+    "pointSlopeUsPerBit": 0.619627500000206,
+    "rangeAt52Ms": 22.7214799999987,
+    "rangePrefixMs": 7.383379999999579,
+    "rangeSlopeMsPerBit": 1.8062375000004982,
+    "scanFloor": 0.25,
+    "scanReferenceSelectivity": 0.2
+  },
+  "source": {
+    "postgres": "results/db-native.json",
+    "sqlite": "results/db-sqlite-composite.json"
+  }
+}
