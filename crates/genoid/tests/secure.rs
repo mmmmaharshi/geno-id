@@ -1,0 +1,121 @@
+//! Keyed integrity and field-encryption tests.
+
+use genoid::{
+    gen_structured_many_seeded_at, hmac_sha256, mask, seal, unmask, validate_id, validate_layout,
+    verify, FieldType, SeededRng, V8Field, V8Layout,
+};
+
+fn f(name: &str, start: usize, length: usize, ftype: FieldType) -> V8Field {
+    V8Field {
+        name: name.into(),
+        start,
+        length,
+        ftype,
+        constraint: None,
+        value: None,
+    }
+}
+
+fn secure_layout() -> V8Layout {
+    V8Layout {
+        name: "secure".into(),
+        fields: vec![
+            f("tenant", 52, 12, FieldType::Encrypted),
+            f("mac", 66, 32, FieldType::Mac),
+        ],
+    }
+}
+
+fn sample() -> String {
+    let layout = secure_layout();
+    let mut rng = SeededRng::new(41, 42);
+    gen_structured_many_seeded_at(&layout, 1, 1_700_000_000_000, &mut rng)
+        .pop()
+        .unwrap()
+}
+
+#[test]
+fn hmac_matches_rfc4231_case_2() {
+    let tag = hmac_sha256(b"Jefe", b"what do ya want for nothing?");
+    let expected: [u8; 32] = [
+        0x5b, 0xdc, 0xc1, 0x46, 0xbf, 0x60, 0x75, 0x4e, 0x6a, 0x04, 0x24, 0x26, 0x08, 0x95, 0x75,
+        0xc7, 0x5a, 0x00, 0x3f, 0x08, 0x9d, 0x27, 0x39, 0x83, 0x9d, 0xec, 0x58, 0xb9, 0x64, 0xec,
+        0x38, 0x43,
+    ];
+    assert_eq!(tag, expected);
+}
+
+#[test]
+fn seal_then_verify_roundtrip_and_tamper() {
+    let layout = secure_layout();
+    let key = [7u8; 32];
+    let masked = mask(&sample(), &layout, &key).unwrap();
+    let sealed = seal(&masked, &layout, &key).unwrap();
+    assert!(verify(&sealed, &layout, &key).unwrap());
+    assert_eq!(sealed.len(), 36);
+
+    let mut b = genoid::uuid_to_bytes(&sealed).unwrap();
+    b[7] ^= 1;
+    let tampered = genoid::to_uuid_string(&b);
+    assert!(!verify(&tampered, &layout, &key).unwrap());
+
+    let wrong = [8u8; 32];
+    assert!(!verify(&sealed, &layout, &wrong).unwrap());
+}
+
+#[test]
+fn mask_and_unmask_are_involutive() {
+    let layout = secure_layout();
+    let key = [9u8; 32];
+    let id = sample();
+    let masked = mask(&id, &layout, &key).unwrap();
+    assert_ne!(masked, id);
+    assert_eq!(unmask(&masked, &layout, &key).unwrap(), id);
+    assert_eq!(mask(&masked, &layout, &key).unwrap(), id);
+}
+
+#[test]
+fn sealed_id_is_still_a_valid_v8() {
+    let layout = secure_layout();
+    let key = [11u8; 32];
+    let sealed = seal(&mask(&sample(), &layout, &key).unwrap(), &layout, &key).unwrap();
+    let b = genoid::uuid_to_bytes(&sealed).unwrap();
+    assert_eq!(b[6] >> 4, 0x8);
+    assert_eq!(b[8] >> 6, 0b10);
+    assert!(validate_id(&sealed, &layout));
+}
+
+#[test]
+fn missing_or_duplicate_mac_is_an_error() {
+    let key = [1u8; 32];
+    let id = sample();
+    let no_mac = V8Layout {
+        name: "no_mac".into(),
+        fields: vec![f("tenant", 52, 12, FieldType::Encrypted)],
+    };
+    assert!(seal(&id, &no_mac, &key).is_err());
+
+    let two = V8Layout {
+        name: "two_mac".into(),
+        fields: vec![
+            f("mac1", 0, 32, FieldType::Mac),
+            f("mac2", 32, 32, FieldType::Mac),
+        ],
+    };
+    assert!(seal(&id, &two, &key).is_err());
+}
+
+#[test]
+fn invalid_secure_fields_are_rejected() {
+    let bad_mac = V8Layout {
+        name: "bad".into(),
+        fields: vec![f("mac", 0, 16, FieldType::Mac)],
+    };
+    assert!(validate_layout(&bad_mac).is_err());
+
+    let wide = V8Layout {
+        name: "wide".into(),
+        fields: vec![f("tenant", 0, 65, FieldType::Encrypted)],
+    };
+    assert!(validate_layout(&wide).is_err());
+}

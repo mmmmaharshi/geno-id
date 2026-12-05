@@ -79,6 +79,8 @@ fn field_type_to_str(t: &genoid::FieldType) -> &'static str {
         genoid::FieldType::Process => "process",
         genoid::FieldType::Fixed => "fixed",
         genoid::FieldType::Random => "random",
+        genoid::FieldType::Mac => "mac",
+        genoid::FieldType::Encrypted => "encrypted",
     }
 }
 

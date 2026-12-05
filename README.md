@@ -223,6 +223,18 @@ let mut interp = Interpreter::new(plan, SeededRng::new(1, 2));
 let id = interp.next_id_at(1_700_000_000_000);
 ```
 
+### `seal` / `verify` / `mask` / `unmask`
+
+Add a keyed integrity tag or encrypt declared fields. A layout declares one `mac` field (32 or 64 bits) and any number of `encrypted` fields.
+
+```rust
+use genoid::{seal, verify, mask, unmask};
+
+let key = [7u8; 32];
+let sealed = seal(&mask(&id, &layout, &key)?, &layout, &key)?;
+assert!(verify(&sealed, &layout, &key)?);
+```
+
 ### `validate_id(uuid, &layout) -> bool`
 
 Check that a UUID is v8, has the RFC 9562 variant, and satisfies every declared fixed value and non-monotonic constraint. It never panics.
@@ -241,6 +253,22 @@ println!("{} {}", m["shard"], m["counter"]); // → 3 14
 ```
 
 The crate includes these layouts: `dbkey_layout()`, `multitenant_layout()`, `eventsourcing_layout()`, `conformance_layout()`.
+
+## PostgreSQL
+
+Generate a partitioned table, per-field extractors, checks, and 200 seeded rows:
+
+```
+cargo run -q -p genoid-export -- --pg-ddl=dbkey --pg-table=events --pg-partition=shard --pg-fixture=200 --pg-out=results/pg-extension.sql
+```
+
+Run the live test against a throwaway PostgreSQL 18 cluster:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-live-test.ps1
+```
+
+The test asserts row counts, `is_v8`, extractor values, and an `EXPLAIN` plan that scans only `events_p3`.
 
 ## Deterministic tests
 

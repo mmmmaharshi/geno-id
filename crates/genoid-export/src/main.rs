@@ -9,6 +9,36 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let pg_layout = arg("pg-ddl", "");
+    if !pg_layout.is_empty() {
+        let layout = match pg_layout.as_str() {
+            "multitenant" => genoid::multitenant_layout(),
+            "eventsourcing" => genoid::eventsourcing_layout(),
+            "conformance" => genoid::conformance_layout(),
+            _ => genoid::dbkey_layout(),
+        };
+        let table = arg("pg-table", "genoid_events");
+        let partition = arg("pg-partition", "");
+        let part = if partition.is_empty() {
+            None
+        } else {
+            Some(partition.as_str())
+        };
+        let mut sql = genoid_export::pg::pg_ddl(&layout, &table, part).expect("pg ddl");
+        let n: usize = arg("pg-fixture", "0").parse().unwrap_or(0);
+        if n > 0 {
+            sql.push_str(&genoid_export::pg::pg_fixture(&layout, &table, n).expect("pg fixture"));
+        }
+        let out = arg("pg-out", "");
+        if out.is_empty() {
+            print!("{sql}");
+        } else {
+            std::fs::create_dir_all("results").ok();
+            std::fs::write(&out, sql).expect("pg-out");
+            println!("wrote {out}");
+        }
+        return;
+    }
     let bits_out = arg("bits-out", "");
     if !bits_out.is_empty() {
         let gib: f64 = arg("bits-gib", "1").parse().unwrap_or(1.0);

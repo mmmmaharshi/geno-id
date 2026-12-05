@@ -1,0 +1,18 @@
+﻿==> initdb 55432
+==> postgres start
+==> apply results/pg-extension.sql
+  rows: 200
+  is_v8: t
+  shard: 1
+  shard=3 partition=44 filter=44
+  events_p1 rows: 42
+  events_p2 rows: 41
+  events_p3 rows: 44
+  events_p4 rows: 45
+  events_p5 rows: 28
+==> EXPLAIN
+Bitmap Heap Scan on events_p3 events
+  Recheck Cond: (genoid.bits(id, 52, 8) = '3'::numeric)
+  ->  Bitmap Index Scan on events_p3_dbkey_shard_idx
+        Index Cond: (genoid.bits(id, 52, 8) = '3'::numeric)
+PG LIVE TEST PASS (port 55432, 200 rows, 5 partitions, pruning)

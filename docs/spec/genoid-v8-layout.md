@@ -246,7 +246,43 @@ draws, version and variant stamped. Counters and the clock follow section 7.
 partition and point fields to lookup, then calls `plan_layout`. The
 birthday bound supersedes the ratio printed in the earlier manuscript.
 
-## 12. Conformance
+## 12. Integrity and encryption
+
+A layout may declare one `mac` field (32 or 64 bits) and any number of
+`encrypted` fields (1..64 bits). The generator fills both with entropy;
+`seal`, `verify`, `mask`, and `unmask` operate on the stored bytes.
+
+- `seal(id, layout, key)` zeroes the mac field, computes HMAC-SHA256 over
+  `layout_id || bytes`, writes the first `mac.length` bits, and returns
+  the v8 value.
+- `verify` recomputes and compares; any changed bit fails.
+- `mask` XORs every encrypted field with a keyed stream derived from
+  `HMAC-SHA256(key, layout_id || field_name || block_index)`;
+  `unmask` is the same operation.
+- The MAC covers the bytes as stored. If both are used, seal the masked value:
+  `seal(mask(id, ...), ...)`. Masking after sealing invalidates the tag.
+
+The key is a caller-supplied 32 bytes; the layout ID domain-separates layouts.
+
+## 13. PostgreSQL integration
+
+The `genoid-export` crate emits SQL-only PostgreSQL objects:
+
+- `genoid.bits(uuid, start_bit, len) -> numeric`: MSB-first extraction over
+  `uuid_send`.
+- `genoid.is_v8(uuid) -> boolean`: version 8 and RFC 9562 variant.
+- `genoid.<layout>_<field>(uuid) -> numeric`: one immutable extractor per
+  declared field.
+- `pg_ddl(layout, table, partition_by)` emits the extension, table checks,
+  and, when a shard field is named, `PARTITION BY LIST (<shard>(id))` plus
+  one child per allowed value and an expression index.
+- `pg_fixture(layout, table, n)` emits seeded inserts.
+
+`scripts/pg-live-test.ps1` starts a throwaway PostgreSQL 18 cluster,
+applies `results/pg-extension.sql`, and asserts 200 rows, five partitions,
+and an `EXPLAIN` plan that names only `events_p3`.
+
+## 14. Conformance
 
 The Rust conformance suite is `crates/genoid/tests/conformance.rs`. It
 checks:
@@ -272,7 +308,7 @@ An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors are generated from the seeded
 path `gen_structured_many_seeded_at`.
 
-## 13. Non-goals in v1
+## 15. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.
 - Multi-node counter leases.

@@ -26,6 +26,10 @@ pub enum FieldType {
     Fixed,
     /// Unconstrained CSPRNG bits.
     Random,
+    /// Keyed integrity tag written by seal().
+    Mac,
+    /// Field encrypted by mask().
+    Encrypted,
 }
 
 impl std::str::FromStr for FieldType {
@@ -40,6 +44,8 @@ impl std::str::FromStr for FieldType {
             "process" => Ok(Self::Process),
             "fixed" => Ok(Self::Fixed),
             "random" => Ok(Self::Random),
+            "mac" => Ok(Self::Mac),
+            "encrypted" => Ok(Self::Encrypted),
             _ => Err(()),
         }
     }
@@ -233,6 +239,21 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
             if v > field_max {
                 return Err(format!("fixed field {} value {} exceeds width", f.name, v));
             }
+        }
+        if f.ftype == FieldType::Mac && f.length != 32 && f.length != 64 {
+            return Err(format!("mac field {} must be 32 or 64 bits", f.name));
+        }
+        if f.ftype == FieldType::Encrypted && f.length > 64 {
+            return Err(format!("encrypted field {} is 64 bits at most", f.name));
+        }
+        if matches!(f.ftype, FieldType::Mac | FieldType::Encrypted) && f.constraint.is_some() {
+            return Err(format!(
+                "field {} is populated by seal/mask and cannot carry a constraint",
+                f.name
+            ));
+        }
+        if matches!(f.ftype, FieldType::Mac | FieldType::Encrypted) && f.value.is_some() {
+            return Err(format!("field {} cannot carry a fixed value", f.name));
         }
         if matches!(f.ftype, FieldType::TimestampMs | FieldType::TimestampUs)
             && f.constraint.is_some()

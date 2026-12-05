@@ -8,6 +8,7 @@ mod generators;
 mod pool;
 mod registry;
 mod rng;
+mod secure;
 mod structured;
 mod uuid;
 pub use bounded::{bounded_u128, bounded_u64};
@@ -26,6 +27,7 @@ pub use registry::{
     MigrationStatus,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
+pub use secure::{hmac_sha256, mask, seal, unmask, verify};
 pub use structured::{
     allowed_ok, complete_layout, compose_structured, compose_structured_compiled,
     conformance_layout, copy_field, dbkey_layout, eventsourcing_layout, force_version_variant,

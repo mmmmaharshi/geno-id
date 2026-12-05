@@ -29,6 +29,8 @@ fn type_tag(t: &FieldType) -> u8 {
         FieldType::Process => 6,
         FieldType::Fixed => 7,
         FieldType::Random => 8,
+        FieldType::Mac => 9,
+        FieldType::Encrypted => 10,
     }
 }
 

@@ -84,6 +84,8 @@ fn type_tag(t: &FieldType) -> &'static str {
         FieldType::Process => "process",
         FieldType::Fixed => "fixed",
         FieldType::Random => "random",
+        FieldType::Mac => "mac",
+        FieldType::Encrypted => "encrypted",
     }
 }
 
