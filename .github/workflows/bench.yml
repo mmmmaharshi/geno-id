@@ -115,6 +115,33 @@ jobs:
           name: pg-planner-hook-linux
           path: results/pg-planner-hook-test-linux.txt
 
+  kani:
+    name: kani proofs (genoid lib)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani
+          key: kani-0.68-${{ runner.os }}
+          restore-keys: |
+            kani-0.68-${{ runner.os }}-
+      - name: install kani
+        run: |
+          if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
+          cargo kani setup
+      - run: cargo kani -p genoid --lib --default-unwind 4 2>&1 | tee kani-output.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kani-proofs
+          path: kani-output.txt
+
   conformance-python:
     name: python spec conformance
     runs-on: ubuntu-latest

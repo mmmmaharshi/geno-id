@@ -450,6 +450,14 @@ SHA256SUMS integrity), the section 4 bounded-draw vectors, the section 3
 invalid-layout classes, and the section 7 counter/clock properties. CI runs
 it on every push; the archived result is `results/conformance-python.json`.
 
+The shipped Rust core is also machine-checked with Kani
+(`crates/genoid/src/kani_proofs.rs`, `#[cfg(kani)]`): `bounded_u64` range and
+rejection-consumption over the full u64 domain, multiply-high equality at
+32-bit width, and the allocator allocation-pointer transition extracted as
+`alloc_transition` (the same transition `lean/Genoid/Alloc.lean` models).
+CI reruns all harnesses on every push; archived results are in
+`results/kani-proofs.json`.
+
 ## 17. Non-goals in v1
 
 - Embedding a layout identifier in the UUID.

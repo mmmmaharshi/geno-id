@@ -637,6 +637,45 @@ impl<A: CounterAllocator + ?Sized> CounterAllocator for Arc<A> {
     }
 }
 
+pub(crate) type AllocTransition = ((u64, u128, u128), (u64, u128));
+
+pub(crate) fn alloc_transition(
+    counter_max: u128,
+    next_tick: u64,
+    next_counter: u128,
+    req_tick: u64,
+    block_size: u64,
+) -> Result<AllocTransition, AllocError> {
+    let mut alloc_tick = req_tick.max(next_tick);
+    let mut start = if alloc_tick == next_tick {
+        next_counter
+    } else {
+        0
+    };
+    if start > counter_max {
+        alloc_tick = alloc_tick
+            .checked_add(1)
+            .ok_or_else(|| AllocError::Invalid("tick overflow".into()))?;
+        start = 0;
+    }
+    let limit = counter_max + 1;
+    let end = start.saturating_add(block_size as u128).min(limit);
+    if end <= start {
+        return Err(AllocError::Invalid("counter range exhausted".into()));
+    }
+    let next = if end <= counter_max {
+        (alloc_tick, end)
+    } else {
+        (
+            alloc_tick
+                .checked_add(1)
+                .ok_or_else(|| AllocError::Invalid("tick overflow".into()))?,
+            0,
+        )
+    };
+    Ok(((alloc_tick, start, end), next))
+}
+
 impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
     fn acquire_dimension(
         &self,
@@ -662,33 +701,13 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
         let mut candidate = guard.clone();
         let dim = candidate.dimensions.entry(dimension.clone()).or_default();
         dim.leases.retain(|_, l| l.expires_at_ms > now_ms);
-        let mut alloc_tick = tick.max(dim.next_tick);
-        let mut start = if alloc_tick == dim.next_tick {
-            dim.next_counter
-        } else {
-            0
-        };
-        if start > counter_max {
-            alloc_tick = alloc_tick
-                .checked_add(1)
-                .ok_or_else(|| AllocError::Invalid("tick overflow".into()))?;
-            start = 0;
-        }
-        let limit = counter_max + 1;
-        let end = start.saturating_add(block_size as u128).min(limit);
-        if end <= start {
-            return Err(AllocError::Invalid("counter range exhausted".into()));
-        }
-        let (next_tick, next_counter) = if end <= counter_max {
-            (alloc_tick, end)
-        } else {
-            (
-                alloc_tick
-                    .checked_add(1)
-                    .ok_or_else(|| AllocError::Invalid("tick overflow".into()))?,
-                0,
-            )
-        };
+        let ((alloc_tick, start, end), (next_tick, next_counter)) = alloc_transition(
+            counter_max,
+            dim.next_tick,
+            dim.next_counter,
+            tick,
+            block_size,
+        )?;
         let epoch = dim
             .lease_seq
             .checked_add(1)

@@ -1,0 +1,35 @@
+{
+  "tool": "Kani Rust Verifier 0.68.0 (CBMC 6.11.0), run in WSL2 Ubuntu 24.04; CI job 'kani proofs (genoid lib)' reruns on every push",
+  "command": "cargo kani -p genoid --lib --default-unwind 4",
+  "harnesses": [
+    {
+      "name": "bounded_u64_accepted_first",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
+      "domain": "n in [2, 1024], x1 any u64 accepted on first draw",
+      "properties": "result < n; exactly one entropy word consumed",
+      "result": "VERIFICATION:- SUCCESSFUL (1 verified, 0 failures)"
+    },
+    {
+      "name": "bounded_u64_reject_then_accept",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
+      "domain": "n in [2, 1024], x1 rejected, x2 any u64 accepted",
+      "properties": "result < n; exactly two entropy words consumed",
+      "result": "VERIFICATION:- SUCCESSFUL (1 verified, 0 failures)"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_u32",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
+      "domain": "n in [2, 1024], x1 < 2^32 accepted on first draw",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64",
+      "result": "VERIFICATION:- SUCCESSFUL (1 verified, 0 failures)"
+    },
+    {
+      "name": "alloc_transition_pointer_monotone",
+      "target": "crates/genoid/src/dist.rs alloc_transition (extracted pure transition used by InMemoryCounterAllocator::acquire_dimension)",
+      "domain": "counter_max in [1, 2^20], ticks < 2^40, next_counter < 2^20, block in [1, 2^20]",
+      "properties": "end <= counter_max+1; start <= end; tick >= req and next tick; pointer monotone in (tick, counter); start == persisted pointer when tick unchanged (mirrors lean/Genoid/Alloc.lean)",
+      "result": "VERIFICATION:- SUCCESSFUL (1 verified, 0 failures)"
+    }
+  ],
+  "pass": true
+}

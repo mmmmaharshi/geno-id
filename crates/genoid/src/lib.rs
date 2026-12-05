@@ -6,6 +6,8 @@ mod bounded;
 mod compiler;
 mod dist;
 mod generators;
+#[cfg(kani)]
+mod kani_proofs;
 mod net;
 mod pool;
 mod registry;
