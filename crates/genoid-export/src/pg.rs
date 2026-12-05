@@ -40,6 +40,9 @@ pub fn pg_extension_sql() -> String {
     s.push_str(
         "CREATE OR REPLACE FUNCTION genoid.is_v8(u uuid)\n         RETURNS boolean LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$\n         SELECT ((get_byte(uuid_send(u), 6) >> 4) = 8)\n            AND ((get_byte(uuid_send(u), 8) >> 6) = 2)\n$$;\n",
     );
+    s.push_str(
+        "DO $$ BEGIN\n           CREATE DOMAIN genoid.v8 AS uuid CHECK (genoid.is_v8(VALUE));\n         EXCEPTION WHEN duplicate_object THEN NULL; END $$;\n",
+    );
     s
 }
 
@@ -137,7 +140,7 @@ pub fn pg_ddl(
         }
         s.push_str(&field_ddl(layout, f));
     }
-    let mut checks = vec![format!("genoid.is_v8(id)")];
+    let mut checks: Vec<String> = Vec::new();
     for f in &layout.fields {
         if f.name.starts_with("rand_") {
             continue;
@@ -161,7 +164,7 @@ pub fn pg_ddl(
     match partition_by {
         None => {
             s.push_str(&format!(
-                "CREATE TABLE {table} (\n    id uuid PRIMARY KEY,\n    payload bytea,\n{check_sql}\n);\n"
+                "CREATE TABLE {table} (\n    id genoid.v8 PRIMARY KEY,\n    payload bytea,\n{check_sql}\n);\n"
             ));
         }
         Some(name) => {
@@ -178,7 +181,7 @@ pub fn pg_ddl(
                 .ok_or_else(|| format!("partition field {name} needs an allowed list"))?;
             let fn_name = field_fn(layout, field);
             s.push_str(&format!(
-                "CREATE TABLE {table} (\n    id uuid NOT NULL,\n    payload bytea,\n{check_sql}\n) PARTITION BY LIST ({fn_name}(id));\n"
+                "CREATE TABLE {table} (\n    id genoid.v8 NOT NULL,\n    payload bytea,\n{check_sql}\n) PARTITION BY LIST ({fn_name}(id));\n"
             ));
             for v in allowed {
                 s.push_str(&format!(

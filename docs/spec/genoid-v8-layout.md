@@ -268,6 +268,16 @@ point/range trace moves from `[timestamp, point, range]` to
 `[timestamp, range, point]`, 5278.5 to 4561.0 ms predicted (1.16x). The
 tenant-heavy trace is unchanged at 31515.3 ms.
 
+The end-to-end SQLite benchmark is `results/cost-model-bench.json`. On
+50k rows and 200 queries:
+
+- Smith (point first): point 10.6 us, range full scan 28.1 ms;
+- calibrated (range first): point 10.0 us, range prefix index 0.042 ms.
+
+Predicted 3.06x; measured 666x. The model under-predicts because the composite
+prefix cost was measured at a 20% selectivity while the benchmark queries
+select 1/256 of the rows.
+
 ## 13. Integrity and encryption
 
 A layout may declare one `mac` field (32 or 64 bits) and any number of
@@ -293,6 +303,8 @@ The `genoid-export` crate emits SQL-only PostgreSQL objects:
 - `genoid.bits(uuid, start_bit, len) -> numeric`: MSB-first extraction over
   `uuid_send`.
 - `genoid.is_v8(uuid) -> boolean`: version 8 and RFC 9562 variant.
+- `CREATE DOMAIN genoid.v8 AS uuid CHECK (genoid.is_v8(VALUE))`; tables use
+  this domain for `id`, so v8 is type-enforced.
 - `genoid.<layout>_<field>(uuid) -> numeric`: one immutable extractor per
   declared field.
 - `pg_ddl(layout, table, partition_by)` emits the extension, table checks,

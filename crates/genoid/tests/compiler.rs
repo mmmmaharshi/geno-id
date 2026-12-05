@@ -234,6 +234,7 @@ fn cost_model_matches_measured_position_points() {
     assert!((m.range_base_ms(52) - 22.72).abs() < 0.01);
     assert!((m.range_base_ms(56) - 29.95).abs() < 0.01);
     assert!((m.range_base_ms(0) - 7.38).abs() < 0.01);
+    assert!((m.range_base_ms(2) - 22.72).abs() < 0.01);
     assert!(m.range_ms(0, 0.01) < m.range_ms(0, 0.5));
 }
 

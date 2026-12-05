@@ -22,7 +22,8 @@ fn dbkey_ddl_has_extractors_checks_and_partitions() {
         "PARTITION BY LIST (genoid.dbkey_shard(id))",
         "events_p1",
         "events_p5",
-        "CHECK (genoid.is_v8(id))",
+        "CREATE DOMAIN genoid.v8 AS uuid CHECK (genoid.is_v8(VALUE))",
+        "id genoid.v8",
         "CHECK (genoid.dbkey_shard(id) IN (1, 2, 3, 4, 5))",
         "CREATE INDEX events_partition_idx ON events ((genoid.dbkey_shard(id)))",
     ] {
@@ -34,7 +35,7 @@ fn dbkey_ddl_has_extractors_checks_and_partitions() {
 #[test]
 fn non_partitioned_table_has_a_primary_key() {
     let s = pg_ddl(&dbkey_layout(), "events", None).unwrap();
-    assert!(s.contains("id uuid PRIMARY KEY"));
+    assert!(s.contains("id genoid.v8 PRIMARY KEY"));
     assert!(!s.contains("PARTITION BY"));
 }
 

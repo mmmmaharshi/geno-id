@@ -196,3 +196,218 @@ pub fn cost_model_report(sqlite_path: &str, pg_path: &str) -> Result<String, Str
     });
     serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
 }
+
+fn read_bits(b: &[u8], start: usize, len: usize) -> u64 {
+    let mut v = 0u64;
+    for i in 0..len {
+        let p = start + i;
+        let bit = (b[p / 8] >> (7 - (p % 8))) & 1;
+        v = (v << 1) | bit as u64;
+    }
+    v
+}
+
+#[derive(Debug, Clone)]
+struct Measurement {
+    order: Vec<String>,
+    point_us: f64,
+    range_ms: f64,
+    insert_rows_per_sec: f64,
+    range_mode: &'static str,
+    range_matches: usize,
+}
+
+impl Measurement {
+    fn json(&self) -> Value {
+        json!({
+            "order": self.order,
+            "pointUs": self.point_us,
+            "rangeMs": self.range_ms,
+            "insertRowsPerSec": self.insert_rows_per_sec,
+            "rangeMode": self.range_mode,
+            "rangeMatches": self.range_matches,
+        })
+    }
+}
+
+fn bench_plan(
+    layout: &genoid::V8Layout,
+    rows: usize,
+    queries: usize,
+) -> Result<Measurement, String> {
+    use rusqlite::{params, Connection};
+    use std::time::Instant;
+
+    let rows = rows.max(1);
+    let queries = queries.max(1);
+    let range_start = layout
+        .fields
+        .iter()
+        .find(|f| f.name == "range")
+        .map(|f| f.start)
+        .ok_or_else(|| "bench layout has no range field".to_string())?;
+    let mut rng = genoid::SeededRng::new(0xDEADBEEF, 0x4F15F00D);
+    let ids = genoid::gen_structured_many_seeded_at(layout, rows, 1_700_000_000_000, &mut rng);
+    let blobs: Vec<[u8; 16]> = ids
+        .iter()
+        .map(|id| genoid::uuid_to_bytes(id).map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+
+    let conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
+         CREATE TABLE t (id BLOB PRIMARY KEY) WITHOUT ROWID;",
+    )
+    .map_err(|e| e.to_string())?;
+
+    let t0 = Instant::now();
+    {
+        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+        {
+            let mut stmt = tx
+                .prepare("INSERT INTO t (id) VALUES (?1)")
+                .map_err(|e| e.to_string())?;
+            for b in &blobs {
+                stmt.execute(params![&b[..]]).map_err(|e| e.to_string())?;
+            }
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+    let insert_rows_per_sec = rows as f64 / t0.elapsed().as_secs_f64();
+
+    let t0 = Instant::now();
+    for i in 0..queries {
+        let b = &blobs[(i * 7919) % rows];
+        let _: Vec<u8> = conn
+            .query_row("SELECT id FROM t WHERE id = ?1", params![&b[..]], |r| {
+                r.get(0)
+            })
+            .map_err(|e| e.to_string())?;
+    }
+    let point_us = t0.elapsed().as_secs_f64() * 1e6 / queries as f64;
+
+    let mut matches = 0usize;
+    let (range_ms, range_mode) = if range_start == 0 {
+        let t0 = Instant::now();
+        for i in 0..queries {
+            let v = (i * 37 % 256) as u8;
+            let mut lo = [0u8; 16];
+            lo[0] = v;
+            let n: i64 = if v == 255 {
+                conn.query_row(
+                    "SELECT count(*) FROM t WHERE id >= ?1",
+                    params![&lo[..]],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?
+            } else {
+                let mut hi = [0u8; 16];
+                hi[0] = v + 1;
+                conn.query_row(
+                    "SELECT count(*) FROM t WHERE id >= ?1 AND id < ?2",
+                    params![&lo[..], &hi[..]],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?
+            };
+            matches += n as usize;
+        }
+        (
+            t0.elapsed().as_secs_f64() * 1000.0 / queries as f64,
+            "prefix-index",
+        )
+    } else {
+        let t0 = Instant::now();
+        let scans = queries.min(50);
+        for i in 0..scans {
+            let v = (i * 37 % 256) as u64;
+            let mut stmt = conn
+                .prepare("SELECT id FROM t")
+                .map_err(|e| e.to_string())?;
+            let iter = stmt
+                .query_map([], |r| r.get::<_, Vec<u8>>(0))
+                .map_err(|e| e.to_string())?;
+            for row in iter {
+                let b = row.map_err(|e| e.to_string())?;
+                if b.len() >= 16 && read_bits(&b, range_start, 8) == v {
+                    matches += 1;
+                }
+            }
+        }
+        (
+            t0.elapsed().as_secs_f64() * 1000.0 / scans as f64,
+            "full-scan",
+        )
+    };
+
+    Ok(Measurement {
+        order: layout
+            .fields
+            .iter()
+            .filter(|f| !f.name.starts_with("rand_"))
+            .map(|f| f.name.clone())
+            .collect(),
+        point_us,
+        range_ms,
+        insert_rows_per_sec,
+        range_mode,
+        range_matches: matches,
+    })
+}
+
+/// End-to-end SQLite benchmark of the Smith plan versus the calibrated plan.
+///
+/// The workload has only the point and range fields, so the calibrated plan
+/// can put the range field at bit 0 (a BLOB prefix) while the Smith plan
+/// leaves it at bit 2. Range evaluation is then a PK prefix range versus a
+/// full scan with a bit filter.
+pub fn cost_model_bench(sqlite_path: &str, rows: usize, queries: usize) -> Result<String, String> {
+    let model = fit_from_sqlite_composite(sqlite_path)?;
+    let workload = Workload {
+        fields: vec![
+            spec("point", Role::Lookup, 4, 1000),
+            spec("range", Role::Lookup, 256, 200),
+        ],
+        n_ids: rows.max(1) as u64,
+        collision_tau: 0.01,
+    };
+    let trace = Trace {
+        queries: vec![
+            TraceQuery {
+                field: "point".into(),
+                kind: QueryKind::Point,
+                count: 1000,
+                selectivity: 0.001,
+            },
+            TraceQuery {
+                field: "range".into(),
+                kind: QueryKind::Range,
+                count: 200,
+                selectivity: 0.2,
+            },
+        ],
+    };
+    let smith = plan_layout("cost_smith", &workload)?;
+    let calibrated = plan_layout_with_cost("cost_calibrated", &workload, &trace, &model)?;
+    let smith_pred = expected_cost(&smith.layout, &trace, &model);
+    let cal_pred = calibrated
+        .report
+        .expected_cost_ms
+        .ok_or_else(|| "calibrated plan has no cost".to_string())?;
+    let smith_meas = bench_plan(&smith.layout, rows, queries)?;
+    let cal_meas = bench_plan(&calibrated.layout, rows, queries)?;
+    let report = json!({
+        "rows": rows,
+        "queries": queries,
+        "source": sqlite_path,
+        "predicted": {
+            "smithMs": smith_pred,
+            "calibratedMs": cal_pred,
+            "speedup": if cal_pred > 0.0 { smith_pred / cal_pred } else { 0.0 },
+        },
+        "smith": smith_meas.json(),
+        "calibrated": cal_meas.json(),
+        "measuredRangeSpeedup": if cal_meas.range_ms > 0.0 { smith_meas.range_ms / cal_meas.range_ms } else { 0.0 },
+    });
+    serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
+}

@@ -1,0 +1,33 @@
+{
+  "calibrated": {
+    "insertRowsPerSec": 498119.59851560363,
+    "order": [
+      "range",
+      "point"
+    ],
+    "pointUs": 9.993999999999998,
+    "rangeMatches": 39023,
+    "rangeMode": "prefix-index",
+    "rangeMs": 0.042205000000000006
+  },
+  "measuredRangeSpeedup": 665.8901078071318,
+  "predicted": {
+    "calibratedMs": 1488.3869899999156,
+    "smithMs": 4556.00698999974,
+    "speedup": 3.061036558778304
+  },
+  "queries": 200,
+  "rows": 50000,
+  "smith": {
+    "insertRowsPerSec": 425760.919916074,
+    "order": [
+      "point",
+      "range"
+    ],
+    "pointUs": 10.625499999999999,
+    "rangeMatches": 9686,
+    "rangeMode": "full-scan",
+    "rangeMs": 28.103892000000002
+  },
+  "source": "results/db-sqlite-composite.json"
+}

@@ -12,6 +12,9 @@ CREATE OR REPLACE FUNCTION genoid.is_v8(u uuid)
          SELECT ((get_byte(uuid_send(u), 6) >> 4) = 8)
             AND ((get_byte(uuid_send(u), 8) >> 6) = 2)
 $$;
+DO $$ BEGIN
+           CREATE DOMAIN genoid.v8 AS uuid CHECK (genoid.is_v8(VALUE));
+         EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE OR REPLACE FUNCTION genoid.dbkey_timestamp(u uuid)
          RETURNS numeric LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
@@ -27,9 +30,8 @@ CREATE OR REPLACE FUNCTION genoid.dbkey_counter(u uuid)
          SELECT genoid.bits(u, 66, 16);
 $$;
 CREATE TABLE events (
-    id uuid NOT NULL,
+    id genoid.v8 NOT NULL,
     payload bytea,
-    CHECK (genoid.is_v8(id)),
     CHECK (genoid.dbkey_shard(id) IN (1, 2, 3, 4, 5))
 ) PARTITION BY LIST (genoid.dbkey_shard(id));
 CREATE TABLE events_p1 PARTITION OF events FOR VALUES IN (1);

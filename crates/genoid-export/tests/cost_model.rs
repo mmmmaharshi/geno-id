@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use genoid_export::cost::{cost_model_report, fit_from_sqlite_composite};
+use genoid_export::cost::{cost_model_bench, cost_model_report, fit_from_sqlite_composite};
 use serde_json::Value;
 
 fn root() -> PathBuf {
@@ -80,4 +80,19 @@ fn calibrated_mixed_plan_beats_smith() {
     let calibrated = mixed["calibrated"]["expectedCostMs"].as_f64().unwrap();
     assert!(calibrated < smith, "smith {smith} calibrated {calibrated}");
     assert_eq!(mixed["calibrated"]["order"][0], "timestamp");
+}
+
+#[test]
+fn sqlite_bench_shows_a_measured_range_win() {
+    let report = cost_model_bench(&sqlite_path(), 2_000, 40).unwrap();
+    let v: Value = serde_json::from_str(&report).unwrap();
+    let smith = v["smith"]["rangeMs"].as_f64().unwrap();
+    let calibrated = v["calibrated"]["rangeMs"].as_f64().unwrap();
+    assert!(
+        calibrated < smith,
+        "calibrated {calibrated} ms vs smith {smith} ms"
+    );
+    assert!(v["predicted"]["speedup"].as_f64().unwrap() > 1.5);
+    assert_eq!(v["smith"]["rangeMode"], "full-scan");
+    assert_eq!(v["calibrated"]["rangeMode"], "prefix-index");
 }

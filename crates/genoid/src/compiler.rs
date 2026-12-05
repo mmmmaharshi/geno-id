@@ -499,20 +499,20 @@ impl Default for CostModel {
 impl CostModel {
     /// Point lookup cost in microseconds.
     pub fn point_us(&self, start: usize) -> f64 {
-        if start < 52 {
+        if start == 0 {
             self.point_prefix_us
         } else {
-            (self.point_at_52_us + self.point_slope_us_per_bit * (start as f64 - 52.0))
+            (self.point_at_52_us + self.point_slope_us_per_bit * start.saturating_sub(52) as f64)
                 .max(self.point_prefix_us)
         }
     }
 
     /// Range scan base cost in milliseconds before the selectivity factor.
     pub fn range_base_ms(&self, start: usize) -> f64 {
-        if start < 52 {
+        if start == 0 {
             self.range_prefix_ms
         } else {
-            (self.range_at_52_ms + self.range_slope_ms_per_bit * (start as f64 - 52.0))
+            (self.range_at_52_ms + self.range_slope_ms_per_bit * start.saturating_sub(52) as f64)
                 .max(self.range_prefix_ms)
         }
     }

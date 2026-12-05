@@ -9,6 +9,25 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let cost_bench = arg("cost-bench", "");
+    if !cost_bench.is_empty() {
+        let rows: usize = arg("rows", "50000").parse().unwrap_or(50_000);
+        let queries: usize = arg("queries", "200").parse().unwrap_or(200);
+        let sqlite = arg("sqlite-results", "results/db-sqlite-composite.json");
+        let report =
+            genoid_export::cost::cost_model_bench(&sqlite, rows, queries).expect("cost bench");
+        std::fs::create_dir_all("results").ok();
+        std::fs::write("results/cost-model-bench.json", &report).expect("cost-bench");
+        let v: serde_json::Value = serde_json::from_str(&report).unwrap();
+        println!(
+            "smith range {:.1} ms, calibrated range {:.1} ms, measured speedup {:.2}x",
+            v["smith"]["rangeMs"].as_f64().unwrap(),
+            v["calibrated"]["rangeMs"].as_f64().unwrap(),
+            v["measuredRangeSpeedup"].as_f64().unwrap()
+        );
+        println!("wrote results/cost-model-bench.json");
+        return;
+    }
     let cost_model = arg("cost-model", "");
     if !cost_model.is_empty() {
         let sqlite = arg("sqlite-results", "results/db-sqlite-composite.json");

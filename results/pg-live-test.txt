@@ -12,7 +12,7 @@
   events_p5 rows: 28
 ==> EXPLAIN
 Bitmap Heap Scan on events_p3 events
-  Recheck Cond: (genoid.bits(id, 52, 8) = '3'::numeric)
+  Recheck Cond: (genoid.bits((id)::uuid, 52, 8) = '3'::numeric)
   ->  Bitmap Index Scan on events_p3_dbkey_shard_idx
-        Index Cond: (genoid.bits(id, 52, 8) = '3'::numeric)
+        Index Cond: (genoid.bits((id)::uuid, 52, 8) = '3'::numeric)
 PG LIVE TEST PASS (port 55432, 200 rows, 5 partitions, pruning)
