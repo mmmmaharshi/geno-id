@@ -77,3 +77,12 @@ fn position_sweep_generates_three_fixtures() {
         }
     }
 }
+
+#[test]
+fn native_sql_replaces_the_sql_implementations() {
+    let s = genoid_export::pg::pg_native_sql();
+    assert!(s.contains("CREATE OR REPLACE FUNCTION genoid.bits"));
+    assert!(s.contains("'genoid_native', 'genoid_c_bits'"));
+    assert!(s.contains("'genoid_native', 'genoid_c_is_v8'"));
+    assert!(!s.contains("DROP FUNCTION"));
+}

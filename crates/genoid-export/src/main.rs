@@ -9,6 +9,13 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let native_out = arg("pg-native-out", "");
+    if !native_out.is_empty() {
+        std::fs::create_dir_all("results").ok();
+        std::fs::write(&native_out, genoid_export::pg::pg_native_sql()).expect("pg native sql");
+        println!("wrote {native_out}");
+        return;
+    }
     let sweep_dir = arg("pg-sweep-dir", "");
     if !sweep_dir.is_empty() {
         let rows: usize = arg("rows", "100000").parse().unwrap_or(100_000);

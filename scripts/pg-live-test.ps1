@@ -1,6 +1,7 @@
 # Live PostgreSQL test for the SQL-only GenoID extension.
 # Starts a throwaway server under %TEMP%, applies results/pg-extension.sql,
 # asserts extraction, partition pruning, and row counts, then stops it.
+param([switch]$Native)
 $ErrorActionPreference = "Stop"
 $pgbin = "C:\Program Files\PostgreSQL\18\bin"
 $root = Join-Path $env:TEMP "genoid-pg-live"
@@ -47,6 +48,21 @@ try {
     Step "==> apply results/pg-extension.sql"
     & "$pgbin\psql.exe" -h 127.0.0.1 -p $port -U postgres -d genoid_test -v ON_ERROR_STOP=1 -f "results/pg-extension.sql" *> $null
     if ($LASTEXITCODE -ne 0) { throw "extension SQL failed" }
+
+    if ($Native) {
+        Step "==> build and load native accelerator"
+        $nativeDir = Join-Path $root "native"
+        & powershell -NoProfile -ExecutionPolicy Bypass -File native/build.ps1 -OutDir $nativeDir *> $null
+        if ($LASTEXITCODE -ne 0) { throw "native build failed" }
+        & cargo run -q -p genoid-export -- --pg-native-out="$root/native.sql" *> $null
+        if ($LASTEXITCODE -ne 0) { throw "native sql generation failed" }
+        $libPath = ($nativeDir -replace '\\', '/')
+        $alter = "ALTER DATABASE genoid_test SET dynamic_library_path = '" + $libPath + ';$libdir' + "';"
+        & "$pgbin\psql.exe" -h 127.0.0.1 -p $port -U postgres -d genoid_test -v ON_ERROR_STOP=1 -c $alter *> $null
+        if ($LASTEXITCODE -ne 0) { throw "alter database failed" }
+        & "$pgbin\psql.exe" -h 127.0.0.1 -p $port -U postgres -d genoid_test -v ON_ERROR_STOP=1 -f "$root/native.sql" *> $null
+        if ($LASTEXITCODE -ne 0) { throw "native sql failed" }
+    }
 
     $count = [int](Q "SELECT count(*) FROM events;")
     Step "  rows: $count"

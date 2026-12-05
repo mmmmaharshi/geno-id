@@ -1,6 +1,7 @@
 ﻿==> initdb 55432
 ==> postgres start
 ==> apply results/pg-extension.sql
+==> build and load native accelerator
   rows: 200
   is_v8: t
   shard: 1

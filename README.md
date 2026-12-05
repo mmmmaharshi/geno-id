@@ -324,6 +324,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-live-test.ps1
 
 The test asserts row counts, `is_v8`, extractor values, and an `EXPLAIN` plan that scans only `events_p3`.
 
+Build and load the optional native accelerator (same assertions):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-live-test.ps1 -Native
+```
+
 ## Deterministic tests
 
 There is no embedded runtime. Generation always draws from the OS CSPRNG. Tests use a seeded RNG instead.

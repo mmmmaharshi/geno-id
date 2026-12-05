@@ -201,6 +201,19 @@ pub fn pg_ddl(
     Ok(s)
 }
 
+/// SQL that replaces the pure-SQL bit extractor with the native accelerator.
+///
+/// The library name is bare, so it is resolved through dynamic_library_path.
+pub fn pg_native_sql() -> String {
+    "CREATE OR REPLACE FUNCTION genoid.bits(u uuid, start_bit integer, len integer)\n\
+     RETURNS numeric LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE\n\
+     AS 'genoid_native', 'genoid_c_bits';\n\
+     CREATE OR REPLACE FUNCTION genoid.is_v8(u uuid)\n\
+     RETURNS boolean LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE\n\
+     AS 'genoid_native', 'genoid_c_is_v8';\n"
+        .to_string()
+}
+
 /// Emit seeded inserts for a live-Postgres fixture.
 pub fn pg_fixture(layout: &V8Layout, table: &str, n: usize) -> Result<String, String> {
     validate_layout(layout)?;

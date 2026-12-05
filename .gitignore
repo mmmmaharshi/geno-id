@@ -25,6 +25,13 @@ paper.pdf
 # generated live-panel exports (spec lives in TEMP per AGENTS.md)
 out/
 
+# Native extension build artifacts
+/native/*.o
+/native/*.so
+/native/*.dll
+/native/*.obj
+/genoid_native.obj
+
 # Rust build artifacts (workspace + golden-check + wasm cross-build)
 /target/
 /target-wasm/

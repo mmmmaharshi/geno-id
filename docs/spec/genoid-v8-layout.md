@@ -327,6 +327,13 @@ The `genoid-export` crate emits SQL-only PostgreSQL objects:
   one child per allowed value and an expression index.
 - `pg_fixture(layout, table, n)` emits seeded inserts.
 
+An optional native accelerator (`native/genoid_native.c`) replaces
+`genoid.bits` and `genoid.is_v8` with C implementations.
+`pg_native_sql()` emits the `CREATE OR REPLACE` statements; the library is
+resolved through `dynamic_library_path`. Build it with `native/build.ps1`
+(Windows/MSVC) or `make -C native` (Unix), and exercise it live with
+`scripts/pg-live-test.ps1 -Native`.
+
 `scripts/pg-live-test.ps1` starts a throwaway PostgreSQL 18 cluster,
 applies `results/pg-extension.sql`, and asserts 200 rows, five partitions,
 and an `EXPLAIN` plan that names only `events_p3`.

@@ -97,6 +97,16 @@ jobs:
             results/rejection-sweep.json
             results/db-sqlite.json
 
+  native:
+    name: native extension (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-server-dev-all
+      - run: make -C native -j2
+      - run: ls -l native/*.so
+
   browser-matrix:
     name: browser (${{ matrix.os }} / ${{ matrix.engine }})
     runs-on: ${{ matrix.os }}
