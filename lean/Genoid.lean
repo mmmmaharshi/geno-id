@@ -6,3 +6,4 @@ import Genoid.Uuid
 import Genoid.Rng
 import Genoid.Layout
 import Genoid.Uniform
+import Genoid.Bounded

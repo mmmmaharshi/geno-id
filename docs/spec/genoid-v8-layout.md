@@ -92,6 +92,11 @@ For `n <= u64::MAX`, use the u64 bound. Otherwise, let `k` be the number
 of bits needed for `n - 1`, draw a 128-bit value, mask it to `k` bits, and
 reject values `>= n`. The result is exactly uniform.
 
+The Lean model `lean/Genoid/Bounded.lean` proves the key property:
+accepted words are in bijection with `{y < n} x {j < B/n}`, so every output
+has exactly `B/n` accepted preimages. `crates/genoid/tests/lemire_vectors.rs`
+pins the shared golden vectors and checks the interval on a dense sample.
+
 ## 5. Composition
 
 A candidate 128-bit value is generated. Typed fields are written in this
