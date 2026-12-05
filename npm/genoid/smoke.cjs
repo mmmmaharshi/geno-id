@@ -15,6 +15,39 @@ assert.ok(threw instanceof Error, "cjs errors are Error instances");
 assert.equal(g.validate(g.genGenoID()), true);
 assert.equal(g.validate("nope"), false);
 assert.equal(g.version(g.genV4Native()), 4);
+
+// secure + distributed surface (CJS parity with the ESM smoke)
+assert.equal(typeof g.seal, "function");
+assert.equal(typeof g.DistributedGenerator, "function");
+const secureLayout = g.layout("secure").encrypted("tenant", 52, 12).mac("tag", 66, 32).build();
+const secureKey = new Uint8Array(32).fill(3);
+const sealed = g.seal(g.mask(g.genStructuredGenoID(secureLayout), secureLayout, secureKey), secureLayout, secureKey);
+assert.equal(g.verify(sealed, secureLayout, secureKey), true);
+const jsAlloc = {
+  next: {}, seq: {}, leases: {},
+  acquire(dimension, node_id, tick, now_ms, block_size, ttl_ms) {
+    this.next[dimension] ??= 0; this.seq[dimension] = (this.seq[dimension] ?? 0) + 1;
+    const start = this.next[dimension]; const end = start + block_size; this.next[dimension] = end;
+    const lease = { epoch: this.seq[dimension], dimension, node_id, tick, start, end_exclusive: end, expires_at_ms: now_ms + ttl_ms };
+    this.leases[dimension + ":" + node_id] = lease;
+    return { ...lease };
+  },
+  renew(lease, now_ms, ttl_ms) {
+    const cur = this.leases[lease.dimension + ":" + lease.node_id];
+    if (!cur || cur.epoch !== lease.epoch) throw new Error("stale lease");
+    cur.expires_at_ms = now_ms + ttl_ms;
+    return { ...cur };
+  },
+  validate(lease, now_ms) {
+    const cur = this.leases[lease.dimension + ":" + lease.node_id];
+    return !!cur && cur.epoch === lease.epoch && now_ms < cur.expires_at_ms;
+  },
+  release(lease) { delete this.leases[lease.dimension + ":" + lease.node_id]; return true; },
+};
+const dist = new g.DistributedGenerator(g.DBKEY_LAYOUT, "cjs-node", jsAlloc, 4, 10000);
+const distId = dist.nextIdAt(1700000000000);
+assert.match(distId, V8);
+assert.equal(g.version(distId), 8);
 assert.equal(g.NIL, "00000000-0000-0000-0000-000000000000");
 
 (async () => {

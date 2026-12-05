@@ -303,3 +303,292 @@ pub fn read_structured_bigint(uuid: String, layout: JsValue) -> Result<String, J
 pub fn get_structured_generation_mode() -> String {
     genoid::get_structured_generation_mode().into()
 }
+
+fn key32(key: js_sys::Uint8Array) -> Result<[u8; 32], JsValue> {
+    let bytes = key.to_vec();
+    if bytes.len() != 32 {
+        return Err(JsValue::from_str(&format!(
+            "genoid: key must be 32 bytes, got {}",
+            bytes.len()
+        )));
+    }
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&bytes);
+    Ok(out)
+}
+
+/// Write a keyed integrity tag into the layout's mac field.
+#[wasm_bindgen(js_name = seal)]
+pub fn seal_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let k = key32(key)?;
+    genoid::seal(&id, &l, &k).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Check the keyed integrity tag.
+#[wasm_bindgen(js_name = verify)]
+pub fn verify_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<bool, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let k = key32(key)?;
+    genoid::verify(&id, &l, &k).map_err(|e| JsValue::from_str(&e))
+}
+
+/// XOR every encrypted field with a keyed stream.
+#[wasm_bindgen(js_name = mask)]
+pub fn mask_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let k = key32(key)?;
+    genoid::mask(&id, &l, &k).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Undo mask().
+#[wasm_bindgen(js_name = unmask)]
+pub fn unmask_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let k = key32(key)?;
+    genoid::unmask(&id, &l, &k).map_err(|e| JsValue::from_str(&e))
+}
+
+/// HMAC-SHA256 over raw bytes.
+#[wasm_bindgen(js_name = hmacSha256)]
+pub fn hmac_sha256_js(
+    data: js_sys::Uint8Array,
+    key: js_sys::Uint8Array,
+) -> Result<js_sys::Uint8Array, JsValue> {
+    let k = key.to_vec();
+    let tag = genoid::hmac_sha256(&k, &data.to_vec());
+    Ok(js_sys::Uint8Array::from(tag.as_slice()))
+}
+
+fn store_error(e: JsValue) -> genoid::AllocError {
+    genoid::AllocError::Store(
+        e.as_string()
+            .unwrap_or_else(|| "host allocator failed".to_string()),
+    )
+}
+
+fn js_number(v: &JsValue, field: &str) -> Result<f64, genoid::AllocError> {
+    v.as_f64()
+        .ok_or_else(|| genoid::AllocError::Store(format!("lease field {field} is not a number")))
+}
+
+fn lease_to_js(lease: &genoid::Lease) -> Result<JsValue, genoid::AllocError> {
+    let obj = js_sys::Object::new();
+    let set = |k: &str, v: JsValue| {
+        js_sys::Reflect::set(&obj, &JsValue::from_str(k), &v).map_err(store_error)?;
+        Ok::<(), genoid::AllocError>(())
+    };
+    set("epoch", JsValue::from_f64(lease.epoch as f64))?;
+    set("dimension", JsValue::from_str(&lease.dimension))?;
+    set("node_id", JsValue::from_str(&lease.node_id))?;
+    set("tick", JsValue::from_f64(lease.tick as f64))?;
+    set("start", JsValue::from_f64(lease.start as f64))?;
+    set(
+        "end_exclusive",
+        JsValue::from_f64(lease.end_exclusive as f64),
+    )?;
+    set(
+        "expires_at_ms",
+        JsValue::from_f64(lease.expires_at_ms as f64),
+    )?;
+    Ok(obj.into())
+}
+
+fn lease_from_js(v: &JsValue) -> Result<genoid::Lease, genoid::AllocError> {
+    let get = |k: &str| js_sys::Reflect::get(v, &JsValue::from_str(k)).map_err(store_error);
+    let num = |k: &str| -> Result<f64, genoid::AllocError> {
+        let raw = get(k)?;
+        js_number(&raw, k)
+    };
+    let text = |k: &str| -> Result<String, genoid::AllocError> {
+        let raw = get(k)?;
+        raw.as_string()
+            .ok_or_else(|| genoid::AllocError::Store(format!("lease field {k} is not a string")))
+    };
+    Ok(genoid::Lease {
+        epoch: num("epoch")? as u64,
+        dimension: text("dimension").unwrap_or_default(),
+        node_id: text("node_id")?,
+        tick: num("tick")? as u64,
+        start: num("start")? as u128,
+        end_exclusive: num("end_exclusive")? as u128,
+        expires_at_ms: num("expires_at_ms")? as u64,
+    })
+}
+
+/// Counter allocator hosted by JavaScript. The host object must provide
+/// acquire(dimension, node_id, tick, now_ms, block_size, ttl_ms),
+/// renew(lease, now_ms, ttl_ms), validate(lease, now_ms), and
+/// release(lease) synchronously. Numbers cross as JS doubles, so counter
+/// ranges above 2^53 need a Rust-side allocator instead.
+pub struct JsLeaseAllocator {
+    obj: JsValue,
+}
+
+impl JsLeaseAllocator {
+    fn call(&self, method: &str, args: &js_sys::Array) -> Result<JsValue, genoid::AllocError> {
+        let raw =
+            js_sys::Reflect::get(&self.obj, &JsValue::from_str(method)).map_err(store_error)?;
+        let func: js_sys::Function = raw.dyn_into().map_err(|_| {
+            genoid::AllocError::Store(format!("allocator method {method} is not a function"))
+        })?;
+        func.apply(&self.obj, args).map_err(store_error)
+    }
+}
+
+impl genoid::CounterAllocator for JsLeaseAllocator {
+    fn acquire_dimension(
+        &self,
+        dimension: &str,
+        node_id: &str,
+        tick: u64,
+        now_ms: u64,
+        block_size: u64,
+        ttl_ms: u64,
+    ) -> Result<genoid::Lease, genoid::AllocError> {
+        let args = js_sys::Array::new();
+        args.push(&JsValue::from_str(dimension));
+        args.push(&JsValue::from_str(node_id));
+        args.push(&JsValue::from_f64(tick as f64));
+        args.push(&JsValue::from_f64(now_ms as f64));
+        args.push(&JsValue::from_f64(block_size as f64));
+        args.push(&JsValue::from_f64(ttl_ms as f64));
+        let ret = self.call("acquire", &args)?;
+        lease_from_js(&ret)
+    }
+
+    fn renew(
+        &self,
+        lease: &genoid::Lease,
+        now_ms: u64,
+        ttl_ms: u64,
+    ) -> Result<genoid::Lease, genoid::AllocError> {
+        let args = js_sys::Array::new();
+        args.push(&lease_to_js(lease)?);
+        args.push(&JsValue::from_f64(now_ms as f64));
+        args.push(&JsValue::from_f64(ttl_ms as f64));
+        let ret = self.call("renew", &args)?;
+        lease_from_js(&ret)
+    }
+
+    fn validate(&self, lease: &genoid::Lease, now_ms: u64) -> Result<bool, genoid::AllocError> {
+        let args = js_sys::Array::new();
+        args.push(&lease_to_js(lease)?);
+        args.push(&JsValue::from_f64(now_ms as f64));
+        let ret = self.call("validate", &args)?;
+        ret.as_bool().ok_or_else(|| {
+            genoid::AllocError::Store("allocator validate did not return a boolean".into())
+        })
+    }
+
+    fn release(&self, lease: &genoid::Lease) -> Result<(), genoid::AllocError> {
+        let args = js_sys::Array::new();
+        args.push(&lease_to_js(lease)?);
+        self.call("release", &args)?;
+        Ok(())
+    }
+}
+
+/// Distributed leased generator backed by a JavaScript-hosted allocator.
+#[wasm_bindgen]
+pub struct DistributedGenerator {
+    inner: genoid::DistributedGenerator<genoid::OsRng, JsLeaseAllocator>,
+}
+
+#[wasm_bindgen]
+impl DistributedGenerator {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        layout: JsValue,
+        node_id: String,
+        allocator: JsValue,
+        block_size: u32,
+        lease_ttl_ms: u32,
+    ) -> Result<Self, JsValue> {
+        let l = parse_layout_value(&layout)?;
+        let inner = genoid::DistributedGenerator::new(
+            l,
+            node_id,
+            JsLeaseAllocator { obj: allocator },
+            genoid::OsRng,
+            block_size as u64,
+            lease_ttl_ms as u64,
+        )
+        .map_err(|e| JsValue::from_str(&e))?;
+        Ok(Self { inner })
+    }
+
+    #[wasm_bindgen(js_name = nextIdAt)]
+    pub fn next_id_at(&mut self, now_ms: f64) -> Result<String, JsValue> {
+        self.inner
+            .next_id_at(now_ms as u64)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen(js_name = nextId)]
+    pub fn next_id(&mut self) -> Result<String, JsValue> {
+        self.inner.next_id().map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen(js_name = hybridNow)]
+    pub fn hybrid_now(&self) -> String {
+        let ts = self.inner.hybrid_now();
+        format!(
+            "{{\"physical_ms\":{},\"logical\":{},\"node_id\":{}}}",
+            ts.physical_ms, ts.logical, ts.node_id
+        )
+    }
+
+    #[wasm_bindgen(js_name = observe)]
+    pub fn observe(&mut self, remote: JsValue, now_ms: f64) -> Result<String, JsValue> {
+        let physical = js_sys::Reflect::get(&remote, &JsValue::from_str("physical_ms"))?;
+        let logical = js_sys::Reflect::get(&remote, &JsValue::from_str("logical"))?;
+        let node = js_sys::Reflect::get(&remote, &JsValue::from_str("node_id"))?;
+        let stamp = genoid::HybridTimestamp {
+            physical_ms: physical
+                .as_f64()
+                .ok_or_else(|| JsValue::from_str("physical_ms must be a number"))?
+                as u64,
+            logical: logical
+                .as_f64()
+                .ok_or_else(|| JsValue::from_str("logical must be a number"))?
+                as u32,
+            node_id: node
+                .as_f64()
+                .ok_or_else(|| JsValue::from_str("node_id must be a number"))?
+                as u16,
+        };
+        let out = self.inner.observe(&stamp, now_ms as u64);
+        Ok(format!(
+            "{{\"physical_ms\":{},\"logical\":{},\"node_id\":{}}}",
+            out.physical_ms, out.logical, out.node_id
+        ))
+    }
+
+    #[wasm_bindgen(js_name = leasesJson)]
+    pub fn leases_json(&self) -> String {
+        let parts: Vec<String> = self
+            .inner
+            .leases()
+            .iter()
+            .map(|l| match l {
+                Some(lease) => lease_to_json(lease),
+                None => "null".to_string(),
+            })
+            .collect();
+        format!("[{}]", parts.join(","))
+    }
+}
+
+fn lease_to_json(lease: &genoid::Lease) -> String {
+    format!(
+        "{{\"epoch\":{},\"dimension\":\"{}\",\"node_id\":\"{}\",\"tick\":{},\"start\":{},\"end_exclusive\":{},\"expires_at_ms\":{}}}",
+        lease.epoch,
+        lease.dimension.replace('\\', "\\\\").replace('"', "\\\""),
+        lease.node_id.replace('\\', "\\\\").replace('"', "\\\""),
+        lease.tick,
+        lease.start,
+        lease.end_exclusive,
+        lease.expires_at_ms
+    )
+}

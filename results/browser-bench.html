@@ -7,7 +7,7 @@
 <script type="module">
 import {
   init, genGenoID, genV4Native, genStructuredGenoID, genStructuredMany,
-  DBKEY_LAYOUT, validate, version,
+  DBKEY_LAYOUT, validate, version, seal, verify, mask, unmask, DistributedGenerator,
 } from "../npm/genoid/index.browser.js";
 
 function bench(fn, n) {
@@ -43,6 +43,41 @@ try {
     if (version(id) === 8) structuredOk++;
   }
 
+  const secureLayout = { name: "secure", fields: [
+    { name: "tenant", start: 52, length: 12, type: "encrypted" },
+    { name: "tag", start: 66, length: 32, type: "mac" },
+  ]};
+  const secureKey = new Uint8Array(32).fill(7);
+  const secureRaw = genStructuredGenoID(secureLayout);
+  const sealed = seal(mask(secureRaw, secureLayout, secureKey), secureLayout, secureKey);
+  const secureOk = verify(sealed, secureLayout, secureKey) && unmask(mask(secureRaw, secureLayout, secureKey), secureLayout, secureKey) === secureRaw;
+
+  const allocState = { next: {}, seq: {}, leases: {} };
+  const jsAlloc = {
+    acquire(dimension, node_id, tick, now_ms, block_size, ttl_ms) {
+      allocState.next[dimension] ??= 0; allocState.seq[dimension] = (allocState.seq[dimension] ?? 0) + 1;
+      const start = allocState.next[dimension]; const end = start + block_size; allocState.next[dimension] = end;
+      const lease = { epoch: allocState.seq[dimension], dimension, node_id, tick, start, end_exclusive: end, expires_at_ms: now_ms + ttl_ms };
+      allocState.leases[dimension + ":" + node_id] = lease;
+      return { ...lease };
+    },
+    renew(lease, now_ms, ttl_ms) {
+      const cur = allocState.leases[lease.dimension + ":" + lease.node_id];
+      if (!cur || cur.epoch !== lease.epoch) throw new Error("stale lease");
+      cur.expires_at_ms = now_ms + ttl_ms;
+      return { ...cur };
+    },
+    validate(lease, now_ms) {
+      const cur = allocState.leases[lease.dimension + ":" + lease.node_id];
+      return !!cur && cur.epoch === lease.epoch && now_ms < cur.expires_at_ms;
+    },
+    release(lease) { delete allocState.leases[lease.dimension + ":" + lease.node_id]; return true; },
+  };
+  const distGen = new DistributedGenerator(DBKEY_LAYOUT, "browser-node", jsAlloc, 4, 10000);
+  const distIds = new Set();
+  for (let i = 0; i < 20; i++) distIds.add(distGen.nextIdAt(1700000000000 + i));
+  const distOk = distIds.size === 20 && [...distIds].every((id) => version(id) === 8);
+
   window.__results = {
     userAgent: navigator.userAgent,
     genoid,
@@ -55,6 +90,9 @@ try {
     structuredOk,
     validateDbkey: validate(genGenoID()) && validate(genGenoID()),
     structuredBatchOk: batch.every((id) => version(id) === 8),
+    secureOk,
+    distOk,
+    distCount: distIds.size,
   };
   document.getElementById("status").textContent = "done";
 } catch (e) {

@@ -2,6 +2,20 @@
 /* eslint-disable */
 
 /**
+ * Distributed leased generator backed by a JavaScript-hosted allocator.
+ */
+export class DistributedGenerator {
+    free(): void;
+    [Symbol.dispose](): void;
+    hybridNow(): string;
+    leasesJson(): string;
+    constructor(layout: any, node_id: string, allocator: any, block_size: number, lease_ttl_ms: number);
+    nextIdAt(now_ms: number): string;
+    nextId(): string;
+    observe(remote: any, now_ms: number): string;
+}
+
+/**
  * Fill gaps with `random` filler so the layout covers all 128 UUID bits.
  */
 export function completeLayout(name: string, fields: any): any;
@@ -47,6 +61,16 @@ export function genV7(): string;
 export function getStructuredGenerationMode(): string;
 
 /**
+ * HMAC-SHA256 over raw bytes.
+ */
+export function hmacSha256(data: Uint8Array, key: Uint8Array): Uint8Array;
+
+/**
+ * XOR every encrypted field with a keyed stream.
+ */
+export function mask(id: string, layout: any, key: Uint8Array): string;
+
+/**
  * Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).
  */
 export function readStructured(uuid: string, layout: any): any;
@@ -57,9 +81,19 @@ export function readStructured(uuid: string, layout: any): any;
 export function readStructuredBigInt(uuid: string, layout: any): string;
 
 /**
+ * Write a keyed integrity tag into the layout's mac field.
+ */
+export function seal(id: string, layout: any, key: Uint8Array): string;
+
+/**
  * Format 16 bytes as hyphenated lowercase UUID text.
  */
 export function toUuidString(bytes: Uint8Array): string;
+
+/**
+ * Undo mask().
+ */
+export function unmask(id: string, layout: any, key: Uint8Array): string;
 
 /**
  * Parse hyphenated or plain UUID text into 16 bytes.
@@ -71,11 +105,23 @@ export function uuidToBytes(uuid: string): Uint8Array;
  */
 export function validateLayout(layout: any): boolean;
 
+/**
+ * Check the keyed integrity tag.
+ */
+export function verify(id: string, layout: any, key: Uint8Array): boolean;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_distributedgenerator_free: (a: number, b: number) => void;
     readonly completeLayout: (a: number, b: number, c: any) => [number, number, number];
+    readonly distributedgenerator_hybridNow: (a: number) => [number, number];
+    readonly distributedgenerator_leasesJson: (a: number) => [number, number];
+    readonly distributedgenerator_new: (a: any, b: number, c: number, d: any, e: number, f: number) => [number, number, number];
+    readonly distributedgenerator_nextId: (a: number) => [number, number, number, number];
+    readonly distributedgenerator_nextIdAt: (a: number, b: number) => [number, number, number, number];
+    readonly distributedgenerator_observe: (a: number, b: any, c: number) => [number, number, number, number];
     readonly genGenoID: () => [number, number];
     readonly genHashUUID: () => [number, number];
     readonly genMathRandom: () => [number, number];
@@ -84,11 +130,16 @@ export interface InitOutput {
     readonly genV4Native: () => [number, number];
     readonly genV7: () => [number, number];
     readonly getStructuredGenerationMode: () => [number, number];
+    readonly hmacSha256: (a: any, b: any) => [number, number, number];
+    readonly mask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly readStructured: (a: number, b: number, c: any) => [number, number, number];
     readonly readStructuredBigInt: (a: number, b: number, c: any) => [number, number, number, number];
+    readonly seal: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly toUuidString: (a: any) => [number, number, number, number];
+    readonly unmask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly uuidToBytes: (a: number, b: number) => [number, number, number];
     readonly validateLayout: (a: any) => number;
+    readonly verify: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

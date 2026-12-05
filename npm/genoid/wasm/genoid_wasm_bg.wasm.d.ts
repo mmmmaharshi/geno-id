@@ -1,7 +1,14 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_distributedgenerator_free: (a: number, b: number) => void;
 export const completeLayout: (a: number, b: number, c: any) => [number, number, number];
+export const distributedgenerator_hybridNow: (a: number) => [number, number];
+export const distributedgenerator_leasesJson: (a: number) => [number, number];
+export const distributedgenerator_new: (a: any, b: number, c: number, d: any, e: number, f: number) => [number, number, number];
+export const distributedgenerator_nextId: (a: number) => [number, number, number, number];
+export const distributedgenerator_nextIdAt: (a: number, b: number) => [number, number, number, number];
+export const distributedgenerator_observe: (a: number, b: any, c: number) => [number, number, number, number];
 export const genGenoID: () => [number, number];
 export const genHashUUID: () => [number, number];
 export const genMathRandom: () => [number, number];
@@ -10,11 +17,16 @@ export const genStructuredMany: (a: any, b: number) => [number, number, number];
 export const genV4Native: () => [number, number];
 export const genV7: () => [number, number];
 export const getStructuredGenerationMode: () => [number, number];
+export const hmacSha256: (a: any, b: any) => [number, number, number];
+export const mask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
 export const readStructured: (a: number, b: number, c: any) => [number, number, number];
 export const readStructuredBigInt: (a: number, b: number, c: any) => [number, number, number, number];
+export const seal: (a: number, b: number, c: any, d: any) => [number, number, number, number];
 export const toUuidString: (a: any) => [number, number, number, number];
+export const unmask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
 export const uuidToBytes: (a: number, b: number) => [number, number, number];
 export const validateLayout: (a: any) => number;
+export const verify: (a: number, b: number, c: any, d: any) => [number, number, number];
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_free: (a: number, b: number, c: number) => void;

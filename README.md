@@ -226,6 +226,8 @@ let client = HttpCounterAllocator::new("http://127.0.0.1:8765").unwrap();
 let mut gen = DistributedGenerator::new(layout, "node-1", client, OsRng, 1024, 30_000).unwrap();
 ```
 
+In JavaScript, the same generator runs over a synchronous host allocator object, and `seal`/`verify`/`mask`/`unmask`/`hmacSha256` are exported from all three entries (Node ESM, browser, CJS).
+
 ### `layout_id(&layout)` / `LayoutRegistry` / `plan_migration(old, new)`
 
 Content-address a layout, register it with name-collision detection, and classify an old/new pair as `Identical`, `ReadCompatible`, or `Incompatible`.

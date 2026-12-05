@@ -17,6 +17,12 @@ import {
   completeLayout as wasmCompleteLayout,
   validateLayout as wasmValidateLayout,
   getStructuredGenerationMode as wasmGetMode,
+  seal as wasmSeal,
+  verify as wasmVerify,
+  mask as wasmMask,
+  unmask as wasmUnmask,
+  hmacSha256 as wasmHmacSha256,
+  DistributedGenerator as WasmDistributedGenerator,
 } from "./wasm/genoid_wasm.js";
 import { createLayoutBuilder } from "./builder.js";
 
@@ -93,6 +99,36 @@ export const validateLayout = (layout) => {
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[0-9a-f]{32}$/i;
+
+
+const keyBytes = (key) => (key instanceof Uint8Array ? key : Uint8Array.from(key));
+export const seal = (id, layout, key) => call(wasmSeal, id, layout, keyBytes(key));
+export const verify = (id, layout, key) => call(wasmVerify, id, layout, keyBytes(key));
+export const mask = (id, layout, key) => call(wasmMask, id, layout, keyBytes(key));
+export const unmask = (id, layout, key) => call(wasmUnmask, id, layout, keyBytes(key));
+export const hmacSha256 = (data, key) => {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  return call(wasmHmacSha256, bytes, keyBytes(key));
+};
+
+export class DistributedGenerator {
+  constructor(layout, nodeId, allocator, blockSize = 1024, leaseTtlMs = 30000) {
+    try {
+      this.inner = new WasmDistributedGenerator(layout, nodeId, allocator, blockSize, leaseTtlMs);
+    } catch (e) {
+      throw asError(e);
+    }
+  }
+  nextIdAt(now = Date.now()) {
+    try { return this.inner.nextIdAt(now); } catch (e) { throw asError(e); }
+  }
+  nextId() {
+    try { return this.inner.nextId(); } catch (e) { throw asError(e); }
+  }
+  hybridNow() { return JSON.parse(this.inner.hybridNow()); }
+  observe(remote, now = Date.now()) { return JSON.parse(this.inner.observe(remote, now)); }
+  leases() { return JSON.parse(this.inner.leasesJson()); }
+}
 
 export const validate = (uuid) => typeof uuid === "string" && UUID_RE.test(uuid);
 

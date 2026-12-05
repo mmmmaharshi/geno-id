@@ -54,6 +54,14 @@ export class LayoutBuilder {
     checkField(name, start, length);
     return this._add({ name, start, length, type: "node" });
   }
+  mac(name, start, length) {
+    checkField(name, start, length);
+    return this._add({ name, start, length, type: "mac" });
+  }
+  encrypted(name, start, length) {
+    checkField(name, start, length);
+    return this._add({ name, start, length, type: "encrypted" });
+  }
   build() {
     return this._complete(this._name, this.fields);
   }

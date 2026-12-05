@@ -85,10 +85,42 @@ class LayoutBuilder {
   fixed(name, start, length, value) { this._check(name, start, length); if (!Number.isInteger(value) || value < 0) throw new Error(`layout builder: fixed field "${name}" needs an integer value >= 0`); return this._add({ name, start, length, type: "fixed", value }); }
   random(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "random" }); }
   node(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "node" }); }
+  mac(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "mac" }); }
+  encrypted(name, start, length) { this._check(name, start, length); return this._add({ name, start, length, type: "encrypted" }); }
   build() { return this._complete(this._name, this.fields); }
 }
 
 const completeLayout = (name, fields) => call(wasm.completeLayout, name, fields);
+
+const keyBytes = (key) => (key instanceof Uint8Array ? key : Uint8Array.from(key));
+const seal = (id, layout, key) => call(wasm.seal, id, layout, keyBytes(key));
+const verify = (id, layout, key) => call(wasm.verify, id, layout, keyBytes(key));
+const mask = (id, layout, key) => call(wasm.mask, id, layout, keyBytes(key));
+const unmask = (id, layout, key) => call(wasm.unmask, id, layout, keyBytes(key));
+const hmacSha256 = (data, key) => {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  return call(wasm.hmacSha256, bytes, keyBytes(key));
+};
+
+class DistributedGenerator {
+  constructor(layout, nodeId, allocator, blockSize = 1024, leaseTtlMs = 30000) {
+    try {
+      this.inner = new wasm.DistributedGenerator(layout, nodeId, allocator, blockSize, leaseTtlMs);
+    } catch (e) {
+      throw asError(e);
+    }
+  }
+  nextIdAt(now = Date.now()) {
+    try { return this.inner.nextIdAt(now); } catch (e) { throw asError(e); }
+  }
+  nextId() {
+    try { return this.inner.nextId(); } catch (e) { throw asError(e); }
+  }
+  hybridNow() { return JSON.parse(this.inner.hybridNow()); }
+  observe(remote, now = Date.now()) { return JSON.parse(this.inner.observe(remote, now)); }
+  leases() { return JSON.parse(this.inner.leasesJson()); }
+}
+
 module.exports = {
   genGenoID: () => wasm.genGenoID(),
   genV4Native: () => wasm.genV4Native(),
@@ -106,6 +138,12 @@ module.exports = {
   },
   completeLayout,
   validateLayout,
+  seal,
+  verify,
+  mask,
+  unmask,
+  hmacSha256,
+  DistributedGenerator,
   getStructuredGenerationMode: () => wasm.getStructuredGenerationMode(),
   validate,
   version,

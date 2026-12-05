@@ -28,10 +28,41 @@ export interface LayoutBuilder {
   fixed(name: string, start: number, length: number, value: number): LayoutBuilder;
   random(name: string, start: number, length: number): LayoutBuilder;
   node(name: string, start: number, length: number): LayoutBuilder;
+  mac(name: string, start: number, length: number): LayoutBuilder;
+  encrypted(name: string, start: number, length: number): LayoutBuilder;
   build(): V8Layout;
 }
 export function layout(name: string): LayoutBuilder;
 export function getStructuredGenerationMode(): string;
+export function seal(id: string, layout: V8Layout | { layout: V8Layout } | string, key: Uint8Array | number[]): string;
+export function verify(id: string, layout: V8Layout | { layout: V8Layout } | string, key: Uint8Array | number[]): boolean;
+export function mask(id: string, layout: V8Layout | { layout: V8Layout } | string, key: Uint8Array | number[]): string;
+export function unmask(id: string, layout: V8Layout | { layout: V8Layout } | string, key: Uint8Array | number[]): string;
+export function hmacSha256(data: Uint8Array | string, key: Uint8Array | number[]): Uint8Array;
+export interface LeaseLike {
+  epoch: number;
+  dimension: string;
+  node_id: string;
+  tick: number;
+  start: number;
+  end_exclusive: number;
+  expires_at_ms: number;
+}
+export interface LeaseAllocator {
+  acquire(dimension: string, node_id: string, tick: number, now_ms: number, block_size: number, ttl_ms: number): LeaseLike;
+  renew(lease: LeaseLike, now_ms: number, ttl_ms: number): LeaseLike;
+  validate(lease: LeaseLike, now_ms: number): boolean;
+  release(lease: LeaseLike): boolean | void;
+}
+export interface HybridTimestamp { physical_ms: number; logical: number; node_id: number }
+export class DistributedGenerator {
+  constructor(layout: V8Layout | { layout: V8Layout } | string, nodeId: string, allocator: LeaseAllocator, blockSize?: number, leaseTtlMs?: number);
+  nextIdAt(now?: number): string;
+  nextId(): string;
+  hybridNow(): HybridTimestamp;
+  observe(remote: HybridTimestamp, now?: number): HybridTimestamp;
+  leases(): (LeaseLike | null)[];
+}
 export const DBKEY_LAYOUT: V8Layout;
 export const MULTITENANT_LAYOUT: V8Layout;
 export const EVENTSOURCING_LAYOUT: V8Layout;

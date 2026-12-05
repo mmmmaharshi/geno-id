@@ -24,6 +24,12 @@ import {
   DBKEY_LAYOUT,
   MULTITENANT_LAYOUT,
   CONFORMANCE_LAYOUT,
+  seal,
+  verify,
+  mask,
+  unmask,
+  hmacSha256,
+  DistributedGenerator,
 } from "./index.js";
 
 const V8 = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -175,6 +181,74 @@ const built = layout("dbkey").timestamp("timestamp", 0, 48).shard("shard", 52, 8
 assert.deepEqual(built, completeLayout("dbkey", DBKEY_LAYOUT.fields));
 assert.throws(() => layout("x").shard("s", 120, 16).build(), /exceeds|out-of-range|invalid/i, "builder defers geometry errors to build");
 assert.throws(() => layout("").timestamp("t", 0, 8), /name/, "builder rejects empty names");
+
+
+// secure fields: HMAC vector, seal/verify tamper detection, mask round-trip
+const hmacHex = [...hmacSha256("what do ya want for nothing?", new TextEncoder().encode("Jefe"))]
+  .map((b) => b.toString(16).padStart(2, "0")).join("");
+assert.equal(hmacHex, "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+const secureLayout = layout("secure").encrypted("tenant", 52, 12).mac("tag", 66, 32).build();
+const secureKey = new Uint8Array(32).fill(7);
+const secureRaw = genStructuredGenoID(secureLayout);
+const masked = mask(secureRaw, secureLayout, secureKey);
+assert.notEqual(masked, secureRaw, "mask changes encrypted bits");
+assert.equal(unmask(masked, secureLayout, secureKey), secureRaw, "mask is involutive");
+const sealed = seal(masked, secureLayout, secureKey);
+assert.match(sealed, V8, "sealed id stays v8");
+assert.equal(verify(sealed, secureLayout, secureKey), true, "sealed verifies");
+const tamperedBytes = uuidToBytes(sealed);
+tamperedBytes[7] ^= 1;
+assert.equal(verify(toUuidString(tamperedBytes), secureLayout, secureKey), false, "tamper detected");
+assert.equal(verify(sealed, secureLayout, new Uint8Array(32).fill(8)), false, "wrong key rejected");
+
+// distributed: two JS-hosted nodes share one synchronous allocator
+function makeJsAllocator() {
+  const next = {}; const seq = {}; const leases = {};
+  return {
+    acquire(dimension, node_id, tick, now_ms, block_size, ttl_ms) {
+      next[dimension] ??= 0; seq[dimension] = (seq[dimension] ?? 0) + 1;
+      const start = next[dimension]; const end = start + block_size; next[dimension] = end;
+      const lease = { epoch: seq[dimension], dimension, node_id, tick, start, end_exclusive: end, expires_at_ms: now_ms + ttl_ms };
+      leases[dimension + ":" + node_id] = lease;
+      return { ...lease };
+    },
+    renew(lease, now_ms, ttl_ms) {
+      const cur = leases[lease.dimension + ":" + lease.node_id];
+      if (!cur || cur.epoch !== lease.epoch) throw new Error("stale lease");
+      if (cur.expires_at_ms <= now_ms) throw new Error("expired lease");
+      cur.expires_at_ms = now_ms + ttl_ms;
+      return { ...cur };
+    },
+    validate(lease, now_ms) {
+      const cur = leases[lease.dimension + ":" + lease.node_id];
+      return !!cur && cur.epoch === lease.epoch && now_ms < cur.expires_at_ms;
+    },
+    release(lease) {
+      delete leases[lease.dimension + ":" + lease.node_id];
+      return true;
+    },
+  };
+}
+const jsAlloc = makeJsAllocator();
+const distA = new DistributedGenerator(DBKEY_LAYOUT, "node-a", jsAlloc, 3, 10000);
+const distB = new DistributedGenerator(DBKEY_LAYOUT, "node-b", jsAlloc, 3, 10000);
+const distIds = new Set();
+let distPrev = null;
+for (let i = 0; i < 12; i++) {
+  const a = distA.nextIdAt(1700000000000 + i);
+  const b = distB.nextIdAt(1700000000000 + i);
+  assert.match(a, V8); assert.match(b, V8);
+  assert.ok(!distIds.has(a) && !distIds.has(b), "distributed ids unique");
+  distIds.add(a); distIds.add(b);
+  const ma = readStructured(a, DBKEY_LAYOUT);
+  const mb = readStructured(b, DBKEY_LAYOUT);
+  assert.ok(ma.shard >= 1 && ma.shard <= 5 && mb.shard >= 1 && mb.shard <= 5);
+  if (distPrev) assert.ok(ma.counter > distPrev, "node-a counter advances");
+  distPrev = ma.counter;
+}
+assert.equal(distA.leases().length, 1);
+assert.ok(distA.leases()[0].dimension === "counter");
+assert.ok(distA.hybridNow().physical_ms >= 1700000000000);
 
 // init() resolves (engine already up in Node)
 assert.equal(await init(), true);

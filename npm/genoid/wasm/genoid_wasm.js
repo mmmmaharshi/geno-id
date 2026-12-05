@@ -1,6 +1,139 @@
 /* @ts-self-types="./genoid_wasm.d.ts" */
 
 /**
+ * Distributed leased generator backed by a JavaScript-hosted allocator.
+ */
+export class DistributedGenerator {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        DistributedGeneratorFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_distributedgenerator_free(ptr, 0);
+    }
+    /**
+     * @returns {string}
+     */
+    hybridNow() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.distributedgenerator_hybridNow(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    leasesJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.distributedgenerator_leasesJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @param {any} layout
+     * @param {string} node_id
+     * @param {any} allocator
+     * @param {number} block_size
+     * @param {number} lease_ttl_ms
+     */
+    constructor(layout, node_id, allocator, block_size, lease_ttl_ms) {
+        const val2 = +block_size;
+        const val3 = +lease_ttl_ms;
+        const ptr0 = passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.distributedgenerator_new(layout, ptr0, len0, allocator, val2, val3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        DistributedGeneratorFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    nextIdAt(now_ms) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.distributedgenerator_nextIdAt(this.__wbg_ptr, now_ms);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    nextId() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.distributedgenerator_nextId(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @param {any} remote
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    observe(remote, now_ms) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.distributedgenerator_observe(this.__wbg_ptr, remote, now_ms);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) DistributedGenerator.prototype[Symbol.dispose] = DistributedGenerator.prototype.free;
+
+/**
  * Fill gaps with `random` filler so the layout covers all 128 UUID bits.
  * @param {string} name
  * @param {any} fields
@@ -157,6 +290,48 @@ export function getStructuredGenerationMode() {
 }
 
 /**
+ * HMAC-SHA256 over raw bytes.
+ * @param {Uint8Array} data
+ * @param {Uint8Array} key
+ * @returns {Uint8Array}
+ */
+export function hmacSha256(data, key) {
+    const ret = wasm.hmacSha256(data, key);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * XOR every encrypted field with a keyed stream.
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {string}
+ */
+export function mask(id, layout, key) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.mask(ptr0, len0, layout, key);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).
  * @param {string} uuid
  * @param {any} layout
@@ -200,6 +375,34 @@ export function readStructuredBigInt(uuid, layout) {
 }
 
 /**
+ * Write a keyed integrity tag into the layout's mac field.
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {string}
+ */
+export function seal(id, layout, key) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.seal(ptr0, len0, layout, key);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Format 16 bytes as hyphenated lowercase UUID text.
  * @param {Uint8Array} bytes
  * @returns {string}
@@ -220,6 +423,34 @@ export function toUuidString(bytes) {
         return getStringFromWasm0(ptr1, len1);
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Undo mask().
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {string}
+ */
+export function unmask(id, layout, key) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.unmask(ptr0, len0, layout, key);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -246,6 +477,23 @@ export function uuidToBytes(uuid) {
 export function validateLayout(layout) {
     const ret = wasm.validateLayout(layout);
     return ret !== 0;
+}
+
+/**
+ * Check the keyed integrity tag.
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {boolean}
+ */
+export function verify(id, layout, key) {
+    const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.verify(ptr0, len0, layout, key);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -329,6 +577,10 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_apply_bfe2b07b146427e2: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = arg0.apply(arg1, arg2);
+            return ret;
+        }, arguments); },
         __wbg_call_40b008ba32f73991: function() { return handleError(function (arg0, arg1) {
             const ret = arg0.call(arg1);
             return ret;
@@ -343,6 +595,10 @@ function __wbg_get_imports() {
         },
         __wbg_getRandomValues_5d8c030b527203a6: function() { return handleError(function (arg0, arg1) {
             globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
+        }, arguments); },
+        __wbg_get_2080c49015e35254: function() { return handleError(function (arg0, arg1) {
+            const ret = Reflect.get(arg0, arg1);
+            return ret;
         }, arguments); },
         __wbg_get_635eea311fa1a291: function() { return handleError(function (arg0, arg1) {
             const ret = Reflect.get(arg0, arg1);
@@ -441,6 +697,10 @@ function __wbg_get_imports() {
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
+        __wbg_push_c9f4893fc209f768: function(arg0, arg1) {
+            const ret = arg0.push(arg1);
+            return ret;
+        },
         __wbg_set_2793479888329cb6: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = Reflect.set(arg0, arg1, arg2);
             return ret;
@@ -489,6 +749,10 @@ function __wbg_get_imports() {
         "./genoid_wasm_bg.js": import0,
     };
 }
+
+const DistributedGeneratorFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_distributedgenerator_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

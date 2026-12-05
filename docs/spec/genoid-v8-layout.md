@@ -317,6 +317,8 @@ A layout may declare one `mac` field (32 or 64 bits) and any number of
   `seal(mask(id, ...), ...)`. Masking after sealing invalidates the tag.
 
 The key is a caller-supplied 32 bytes; the layout ID domain-separates layouts.
+The JS entries expose `seal`, `verify`, `mask`, `unmask`, and
+`hmacSha256` with the same semantics.
 
 ## 14. PostgreSQL integration
 
@@ -369,6 +371,9 @@ but can never reuse it.
   when a block is exhausted, its tick advances past the lease tick, or the
   lease expires. It never emits from an expired lease.
 - One allocator instance serves one layout, holding every counter dimension.
+- The JS entry points expose `DistributedGenerator` over a synchronous
+  host allocator object. Numbers cross as JS doubles, so counter ranges above
+  2^53 need a Rust-side allocator.
 - `HttpCounterAllocator` calls `serve_counter_allocator` over HTTP.
   The server is a thin front end over `InMemoryCounterAllocator`, so the
   persisted-before-return invariant is unchanged. Wire errors map back to
