@@ -127,6 +127,27 @@
       "domain": "RFC 4231 test cases 1 (20-byte key), 2 (Jefe), 6 (131-byte key hashed first)",
       "properties": "byte-exact tags for all three cases",
       "result": "cargo test secure hmac_matches_rfc4231_* PASS (3/3)"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
+      "domain": "n in [2, 64], x1 any u64 accepted on first draw (full 64-bit input width)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (complements the 32-bit-width harness at n <= 1024)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u128_symbolic_accepted_first",
+      "target": "crates/genoid/src/bounded.rs bounded_u128 (shipped)",
+      "domain": "n symbolic in (2^64, 2^65], x1 any u128 with (x1 & 2^65-1) < n",
+      "properties": "result == x1 & (2^65 - 1); exactly one 128-bit draw consumed",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u128_symbolic_reject_then_accept",
+      "target": "crates/genoid/src/bounded.rs bounded_u128 (shipped)",
+      "domain": "n symbolic in (2^64, 2^65], x1 masked >= n (rejected), x2 masked < n (accepted)",
+      "properties": "result == x2 & (2^65 - 1); exactly two draws consumed",
+      "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
   "pass": true

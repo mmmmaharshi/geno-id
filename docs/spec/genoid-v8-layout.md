@@ -515,9 +515,10 @@ it on every push; the archived result is `results/conformance-python.json`.
 
 The shipped Rust core is also machine-checked with Kani
 (`crates/genoid/src/kani_proofs.rs`, `#[cfg(kani)]`): `bounded_u64` range and
-rejection-consumption over the full u64 domain, multiply-high equality at
-32-bit width, `bounded_u128` mask-rejection at fixed 65-bit and 101-bit
-bounds, the allocator allocation-pointer transition extracted as
+rejection-consumption over the full u64 domain, multiply-high equality
+(32-bit inputs for n <= 1024 and full 64-bit inputs for n <= 64),
+`bounded_u128` mask-rejection at fixed 65-bit and 101-bit bounds and for
+symbolic n in (2^64, 2^65], the allocator allocation-pointer transition extracted as
 `alloc_transition` (the same transition `lean/Genoid/Alloc.lean` models),
 and the lease fencing core (`lease_matches` characterization and
 `renew_transition` branch correctness) used by `renew`/`validate`, plus
