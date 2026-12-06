@@ -387,7 +387,7 @@ fn type_from_tag(tag: u8) -> Result<FieldType, String> {
     })
 }
 
-fn encode_layout(layout: &V8Layout) -> Vec<u8> {
+pub(crate) fn encode_layout(layout: &V8Layout) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
     w_str(&mut out, &layout.name);
     w_u32(&mut out, layout.fields.len() as u32);
@@ -446,6 +446,9 @@ impl<'a> BytesCursor<'a> {
     fn done(&self) -> bool {
         self.pos == self.bytes.len()
     }
+    fn remaining(&self) -> usize {
+        self.bytes.len() - self.pos
+    }
 }
 
 fn decode_constraint(c: &mut BytesCursor<'_>) -> Result<Option<Constraint>, String> {
@@ -456,6 +459,9 @@ fn decode_constraint(c: &mut BytesCursor<'_>) -> Result<Option<Constraint>, Stri
                 0 => None,
                 1 => {
                     let n = c.u32()? as usize;
+                    if n > c.remaining() / 8 {
+                        return Err("allowed count exceeds remaining registry bytes".into());
+                    }
                     let mut values = Vec::with_capacity(n);
                     for _ in 0..n {
                         values.push(c.u64()?);
@@ -490,7 +496,7 @@ fn decode_constraint(c: &mut BytesCursor<'_>) -> Result<Option<Constraint>, Stri
     }
 }
 
-fn decode_layout(bytes: &[u8]) -> Result<V8Layout, String> {
+pub(crate) fn decode_layout(bytes: &[u8]) -> Result<V8Layout, String> {
     let mut c = BytesCursor { bytes, pos: 0 };
     let name = c.string()?;
     let count = c.u32()? as usize;
@@ -733,5 +739,48 @@ impl<S: DurableStore> PersistentLayoutRegistry<S> {
     /// True when no layouts are registered.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+#[cfg(test)]
+mod codec_tests {
+    use super::*;
+    use crate::structured::{
+        conformance_layout, dbkey_layout, eventsourcing_layout, multitenant_layout,
+    };
+
+    #[test]
+    fn layout_codec_roundtrips_shipped_layouts() {
+        for layout in [
+            dbkey_layout(),
+            multitenant_layout(),
+            eventsourcing_layout(),
+            conformance_layout(),
+        ] {
+            let encoded = encode_layout(&layout);
+            assert_eq!(decode_layout(&encoded), Ok(layout));
+        }
+    }
+
+    #[test]
+    fn layout_codec_rejects_every_truncation() {
+        let encoded = encode_layout(&dbkey_layout());
+        for cut in 0..encoded.len() {
+            assert!(decode_layout(&encoded[..cut]).is_err(), "cut {cut}");
+        }
+    }
+
+    #[test]
+    fn layout_codec_rejects_every_single_byte_tamper() {
+        let layout = dbkey_layout();
+        let encoded = encode_layout(&layout);
+        for i in 0..encoded.len() {
+            let mut tampered = encoded.clone();
+            tampered[i] ^= 0xFF;
+            match decode_layout(&tampered) {
+                Ok(decoded) => assert_ne!(decoded, layout, "byte {i}"),
+                Err(_) => {}
+            }
+        }
     }
 }

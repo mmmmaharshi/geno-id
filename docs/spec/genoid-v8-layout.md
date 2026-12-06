@@ -489,7 +489,13 @@ local one except at `(u64::MAX, u32::MAX)`). The `FileStore` sibling
 temp-path properties are unit-tested (`temp_path_for`); the fsync/rename
 ordering itself is covered by the crash/chaos suites, not model-checked.
 Registry signature byte-exactness is cross-checked by the Python
-implementation against a Rust vector (section 10).
+implementation against a Rust vector (section 10). The registry layout
+codec is covered by exhaustive deterministic tests (roundtrip over the
+shipped layouts, every truncation point, every single-byte tamper);
+symbolic Kani harnesses over the heap-heavy codec did not terminate and
+were replaced by these tests, which caught a capacity-overflow in
+`decode_constraint` (allowed-count now bounded by remaining bytes before
+allocation).
 CI reruns all harnesses on every push; archived results are in
 `results/kani-proofs.json`.
 

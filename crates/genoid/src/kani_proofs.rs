@@ -3,8 +3,9 @@ use crate::dist::{
     alloc_transition, hlc_advance, hlc_observe, hlc_step, lease_matches, renew_transition,
     temp_path_for, AllocError, Lease,
 };
-use crate::registry::signature_message;
+use crate::registry::{decode_layout, encode_layout, signature_message};
 use crate::rng::Entropy;
+use crate::structured::{Constraint, FieldType, V8Field, V8Layout};
 use std::os::unix::ffi::OsStringExt;
 
 struct TwoWords {

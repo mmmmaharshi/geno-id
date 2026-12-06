@@ -99,6 +99,13 @@
       "domain": "all values symbolic",
       "properties": "result == (to, 0) when to > physical else unchanged; never decreases lexicographically",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "layout_codec_roundtrip_tamper_truncation (exhaustive unit tests, not Kani)",
+      "target": "crates/genoid/src/registry.rs encode_layout/decode_layout (shipped codec)",
+      "domain": "all four shipped layouts; every truncation point; every single-byte 0xFF tamper position",
+      "properties": "decode(encode(l)) == l for shipped layouts; every proper prefix is Err; every single-byte tamper is Err or decodes to a different layout",
+      "result": "cargo test registry::codec_tests PASS (3 tests). Kani symbolic harnesses over this heap-heavy codec (String/Vec cursor) did not terminate and were replaced by these exhaustive tests, which found and fixed a capacity-overflow abort in decode_constraint: allowed-count from untrusted bytes now bounded by remaining bytes before allocation"
     }
   ],
   "pass": true
