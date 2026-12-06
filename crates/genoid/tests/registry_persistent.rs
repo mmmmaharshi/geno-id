@@ -150,3 +150,43 @@ fn signature_covers_the_whole_declaration() {
     );
     assert!(!verify_layout_signature(&changed, &key, &sig));
 }
+
+#[test]
+fn every_single_byte_tamper_fails_load() {
+    let key = [9u8; 32];
+    let store = Arc::new(MemoryStore::new());
+    {
+        let reg = PersistentLayoutRegistry::new(store.clone(), key).unwrap();
+        reg.register(dbkey_layout()).unwrap();
+        reg.register(genoid::multitenant_layout()).unwrap();
+    }
+    let snapshot = store.snapshot().expect("persisted bytes");
+    assert!(snapshot.len() > 128);
+    for pos in 0..snapshot.len() {
+        let mut tampered = snapshot.clone();
+        tampered[pos] ^= 0xFF;
+        let bad = MemoryStore::from_snapshot(Some(tampered));
+        assert!(
+            PersistentLayoutRegistry::new(bad, key).is_err(),
+            "flip at {pos} must be detected"
+        );
+    }
+}
+
+#[test]
+fn every_truncation_fails_load() {
+    let key = [10u8; 32];
+    let store = Arc::new(MemoryStore::new());
+    {
+        let reg = PersistentLayoutRegistry::new(store.clone(), key).unwrap();
+        reg.register(dbkey_layout()).unwrap();
+    }
+    let snapshot = store.snapshot().expect("persisted bytes");
+    for cut in 0..snapshot.len() {
+        let bad = MemoryStore::from_snapshot(Some(snapshot[..cut].to_vec()));
+        assert!(
+            PersistentLayoutRegistry::new(bad, key).is_err(),
+            "truncation at {cut} must be detected"
+        );
+    }
+}

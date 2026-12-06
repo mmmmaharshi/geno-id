@@ -106,6 +106,27 @@
       "domain": "all four shipped layouts; every truncation point; every single-byte 0xFF tamper position",
       "properties": "decode(encode(l)) == l for shipped layouts; every proper prefix is Err; every single-byte tamper is Err or decodes to a different layout",
       "result": "cargo test registry::codec_tests PASS (3 tests). Kani symbolic harnesses over this heap-heavy codec (String/Vec cursor) did not terminate and were replaced by these exhaustive tests, which found and fixed a capacity-overflow abort in decode_constraint: allowed-count from untrusted bytes now bounded by remaining bytes before allocation"
+    },
+    {
+      "name": "alloc_state_codec_exhaustive (deterministic tests, not Kani)",
+      "target": "crates/genoid/src/dist.rs encode_state/decode_state (shipped AllocState codec)",
+      "domain": "representative state over the dbkey dimension (lease_seq/next_tick/next_counter + 2 leases); every truncation point; every single-byte 0xFF tamper position",
+      "properties": "decode(encode(state)) == state; wrong layout id rejected; every proper prefix is Err; every single-byte tamper is Err or decodes to a different state",
+      "result": "cargo test dist::state_codec_tests PASS (4 tests incl. FileStore save/load/overwrite/missing/empty/no-temp-leftover behavioral suite)"
+    },
+    {
+      "name": "registry_state_codec_exhaustive (deterministic tests, not Kani)",
+      "target": "crates/genoid/src/registry.rs encode_registry/decode_registry via PersistentLayoutRegistry (MemoryStore snapshots, shipped layouts dbkey+multitenant)",
+      "domain": "every byte position of the persisted snapshot (xor 0xFF); every truncation point",
+      "properties": "every single-byte tamper fails load; every truncation fails load (signature + fingerprint verification over canonical layout bytes)",
+      "result": "cargo test registry_persistent every_single_byte_tamper_fails_load + every_truncation_fails_load PASS"
+    },
+    {
+      "name": "hmac_sha256 RFC 4231 vectors 1/2/6 (deterministic tests, not Kani)",
+      "target": "crates/genoid/src/secure.rs hmac_sha256 (shipped)",
+      "domain": "RFC 4231 test cases 1 (20-byte key), 2 (Jefe), 6 (131-byte key hashed first)",
+      "properties": "byte-exact tags for all three cases",
+      "result": "cargo test secure hmac_matches_rfc4231_* PASS (3/3)"
     }
   ],
   "pass": true

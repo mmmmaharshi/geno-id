@@ -1111,3 +1111,138 @@ mod temp_path_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod state_codec_tests {
+    use super::*;
+    use crate::dbkey_layout;
+
+    fn sample_state() -> (
+        AllocState,
+        [u8; 16],
+        std::collections::BTreeMap<String, u128>,
+    ) {
+        let layout = dbkey_layout();
+        let maxima = counter_maxima(&layout).unwrap();
+        let id = crate::registry::layout_id(&layout);
+        let mut state = AllocState {
+            dimensions: maxima
+                .keys()
+                .map(|k| (k.clone(), DimensionState::default()))
+                .collect(),
+        };
+        let dim = state.dimensions.get_mut("counter").unwrap();
+        dim.lease_seq = 7;
+        dim.next_tick = 1_700_000_000_000;
+        dim.next_counter = 12345;
+        dim.leases.insert(
+            "node-a".to_string(),
+            Lease {
+                epoch: 3,
+                dimension: "counter".to_string(),
+                node_id: "node-a".to_string(),
+                tick: 1_700_000_000_000,
+                start: 100,
+                end_exclusive: 164,
+                expires_at_ms: 1_700_000_060_000,
+            },
+        );
+        dim.leases.insert(
+            "node-b".to_string(),
+            Lease {
+                epoch: 1,
+                dimension: "counter".to_string(),
+                node_id: "node-b".to_string(),
+                tick: 1_700_000_000_000,
+                start: 164,
+                end_exclusive: 228,
+                expires_at_ms: 1_700_000_060_000,
+            },
+        );
+        (state, id, maxima)
+    }
+
+    fn states_equal(a: &AllocState, b: &AllocState) -> bool {
+        if a.dimensions.len() != b.dimensions.len() {
+            return false;
+        }
+        a.dimensions.iter().all(|(name, dim)| {
+            b.dimensions.get(name).is_some_and(|o| {
+                dim.lease_seq == o.lease_seq
+                    && dim.next_tick == o.next_tick
+                    && dim.next_counter == o.next_counter
+                    && dim.leases == o.leases
+            })
+        })
+    }
+
+    #[test]
+    fn alloc_state_codec_roundtrips() {
+        let (state, id, maxima) = sample_state();
+        let encoded = encode_state(&id, &state);
+        let decoded = decode_state(&encoded, &id, &maxima).unwrap();
+        assert!(states_equal(&decoded, &state));
+        let other_id = crate::registry::layout_id(&crate::multitenant_layout());
+        assert!(decode_state(&encoded, &other_id, &maxima).is_err());
+    }
+
+    #[test]
+    fn alloc_state_codec_rejects_every_truncation() {
+        let (state, id, maxima) = sample_state();
+        let encoded = encode_state(&id, &state);
+        for cut in 0..encoded.len() {
+            assert!(
+                decode_state(&encoded[..cut], &id, &maxima).is_err(),
+                "cut {cut}"
+            );
+        }
+    }
+
+    #[test]
+    fn alloc_state_codec_rejects_every_single_byte_tamper() {
+        let (state, id, maxima) = sample_state();
+        let encoded = encode_state(&id, &state);
+        for i in 0..encoded.len() {
+            let mut tampered = encoded.clone();
+            tampered[i] ^= 0xFF;
+            match decode_state(&tampered, &id, &maxima) {
+                Ok(decoded) => {
+                    assert!(!states_equal(&decoded, &state), "byte {i}");
+                }
+                Err(_) => {}
+            }
+        }
+    }
+
+    fn temp_store(tag: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("genoid-fs-{tag}-{}-{nanos}", std::process::id()))
+    }
+
+    #[test]
+    fn filestore_save_load_overwrite_and_edges() {
+        let dir = temp_store("roundtrip");
+        let path = dir.join("nested").join("alloc.bin");
+        let store = FileStore::new(path.clone());
+        assert_eq!(store.load().unwrap(), None);
+        store.save(b"first-state").unwrap();
+        assert_eq!(store.load().unwrap(), Some(b"first-state".to_vec()));
+        store.save(b"second-state-longer").unwrap();
+        assert_eq!(store.load().unwrap(), Some(b"second-state-longer".to_vec()));
+        let entries: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(
+            entries.len(),
+            1,
+            "temp sibling must not remain: {entries:?}"
+        );
+        std::fs::write(&path, b"").unwrap();
+        assert_eq!(store.load().unwrap(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

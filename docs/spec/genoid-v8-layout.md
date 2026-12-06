@@ -534,7 +534,12 @@ shipped layouts, every truncation point, every single-byte tamper);
 symbolic Kani harnesses over the heap-heavy codec did not terminate and
 were replaced by these tests, which caught a capacity-overflow in
 `decode_constraint` (allowed-count now bounded by remaining bytes before
-allocation).
+allocation). The same exhaustive pattern covers the remaining codecs:
+`AllocState` encode/decode (roundtrip over a representative two-lease
+state, every truncation, every single-byte tamper), the signed registry
+state (every byte flip and every truncation fails load), `FileStore`
+save/load/overwrite semantics, and HMAC-SHA256 against RFC 4231 vectors
+(cases 1, 2, and the long-key case 6).
 CI reruns all harnesses on every push; archived results are in
 `results/kani-proofs.json`.
 
