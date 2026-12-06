@@ -169,6 +169,20 @@
       "domain": "n symbolic in (2^64, 2^65], x1 masked >= n (rejected), x2 masked < n (accepted)",
       "properties": "result == x2 & (2^65 - 1); exactly two draws consumed",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u128_symbolic80_accepted_first",
+      "target": "crates/genoid/src/bounded.rs bounded_u128 (shipped)",
+      "domain": "n symbolic in (2^65, 2^80], x1 any u128 with (x1 & mask(n)) < n, mask(n) derived as in shipped code (bit-length of n-1)",
+      "properties": "result == x1 & mask(n); exactly one draw consumed",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u128_symbolic80_reject_then_accept",
+      "target": "crates/genoid/src/bounded.rs bounded_u128 (shipped)",
+      "domain": "n symbolic in (2^65, 2^80], x1 masked >= n (rejected), x2 masked < n (accepted)",
+      "properties": "result == x2 & mask(n); exactly two draws consumed",
+      "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
   "pass": true

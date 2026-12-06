@@ -326,3 +326,38 @@ fn bounded_u64_mulhi_equality_60() {
     let r = bounded_u64(&mut e, n);
     assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
 }
+
+#[kani::proof]
+fn bounded_u128_symbolic80_accepted_first() {
+    let x1: u128 = kani::any();
+    let n: u128 = kani::any();
+    if !(n > (1u128 << 65) && n <= (1u128 << 80)) {
+        return;
+    }
+    let bits = 128 - (n - 1).leading_zeros();
+    let mask: u128 = (1u128 << bits) - 1;
+    if (x1 & mask) >= n {
+        return;
+    }
+    let mut e = TwoWords128 { xs: [x1, x1], i: 0 };
+    let r = bounded_u128(&mut e, n);
+    assert!(r == (x1 & mask) && e.i == 1);
+}
+
+#[kani::proof]
+fn bounded_u128_symbolic80_reject_then_accept() {
+    let x1: u128 = kani::any();
+    let x2: u128 = kani::any();
+    let n: u128 = kani::any();
+    if !(n > (1u128 << 65) && n <= (1u128 << 80)) {
+        return;
+    }
+    let bits = 128 - (n - 1).leading_zeros();
+    let mask: u128 = (1u128 << bits) - 1;
+    if (x1 & mask) < n || (x2 & mask) >= n {
+        return;
+    }
+    let mut e = TwoWords128 { xs: [x1, x2], i: 0 };
+    let r = bounded_u128(&mut e, n);
+    assert!(r == (x2 & mask) && e.i == 2);
+}
