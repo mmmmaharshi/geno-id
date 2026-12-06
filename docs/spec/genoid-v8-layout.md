@@ -419,7 +419,13 @@ but can never reuse it.
 - `HttpCounterAllocator` calls `serve_counter_allocator` over HTTP.
   The server is a thin front end over `InMemoryCounterAllocator`, so the
   persisted-before-return invariant is unchanged. Wire errors map back to
-  `AllocError` kinds (stale/expired/invalid/store).
+  `AllocError` kinds (stale/expired/invalid/store). The client retries a
+  transport failure (connect/reset/incomplete response) exactly once;
+  application errors are never retried. A retried acquire is safe: the
+  first attempt's lease, if the server processed it, was persisted before
+  return and is superseded by the reacquisition's higher epoch, so at most
+  one block is wasted and no range is ever reused
+  (`http_allocator_retry_after_dropped_response_does_not_double_lease`).
 - Multi-host evidence (`scripts/multi-host-allocator-test.ps1`, Podman):
   server container with the store volume plus two client containers on an
   isolated network; clients SIGKILLed mid-stream and restarted, server

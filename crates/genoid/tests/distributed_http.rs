@@ -5,17 +5,17 @@
 //! mid-block, restarts one, and checks that no counter value is ever reused.
 
 use std::collections::HashSet;
-use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use genoid::{
     complete_layout, dbkey_layout, read_field_u64, serve_counter_allocator, uuid_to_bytes,
     validate_id, Constraint, CounterAllocator, DistributedGenerator, FieldType, FileStore,
-    HttpCounterAllocator, InMemoryCounterAllocator, OsRng, V8Field, V8Layout,
+    HttpCounterAllocator, InMemoryCounterAllocator, Lease, OsRng, V8Field, V8Layout,
 };
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -371,5 +371,138 @@ fn multi_process_chaos_multi_counter_never_reuses() {
         }
     }
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn json_u64(body: &str, key: &str) -> u64 {
+    json_u128(body, key) as u64
+}
+
+fn json_u128(body: &str, key: &str) -> u128 {
+    let needle = format!("\"{key}\":");
+    let at = body.find(&needle).expect("key in lease json") + needle.len();
+    let digits: String = body[at..]
+        .chars()
+        .skip_while(|c| *c == ' ')
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    digits.parse().expect("numeric lease field")
+}
+
+fn json_string(body: &str, key: &str) -> String {
+    let needle = format!("\"{key}\":\"");
+    let at = body.find(&needle).expect("string key in lease json") + needle.len();
+    body[at..].chars().take_while(|c| *c != '"').collect()
+}
+
+fn spawn_drop_first_acquire_proxy(
+    real_url: &str,
+    captured: Arc<Mutex<Option<Lease>>>,
+) -> (String, Arc<AtomicBool>, std::thread::JoinHandle<()>) {
+    let real_addr = real_url.strip_prefix("http://").unwrap().to_string();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop2 = stop.clone();
+    let handle = std::thread::spawn(move || {
+        let mut dropped = false;
+        while !stop2.load(Ordering::SeqCst) {
+            let Ok((mut client, _)) = listener.accept() else {
+                std::thread::sleep(Duration::from_millis(5));
+                continue;
+            };
+            let _ = client.set_read_timeout(Some(Duration::from_secs(10)));
+            let mut req = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let mut content_len: Option<usize> = None;
+            loop {
+                match client.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        req.extend_from_slice(&chunk[..n]);
+                        if content_len.is_none() {
+                            let text = String::from_utf8_lossy(&req).to_string();
+                            for line in text.lines() {
+                                if let Some(v) = line.to_lowercase().strip_prefix("content-length:")
+                                {
+                                    content_len = v.trim().parse().ok();
+                                }
+                            }
+                        }
+                        if let Some(cl) = content_len {
+                            if let Some(he) = req.windows(4).position(|w| w == b"\r\n\r\n") {
+                                if req.len() >= he + 4 + cl {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+            let request_text = String::from_utf8_lossy(&req).to_string();
+            let is_acquire = request_text.contains("POST /acquire");
+            let Ok(mut real) = TcpStream::connect(&real_addr) else {
+                continue;
+            };
+            let _ = real.set_read_timeout(Some(Duration::from_secs(10)));
+            if real.write_all(&req).is_err() {
+                continue;
+            }
+            let mut resp = Vec::new();
+            let _ = real.read_to_end(&mut resp);
+            let resp_text = String::from_utf8_lossy(&resp).to_string();
+            if is_acquire && !dropped {
+                dropped = true;
+                if let Some(body) = resp_text.split("\r\n\r\n").nth(1) {
+                    let lease = Lease {
+                        epoch: json_u64(body, "epoch"),
+                        dimension: json_string(body, "dimension"),
+                        node_id: json_string(body, "node_id"),
+                        tick: json_u64(body, "tick"),
+                        start: json_u128(body, "start"),
+                        end_exclusive: json_u128(body, "end_exclusive"),
+                        expires_at_ms: json_u64(body, "expires_at_ms"),
+                    };
+                    *captured.lock().unwrap() = Some(lease);
+                }
+                drop(client);
+                continue;
+            }
+            let _ = client.write_all(&resp);
+        }
+    });
+    (format!("http://127.0.0.1:{port}"), stop, handle)
+}
+
+#[test]
+fn http_allocator_retry_after_dropped_response_does_not_double_lease() {
+    let dir = temp_dir("http-retry");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (real_url, stop, handle) = start_server(&dir.join("alloc.bin"));
+    let captured: Arc<Mutex<Option<Lease>>> = Arc::new(Mutex::new(None));
+    let (proxy_url, proxy_stop, proxy_handle) =
+        spawn_drop_first_acquire_proxy(&real_url, captured.clone());
+
+    let client = HttpCounterAllocator::new(&proxy_url).unwrap();
+    let lease = client.acquire("node-flaky", 1000, 1000, 10, 50).unwrap();
+    let lost = captured
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("proxy captured the dropped first lease");
+
+    assert_eq!(lease.start, lost.end_exclusive);
+    assert!(lease.epoch > lost.epoch);
+
+    let direct = HttpCounterAllocator::new(&real_url).unwrap();
+    assert!(!direct.validate(&lost, 1000).unwrap());
+    assert!(direct.validate(&lease, 1000).unwrap());
+    client.release(&lease).unwrap();
+
+    proxy_stop.store(true, Ordering::SeqCst);
+    let _ = proxy_handle.join();
+    stop_server(&stop, handle);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -300,6 +300,11 @@ pub fn serve_counter_allocator<S: DurableStore + 'static>(
     }
 }
 
+enum CallOutcome {
+    Application(AllocError),
+    Transport(AllocError),
+}
+
 /// HTTP client for a remote counter allocator.
 #[derive(Debug, Clone)]
 pub struct HttpCounterAllocator {
@@ -333,14 +338,33 @@ impl HttpCounterAllocator {
     }
 
     fn call(&self, path: &str, body: &str) -> Result<String, AllocError> {
+        let mut last_err: Option<AllocError> = None;
+        for _ in 0..2 {
+            match self.call_once(path, body) {
+                Ok(body) => return Ok(body),
+                Err(CallOutcome::Application(e)) => return Err(e),
+                Err(CallOutcome::Transport(e)) => last_err = Some(e),
+            }
+        }
+        Err(last_err.expect("at least one attempt"))
+    }
+
+    fn call_once(&self, path: &str, body: &str) -> Result<String, CallOutcome> {
         let addr = self
             .host_port
             .to_socket_addrs()
-            .map_err(|e| AllocError::Store(format!("resolve allocator: {e}")))?
+            .map_err(|e| {
+                CallOutcome::Transport(AllocError::Store(format!("resolve allocator: {e}")))
+            })?
             .next()
-            .ok_or_else(|| AllocError::Store("allocator address resolved to nothing".into()))?;
-        let mut stream = TcpStream::connect_timeout(&addr, self.timeout)
-            .map_err(|e| AllocError::Store(format!("connect allocator: {e}")))?;
+            .ok_or_else(|| {
+                CallOutcome::Transport(AllocError::Store(
+                    "allocator address resolved to nothing".into(),
+                ))
+            })?;
+        let mut stream = TcpStream::connect_timeout(&addr, self.timeout).map_err(|e| {
+            CallOutcome::Transport(AllocError::Store(format!("connect allocator: {e}")))
+        })?;
         let _ = stream.set_read_timeout(Some(self.timeout));
         let _ = stream.set_write_timeout(Some(self.timeout));
         let request = format!(
@@ -349,20 +373,29 @@ impl HttpCounterAllocator {
             body.len(),
             body
         );
-        stream
-            .write_all(request.as_bytes())
-            .map_err(|e| AllocError::Store(format!("write allocator request: {e}")))?;
+        stream.write_all(request.as_bytes()).map_err(|e| {
+            CallOutcome::Transport(AllocError::Store(format!("write allocator request: {e}")))
+        })?;
         let mut raw = Vec::new();
-        stream
-            .read_to_end(&mut raw)
-            .map_err(|e| AllocError::Store(format!("read allocator response: {e}")))?;
+        stream.read_to_end(&mut raw).map_err(|e| {
+            CallOutcome::Transport(AllocError::Store(format!("read allocator response: {e}")))
+        })?;
         let text = String::from_utf8_lossy(&raw).to_string();
         let Some(header_end) = find_header_end(text.as_bytes()) else {
-            return Err(AllocError::Store(format!("bad allocator response: {text}")));
+            return Err(CallOutcome::Transport(AllocError::Store(format!(
+                "bad allocator response: {text}"
+            ))));
         };
         let response_body = text[header_end + 4..].to_string();
         if parse_bool(&response_body, "ok") != Some(true) {
-            return Err(alloc_error_from_body(&response_body));
+            if parse_string(&response_body, "error_kind").is_some() {
+                return Err(CallOutcome::Application(alloc_error_from_body(
+                    &response_body,
+                )));
+            }
+            return Err(CallOutcome::Transport(AllocError::Store(format!(
+                "bad allocator response: {response_body}"
+            ))));
         }
         Ok(response_body)
     }
