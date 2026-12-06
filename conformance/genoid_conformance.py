@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent GenoID v8 conformance implementation.
 
-Derived solely from docs/spec/genoid-v8-layout.md (sections 1-8). Standard
+Derived solely from docs/spec/genoid-v8-layout.md (sections 1-8, 10, 16). Standard
 library only. Running this file validates the committed golden corpus in
 golden/ (canonical v8 form for every stream, full layout validation for the
 dbkey streams whose layout is given in spec section 2, SHA256SUMS integrity)
@@ -696,13 +696,13 @@ EXPECTED_LAYOUT_IDS = {
 COMPLETION_BITS = [48, 49, 50, 51, 64, 65, 66, 67]
 
 
-def complete_layout(layout):
+def complete_layout(layout, completion_bits=None):
     fields = [dict(f) for f in layout["fields"]]
     covered = [False] * 128
     for f in fields:
         for i in range(f["start"], f["start"] + f["length"]):
             covered[i] = True
-    for i in COMPLETION_BITS:
+    for i in completion_bits if completion_bits is not None else COMPLETION_BITS:
         covered[i] = True
     used = {f["name"] for f in fields}
     i = 0
@@ -748,6 +748,528 @@ def check_layout_ids():
     ]
 
 
+# --- golden stream regeneration (spec section 16) ---
+
+SEED0 = 0xDEADBEEF
+SEED1 = 0x4F15F00D
+FIXED_TIME_MS = 1700000000000
+STREAM_N = 1000
+TS_MUL = 0x85EBCA6B
+RS_MUL = 0x85EBCB6B
+
+
+class SplitMix32:
+    def __init__(self, s0, s1, mul=TS_MUL):
+        self.s = (s0 * 0x9E3779B9 + s1) & 0xFFFFFFFF
+        self.mul = mul
+
+    def next_u32(self):
+        self.s = (self.s + 0x9E3779B9) & 0xFFFFFFFF
+        z = self.s
+        z = ((z ^ (z >> 15)) * self.mul) & 0xFFFFFFFF
+        z = ((z ^ (z >> 13)) * 0xC2B2AE35) & 0xFFFFFFFF
+        z ^= z >> 16
+        return z & 0xFFFFFFFF
+
+    def fill(self, n):
+        out = bytearray()
+        while len(out) < n:
+            out += self.next_u32().to_bytes(4, "little")
+        return bytes(out[:n])
+
+    def next_u64(self):
+        return int.from_bytes(self.fill(8), "little")
+
+    def next_u128(self):
+        return int.from_bytes(self.fill(16), "little")
+
+
+class UniformPool:
+    def __init__(self, rng):
+        self.rng = rng
+        self.buf = b""
+        self.pos = 1024
+
+    def next_u32(self):
+        if self.pos + 4 > 1024:
+            self.buf = self.rng.fill(1024)
+            self.pos = 0
+        v = int.from_bytes(self.buf[self.pos : self.pos + 4], "little")
+        self.pos += 4
+        return v
+
+    def bounded(self, bound):
+        if bound == 1:
+            return 0
+        limit = ((1 << 32) // bound) * bound
+        while True:
+            v = self.next_u32()
+            if v < limit:
+                return v % bound
+
+
+def _gf(name, start, length, typ, constraint=None, value=None):
+    f = {"name": name, "start": start, "length": length, "type": typ}
+    if constraint is not None:
+        f["constraint"] = constraint
+    if value is not None:
+        f["value"] = value
+    return f
+
+
+GOLDEN_LAYOUTS = {
+    "dbkey": [
+        _gf("timestamp", 0, 48, "timestamp-ms"),
+        _gf("shard", 52, 8, "shard", {"allowed": [1, 2, 3, 4, 5]}),
+        _gf("counter", 66, 16, "counter", {"monotonic": True}),
+    ],
+    "multitenant": [
+        _gf("tenant", 0, 12, "shard", {"allowed": [1, 2, 3, 4, 5, 6, 7, 8]}),
+        _gf("region", 52, 8, "shard", {"allowed": [1, 2, 3, 4]}),
+    ],
+    "eventsourcing": [
+        _gf("stream", 0, 16, "node"),
+        _gf("seq", 66, 24, "counter", {"monotonic": True}),
+    ],
+    "conformance": [
+        _gf("window", 0, 12, "shard", {"min": 100, "max": 4999}),
+        _gf("kind", 12, 4, "fixed", None, 9),
+        _gf("wide", 66, 40, "shard"),
+    ],
+}
+
+
+def _bounded_spec(f, ts_mode=False):
+    c = f.get("constraint")
+    if c is None or c.get("monotonic"):
+        return None
+    if f["type"] in ("fixed", "timestamp-ms", "counter"):
+        return None
+    cap = (1 << 32) if ts_mode else 0xFFFFFFFF
+    space = 1 << f["length"]
+    allowed = c.get("allowed")
+    if allowed is not None:
+        if not allowed:
+            return None
+        lo = c["min"] if c.get("min") is not None else 0
+        hi = c["max"] if c.get("max") is not None else space - 1
+        eff = [a for a in allowed if lo <= a <= hi]
+        if not eff or len(eff) > cap:
+            return None
+        return {"n": len(eff), "eff": eff}
+    if c.get("min") is not None or c.get("max") is not None:
+        lo = c["min"] if c.get("min") is not None else 0
+        hi = c["max"] if c.get("max") is not None else space - 1
+        hi = min(hi, space - 1)
+        if hi < lo or hi - lo + 1 > cap:
+            return None
+        return {"n": hi - lo + 1, "lo": lo}
+    return None
+
+
+def _spec_pick(spec, i):
+    if "eff" in spec:
+        return spec["eff"][i]
+    return spec["lo"] + i
+
+
+def _spec_ok(spec, v):
+    if "eff" in spec:
+        return v in spec["eff"]
+    return spec["lo"] <= v <= spec["lo"] + spec["n"] - 1
+
+
+def _pack_groups(fields, ts_mode=False):
+    limit = (1 << 32) if ts_mode else 0xFFFFFFFF
+    groups = []
+    current = []
+    prod = 1
+    specs = [_bounded_spec(f, ts_mode) for f in fields]
+    for idx, f in enumerate(fields):
+        spec = specs[idx]
+        if spec is None:
+            if current:
+                groups.append(current)
+                current = []
+                prod = 1
+            continue
+        if current:
+            prev = fields[current[-1][0]]
+            if f["start"] != prev["start"] + prev["length"] or prod * spec["n"] > limit:
+                groups.append(current)
+                current = []
+                prod = 1
+        prod = min(prod * spec["n"], (1 << 64) - 1)
+        current.append((idx, spec))
+    if current:
+        groups.append(current)
+    return groups, specs
+
+
+def _repair_single(buf, fields, counters, layout_name, upool):
+    groups, specs = _pack_groups(fields)
+    grouped = {i for g in groups for i, _ in g}
+    for group in groups:
+        bad = [
+            (i, s)
+            for i, s in group
+            if not _spec_ok(s, read_bits(buf, fields[i]["start"], fields[i]["length"]))
+        ]
+        if not bad:
+            continue
+        total = 1
+        for _, s in bad:
+            total *= s["n"]
+        joint = upool.bounded(total)
+        for i, s in bad:
+            index = joint % s["n"]
+            joint //= s["n"]
+            f = fields[i]
+            write_bits(buf, f["start"], f["length"], _spec_pick(s, index))
+    for idx, f in enumerate(fields):
+        if idx in grouped:
+            continue
+        c = f.get("constraint")
+        if c is None:
+            continue
+        raw = read_bits(buf, f["start"], f["length"])
+        v = raw
+        changed = False
+        allowed = c.get("allowed")
+        if allowed and v not in allowed:
+            v = allowed[upool.bounded(len(allowed))]
+            changed = True
+        if c.get("min") is not None and v < c["min"]:
+            v = c["min"]
+            changed = True
+        if c.get("max") is not None and v > c["max"]:
+            v = c["max"]
+            changed = True
+        if c.get("monotonic"):
+            key = f"{layout_name}:{f['name']}"
+            field_range = 1 << f["length"]
+            reseed_range = 1 << (f["length"] - 1)
+            if key not in counters:
+                nxt = v % reseed_range
+            elif counters[key] >= field_range - 1:
+                nxt = v % reseed_range
+            else:
+                nxt = (counters[key] + 1) % field_range
+            counters[key] = nxt
+            v = nxt
+            changed = True
+        if changed:
+            write_bits(buf, f["start"], f["length"], v)
+
+
+def gen_single_parent(layout_name):
+    fields = GOLDEN_LAYOUTS[layout_name]
+    rng = SplitMix32(SEED0, SEED1)
+    pool = rng.fill(34 * 1024)
+    pool_mono = {}
+    counters = {}
+    upool = UniformPool(rng)
+    out = []
+    for n in range(1024):
+        buf = bytearray(pool[n * 34 : n * 34 + 16])
+        for f in fields:
+            if f["type"] == "timestamp-ms":
+                m = (1 << f["length"]) if f["length"] < 64 else 0
+                val = FIXED_TIME_MS % m if m else FIXED_TIME_MS
+                write_bits(buf, f["start"], f["length"], val)
+            elif f["type"] == "fixed":
+                write_bits(buf, f["start"], f["length"], f["value"])
+        for f in fields:
+            c = f.get("constraint") or {}
+            if not c.get("monotonic"):
+                continue
+            key = f"{layout_name}:{f['name']}"
+            field_range = 1 << f["length"]
+            reseed_range = 1 << (f["length"] - 1)
+            v = read_bits(buf, f["start"], f["length"])
+            if key not in pool_mono:
+                o = v % reseed_range
+            elif pool_mono[key] >= field_range - 1:
+                o = v % reseed_range
+            else:
+                o = (pool_mono[key] + 1) % field_range
+            pool_mono[key] = o
+            write_bits(buf, f["start"], f["length"], o)
+        stamp_version_variant(buf)
+        _repair_single(buf, fields, counters, layout_name, upool)
+        out.append(format_uuid(buf))
+    return out[:STREAM_N]
+
+
+def _allowed_ok(c, v):
+    allowed = c.get("allowed")
+    if allowed and v not in allowed:
+        return False
+    if c.get("min") is not None and v < c["min"]:
+        return False
+    if c.get("max") is not None and v > c["max"]:
+        return False
+    return True
+
+
+def _repair_entropy(buf, fields, ent):
+    for f in fields:
+        mask = (1 << f["length"]) - 1
+        if f["type"] == "fixed":
+            write_bits(buf, f["start"], f["length"], (f.get("value") or 0) & mask)
+            continue
+        c = f.get("constraint")
+        if c is None or c.get("monotonic"):
+            continue
+        get = read_bits(buf, f["start"], f["length"])
+        if _allowed_ok(c, get):
+            continue
+        allowed = c.get("allowed")
+        if allowed is not None:
+            if not allowed:
+                continue
+            nxt = allowed[bounded_u64(ent, len(allowed))]
+        elif c.get("min") is not None and c.get("max") is not None:
+            nxt = c["min"] + bounded_u128(ent, c["max"] - c["min"] + 1)
+        elif c.get("min") is not None:
+            hi = (1 << f["length"]) - 1 if f["length"] < 64 else MASK64
+            nxt = c["min"] + bounded_u128(ent, hi - c["min"] + 1)
+        elif c.get("max") is not None:
+            nxt = bounded_u128(ent, c["max"] + 1)
+        else:
+            continue
+        write_bits(buf, f["start"], f["length"], nxt & mask)
+
+
+class Xorshift128p:
+    def __init__(self, s0, s1):
+        self.s0 = s0 & 0xFFFFFFFF
+        self.s1 = s1 & 0xFFFFFFFF
+
+    def next_u32(self):
+        t = self.s1
+        t ^= (t << 23) & 0xFFFFFFFF
+        t ^= t >> 17
+        t ^= self.s0
+        t ^= self.s0 >> 26
+        t &= 0xFFFFFFFF
+        self.s0 = self.s1
+        self.s1 = t
+        return t
+
+    def fill(self, n):
+        out = bytearray()
+        while len(out) < n:
+            out += self.next_u32().to_bytes(4, "little")
+        return bytes(out[:n])
+
+
+def gen_two_parent(layout_name):
+    # Historical TS two-parent model (xorshift128+ era): pooled parents,
+    # per-field crossover, structured writes from snapshot cursors.
+    layout = complete_layout(SHIPPED_LAYOUTS[layout_name], [48, 49, 50, 51, 64, 65])
+    fields = layout["fields"]
+    rng = Xorshift128p(SEED0, SEED1)
+    pool = rng.fill(34 * 1024)
+    counters = {}
+    out = []
+
+    def pool_cursor(snapshot):
+        state = {"i": 0}
+
+        def rng_byte():
+            if state["i"] >= 16:
+                state["i"] = 0
+            v = snapshot[state["i"]]
+            state["i"] += 1
+            return v
+
+        return rng_byte
+
+    def draw_value(rng_byte, mod):
+        if mod <= 256:
+            return rng_byte() % mod
+        need = 1
+        while (1 << (need * 8)) < mod:
+            need += 1
+        v = 0
+        for _ in range(need):
+            v = v * 256 + rng_byte()
+        return v % mod
+
+    def pick_from(rng_byte, allowed):
+        n = len(allowed)
+        if n == 1:
+            return allowed[0]
+        limit = 256 - (256 % n)
+        x = rng_byte()
+        while x >= limit:
+            x = rng_byte()
+        return allowed[x % n]
+
+    def structured_value(f, rng_byte):
+        mod = 1 << f["length"]
+        if f["type"] == "timestamp-ms":
+            return FIXED_TIME_MS % mod
+        if f["type"] == "timestamp-us":
+            return (FIXED_TIME_MS * 1000) % mod
+        if f["type"] == "counter":
+            key = f"{layout_name}:{f['name']}"
+            cur = counters.get(key, 0) + 1
+            counters[key] = cur
+            return cur % mod
+        if f["type"] == "shard":
+            c = f.get("constraint") or {}
+            if c.get("allowed"):
+                return pick_from(rng_byte, c["allowed"]) % mod
+            return draw_value(rng_byte, mod)
+        if f["type"] in ("node", "process"):
+            return draw_value(rng_byte, mod)
+        return 0
+
+    def apply_structured(buf, rng_byte):
+        for f in fields:
+            if f["type"] == "fixed":
+                write_bits(buf, f["start"], f["length"], f.get("value") or 0)
+            elif f["type"] != "random":
+                write_bits(buf, f["start"], f["length"], structured_value(f, rng_byte))
+
+    for n in range(STREAM_N):
+        off = n * 34
+        a = bytearray(pool[off : off + 16])
+        b = bytearray(pool[off + 16 : off + 32])
+        field_select = pool[off + 32] | (pool[off + 33] << 8)
+        snap_a = bytes(a)
+        snap_b = bytes(b)
+        apply_structured(a, pool_cursor(snap_a))
+        apply_structured(b, pool_cursor(snap_b))
+        child = bytearray(16)
+        for fi, f in enumerate(fields):
+            src = a if ((field_select >> fi) & 1) == 1 else b
+            write_bits(
+                child, f["start"], f["length"], read_bits(src, f["start"], f["length"])
+            )
+        stamp_version_variant(child)
+        out.append(format_uuid(child))
+    return out
+
+
+def gen_compiled(layout_name):
+    layout = complete_layout(SHIPPED_LAYOUTS[layout_name])
+    fields = layout["fields"]
+    rng = SplitMix32(SEED0, SEED1, TS_MUL)
+    upool = UniformPool(rng)
+    groups, specs = _pack_groups(fields, ts_mode=True)
+    bounded_idx = {i for g in groups for i, _ in g}
+    mono = {}
+    last = {}
+    tick = 0
+    out = []
+    for _ in range(STREAM_N):
+        buf = bytearray(rng.fill(16))
+        now = FIXED_TIME_MS
+        needs_tick = any(
+            f["type"] in ("timestamp-ms", "timestamp-us")
+            or (f["type"] == "counter" and (f.get("constraint") or {}).get("monotonic"))
+            for f in fields
+        )
+        resolved = now
+        if needs_tick:
+            for f in fields:
+                c = f.get("constraint") or {}
+                if f["type"] == "counter" and c.get("monotonic"):
+                    reseed_mask = (1 << (f["length"] - 1)) - 1
+                    max_counter = (1 << f["length"]) - 1
+                    seed = read_bits(buf, f["start"], f["length"]) % (reseed_mask + 1)
+                    if f["name"] not in mono:
+                        val = seed
+                    elif mono[f["name"]] >= max_counter:
+                        if resolved <= tick:
+                            resolved = tick + 1
+                        val = seed
+                    else:
+                        val = (mono[f["name"]] + 1) % (max_counter + 1)
+                    mono[f["name"]] = val
+            if resolved < tick:
+                resolved = tick
+            else:
+                tick = resolved
+        for group in groups:
+            total = 1
+            for _, s in group:
+                total *= s["n"]
+            joint = upool.bounded(total)
+            for i, s in group:
+                index = joint % s["n"]
+                joint //= s["n"]
+                f = fields[i]
+                write_bits(buf, f["start"], f["length"], _spec_pick(s, index))
+        for idx, f in enumerate(fields):
+            if f["type"] == "random" or idx in bounded_idx:
+                continue
+            c = f.get("constraint") or {}
+            mod = 1 << f["length"]
+            if f["type"] == "timestamp-ms":
+                v = resolved % mod
+            elif f["type"] == "timestamp-us":
+                v = (resolved * 1000) % mod
+            elif f["type"] == "counter":
+                v = (
+                    mono[f["name"]]
+                    if c.get("monotonic")
+                    else read_bits(buf, f["start"], f["length"])
+                )
+            elif f["type"] == "fixed":
+                v = f.get("value") or 0
+            else:
+                allowed = c.get("allowed")
+                if allowed:
+                    v = allowed[upool.bounded(len(allowed))]
+                else:
+                    v = read_bits(buf, f["start"], f["length"])
+            if c.get("min") is not None and v < c["min"]:
+                v = c["min"]
+            if c.get("max") is not None and v > c["max"]:
+                v = c["max"]
+            write_bits(buf, f["start"], f["length"], v)
+        stamp_version_variant(buf)
+        out.append(format_uuid(buf))
+    return out
+
+
+def check_golden_regeneration():
+    plan = []
+    for name in ("dbkey", "multitenant", "eventsourcing", "conformance"):
+        plan.append((f"{name}-single-parent.txt", gen_single_parent(name)))
+    for name in ("dbkey", "multitenant", "eventsourcing"):
+        plan.append((f"{name}-two-parent.txt", gen_two_parent(name)))
+        plan.append((f"compiled-{name}.txt", gen_compiled(name)))
+    cases = []
+    details = {}
+    for fname, generated in sorted(plan):
+        committed = [
+            ln.strip().lower()
+            for ln in (ROOT / "golden" / fname).read_text().splitlines()
+            if ln.strip()
+        ]
+        mismatches = sum(1 for a, b in zip(generated, committed) if a != b)
+        first = next(
+            (i for i, (a, b) in enumerate(zip(generated, committed)) if a != b), None
+        )
+        details[fname] = {
+            "match": mismatches == 0 and len(generated) == len(committed),
+            "mismatches": mismatches,
+            "first_diff": first,
+        }
+        cases.append(
+            (
+                f"regenerate[{fname}]",
+                mismatches == 0 and len(generated) == len(committed),
+            )
+        )
+    return cases, details
+
+
 def main():
     lemire = check_lemire()
     layout_ids = check_layout_ids()
@@ -755,6 +1277,7 @@ def main():
     layouts = check_invalid_layouts()
     gen = check_generator()
     golden = check_golden()
+    regen_cases, regen_details = check_golden_regeneration()
 
     def ok(cases):
         return all(passed for _, passed in cases)
@@ -768,16 +1291,21 @@ def main():
 
     report = {
         "implementation": "python-stdlib (conformance/genoid_conformance.py)",
-        "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8",
+        "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8, 10, 16",
         "lemire_section4": [{"case": n, "pass": p} for n, p in lemire],
         "layout_id_section10": [{"case": n, "pass": p} for n, p in layout_ids],
         "signature_section10": [{"case": n, "pass": p} for n, p in signatures],
+        "golden_regeneration_section16": [
+            {"case": n, "pass": p} for n, p in regen_cases
+        ],
+        "golden_regeneration_details": regen_details,
         "layout_validation_section3": [{"case": n, "pass": p} for n, p in layouts],
         "generator_properties_sections5_7": [{"case": n, "pass": p} for n, p in gen],
         "golden_corpus": golden,
         "pass": ok(lemire)
         and ok(layout_ids)
         and ok(signatures)
+        and ok(regen_cases)
         and ok(layouts)
         and ok(gen)
         and golden_ok,

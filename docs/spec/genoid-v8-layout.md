@@ -463,8 +463,47 @@ archived as `results/browser-nine-env.json`. Each cell validates 10,000
 version-8 IDs with zero collisions and no page errors.
 
 An implementation is conformant when it passes the same vectors and rejects
-the same invalid layouts. The shared vectors are generated from the seeded
-path `gen_structured_many_seeded_at`.
+the same invalid layouts. The shared vectors regenerate byte-for-byte under
+the golden stream models below; `conformance/genoid_conformance.py`
+implements them and CI compares all ten committed streams exactly.
+
+### Golden stream regeneration
+
+All ten streams in `golden/` hold 1,000 UUIDs generated with seeds
+`(0xDEADBEEF, 0x4F15F00D)` at fixed time `1_700_000_000_000` ms, over the
+completed shipped layouts (section 10 completion; the two-parent model
+uses the historical completion whose covered set is bits 48-51 and 64-65
+only).
+
+Single-parent streams (`*-single-parent.txt`) use SplitMix32
+(state `seed0 * 0x9E3779B9 + seed1 mod 2^32`; each step adds `0x9E3779B9`
+and applies the finalizer multipliers `0x85EBCA6B` then `0xC2B2AE35`, bytes
+little-endian per draw). One 34x1024-byte pool is filled up front; each
+entry uses its first 16 bytes with timestamp/fixed written, a pool-level
+monotonic pass, then repair: bounded groups (adjacent bounded fields whose
+outcome product fits u32) are joint-redrawn only when a member is invalid,
+via a 1024-byte uniform pool with u32 rejection-modulo bounded draws;
+ungrouped fields take an allowed-set pick when invalid, min/max clamps,
+and the monotonic counter (first use `raw % 2^(len-1)`, then global
+increment modulo `2^len`, counters keyed `<layout>:<field>`).
+
+Two-parent streams (`*-two-parent.txt`) are the historical xorshift128+
+model: state `(s0, s1)`, step `t = s1; t ^= t<<23; t ^= t>>>17; t ^= s0;
+t ^= s0>>>26; s0 = s1; s1 = t`, emitting `s1` little-endian. The same
+34-byte-stride pool holds per entry parents A/B (16 bytes each) and a
+u16-LE field-select. Each parent receives structured writes from its own
+snapshot cursor (timestamp = fixed time; counter = a global increment
+modulo `2^len` shared across both parents; shard = rejection pick from
+snapshot bytes; node = width-matched draw). The child crosses over per
+field by the select bits; no repair pass runs (no constrained random
+fields in the shipped layouts).
+
+Compiled streams (`compiled-*.txt`) draw 16 fresh SplitMix32 bytes (same
+constant as single-parent) per UUID. Tick resolution seeds monotonic
+counters as `raw % 2^(len-1)` then increments modulo `2^len`. Bounded
+groups are always joint-redrawn from the uniform pool. Remaining fields
+take tick/fixed/raw-or-allowed-pick values with min/max clamps. Version
+and variant bits are stamped in all three models.
 
 An independent Python implementation (`conformance/genoid_conformance.py`,
 standard library only) implements sections 1-8 from this document alone. It

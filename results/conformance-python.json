@@ -1,6 +1,6 @@
 {
   "implementation": "python-stdlib (conformance/genoid_conformance.py)",
-  "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8",
+  "derived_from": "docs/spec/genoid-v8-layout.md sections 1-8, 10, 16",
   "lemire_section4": [
     {
       "case": "n=1 x=0 -> 0, no draw",
@@ -55,6 +55,100 @@
       "pass": true
     }
   ],
+  "golden_regeneration_section16": [
+    {
+      "case": "regenerate[compiled-dbkey.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[compiled-eventsourcing.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[compiled-multitenant.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[conformance-single-parent.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[dbkey-single-parent.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[dbkey-two-parent.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[eventsourcing-single-parent.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[eventsourcing-two-parent.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[multitenant-single-parent.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[multitenant-two-parent.txt]",
+      "pass": true
+    }
+  ],
+  "golden_regeneration_details": {
+    "compiled-dbkey.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "compiled-eventsourcing.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "compiled-multitenant.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "conformance-single-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "dbkey-single-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "dbkey-two-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "eventsourcing-single-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "eventsourcing-two-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "multitenant-single-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "multitenant-two-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    }
+  },
   "layout_validation_section3": [
     {
       "case": "valid dbkey layout accepted",
