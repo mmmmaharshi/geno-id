@@ -17,11 +17,32 @@
       "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
-      "name": "bounded_u64_mulhi_equality_u32",
+      "name": "bounded_u64_mulhi_equality_48",
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
-      "domain": "n in [2, 1024], x1 < 2^32 accepted on first draw",
-      "properties": "result equals Lemire multiply-high (x1 * n) >> 64",
+      "domain": "n in [2, 1024], x1 < 2^48 accepted on first draw (supersedes the former 32-bit harness)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_56",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
+      "domain": "n in [2, 256], x1 < 2^56 accepted on first draw",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_60",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
+      "domain": "n in [2, 128], x1 < 2^60 accepted on first draw",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_domain_accounting",
+      "target": "union of the mulhi-equality rectangles",
+      "domain": "(x<2^48, n<=1024) U (x<2^56, n<=256) U (x<2^60, n<=128) U (any x, n<=64)",
+      "properties": "equality proven on the union; remaining corner (large x with moderate n, and n>1024 at any width) is covered by the Lean bijection proof and dense-sample tests, not by Kani",
+      "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
       "name": "bounded_u128_accepted_first",
