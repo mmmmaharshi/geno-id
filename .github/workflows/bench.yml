@@ -136,8 +136,7 @@ jobs:
           if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
           cargo kani setup
       - run: cargo kani -p genoid --lib --default-unwind 4 2>&1 | tee kani-output.txt
-      - name: mulhi full-width n<=256 probe (exploratory, long budget)
-        continue-on-error: true
+      - name: mulhi full-width n<=256 (long budget)
         timeout-minutes: 45
         run: cargo kani -p genoid --lib --features kani-full128-probe --default-unwind 4 --harness bounded_u64_mulhi_equality_full256 2>&1 | tee kani-full128-output.txt
       - uses: actions/upload-artifact@v4
