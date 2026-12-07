@@ -41,7 +41,7 @@
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
       "domain": "(x<2^48, n<=1024) U (x<2^56, n<=256) U (x<2^60, n<=256) U (any x, n<=64)",
-      "properties": "equality proven on the union; remaining corner (x>=2^60 with n>256, x>=2^56 with n>256 at 60-bit... precisely: complement within n<=1024 is x>=2^60 & n>=257, or x in [2^56,2^60) & n>=257, or x in [2^48,2^56) & n>=257) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani",
+      "properties": "equality proven on the union; remaining corner (x>=2^60 with n>256, x>=2^56 with n>256 at 60-bit... precisely: complement within n<=1024 is x>=2^60 & n>=257, or x in [2^56,2^60) & n>=257, or x in [2^48,2^56) & n>=257) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani Attempted rectangle (any x, n<=128) in WSL on 2026-12-06: CBMC exceeded a ~10-minute budget with no verdict (twice, incl. after a server restart); not shipped as a harness.",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
