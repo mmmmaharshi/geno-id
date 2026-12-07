@@ -6,7 +6,7 @@ description = "GenoID — declarative RFC 9562 v8 UUID library (Rust port)"
 license.workspace = true
 
 [features]
-kani-full128-probe = []
+kani-mulhi-probe = []
 
 [dependencies]
 getrandom = "0.3"

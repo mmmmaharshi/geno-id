@@ -522,8 +522,8 @@ it on every push; the archived result is `results/conformance-python.json`.
 The shipped Rust core is also machine-checked with Kani
 (`crates/genoid/src/kani_proofs.rs`, `#[cfg(kani)]`): `bounded_u64` range and
 rejection-consumption over the full u64 domain, multiply-high equality
-over graded domains (48-bit inputs for n <= 1024, 56-bit and 60-bit
-inputs for n <= 256, and full 64-bit inputs for n <= 256; the remaining
+over graded domains (48-bit inputs for n <= 1024, 62-bit inputs for
+n <= 512, and full 64-bit inputs for n <= 256; the remaining
 large-input/moderate-bound corner rests on the Lean bijection),
 `bounded_u128` mask-rejection at fixed 65-bit and 101-bit bounds and for
 symbolic n in (2^64, 2^128], the allocator allocation-pointer transition extracted as
