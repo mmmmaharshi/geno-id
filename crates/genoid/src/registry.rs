@@ -777,9 +777,8 @@ mod codec_tests {
         for i in 0..encoded.len() {
             let mut tampered = encoded.clone();
             tampered[i] ^= 0xFF;
-            match decode_layout(&tampered) {
-                Ok(decoded) => assert_ne!(decoded, layout, "byte {i}"),
-                Err(_) => {}
+            if let Ok(decoded) = decode_layout(&tampered) {
+                assert_ne!(decoded, layout, "byte {i}");
             }
         }
     }

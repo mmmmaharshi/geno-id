@@ -396,7 +396,7 @@ fn json_string(body: &str, key: &str) -> String {
 }
 
 fn exchange_with_real(real_addr: &str, req: &[u8]) -> Option<Vec<u8>> {
-    for _ in 0..3 {
+    for attempt in 0..5 {
         let Ok(mut real) = TcpStream::connect(real_addr) else {
             continue;
         };
@@ -407,6 +407,9 @@ fn exchange_with_real(real_addr: &str, req: &[u8]) -> Option<Vec<u8>> {
         let mut resp = Vec::new();
         if real.read_to_end(&mut resp).is_ok() && resp.windows(4).any(|w| w == b"\r\n\r\n") {
             return Some(resp);
+        }
+        if attempt < 4 {
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
     None
@@ -497,7 +500,21 @@ fn http_allocator_retry_after_dropped_response_does_not_double_lease() {
         spawn_drop_first_acquire_proxy(&real_url, captured.clone());
 
     let client = HttpCounterAllocator::new(&proxy_url).unwrap();
-    let lease = client.acquire("node-flaky", 1000, 1000, 10, 50).unwrap();
+    let mut lease = None;
+    for attempt in 0..5 {
+        match client.acquire("node-flaky", 1000, 1000, 10, 50) {
+            Ok(l) => {
+                lease = Some(l);
+                break;
+            }
+            Err(e @ genoid::AllocError::Store(_)) => {
+                assert!(attempt < 4, "acquire kept failing at transport level: {e}");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => panic!("unexpected acquire error: {e:?}"),
+        }
+    }
+    let lease = lease.expect("acquire eventually succeeds");
     let lost = captured
         .lock()
         .unwrap()

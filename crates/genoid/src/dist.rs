@@ -1205,11 +1205,8 @@ mod state_codec_tests {
         for i in 0..encoded.len() {
             let mut tampered = encoded.clone();
             tampered[i] ^= 0xFF;
-            match decode_state(&tampered, &id, &maxima) {
-                Ok(decoded) => {
-                    assert!(!states_equal(&decoded, &state), "byte {i}");
-                }
-                Err(_) => {}
+            if let Ok(decoded) = decode_state(&tampered, &id, &maxima) {
+                assert!(!states_equal(&decoded, &state), "byte {i}");
             }
         }
     }
