@@ -40,8 +40,8 @@
     {
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
-      "domain": "(x<2^48, n<=1024) U (x<2^56, n<=256) U (x<2^60, n<=256) U (any x, n<=64)",
-      "properties": "equality proven on the union; remaining corner (x>=2^60 with n>256, x>=2^56 with n>256 at 60-bit... precisely: complement within n<=1024 is x>=2^60 & n>=257, or x in [2^56,2^60) & n>=257, or x in [2^48,2^56) & n>=257) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani Attempted rectangle (any x, n<=128) in WSL on 2026-12-06: CBMC exceeded a ~10-minute budget with no verdict (twice, incl. after a server restart); not shipped as a harness.",
+      "domain": "(x<2^48, n<=1024) U (x<2^56, n<=256) U (x<2^60, n<=256) U (any x, n<=128)",
+      "properties": "equality proven on the union; remaining corner (x>=2^60 with n>256, x>=2^56 with n>128 at 128< n <=1024 for x>=2^48... precisely: complement within n<=1024 is x>=2^60 & n>=257, x in [2^56,2^60) & n>=257, x in [2^48,2^56) & n>=257) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani. The (any x, n<=128) rectangle timed out twice in 2-core WSL (~10 min budgets, incl. one server-restart interruption) but verified in CI on the 4-core runner in 318.7s (run 47752770940, dedicated probe step).",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
@@ -150,10 +150,10 @@
       "result": "cargo test secure hmac_matches_rfc4231_* PASS (3/3)"
     },
     {
-      "name": "bounded_u64_mulhi_equality_full",
-      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped)",
-      "domain": "n in [2, 64], x1 any u64 accepted on first draw (full 64-bit input width)",
-      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (complements the 32-bit-width harness at n <= 1024)",
+      "name": "bounded_u64_mulhi_equality_full128",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-full128-probe, dedicated CI step",
+      "domain": "n in [2, 128], x1 any u64 accepted on first draw (full 64-bit input width; supersedes the former n<=64 harness)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (CI verification time 318.7s on the 4-core runner, run 47752770940)",
       "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
