@@ -27,7 +27,7 @@
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
       "domain": "(x<2^48, n<=1024) U (x<2^62, n<=512) U (any x, n<=256)",
-      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>512, x>=2^48 with n>512... precisely: complement within n<=1024 is x>=2^62 & n>=513, or x in [2^48,2^62) & n>=513) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani. The (any x, n<=256) rectangle timed out in 2-core WSL (~10 min budgets) but verified in CI on the 4-core runner in 1209-1586s across runs 47752770940/47764461481; (x<2^62, n<=512) verified in CI in 2318.9s (run 47777142066).",
+      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>512, x>=2^48 with n>512... precisely: complement within n<=1024 is x>=2^62 & n>=513, or x in [2^48,2^62) & n>=513) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani. The (any x, n<=256) rectangle timed out in 2-core WSL (~10 min budgets) but verified in CI on the 4-core runner in 1209-1586s across runs 47752770940/47764461481; (x<2^62, n<=512) verified in CI in 2318.9s (run 47777142066). Attempted rectangle (any x, n<=512) in CI run 47812142016: killed at the 90-minute step timeout mid-solve (artifact ends mid-instance, no verdict); harness removed and strict probe restored. (Any x, n<=256) had verified in 1209s in the same step configuration on run 47787047874, so the n<=512 solver cost is superlinear beyond the 90-minute budget.",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
