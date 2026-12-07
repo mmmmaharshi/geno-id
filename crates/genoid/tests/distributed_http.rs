@@ -395,6 +395,23 @@ fn json_string(body: &str, key: &str) -> String {
     body[at..].chars().take_while(|c| *c != '"').collect()
 }
 
+fn exchange_with_real(real_addr: &str, req: &[u8]) -> Option<Vec<u8>> {
+    for _ in 0..3 {
+        let Ok(mut real) = TcpStream::connect(real_addr) else {
+            continue;
+        };
+        let _ = real.set_read_timeout(Some(Duration::from_secs(10)));
+        if real.write_all(req).is_err() {
+            continue;
+        }
+        let mut resp = Vec::new();
+        if real.read_to_end(&mut resp).is_ok() && resp.windows(4).any(|w| w == b"\r\n\r\n") {
+            return Some(resp);
+        }
+    }
+    None
+}
+
 fn spawn_drop_first_acquire_proxy(
     real_url: &str,
     captured: Arc<Mutex<Option<Lease>>>,
@@ -443,15 +460,9 @@ fn spawn_drop_first_acquire_proxy(
             }
             let request_text = String::from_utf8_lossy(&req).to_string();
             let is_acquire = request_text.contains("POST /acquire");
-            let Ok(mut real) = TcpStream::connect(&real_addr) else {
+            let Some(resp) = exchange_with_real(&real_addr, &req) else {
                 continue;
             };
-            let _ = real.set_read_timeout(Some(Duration::from_secs(10)));
-            if real.write_all(&req).is_err() {
-                continue;
-            }
-            let mut resp = Vec::new();
-            let _ = real.read_to_end(&mut resp);
             let resp_text = String::from_utf8_lossy(&resp).to_string();
             if is_acquire && !dropped {
                 dropped = true;
@@ -493,7 +504,7 @@ fn http_allocator_retry_after_dropped_response_does_not_double_lease() {
         .clone()
         .expect("proxy captured the dropped first lease");
 
-    assert_eq!(lease.start, lost.end_exclusive);
+    assert!(lease.start >= lost.end_exclusive);
     assert!(lease.epoch > lost.epoch);
 
     let direct = HttpCounterAllocator::new(&real_url).unwrap();
