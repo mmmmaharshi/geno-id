@@ -316,6 +316,13 @@
       "domain": "n in [961, 1024], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
       "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI parallel probe step verified this slice in 948.9s; earlier local runs under kissat where present)",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "hmac_inner_pads_key_with_ipad_and_opad",
+      "target": "crates/genoid/src/secure.rs hmac_inner (pad construction used by hmac_sha256)",
+      "domain": "key bytes any [u8;64], key length any usize <= 64",
+      "properties": "ipad[i] == 0x36 ^ (key padded with zeros)[i] and opad[i] == 0x5c ^ (key padded)[i] for all 64 block bytes (RFC 2104 construction); the SHA-256 compression itself is the sha2 crate (asm paths, not visible to Kani) and stays covered by RFC 4231 vectors 1/2/6 and the Python signature cross-check. CI run 48130841545, verification time 875.3s",
+      "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
   "pass": true

@@ -549,8 +549,12 @@ allocation). The same exhaustive pattern covers the remaining codecs:
 state, every truncation, every single-byte tamper), the signed registry
 state (every byte flip and every truncation fails load), `FileStore`
 save/load/overwrite semantics, and HMAC-SHA256 against RFC 4231 vectors
-(cases 1, 2, and the long-key case 6).
-CI reruns all harnesses on every push; archived results are in
+(cases 1, 2, and the long-key case 6). The HMAC pad construction
+(`hmac_inner`) is additionally Kani-proven for any key of length at most
+64 (ipad/opad are the key XOR the RFC 2104 constants, zero-padded); the
+SHA-256 compression itself is the `sha2` crate and is not modelled.
+CI reruns the main harnesses on every push and the long probes on manual
+dispatch; archived results are in
 `results/kani-proofs.json`.
 
 ## 17. Non-goals in v1
