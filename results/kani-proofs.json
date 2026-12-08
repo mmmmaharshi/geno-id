@@ -27,7 +27,7 @@
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
       "domain": "(x<2^48, n<=1024) U (x<2^62, n<=1024) U (any x, n<=320)",
-      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>320... precisely complement within n<=1024 is x>=2^62 & n>=321, or x in [2^48,2^62) & n>=321) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani. (any x, n<=512) timed out in CI at 90 min (run 47812142016) and in local WSL; sliced retry: slice A (n 257..320) verified locally in 2922.6s, slices B/C/D interrupted without verdicts when the host VM died under memory pressure after ~2h CPU each (2026-12-07), harnesses removed.",
+      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>320... precisely complement within n<=1024 is x>=2^62 & n>=321, or x in [2^48,2^62) & n>=321) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani. (any x, n<=512) timed out in CI at 90 min (run 47812142016) and in local WSL; sliced retry: slice A (n 257..320) verified locally in 2922.6s, slices B/C/D interrupted without verdicts when the host VM died under memory pressure after ~2h CPU each (2026-12-07), harnesses removed; slice B solo retry (full machine) also stopped without verdict after 99m16s CPU, slices C/D not retried solo as wider slices of the same instance family.",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
@@ -244,7 +244,7 @@
       "name": "bounded_u64_mulhi_equality_full512_slice_b",
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
       "domain": "n in [321, 384], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=512))",
-      "properties": "no verdict: container killed mid-solve when the host VM died under memory pressure after ~2h CPU time (log ends mid-instance); harness removed pending a future retry window",
+      "properties": "no verdict: first attempt killed mid-solve when the host VM died under memory pressure after ~2h CPU time (log ends mid-instance); solo retry with the full machine (4 CPU, 3072m) stopped after 99m16s CPU time still without a verdict; harness removed",
       "result": "TIMEOUT (interrupted, no verdict)"
     },
     {
