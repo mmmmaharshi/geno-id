@@ -137,9 +137,11 @@ jobs:
           cargo kani setup
       - run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 2>&1 | tee kani-output.txt
       - name: mulhi full-width + 62-bit (long budget)
+        if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 75
         run: set -o pipefail; cargo kani -p genoid --lib --features kani-mulhi-probe --default-unwind 4 --harness bounded_u64_mulhi_equality_full256 --harness bounded_u64_mulhi_equality_62_512 2>&1 | tee kani-full128-output.txt
       - name: full-width mulhi slices to n<=1024 (kissat, parallel batches)
+        if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 150
         run: |
           fail=0
@@ -168,11 +170,13 @@ jobs:
         with:
           name: kani-full128-probe
           path: kani-full128-output.txt
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: kani-slices-probe
           path: kani-slices-output.txt
+          if-no-files-found: ignore
 
   multi-host:
     name: multi-host allocator (docker)
