@@ -33,7 +33,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -135,7 +135,9 @@ jobs:
         run: |
           if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
           cargo kani setup
-      - run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 2>&1 | tee kani-output.txt
+      - name: kani proofs (main harnesses)
+        timeout-minutes: 45
+        run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 2>&1 | tee kani-output.txt
       - name: mulhi full-width + 62-bit (long budget)
         if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 75
