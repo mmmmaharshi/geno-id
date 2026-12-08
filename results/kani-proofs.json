@@ -26,8 +26,8 @@
     {
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
-      "domain": "(x<2^48, n<=1024) U (x<2^62, n<=1024) U (any x, n<=320)",
-      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>320... precisely complement within n<=1024 is x>=2^62 & n>=321, or x in [2^48,2^62) & n>=321) and n>1024 at any width are covered by the Lean bijection proof, dense-sample tests, and boundary-value deterministic tests (mulhi_equality_holds_on_the_unproven_corner_boundaries in lemire_vectors.rs: n in {321,512,1024,4096,2^20,2^64-1} x x at 0/1/2, 2^48+-1, 2^62+-1, u64::MAX-1/MAX, 0xDEADBEEFCAFEBABE), not by Kani. (any x, n<=512) timed out in CI at 90 min (run 47812142016) and in local WSL; sliced retry: slice A (n 257..320) verified locally in 2922.6s, slices B/C/D interrupted without verdicts when the host VM died under memory pressure after ~2h CPU each (2026-12-07), harnesses removed; slice B solo retry (full machine) also stopped without verdict after 99m16s CPU, slices C/D not retried solo as wider slices of the same instance family.",
+      "domain": "(x<2^48, n<=1024) U (x<2^62, n<=1024) U (any x, n<=512)",
+      "properties": "equality proven on the union; remaining corner (any x, 512<n<=1024) is covered by the Lean bijection proof, dense-sample tests, and boundary-value deterministic tests (mulhi_equality_holds_on_the_unproven_corner_boundaries in lemire_vectors.rs), not yet by Kani (full1024 kissat slices in progress); n>1024 at any width likewise rests on Lean + tests. (any x, n<=512) timed out in CI at 90 min under CaDiCaL (run 47812142016) and locally; with the kissat solver attribute, slices B/C/D verified locally in 570.4s/708.5s/827.5s (slice A verified under CaDiCaL in 2922.6s). Full1024 slices E/F/H additionally verified locally with kissat (1362.7s/1324.9s/1131.8s); G interrupted locally at 24m without verdict; E-L queued in the CI parallel kissat probe step.",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
@@ -244,22 +244,78 @@
       "name": "bounded_u64_mulhi_equality_full512_slice_b",
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
       "domain": "n in [321, 384], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=512))",
-      "properties": "no verdict: first attempt killed mid-solve when the host VM died under memory pressure after ~2h CPU time (log ends mid-instance); solo retry with the full machine (4 CPU, 3072m) stopped after 99m16s CPU time still without a verdict; harness removed",
-      "result": "TIMEOUT (interrupted, no verdict)"
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat via #[kani::solver(kissat)]; local Podman container, verification time 570.4s; CaDiCaL timed out on this slice solo after 99m16s CPU and in parallel after ~2h CPU each)",
+      "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
       "name": "bounded_u64_mulhi_equality_full512_slice_c",
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
       "domain": "n in [385, 448], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=512))",
-      "properties": "no verdict: container killed mid-solve when the host VM died under memory pressure after ~2h CPU time (log ends mid-instance); harness removed pending a future retry window",
-      "result": "TIMEOUT (interrupted, no verdict)"
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; local Podman container, verification time 708.5s; CaDiCaL parallel attempt interrupted without verdict (~2h CPU) when the host VM died)",
+      "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
       "name": "bounded_u64_mulhi_equality_full512_slice_d",
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
       "domain": "n in [449, 512], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=512))",
-      "properties": "no verdict: container killed mid-solve when the host VM died under memory pressure after ~2h CPU time (log ends mid-instance); harness removed pending a future retry window",
-      "result": "TIMEOUT (interrupted, no verdict)"
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; local Podman container, verification time 827.5s; CaDiCaL parallel attempt interrupted without verdict (~2h CPU) when the host VM died)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_e",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [513, 576], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; local Podman container, 4-way parallel, verification time 1362.7s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_f",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [577, 640], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; local Podman container, 4-way parallel, verification time 1324.9s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_g",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [641, 704], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "no verdict: local run interrupted at 24m CPU when the host VM was stopped to free memory for the CI push; queued in the CI parallel kissat probe step",
+      "result": "TIMEOUT (interrupted locally, no verdict; queued in CI)"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_h",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [705, 768], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; local Podman container, 4-way parallel, verification time 1131.8s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_i",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [769, 832], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat); not run locally, queued in the CI parallel kissat probe step (bench.yml)",
+      "result": "QUEUED (CI probe step)"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_j",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [833, 896], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat); not run locally, queued in the CI parallel kissat probe step (bench.yml)",
+      "result": "QUEUED (CI probe step)"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_k",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [897, 960], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat); not run locally, queued in the CI parallel kissat probe step (bench.yml)",
+      "result": "QUEUED (CI probe step)"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full1024_slice_l",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [961, 1024], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=1024))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat); not run locally, queued in the CI parallel kissat probe step (bench.yml)",
+      "result": "QUEUED (CI probe step)"
     }
   ],
   "pass": true

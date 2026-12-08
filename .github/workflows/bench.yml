@@ -118,7 +118,7 @@ jobs:
   kani:
     name: kani proofs (genoid lib)
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -139,6 +139,25 @@ jobs:
       - name: mulhi full-width + 62-bit (long budget)
         timeout-minutes: 75
         run: set -o pipefail; cargo kani -p genoid --lib --features kani-mulhi-probe --default-unwind 4 --harness bounded_u64_mulhi_equality_full256 --harness bounded_u64_mulhi_equality_62_512 2>&1 | tee kani-full128-output.txt
+      - name: full-width mulhi slices to n<=1024 (kissat, parallel batches)
+        timeout-minutes: 150
+        run: |
+          fail=0
+          batch() {
+            pids=""
+            for h in "$@"; do
+              cargo kani -p genoid --lib --features kani-mulhi-probe --default-unwind 4 --harness "$h" > "kani-$h.txt" 2>&1 &
+              pids="$pids $!"
+            done
+            for p in $pids; do wait $p || fail=1; done
+          }
+          S=bounded_u64_mulhi_equality
+          batch ${S}_full512_slice_a ${S}_full512_slice_b ${S}_full512_slice_c ${S}_full512_slice_d
+          batch ${S}_full1024_slice_e ${S}_full1024_slice_f ${S}_full1024_slice_g ${S}_full1024_slice_h
+          batch ${S}_full1024_slice_i ${S}_full1024_slice_j ${S}_full1024_slice_k ${S}_full1024_slice_l
+          cat kani-${S}_full*.txt > kani-slices-output.txt
+          grep -c 'VERIFICATION:- SUCCESSFUL' kani-slices-output.txt
+          exit $fail
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -149,6 +168,11 @@ jobs:
         with:
           name: kani-full128-probe
           path: kani-full128-output.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kani-slices-probe
+          path: kani-slices-output.txt
 
   multi-host:
     name: multi-host allocator (docker)
