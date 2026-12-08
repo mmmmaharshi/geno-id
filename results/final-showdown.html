@@ -23,7 +23,7 @@ pre { background: #0e1525; border: 1px solid #1d2a45; border-radius: 8px; paddin
       overflow: auto; color: #b8c6e2; font-size: 12.5px; line-height: 1.45; }
 code { background: #141b2e; padding: 1px 5px; border-radius: 4px; }
 .note { color: #7f8aa3; font-size: 13px; margin-top: 8px; max-width: 1180px; }
-</style></head><body><h1>GenoID End-State Showdown</h1><div class="sub">commit b8048fc &middot; 2026-12-05 23:48 &middot; same-host measurements; ratios only</div><div class="grid"><div class="card"><div class="k">Core conformance</div><div class="v pass">16 / 16 PASS</div></div><div class="card"><div class="k">Lean model</div><div class="v pass">160 theorems</div></div><div class="card"><div class="k">Nine gates</div><div class="v pass">ALL PASSED</div></div><div class="card"><div class="k">PostgreSQL live</div><div class="v pass">200 rows / 5 partitions</div></div><div class="card"><div class="k">Nine environments</div><div class="v pass">9 / 9 PASS</div></div></div><h2>Cost model: prefix vs pinned</h2><table><tr><th>Workload</th><th>Smith range</th><th>Calibrated range</th><th>Predicted</th><th>Measured</th></tr><tr><td>prefix (no timestamp)</td><td>28.35 ms</td><td>0.041 ms</td><td>3.06x</td><td><span class="pass">684.4x</span></td></tr><tr><td>timestamp-pinned</td><td>31.33 ms</td><td>39.22 ms</td><td>1.16x</td><td><span class="fail">0.80x</span></td></tr></table><div class="note">The prefix result is real: the calibrated range field sits at bit 0 and uses a BLOB prefix index. The pinned prediction does not hold: both plans full-scan, and the calibrated order is slightly slower. The cost model is a prefix-vs-scan model, not a smooth bit-offset model.</div><div class="row"><span class="label">prefix: Smith</span><div class="track"><div class="bar warnbar" style="width:100.0%"></div></div><span class="val">28.353 ms</span></div><div class="row"><span class="label">prefix: calibrated</span><div class="track"><div class="bar" style="width:1.0%"></div></div><span class="val">0.041 ms</span></div><div class="row"><span class="label">pinned: Smith</span><div class="track"><div class="bar warnbar" style="width:79.9%"></div></div><span class="val">31.328 ms</span></div><div class="row"><span class="label">pinned: calibrated</span><div class="track"><div class="bar warnbar" style="width:100.0%"></div></div><span class="val">39.217 ms</span></div><h2>PostgreSQL position sweep (100k rows)</h2><table><tr><th>Shard position</th><th>Point</th><th>Range</th><th>Insert</th></tr><tr><td>bit 0</td><td>11.89 us</td><td>7.96 ms</td><td>67,622 rows/s</td></tr><tr><td>bit 52</td><td>12.07 us</td><td>585.47 ms</td><td>49,149 rows/s</td></tr><tr><td>bit 56</td><td>11.44 us</td><td>592.32 ms</td><td>114,829 rows/s</td></tr></table><div class="note">Prefix vs scan gap: 73.6x (bit 0 vs bit 52). The 52 to 56 slope is 1.71 ms/bit, about 1% across 4 bits: noise, not a planning signal.</div><div class="row"><span class="label">range: shard first</span><div class="track"><div class="bar" style="width:1.3%"></div></div><span class="val">7.956 ms</span></div><div class="row"><span class="label">range: shard at 52</span><div class="track"><div class="bar warnbar" style="width:98.8%"></div></div><span class="val">585.471 ms</span></div><div class="row"><span class="label">range: shard at 56</span><div class="track"><div class="bar warnbar" style="width:100.0%"></div></div><span class="val">592.319 ms</span></div><h2>PostgreSQL v8 domain + pruning</h2><pre>==&gt; initdb 55432
+</style></head><body><h1>GenoID End-State Showdown</h1><div class="sub">commit 7c536d8 &middot; 2026-12-08 13:57 &middot; same-host measurements; ratios only</div><div class="grid"><div class="card"><div class="k">Core conformance</div><div class="v pass">16 / 16 PASS</div></div><div class="card"><div class="k">Lean model</div><div class="v pass">160 theorems</div></div><div class="card"><div class="k">Nine gates</div><div class="v pass">ALL PASSED</div></div><div class="card"><div class="k">PostgreSQL live</div><div class="v pass">200 rows / 5 partitions</div></div><div class="card"><div class="k">Nine environments</div><div class="v pass">9 / 9 PASS</div></div></div><h2>Cost model: prefix vs pinned</h2><table><tr><th>Workload</th><th>Smith range</th><th>Calibrated range</th><th>Predicted</th><th>Measured</th></tr><tr><td>prefix (no timestamp)</td><td>28.35 ms</td><td>0.041 ms</td><td>3.06x</td><td><span class="pass">684.4x</span></td></tr><tr><td>timestamp-pinned</td><td>31.33 ms</td><td>39.22 ms</td><td>1.16x</td><td><span class="fail">0.80x</span></td></tr></table><div class="note">The prefix result is real: the calibrated range field sits at bit 0 and uses a BLOB prefix index. The pinned prediction does not hold: both plans full-scan, and the calibrated order is slightly slower. The cost model is a prefix-vs-scan model, not a smooth bit-offset model.</div><div class="row"><span class="label">prefix: Smith</span><div class="track"><div class="bar warnbar" style="width:100.0%"></div></div><span class="val">28.353 ms</span></div><div class="row"><span class="label">prefix: calibrated</span><div class="track"><div class="bar" style="width:1.0%"></div></div><span class="val">0.041 ms</span></div><div class="row"><span class="label">pinned: Smith</span><div class="track"><div class="bar warnbar" style="width:79.9%"></div></div><span class="val">31.328 ms</span></div><div class="row"><span class="label">pinned: calibrated</span><div class="track"><div class="bar warnbar" style="width:100.0%"></div></div><span class="val">39.217 ms</span></div><h2>PostgreSQL position sweep (100k rows)</h2><table><tr><th>Shard position</th><th>Point</th><th>Range</th><th>Insert</th></tr><tr><td>bit 0</td><td>11.89 us</td><td>7.96 ms</td><td>67,622 rows/s</td></tr><tr><td>bit 52</td><td>12.07 us</td><td>585.47 ms</td><td>49,149 rows/s</td></tr><tr><td>bit 56</td><td>11.44 us</td><td>592.32 ms</td><td>114,829 rows/s</td></tr></table><div class="note">Prefix vs scan gap: 73.6x (bit 0 vs bit 52). The 52 to 56 slope is 1.71 ms/bit, about 1% across 4 bits: noise, not a planning signal.</div><div class="row"><span class="label">range: shard first</span><div class="track"><div class="bar" style="width:1.3%"></div></div><span class="val">7.956 ms</span></div><div class="row"><span class="label">range: shard at 52</span><div class="track"><div class="bar warnbar" style="width:98.8%"></div></div><span class="val">585.471 ms</span></div><div class="row"><span class="label">range: shard at 56</span><div class="track"><div class="bar warnbar" style="width:100.0%"></div></div><span class="val">592.319 ms</span></div><h2>PostgreSQL v8 domain + pruning</h2><pre>==&gt; initdb 55432
 ==&gt; postgres start
 ==&gt; apply results/pg-extension.sql
 ==&gt; build and load native accelerator
@@ -136,7 +136,7 @@ PG PLANNER HOOK TEST PASS (port 55802, 50000 rows, bits prefix -&gt; PK range)</
     &quot;pass&quot;:  true
 }</pre><h2>Python spec conformance (independent implementation)</h2><pre>{
   &quot;implementation&quot;: &quot;python-stdlib (conformance/genoid_conformance.py)&quot;,
-  &quot;derived_from&quot;: &quot;docs/spec/genoid-v8-layout.md sections 1-8&quot;,
+  &quot;derived_from&quot;: &quot;docs/spec/genoid-v8-layout.md sections 1-8, 10, 16&quot;,
   &quot;lemire_section4&quot;: [
     {
       &quot;case&quot;: &quot;n=1 x=0 -&gt; 0, no draw&quot;,
@@ -167,6 +167,124 @@ PG PLANNER HOOK TEST PASS (port 55802, 50000 rows, bits prefix -&gt; PK range)</
       &quot;pass&quot;: true
     }
   ],
+  &quot;layout_id_section10&quot;: [
+    {
+      &quot;case&quot;: &quot;layout_id[dbkey] byte-exact&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;layout_id[multitenant] byte-exact&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;layout_id[eventsourcing] byte-exact&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;layout_id[conformance] byte-exact&quot;,
+      &quot;pass&quot;: true
+    }
+  ],
+  &quot;signature_section10&quot;: [
+    {
+      &quot;case&quot;: &quot;layout_signature[dbkey,key=07*32] byte-exact&quot;,
+      &quot;pass&quot;: true
+    }
+  ],
+  &quot;golden_regeneration_section16&quot;: [
+    {
+      &quot;case&quot;: &quot;regenerate[compiled-dbkey.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[compiled-eventsourcing.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[compiled-multitenant.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[conformance-single-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[dbkey-single-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[dbkey-two-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[eventsourcing-single-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[eventsourcing-two-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[multitenant-single-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    },
+    {
+      &quot;case&quot;: &quot;regenerate[multitenant-two-parent.txt]&quot;,
+      &quot;pass&quot;: true
+    }
+  ],
+  &quot;golden_regeneration_details&quot;: {
+    &quot;compiled-dbkey.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;compiled-eventsourcing.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;compiled-multitenant.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;conformance-single-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;dbkey-single-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;dbkey-two-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;eventsourcing-single-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;eventsourcing-two-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;multitenant-single-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    },
+    &quot;multitenant-two-parent.txt&quot;: {
+      &quot;match&quot;: true,
+      &quot;mismatches&quot;: 0,
+      &quot;first_diff&quot;: null
+    }
+  },
   &quot;layout_validation_section3&quot;: [
     {
       &quot;case&quot;: &quot;valid dbkey layout accepted&quot;,
@@ -360,11 +478,18 @@ PG PLANNER HOOK TEST PASS (port 55802, 50000 rows, bits prefix -&gt; PK range)</
       &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
     },
     {
-      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_u32&quot;,
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_48&quot;,
       &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped)&quot;,
-      &quot;domain&quot;: &quot;n in [2, 1024], x1 &lt; 2^32 accepted on first draw&quot;,
-      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64&quot;,
+      &quot;domain&quot;: &quot;n in [2, 1024], x1 &lt; 2^48 accepted on first draw (supersedes the former 32-bit harness)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed&quot;,
       &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_domain_accounting&quot;,
+      &quot;target&quot;: &quot;union of the mulhi-equality rectangles&quot;,
+      &quot;domain&quot;: &quot;(x&lt;2^48, n&lt;=1024) U (x&lt;2^62, n&lt;=1024) U (any x, n&lt;=256)&quot;,
+      &quot;properties&quot;: &quot;equality proven on the union; remaining corner (x&gt;=2^62 with n&gt;256 within n&lt;=1024, and n&gt;1024 at any width) is covered by the Lean bijection proof and dense-sample tests, not by Kani. (x&lt;2^62, n&lt;=1024) verified locally as four parallel n-slices in Podman containers (2043.7s / 6650.9s / 8573.7s / 11725.9s solver times); the (any x, n&lt;=512) rectangle timed out in CI at 90 min (run 47812142016) and in local WSL, and is not shipped as a harness.&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL per rectangle&quot;
     },
     {
       &quot;name&quot;: &quot;bounded_u128_accepted_first&quot;,
@@ -399,6 +524,174 @@ PG PLANNER HOOK TEST PASS (port 55802, 50000 rows, bits prefix -&gt; PK range)</
       &quot;target&quot;: &quot;crates/genoid/src/dist.rs renew_transition (expiry core of CounterAllocator::renew)&quot;,
       &quot;domain&quot;: &quot;expires/now/ttl any u64, ttl &gt;= 1&quot;,
       &quot;properties&quot;: &quot;Ok(v) iff expires &gt; now and v == now+ttl (no overflow); Expired iff expires &lt;= now; Invalid iff now+ttl overflows; no other outcome&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;signature_message_framing&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/registry.rs signature_message (extracted framing used by sign_encoded)&quot;,
+      &quot;domain&quot;: &quot;id any [u8; 16], encoded any [u8; 8]&quot;,
+      &quot;properties&quot;: &quot;message is exactly domain||id||encoded: length 43, prefix genoid-registry-v1 NUL at [0..19], id at [19..35], encoded at [35..43] (unwind 48 for byte copies)&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;temp_path_for (unit test, not Kani)&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/dist.rs temp_path_for used by FileStore::save&quot;,
+      &quot;domain&quot;: &quot;representative paths: bare, dotted, hidden, nested; pid in {5,7,99,4242}&quot;,
+      &quot;properties&quot;: &quot;same parent dir, same file stem, extension == tmp{pid}, result != original path&quot;,
+      &quot;result&quot;: &quot;cargo test dist::temp_path_tests PASS (Kani over std Path internals does not terminate in reasonable time; fsync/rename ordering remains chaos-test evidence)&quot;
+    },
+    {
+      &quot;name&quot;: &quot;layout_signature byte-exactness (Python cross-check, not Kani)&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/registry.rs layout_signature + secure::hmac_sha256&quot;,
+      &quot;domain&quot;: &quot;dbkey layout (completed), key = 0x07 * 32&quot;,
+      &quot;properties&quot;: &quot;HMAC-SHA256 over domain||layout_id||canonical(layout) equals Rust-computed signature 9973f923f1e455408342541b637429ffb194ebed18bde4e309da47d1d447c400, recomputed independently in Python (hmac/hashlib)&quot;,
+      &quot;result&quot;: &quot;pass (conformance/genoid_conformance.py signature_section10)&quot;
+    },
+    {
+      &quot;name&quot;: &quot;hlc_step_strictly_increases&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/dist.rs hlc_step (extracted pure core of HybridLogicalClock::step/tick)&quot;,
+      &quot;domain&quot;: &quot;physical &lt; u64::MAX, logical/at any&quot;,
+      &quot;properties&quot;: &quot;lexicographic (physical, logical) strictly increases; physical never decreases&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;hlc_observe_dominates_both&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/dist.rs hlc_observe (extracted pure core of HybridLogicalClock::observe)&quot;,
+      &quot;domain&quot;: &quot;all local/remote/now values symbolic&quot;,
+      &quot;properties&quot;: &quot;result &gt;= remote lexicographically unconditionally; result &gt;= local except the single saturated corner (physical=u64::MAX, logical=u32::MAX) where the step wrap resets logical to 0&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;hlc_advance_characterization&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/dist.rs hlc_advance (extracted pure core of HybridLogicalClock::advance_to)&quot;,
+      &quot;domain&quot;: &quot;all values symbolic&quot;,
+      &quot;properties&quot;: &quot;result == (to, 0) when to &gt; physical else unchanged; never decreases lexicographically&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;layout_codec_roundtrip_tamper_truncation (exhaustive unit tests, not Kani)&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/registry.rs encode_layout/decode_layout (shipped codec)&quot;,
+      &quot;domain&quot;: &quot;all four shipped layouts; every truncation point; every single-byte 0xFF tamper position&quot;,
+      &quot;properties&quot;: &quot;decode(encode(l)) == l for shipped layouts; every proper prefix is Err; every single-byte tamper is Err or decodes to a different layout&quot;,
+      &quot;result&quot;: &quot;cargo test registry::codec_tests PASS (3 tests). Kani symbolic harnesses over this heap-heavy codec (String/Vec cursor) did not terminate and were replaced by these exhaustive tests, which found and fixed a capacity-overflow abort in decode_constraint: allowed-count from untrusted bytes now bounded by remaining bytes before allocation&quot;
+    },
+    {
+      &quot;name&quot;: &quot;alloc_state_codec_exhaustive (deterministic tests, not Kani)&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/dist.rs encode_state/decode_state (shipped AllocState codec)&quot;,
+      &quot;domain&quot;: &quot;representative state over the dbkey dimension (lease_seq/next_tick/next_counter + 2 leases); every truncation point; every single-byte 0xFF tamper position&quot;,
+      &quot;properties&quot;: &quot;decode(encode(state)) == state; wrong layout id rejected; every proper prefix is Err; every single-byte tamper is Err or decodes to a different state&quot;,
+      &quot;result&quot;: &quot;cargo test dist::state_codec_tests PASS (4 tests incl. FileStore save/load/overwrite/missing/empty/no-temp-leftover behavioral suite)&quot;
+    },
+    {
+      &quot;name&quot;: &quot;registry_state_codec_exhaustive (deterministic tests, not Kani)&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/registry.rs encode_registry/decode_registry via PersistentLayoutRegistry (MemoryStore snapshots, shipped layouts dbkey+multitenant)&quot;,
+      &quot;domain&quot;: &quot;every byte position of the persisted snapshot (xor 0xFF); every truncation point&quot;,
+      &quot;properties&quot;: &quot;every single-byte tamper fails load; every truncation fails load (signature + fingerprint verification over canonical layout bytes)&quot;,
+      &quot;result&quot;: &quot;cargo test registry_persistent every_single_byte_tamper_fails_load + every_truncation_fails_load PASS&quot;
+    },
+    {
+      &quot;name&quot;: &quot;hmac_sha256 RFC 4231 vectors 1/2/6 (deterministic tests, not Kani)&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/secure.rs hmac_sha256 (shipped)&quot;,
+      &quot;domain&quot;: &quot;RFC 4231 test cases 1 (20-byte key), 2 (Jefe), 6 (131-byte key hashed first)&quot;,
+      &quot;properties&quot;: &quot;byte-exact tags for all three cases&quot;,
+      &quot;result&quot;: &quot;cargo test secure hmac_matches_rfc4231_* PASS (3/3)&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_full256&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-full128-probe, dedicated CI step&quot;,
+      &quot;domain&quot;: &quot;n in [2, 256], x1 any u64 accepted on first draw (full 64-bit input width; supersedes the former n&lt;=128 harness)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed (CI verification time 1585.8s on the 4-core runner, run 47764461481)&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic_accepted_first&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^64, 2^65], x1 any u128 with (x1 &amp; 2^65-1) &lt; n&quot;,
+      &quot;properties&quot;: &quot;result == x1 &amp; (2^65 - 1); exactly one 128-bit draw consumed&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic_reject_then_accept&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^64, 2^65], x1 masked &gt;= n (rejected), x2 masked &lt; n (accepted)&quot;,
+      &quot;properties&quot;: &quot;result == x2 &amp; (2^65 - 1); exactly two draws consumed&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic80_accepted_first&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^65, 2^80], x1 any u128 with (x1 &amp; mask(n)) &lt; n, mask(n) derived as in shipped code (bit-length of n-1)&quot;,
+      &quot;properties&quot;: &quot;result == x1 &amp; mask(n); exactly one draw consumed&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic80_reject_then_accept&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^65, 2^80], x1 masked &gt;= n (rejected), x2 masked &lt; n (accepted)&quot;,
+      &quot;properties&quot;: &quot;result == x2 &amp; mask(n); exactly two draws consumed&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic100_accepted_first&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^80, 2^100], x1 any u128 with (x1 &amp; mask(n)) &lt; n, mask(n) derived as in shipped code&quot;,
+      &quot;properties&quot;: &quot;result == x1 &amp; mask(n); exactly one draw consumed (symbolic bounded_u128 coverage is now continuous over (2^64, 2^100])&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic100_reject_then_accept&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^80, 2^100], x1 masked &gt;= n (rejected), x2 masked &lt; n (accepted)&quot;,
+      &quot;properties&quot;: &quot;result == x2 &amp; mask(n); exactly two draws consumed&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic128_accepted_first&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^100, 2^128], x1 any u128 with (x1 &amp; mask(n)) &lt; n, mask derived as in shipped code incl. bits==128 case&quot;,
+      &quot;properties&quot;: &quot;result == x1 &amp; mask(n); exactly one draw consumed (symbolic bounded_u128 coverage now continuous over (2^64, 2^128])&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u128_symbolic128_reject_then_accept&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u128 (shipped)&quot;,
+      &quot;domain&quot;: &quot;n symbolic in (2^100, 2^128], x1 masked &gt;= n (rejected), x2 masked &lt; n (accepted)&quot;,
+      &quot;properties&quot;: &quot;result == x2 &amp; mask(n); exactly two draws consumed&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_62_512&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe, dedicated CI step&quot;,
+      &quot;domain&quot;: &quot;n in [2, 512], x1 &lt; 2^62 accepted on first draw (supersedes the former 56-bit and 60-bit n&lt;=256 harnesses)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed (CI verification time 2318.9s on the 4-core runner, run 47777142066)&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_62_slice_a&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe&quot;,
+      &quot;domain&quot;: &quot;n in [2, 256], x1 &lt; 2^62 accepted on first draw (parallel n-slice of the (x&lt;2^62, n&lt;=1024) rectangle)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed (local Podman container, 4-way parallel, verification time 2043.7s)&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_62_slice_b&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe&quot;,
+      &quot;domain&quot;: &quot;n in [257, 512], x1 &lt; 2^62 accepted on first draw (parallel n-slice of the (x&lt;2^62, n&lt;=1024) rectangle)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed (local Podman container, 4-way parallel, verification time 6650.9s)&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_62_slice_c&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe&quot;,
+      &quot;domain&quot;: &quot;n in [513, 768], x1 &lt; 2^62 accepted on first draw (parallel n-slice of the (x&lt;2^62, n&lt;=1024) rectangle)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed (local Podman container, 4-way parallel, verification time 8573.7s)&quot;,
+      &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
+    },
+    {
+      &quot;name&quot;: &quot;bounded_u64_mulhi_equality_62_slice_d&quot;,
+      &quot;target&quot;: &quot;crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe&quot;,
+      &quot;domain&quot;: &quot;n in [769, 1024], x1 &lt; 2^62 accepted on first draw (parallel n-slice of the (x&lt;2^62, n&lt;=1024) rectangle)&quot;,
+      &quot;properties&quot;: &quot;result equals Lemire multiply-high (x1 * n) &gt;&gt; 64, result &lt; n, exactly one word consumed (local Podman container, 4-way parallel, verification time 11725.9s)&quot;,
       &quot;result&quot;: &quot;VERIFICATION:- SUCCESSFUL&quot;
     }
   ],
