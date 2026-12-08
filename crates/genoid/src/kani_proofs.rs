@@ -696,3 +696,17 @@ fn bounded_u64_mulhi_equality_full1024_slice_l() {
     let r = bounded_u64(&mut e, n);
     assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
 }
+
+#[kani::proof]
+#[kani::unwind(65)]
+fn hmac_inner_pads_key_with_ipad_and_opad() {
+    let buf: [u8; 64] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 64);
+    let (ipad, opad) = crate::secure::hmac_inner(&buf[..len]);
+    for i in 0..64 {
+        let k = if i < len { buf[i] } else { 0 };
+        assert_eq!(ipad[i], 0x36 ^ k);
+        assert_eq!(opad[i], 0x5c ^ k);
+    }
+}

@@ -8,7 +8,7 @@ use crate::structured::{
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
-fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
+pub(crate) fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
     let mut k = [0u8; 64];
     if key.len() > 64 {
         let d = Sha256::digest(key);
