@@ -426,3 +426,67 @@ fn bounded_u64_mulhi_equality_62_512() {
     let r = bounded_u64(&mut e, n);
     assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
 }
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+fn bounded_u64_mulhi_equality_62_slice_a() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 2 && n <= 256) {
+        return;
+    }
+    if x1 >= (1u64 << 62) || !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+fn bounded_u64_mulhi_equality_62_slice_b() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 257 && n <= 512) {
+        return;
+    }
+    if x1 >= (1u64 << 62) || !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+fn bounded_u64_mulhi_equality_62_slice_c() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 513 && n <= 768) {
+        return;
+    }
+    if x1 >= (1u64 << 62) || !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+fn bounded_u64_mulhi_equality_62_slice_d() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 769 && n <= 1024) {
+        return;
+    }
+    if x1 >= (1u64 << 62) || !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}

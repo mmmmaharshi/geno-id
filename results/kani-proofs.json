@@ -26,8 +26,8 @@
     {
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
-      "domain": "(x<2^48, n<=1024) U (x<2^62, n<=512) U (any x, n<=256)",
-      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>512, x>=2^48 with n>512... precisely: complement within n<=1024 is x>=2^62 & n>=513, or x in [2^48,2^62) & n>=513) and n>1024 at any width are covered by the Lean bijection proof and dense-sample tests, not by Kani. The (any x, n<=256) rectangle timed out in 2-core WSL (~10 min budgets) but verified in CI on the 4-core runner in 1209-1586s across runs 47752770940/47764461481; (x<2^62, n<=512) verified in CI in 2318.9s (run 47777142066). Attempted rectangle (any x, n<=512) in CI run 47812142016: killed at the 90-minute step timeout mid-solve (artifact ends mid-instance, no verdict); harness removed and strict probe restored. (Any x, n<=256) had verified in 1209s in the same step configuration on run 47787047874, so the n<=512 solver cost is superlinear beyond the 90-minute budget. Further local attempts (2-core WSL, ~15-min budgets, no verdict, harnesses removed): (x<2^62, n<=1024) and (any x, n<=512) both exceeded budget; CI spend was intentionally avoided for these two after the earlier CI timeouts at n<=512 full-width (90-min step) — local timeouts recorded here instead.",
+      "domain": "(x<2^48, n<=1024) U (x<2^62, n<=1024) U (any x, n<=256)",
+      "properties": "equality proven on the union; remaining corner (x>=2^62 with n>256 within n<=1024, and n>1024 at any width) is covered by the Lean bijection proof and dense-sample tests, not by Kani. (x<2^62, n<=1024) verified locally as four parallel n-slices in Podman containers (2043.7s / 6650.9s / 8573.7s / 11725.9s solver times); the (any x, n<=512) rectangle timed out in CI at 90 min (run 47812142016) and in local WSL, and is not shipped as a harness.",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
@@ -203,6 +203,34 @@
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe, dedicated CI step",
       "domain": "n in [2, 512], x1 < 2^62 accepted on first draw (supersedes the former 56-bit and 60-bit n<=256 harnesses)",
       "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (CI verification time 2318.9s on the 4-core runner, run 47777142066)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_62_slice_a",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2, 256], x1 < 2^62 accepted on first draw (parallel n-slice of the (x<2^62, n<=1024) rectangle)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (local Podman container, 4-way parallel, verification time 2043.7s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_62_slice_b",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [257, 512], x1 < 2^62 accepted on first draw (parallel n-slice of the (x<2^62, n<=1024) rectangle)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (local Podman container, 4-way parallel, verification time 6650.9s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_62_slice_c",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [513, 768], x1 < 2^62 accepted on first draw (parallel n-slice of the (x<2^62, n<=1024) rectangle)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (local Podman container, 4-way parallel, verification time 8573.7s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_62_slice_d",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [769, 1024], x1 < 2^62 accepted on first draw (parallel n-slice of the (x<2^62, n<=1024) rectangle)",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (local Podman container, 4-way parallel, verification time 11725.9s)",
       "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
