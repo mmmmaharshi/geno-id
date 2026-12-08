@@ -710,3 +710,139 @@ fn hmac_inner_pads_key_with_ipad_and_opad() {
         assert_eq!(opad[i], 0x5c ^ k);
     }
 }
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_m() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1025 && n <= 1152) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_n() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1153 && n <= 1280) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_o() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1281 && n <= 1408) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_p() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1409 && n <= 1536) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_q() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1537 && n <= 1664) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_r() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1665 && n <= 1792) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_s() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1793 && n <= 1920) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
+
+#[cfg(feature = "kani-mulhi-probe")]
+#[kani::proof]
+#[kani::solver(kissat)]
+fn bounded_u64_mulhi_equality_full2048_slice_t() {
+    let x1: u64 = kani::any();
+    let n: u64 = kani::any();
+    if !(n >= 1921 && n <= 2048) {
+        return;
+    }
+    if !accepted(x1, n) {
+        return;
+    }
+    let mut e = TwoWords { xs: [x1, x1], i: 0 };
+    let r = bounded_u64(&mut e, n);
+    assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
+}
