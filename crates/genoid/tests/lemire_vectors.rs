@@ -90,6 +90,43 @@ fn interval_lemma_holds_on_a_dense_sample() {
 }
 
 #[test]
+fn mulhi_equality_holds_on_the_unproven_corner_boundaries() {
+    // Deterministic (not Kani) coverage of the corner the solver could not
+    // close: full-width inputs with n > 320, and large n. For every accepted
+    // first word the shipped draw must equal Lemire multiply-high and
+    // consume exactly one word.
+    let xs: [u64; 10] = [
+        0,
+        1,
+        2,
+        (1 << 48) - 1,
+        1 << 48,
+        (1 << 62) - 1,
+        1 << 62,
+        u64::MAX - 1,
+        u64::MAX,
+        0xDEAD_BEEF_CAFE_BABE,
+    ];
+    for n in [321u64, 512, 1024, 4096, 1 << 20, u64::MAX] {
+        let threshold = n.wrapping_neg() % n;
+        for x in xs {
+            if low(x, n) < threshold {
+                continue;
+            }
+            let mut e = SeqEntropy::new(vec![x]);
+            let r = bounded_u64(&mut e, n);
+            assert_eq!(r, high(x, n), "n={n} x={x}");
+            assert!(r < n, "n={n} x={x} r={r}");
+            assert_eq!(e.i, 1, "n={n} x={x}: accepted word must be the only draw");
+        }
+    }
+    // A rejected first word on the corner is skipped, never accepted.
+    let mut e = SeqEntropy::new(vec![0, u64::MAX]);
+    assert_eq!(bounded_u64(&mut e, 321), high(u64::MAX, 321));
+    assert_eq!(e.i, 2, "rejected corner word must consume one draw");
+}
+
+#[test]
 fn rejected_word_is_skipped() {
     // n=5, x=0 has low=0 < 2^64%5=1, so it is rejected; x=1 accepts.
     let mut e = SeqEntropy::new(vec![0, 1]);
