@@ -3,6 +3,8 @@
 
 use std::collections::HashMap;
 use std::fmt;
+#[cfg(unix)]
+use std::fs::File;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -284,13 +286,30 @@ impl DurableStore for FileStore {
                 .map_err(|e| AllocError::Store(e.to_string()))?;
         }
         match fs::rename(&tmp, &self.path) {
-            Ok(()) => Ok(()),
+            Ok(()) => sync_parent_dir(&self.path),
             Err(_) => {
                 let _ = fs::remove_file(&self.path);
-                fs::rename(&tmp, &self.path).map_err(|e| AllocError::Store(e.to_string()))
+                fs::rename(&tmp, &self.path).map_err(|e| AllocError::Store(e.to_string()))?;
+                sync_parent_dir(&self.path)
             }
         }
     }
+}
+
+#[cfg(unix)]
+fn sync_parent_dir(path: &Path) -> Result<(), AllocError> {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    File::open(parent)
+        .and_then(|d| d.sync_all())
+        .map_err(|e| AllocError::Store(e.to_string()))
+}
+
+#[cfg(not(unix))]
+fn sync_parent_dir(_path: &Path) -> Result<(), AllocError> {
+    Ok(())
 }
 
 /// Coordinates counter blocks for one layout.

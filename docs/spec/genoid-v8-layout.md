@@ -404,7 +404,8 @@ but can never reuse it.
 - `InMemoryCounterAllocator` persists the whole state (per-dimension
   sequence, next tick, next counter, active leases) through a
   `DurableStore` before returning. `MemoryStore` snapshots simulate crashes;
-  `FileStore` writes a sibling temp file, fsyncs, and renames. Version 2
+  `FileStore` writes a sibling temp file, fsyncs it, renames, and (on Unix)
+fsyncs the parent directory so the rename is durable. Version 2
   single-dimension state migrates when the layout still has one counter.
 - `HybridLogicalClock::tick/observe` keeps the physical component
   non-decreasing under backward wall-clock jumps and moves past remote
@@ -536,7 +537,8 @@ clock cores (`hlc_step` strictly increases below the saturation corner;
 `hlc_observe` dominates the remote timestamp unconditionally and the
 local one except at `(u64::MAX, u32::MAX)`). The `FileStore` sibling
 temp-path properties are unit-tested (`temp_path_for`); the fsync/rename
-ordering itself is covered by the crash/chaos suites, not model-checked.
+ordering itself (data fsync, rename, then parent-directory fsync on Unix)
+is covered by the crash/chaos suites, not model-checked.
 Registry signature byte-exactness is cross-checked by the Python
 implementation against a Rust vector (section 10). The registry layout
 codec is covered by exhaustive deterministic tests (roundtrip over the
