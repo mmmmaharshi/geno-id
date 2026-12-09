@@ -848,6 +848,7 @@ fn bounded_u64_mulhi_equality_full2048_slice_t() {
 }
 
 #[kani::proof]
+#[kani::unwind(20)]
 fn state_codec_u128_roundtrip() {
     let v: u128 = kani::any();
     let mut out = Vec::new();
@@ -864,6 +865,7 @@ fn state_codec_u128_roundtrip() {
 }
 
 #[kani::proof]
+#[kani::unwind(20)]
 fn state_codec_cursor_take_is_bounded() {
     let bytes: [u8; 8] = kani::any();
     let len: usize = kani::any();
