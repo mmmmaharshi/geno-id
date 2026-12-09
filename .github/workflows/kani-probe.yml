@@ -6,7 +6,7 @@ on:
       batches:
         description: Which slice batches to run
         type: choice
-        options: [all, 257-512, 513-1024, 1025-2048]
+        options: [all, 257-512, 513-1024, 1025-2048, 2049-4096]
         default: all
 
 permissions:
@@ -19,6 +19,7 @@ concurrency:
 jobs:
   probe:
     name: long kani probes
+    if: inputs.batches != '2049-4096'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -77,4 +78,55 @@ jobs:
             kani-probe-output.txt
             kani-slices-output.txt
             kani-bounded_u64_*.txt
+          if-no-files-found: ignore
+
+  deep:
+    name: deep slice ${{ matrix.harness }}
+    if: inputs.batches == '2049-4096'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        harness:
+          - bounded_u64_mulhi_equality_full4096_slice_u
+          - bounded_u64_mulhi_equality_full4096_slice_v
+          - bounded_u64_mulhi_equality_full4096_slice_w
+          - bounded_u64_mulhi_equality_full4096_slice_x
+          - bounded_u64_mulhi_equality_full4096_slice_y
+          - bounded_u64_mulhi_equality_full4096_slice_z
+          - bounded_u64_mulhi_equality_full4096_slice_aa
+          - bounded_u64_mulhi_equality_full4096_slice_ab
+          - bounded_u64_mulhi_equality_full4096_slice_ac
+          - bounded_u64_mulhi_equality_full4096_slice_ad
+          - bounded_u64_mulhi_equality_full4096_slice_ae
+          - bounded_u64_mulhi_equality_full4096_slice_af
+          - bounded_u64_mulhi_equality_full4096_slice_ag
+          - bounded_u64_mulhi_equality_full4096_slice_ah
+          - bounded_u64_mulhi_equality_full4096_slice_ai
+          - bounded_u64_mulhi_equality_full4096_slice_aj
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lockyer-labs/setup-eatmydata@v0.1.0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani
+          key: kani-0.68-${{ runner.os }}
+          restore-keys: kani-0.68-${{ runner.os }}-
+      - name: install kani
+        run: |
+          if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
+          cargo kani setup
+      - name: verify slice
+        timeout-minutes: 330
+        run: set -o pipefail; cargo kani -p genoid --lib --features kani-mulhi-probe --default-unwind 4 --harness ${{ matrix.harness }} 2>&1 | tee kani-${{ matrix.harness }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kani-${{ matrix.harness }}
+          path: kani-${{ matrix.harness }}.txt
           if-no-files-found: ignore
