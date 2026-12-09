@@ -388,7 +388,7 @@ fn put_u64(out: &mut Vec<u8>, v: u64) {
     out.extend_from_slice(&v.to_be_bytes());
 }
 
-fn put_u128(out: &mut Vec<u8>, v: u128) {
+pub(crate) fn put_u128(out: &mut Vec<u8>, v: u128) {
     out.extend_from_slice(&((v >> 64) as u64).to_be_bytes());
     out.extend_from_slice(&(v as u64).to_be_bytes());
 }
@@ -419,13 +419,13 @@ fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> {
     out
 }
 
-struct Cursor<'a> {
-    bytes: &'a [u8],
-    pos: usize,
+pub(crate) struct Cursor<'a> {
+    pub(crate) bytes: &'a [u8],
+    pub(crate) pos: usize,
 }
 
 impl<'a> Cursor<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], AllocError> {
+    pub(crate) fn take(&mut self, n: usize) -> Result<&'a [u8], AllocError> {
         let end = self
             .pos
             .checked_add(n)
@@ -447,7 +447,7 @@ impl<'a> Cursor<'a> {
             self.take(8)?.try_into().expect("8 bytes"),
         ))
     }
-    fn u128(&mut self) -> Result<u128, AllocError> {
+    pub(crate) fn u128(&mut self) -> Result<u128, AllocError> {
         let hi = self.u64()? as u128;
         let lo = self.u64()? as u128;
         Ok((hi << 64) | lo)
@@ -457,7 +457,7 @@ impl<'a> Cursor<'a> {
         String::from_utf8(self.take(len)?.to_vec())
             .map_err(|_| AllocError::Store("bad string encoding".into()))
     }
-    fn done(&self) -> bool {
+    pub(crate) fn done(&self) -> bool {
         self.pos == self.bytes.len()
     }
 }

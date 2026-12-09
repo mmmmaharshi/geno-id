@@ -846,3 +846,42 @@ fn bounded_u64_mulhi_equality_full2048_slice_t() {
     let r = bounded_u64(&mut e, n);
     assert!(r < n && r == (((x1 as u128) * (n as u128)) >> 64) as u64 && e.i == 1);
 }
+
+#[kani::proof]
+fn state_codec_u128_roundtrip() {
+    let v: u128 = kani::any();
+    let mut out = Vec::new();
+    crate::dist::put_u128(&mut out, v);
+    assert_eq!(out.len(), 16);
+    assert_eq!(&out[..8], &((v >> 64) as u64).to_be_bytes());
+    assert_eq!(&out[8..], &(v as u64).to_be_bytes());
+    let mut c = crate::dist::Cursor {
+        bytes: &out,
+        pos: 0,
+    };
+    assert_eq!(c.u128().unwrap(), v);
+    assert!(c.done());
+}
+
+#[kani::proof]
+fn state_codec_cursor_take_is_bounded() {
+    let bytes: [u8; 8] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 8);
+    let n: usize = kani::any();
+    kani::assume(n <= 16);
+    let mut c = crate::dist::Cursor {
+        bytes: &bytes[..len],
+        pos: 0,
+    };
+    match c.take(n) {
+        Ok(s) => {
+            assert_eq!(s, &bytes[..n]);
+            assert_eq!(c.pos, n);
+        }
+        Err(_) => {
+            assert_eq!(c.pos, 0);
+            assert!(n > len);
+        }
+    }
+}
