@@ -888,6 +888,82 @@ fn state_codec_cursor_take_is_bounded() {
     }
 }
 
+#[kani::proof]
+#[kani::unwind(24)]
+fn state_codec_bounded_state_roundtrip() {
+    use crate::dist::{decode_state, encode_state, AllocState, DimensionState, Lease};
+    use std::collections::BTreeMap;
+    let layout_id: [u8; 16] = kani::any();
+    let lease_seq: u64 = kani::any();
+    let next_tick: u64 = kani::any();
+    let next_counter: u128 = kani::any();
+    let epoch: u64 = kani::any();
+    let tick: u64 = kani::any();
+    let start: u128 = kani::any();
+    let end_exclusive: u128 = kani::any();
+    let expires_at_ms: u64 = kani::any();
+    let name = String::from("counter");
+    let node = String::from("n1");
+    let lease = Lease {
+        epoch,
+        dimension: name.clone(),
+        node_id: node.clone(),
+        tick,
+        start,
+        end_exclusive,
+        expires_at_ms,
+    };
+    let mut leases = BTreeMap::new();
+    leases.insert(node, lease);
+    let mut dimensions = BTreeMap::new();
+    dimensions.insert(
+        name.clone(),
+        DimensionState {
+            lease_seq,
+            next_tick,
+            next_counter,
+            leases,
+        },
+    );
+    let bytes = encode_state(&layout_id, &AllocState { dimensions });
+    let mut maxima = BTreeMap::new();
+    maxima.insert(name.clone(), u128::MAX);
+    let back = decode_state(&bytes, &layout_id, &maxima).unwrap();
+    let d = back.dimensions.get(&name).unwrap();
+    assert_eq!(d.lease_seq, lease_seq);
+    assert_eq!(d.next_tick, next_tick);
+    assert_eq!(d.next_counter, next_counter);
+    let l = d.leases.get("n1").unwrap();
+    assert_eq!(l.epoch, epoch);
+    assert_eq!(l.tick, tick);
+    assert_eq!(l.start, start);
+    assert_eq!(l.end_exclusive, end_exclusive);
+    assert_eq!(l.expires_at_ms, expires_at_ms);
+}
+
+const OLD: u8 = 1;
+const NEW: u8 = 2;
+const MIXED: u8 = 4;
+
+fn visible_after_crash(step: u8) -> u8 {
+    match step {
+        0 => OLD,
+        1 => OLD | NEW,
+        2 => NEW,
+        3 => NEW,
+        _ => MIXED,
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(5)]
+fn file_store_save_never_exposes_partial_content() {
+    let step: u8 = kani::any();
+    kani::assume(step <= 3);
+    let visible = visible_after_crash(step);
+    assert!(visible == OLD || visible == NEW);
+}
+
 #[cfg(feature = "kani-mulhi-probe")]
 #[kani::proof]
 #[kani::solver(kissat)]

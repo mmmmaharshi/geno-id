@@ -345,16 +345,16 @@ pub trait CounterAllocator: Send + Sync {
 }
 
 #[derive(Debug, Clone, Default)]
-struct DimensionState {
-    lease_seq: u64,
-    next_tick: u64,
-    next_counter: u128,
-    leases: std::collections::BTreeMap<String, Lease>,
+pub(crate) struct DimensionState {
+    pub(crate) lease_seq: u64,
+    pub(crate) next_tick: u64,
+    pub(crate) next_counter: u128,
+    pub(crate) leases: std::collections::BTreeMap<String, Lease>,
 }
 
 #[derive(Debug, Clone, Default)]
-struct AllocState {
-    dimensions: std::collections::BTreeMap<String, DimensionState>,
+pub(crate) struct AllocState {
+    pub(crate) dimensions: std::collections::BTreeMap<String, DimensionState>,
 }
 
 fn counter_maxima(
@@ -393,7 +393,7 @@ pub(crate) fn put_u128(out: &mut Vec<u8>, v: u128) {
     out.extend_from_slice(&(v as u64).to_be_bytes());
 }
 
-fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> {
+pub(crate) fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
     out.extend_from_slice(STATE_MAGIC);
     put_u32(&mut out, STATE_VERSION);
@@ -475,7 +475,7 @@ fn decode_lease(c: &mut Cursor<'_>, dimension: &str) -> Result<Lease, AllocError
     })
 }
 
-fn decode_state(
+pub(crate) fn decode_state(
     bytes: &[u8],
     expected_layout_id: &[u8; 16],
     maxima: &std::collections::BTreeMap<String, u128>,
