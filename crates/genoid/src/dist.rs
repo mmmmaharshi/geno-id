@@ -398,29 +398,24 @@ pub(crate) fn kani_lease_record_roundtrip() {
     let node: [u8; 4] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= 4);
-    kani::assume(node[0] < 0x80);
-    kani::assume(node[1] < 0x80);
-    kani::assume(node[2] < 0x80);
-    kani::assume(node[3] < 0x80);
     let epoch: u64 = kani::any();
     let tick: u64 = kani::any();
     let start: u128 = kani::any();
     let end_exclusive: u128 = kani::any();
     let expires_at_ms: u64 = kani::any();
-    let lease = Lease {
+    let mut buf = [0u8; 64];
+    let written = write_lease_record(
+        &mut buf,
+        &node[..len],
         epoch,
-        dimension: String::new(),
-        node_id: String::from_utf8(node[..len].to_vec()).unwrap(),
         tick,
         start,
         end_exclusive,
         expires_at_ms,
-    };
-    let mut out = Vec::new();
-    put_lease(&mut out, &lease);
-    assert_eq!(out.len(), 4 + len + 8 + 8 + 16 + 16 + 8);
+    );
+    assert_eq!(written, lease_record_len(len));
     let mut c = Cursor {
-        bytes: &out,
+        bytes: &buf[..written],
         pos: 0,
     };
     assert_eq!(c.u32().unwrap() as usize, len);
@@ -433,14 +428,51 @@ pub(crate) fn kani_lease_record_roundtrip() {
     assert!(c.done());
 }
 
+pub(crate) fn lease_record_len(node_len: usize) -> usize {
+    4 + node_len + 8 + 8 + 16 + 16 + 8
+}
+
+pub(crate) fn write_lease_record(
+    buf: &mut [u8],
+    node_id: &[u8],
+    epoch: u64,
+    tick: u64,
+    start: u128,
+    end_exclusive: u128,
+    expires_at_ms: u64,
+) -> usize {
+    let len = lease_record_len(node_id.len());
+    assert!(buf.len() >= len);
+    let mut pos = 0;
+    let mut put = |bytes: &[u8]| {
+        buf[pos..pos + bytes.len()].copy_from_slice(bytes);
+        pos += bytes.len();
+    };
+    put(&(node_id.len() as u32).to_be_bytes());
+    put(node_id);
+    put(&epoch.to_be_bytes());
+    put(&tick.to_be_bytes());
+    put(&((start >> 64) as u64).to_be_bytes());
+    put(&(start as u64).to_be_bytes());
+    put(&((end_exclusive >> 64) as u64).to_be_bytes());
+    put(&(end_exclusive as u64).to_be_bytes());
+    put(&expires_at_ms.to_be_bytes());
+    pos
+}
+
 pub(crate) fn put_lease(out: &mut Vec<u8>, lease: &Lease) {
-    put_u32(out, lease.node_id.len() as u32);
-    out.extend_from_slice(lease.node_id.as_bytes());
-    put_u64(out, lease.epoch);
-    put_u64(out, lease.tick);
-    put_u128(out, lease.start);
-    put_u128(out, lease.end_exclusive);
-    put_u64(out, lease.expires_at_ms);
+    let base = out.len();
+    out.resize(base + lease_record_len(lease.node_id.len()), 0);
+    let written = write_lease_record(
+        &mut out[base..],
+        lease.node_id.as_bytes(),
+        lease.epoch,
+        lease.tick,
+        lease.start,
+        lease.end_exclusive,
+        lease.expires_at_ms,
+    );
+    debug_assert_eq!(written, lease_record_len(lease.node_id.len()));
 }
 
 pub(crate) fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> {
