@@ -524,7 +524,7 @@ The shipped Rust core is also machine-checked with Kani
 (`crates/genoid/src/kani_proofs.rs`, `#[cfg(kani)]`): `bounded_u64` range and
 rejection-consumption over the full u64 domain, multiply-high equality
 over graded domains (48-bit inputs for n <= 1024, 62-bit inputs for
-n <= 1024, and full 64-bit inputs for n <= 2048; n > 2048 at any width rests on the Lean
+n <= 1024, and full 64-bit inputs for n <= 4096; n > 4096 at any width rests on the Lean
 bijection plus boundary-value deterministic tests in
 `crates/genoid/tests/lemire_vectors.rs`),
 `bounded_u128` mask-rejection at fixed 65-bit and 101-bit bounds and for

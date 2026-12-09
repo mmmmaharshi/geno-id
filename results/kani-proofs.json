@@ -26,8 +26,8 @@
     {
       "name": "bounded_u64_mulhi_equality_domain_accounting",
       "target": "union of the mulhi-equality rectangles",
-      "domain": "(any x, n<=2048)",
-      "properties": "equality proven on the full shipped domain: (any x, n<=1024), closed by full256 (n<=256, CI) plus the 12 parallel kissat slices A-L (257..1024, CI run 48105943812, each VERIFICATION:- SUCCESSFUL, 374-1781s). n>1024 at any width rests on the Lean bijection proof, dense-sample tests, and boundary-value deterministic tests (mulhi_equality_holds_on_the_unproven_corner_boundaries in lemire_vectors.rs), not by Kani. History: under CaDiCaL, (any x, n<=512) timed out in CI at 90 min (run 47812142016) and locally; the #[kani::solver(kissat)] attribute closed each slice in minutes (local B/C/D 570/708/827s, E/F/H 1363/1325/1132s; CI A-L 374-1781s). A first dispatch to n<=2048 (run 48140961520) timed out at the 180-minute step budget with no captured per-slice verdicts; after making batches selectable and uploading per-slice logs, run 48225568503 verified all eight M-T slices (552.9-6246.0s), extending the Kani-proven domain to n<=2048.",
+      "domain": "(any x, n<=4096)",
+      "properties": "equality proven on the full shipped domain: (any x, n<=1024), closed by full256 (n<=256, CI) plus the 12 parallel kissat slices A-L (257..1024, CI run 48105943812, each VERIFICATION:- SUCCESSFUL, 374-1781s). n>1024 at any width rests on the Lean bijection proof, dense-sample tests, and boundary-value deterministic tests (mulhi_equality_holds_on_the_unproven_corner_boundaries in lemire_vectors.rs), not by Kani. History: under CaDiCaL, (any x, n<=512) timed out in CI at 90 min (run 47812142016) and locally; the #[kani::solver(kissat)] attribute closed each slice in minutes (local B/C/D 570/708/827s, E/F/H 1363/1325/1132s; CI A-L 374-1781s). A first dispatch to n<=2048 (run 48140961520) timed out at the 180-minute step budget with no captured per-slice verdicts; after making batches selectable and uploading per-slice logs, run 48225568503 verified all eight M-T slices (552.9-6246.0s), extending the Kani-proven domain to n<=2048. A per-slice-runner probe (run 48309708080, kani-probe.yml 2049-4096 matrix) verified all sixteen U-AJ slices (407.7-11518.4s), extending the Kani-proven domain to n<=4096.",
       "result": "VERIFICATION:- SUCCESSFUL per rectangle"
     },
     {
@@ -371,6 +371,118 @@
       "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
       "domain": "n in [1921, 2048], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=2048))",
       "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48225568503, verification time 6246.0s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_u",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2049, 2176], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 601.0s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_v",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2177, 2304], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 3177.2s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_w",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2305, 2432], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 702.4s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_x",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2433, 2560], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 1274.2s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_y",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2561, 2688], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 407.7s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_z",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2689, 2816], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 1524.4s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_aa",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2817, 2944], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 2619.1s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ab",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [2945, 3072], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 2043.7s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ac",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3073, 3200], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 1794.9s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ad",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3201, 3328], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 11518.4s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ae",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3329, 3456], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 525.3s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_af",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3457, 3584], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 6131.8s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ag",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3585, 3712], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 2723.0s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ah",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3713, 3840], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 3617.9s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_ai",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3841, 3968], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 1493.1s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "bounded_u64_mulhi_equality_full4096_slice_aj",
+      "target": "crates/genoid/src/bounded.rs bounded_u64 (shipped); feature kani-mulhi-probe",
+      "domain": "n in [3969, 4096], x1 any u64 accepted on first draw (parallel n-slice of (any x, n<=4096))",
+      "properties": "result equals Lemire multiply-high (x1 * n) >> 64, result < n, exactly one word consumed (solver kissat; CI kani-probe run 48309708080, one runner per slice, verification time 5546.9s)",
       "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
