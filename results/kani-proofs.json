@@ -379,6 +379,20 @@
       "domain": "key bytes any [u8;64], key length any usize <= 64",
       "properties": "ipad[i] == 0x36 ^ (key padded with zeros)[i] and opad[i] == 0x5c ^ (key padded)[i] for all 64 block bytes (RFC 2104 construction); the SHA-256 compression itself is the sha2 crate (asm paths, not visible to Kani) and stays covered by RFC 4231 vectors 1/2/6 and the Python signature cross-check. CI run 48130841545, verification time 875.3s",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "state_codec_u128_roundtrip",
+      "target": "crates/genoid/src/dist.rs put_u128 + Cursor::u128 (byte core of the AllocState codec)",
+      "domain": "v any u128",
+      "properties": "encoding is exactly 16 bytes big-endian hi then lo; Cursor::u128 decodes them back to v and consumes the whole buffer (CI run 48298272183, verification time 1.2s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "state_codec_cursor_take_is_bounded",
+      "target": "crates/genoid/src/dist.rs Cursor::take (bounds core of the AllocState codec)",
+      "domain": "bytes any [u8;8], slice length any usize <= 8, request n any usize <= 16",
+      "properties": "on success the returned slice is exactly bytes[..n] and pos advances by n; on error pos is unchanged and n > len (CI run 48298272183, verification time 0.6s)",
+      "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
   "pass": true

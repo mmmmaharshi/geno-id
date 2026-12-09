@@ -548,7 +548,9 @@ were replaced by these tests, which caught a capacity-overflow in
 `decode_constraint` (allowed-count now bounded by remaining bytes before
 allocation). The same exhaustive pattern covers the remaining codecs:
 `AllocState` encode/decode (roundtrip over a representative two-lease
-state, every truncation, every single-byte tamper), the signed registry
+state, every truncation, every single-byte tamper); the codec's byte core
+(`put_u128` + `Cursor::u128` roundtrip, `Cursor::take` bounds and position)
+is additionally Kani-proven, the signed registry
 state (every byte flip and every truncation fails load), `FileStore`
 save/load/overwrite semantics, and HMAC-SHA256 against RFC 4231 vectors
 (cases 1, 2, and the long-key case 6). The HMAC pad construction
