@@ -8,6 +8,11 @@ on:
         type: choice
         options: [all, 257-512, 513-1024, 1025-2048, 2049-4096]
         default: all
+      target:
+        description: Run only these harnesses instead of slices
+        type: choice
+        options: [none, state-codec, save-ordering, state-codec+save-ordering]
+        default: none
 
 permissions:
   contents: read
@@ -19,7 +24,7 @@ concurrency:
 jobs:
   probe:
     name: long kani probes
-    if: inputs.batches != '2049-4096'
+    if: inputs.batches != '2049-4096' && inputs.target == 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -129,4 +134,48 @@ jobs:
         with:
           name: kani-${{ matrix.harness }}
           path: kani-${{ matrix.harness }}.txt
+          if-no-files-found: ignore
+
+  targeted:
+    name: targeted harnesses (${{ inputs.target }})
+    if: inputs.target != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lockyer-labs/setup-eatmydata@v0.1.0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani
+          key: kani-0.68-${{ runner.os }}
+          restore-keys: kani-0.68-${{ runner.os }}-
+      - name: install kani
+        run: |
+          if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
+          cargo kani setup
+      - name: allocator state codec harnesses
+        if: inputs.target == 'state-codec' || inputs.target == 'state-codec+save-ordering'
+        timeout-minutes: 90
+        run: |
+          set -o pipefail
+          cargo kani -p genoid --lib --default-unwind 4 \
+            --harness state_codec_u128_roundtrip \
+            --harness state_codec_cursor_take_is_bounded \
+            --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec.txt
+      - name: save ordering model
+        if: inputs.target == 'save-ordering' || inputs.target == 'state-codec+save-ordering'
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          cargo kani -p genoid --lib --default-unwind 4 \
+            --harness file_store_save_never_exposes_partial_content 2>&1 | tee kani-save-ordering.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kani-targeted-${{ inputs.target }}
+          path: kani-*.txt
           if-no-files-found: ignore
