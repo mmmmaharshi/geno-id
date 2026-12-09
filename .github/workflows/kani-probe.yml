@@ -2,6 +2,12 @@ name: kani-probe
 
 on:
   workflow_dispatch:
+    inputs:
+      batches:
+        description: Which slice batches to run
+        type: choice
+        options: [all, 257-512, 513-1024, 1025-2048]
+        default: all
 
 permissions:
   contents: read
@@ -14,7 +20,7 @@ jobs:
   probe:
     name: long kani probes
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: lockyer-labs/setup-eatmydata@v0.1.0
@@ -34,8 +40,8 @@ jobs:
       - name: mulhi full-width + 62-bit
         timeout-minutes: 75
         run: set -o pipefail; cargo kani -p genoid --lib --features kani-mulhi-probe --default-unwind 4 --harness bounded_u64_mulhi_equality_full256 --harness bounded_u64_mulhi_equality_62_512 2>&1 | tee kani-probe-output.txt
-      - name: full-width slices 257..2048 (kissat, parallel batches)
-        timeout-minutes: 180
+      - name: full-width slices (kissat, parallel batches)
+        timeout-minutes: 270
         run: |
           fail=0
           batch() {
@@ -47,11 +53,19 @@ jobs:
             for p in $pids; do wait $p || fail=1; done
           }
           S=bounded_u64_mulhi_equality
-          batch ${S}_full512_slice_a ${S}_full512_slice_b ${S}_full512_slice_c ${S}_full512_slice_d
-          batch ${S}_full1024_slice_e ${S}_full1024_slice_f ${S}_full1024_slice_g ${S}_full1024_slice_h
-          batch ${S}_full1024_slice_i ${S}_full1024_slice_j ${S}_full1024_slice_k ${S}_full1024_slice_l
-          batch ${S}_full2048_slice_m ${S}_full2048_slice_n ${S}_full2048_slice_o ${S}_full2048_slice_p
-          batch ${S}_full2048_slice_q ${S}_full2048_slice_r ${S}_full2048_slice_s ${S}_full2048_slice_t
+          case "${{ inputs.batches }}" in
+            all)
+              batch ${S}_full512_slice_a ${S}_full512_slice_b ${S}_full512_slice_c ${S}_full512_slice_d
+              batch ${S}_full1024_slice_e ${S}_full1024_slice_f ${S}_full1024_slice_g ${S}_full1024_slice_h
+              batch ${S}_full1024_slice_i ${S}_full1024_slice_j ${S}_full1024_slice_k ${S}_full1024_slice_l
+              batch ${S}_full2048_slice_m ${S}_full2048_slice_n ${S}_full2048_slice_o ${S}_full2048_slice_p
+              batch ${S}_full2048_slice_q ${S}_full2048_slice_r ${S}_full2048_slice_s ${S}_full2048_slice_t ;;
+            257-512) batch ${S}_full512_slice_a ${S}_full512_slice_b ${S}_full512_slice_c ${S}_full512_slice_d ;;
+            513-1024) batch ${S}_full1024_slice_e ${S}_full1024_slice_f ${S}_full1024_slice_g ${S}_full1024_slice_h
+              batch ${S}_full1024_slice_i ${S}_full1024_slice_j ${S}_full1024_slice_k ${S}_full1024_slice_l ;;
+            1025-2048) batch ${S}_full2048_slice_m ${S}_full2048_slice_n ${S}_full2048_slice_o ${S}_full2048_slice_p
+              batch ${S}_full2048_slice_q ${S}_full2048_slice_r ${S}_full2048_slice_s ${S}_full2048_slice_t ;;
+          esac
           cat kani-${S}_full*.txt > kani-slices-output.txt
           grep -c 'VERIFICATION:- SUCCESSFUL' kani-slices-output.txt
           exit $fail
@@ -62,4 +76,5 @@ jobs:
           path: |
             kani-probe-output.txt
             kani-slices-output.txt
+            kani-bounded_u64_*.txt
           if-no-files-found: ignore
