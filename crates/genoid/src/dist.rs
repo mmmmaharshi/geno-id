@@ -393,6 +393,46 @@ pub(crate) fn put_u128(out: &mut Vec<u8>, v: u128) {
     out.extend_from_slice(&(v as u64).to_be_bytes());
 }
 
+#[cfg(kani)]
+pub(crate) fn kani_lease_record_roundtrip() {
+    let node: [u8; 4] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 4);
+    kani::assume(node[0] < 0x80);
+    kani::assume(node[1] < 0x80);
+    kani::assume(node[2] < 0x80);
+    kani::assume(node[3] < 0x80);
+    let epoch: u64 = kani::any();
+    let tick: u64 = kani::any();
+    let start: u128 = kani::any();
+    let end_exclusive: u128 = kani::any();
+    let expires_at_ms: u64 = kani::any();
+    let lease = Lease {
+        epoch,
+        dimension: String::new(),
+        node_id: String::from_utf8(node[..len].to_vec()).unwrap(),
+        tick,
+        start,
+        end_exclusive,
+        expires_at_ms,
+    };
+    let mut out = Vec::new();
+    put_lease(&mut out, &lease);
+    assert_eq!(out.len(), 4 + len + 8 + 8 + 16 + 16 + 8);
+    let mut c = Cursor {
+        bytes: &out,
+        pos: 0,
+    };
+    assert_eq!(c.u32().unwrap() as usize, len);
+    assert_eq!(c.take(len).unwrap(), &node[..len]);
+    assert_eq!(c.u64().unwrap(), epoch);
+    assert_eq!(c.u64().unwrap(), tick);
+    assert_eq!(c.u128().unwrap(), start);
+    assert_eq!(c.u128().unwrap(), end_exclusive);
+    assert_eq!(c.u64().unwrap(), expires_at_ms);
+    assert!(c.done());
+}
+
 pub(crate) fn put_lease(out: &mut Vec<u8>, lease: &Lease) {
     put_u32(out, lease.node_id.len() as u32);
     out.extend_from_slice(lease.node_id.as_bytes());
@@ -441,12 +481,12 @@ impl<'a> Cursor<'a> {
         self.pos = end;
         Ok(out)
     }
-    fn u32(&mut self) -> Result<u32, AllocError> {
+    pub(crate) fn u32(&mut self) -> Result<u32, AllocError> {
         Ok(u32::from_be_bytes(
             self.take(4)?.try_into().expect("4 bytes"),
         ))
     }
-    fn u64(&mut self) -> Result<u64, AllocError> {
+    pub(crate) fn u64(&mut self) -> Result<u64, AllocError> {
         Ok(u64::from_be_bytes(
             self.take(8)?.try_into().expect("8 bytes"),
         ))
