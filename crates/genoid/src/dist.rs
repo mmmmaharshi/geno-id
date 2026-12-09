@@ -393,6 +393,16 @@ pub(crate) fn put_u128(out: &mut Vec<u8>, v: u128) {
     out.extend_from_slice(&(v as u64).to_be_bytes());
 }
 
+pub(crate) fn put_lease(out: &mut Vec<u8>, lease: &Lease) {
+    put_u32(out, lease.node_id.len() as u32);
+    out.extend_from_slice(lease.node_id.as_bytes());
+    put_u64(out, lease.epoch);
+    put_u64(out, lease.tick);
+    put_u128(out, lease.start);
+    put_u128(out, lease.end_exclusive);
+    put_u64(out, lease.expires_at_ms);
+}
+
 pub(crate) fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
     out.extend_from_slice(STATE_MAGIC);
@@ -407,13 +417,7 @@ pub(crate) fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> 
         put_u128(&mut out, dim.next_counter);
         put_u32(&mut out, dim.leases.len() as u32);
         for lease in dim.leases.values() {
-            put_u32(&mut out, lease.node_id.len() as u32);
-            out.extend_from_slice(lease.node_id.as_bytes());
-            put_u64(&mut out, lease.epoch);
-            put_u64(&mut out, lease.tick);
-            put_u128(&mut out, lease.start);
-            put_u128(&mut out, lease.end_exclusive);
-            put_u64(&mut out, lease.expires_at_ms);
+            put_lease(&mut out, lease);
         }
     }
     out

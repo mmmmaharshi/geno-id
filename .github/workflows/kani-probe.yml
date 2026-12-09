@@ -11,7 +11,7 @@ on:
       target:
         description: Run only these harnesses instead of slices
         type: choice
-        options: [none, state-codec, save-ordering, state-codec+save-ordering]
+        options: [none, state-codec, save-ordering, state-codec+save-ordering, codec-heavy]
         default: none
 
 permissions:
@@ -157,15 +157,22 @@ jobs:
         run: |
           if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
           cargo kani setup
-      - name: allocator state codec harnesses
+      - name: allocator state codec harnesses (fast)
         if: inputs.target == 'state-codec' || inputs.target == 'state-codec+save-ordering'
-        timeout-minutes: 90
+        timeout-minutes: 60
         run: |
           set -o pipefail
           cargo kani -p genoid --lib --default-unwind 4 \
             --harness state_codec_u128_roundtrip \
             --harness state_codec_cursor_take_is_bounded \
-            --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec.txt
+            --harness state_codec_lease_record_roundtrip 2>&1 | tee kani-state-codec.txt
+      - name: allocator state codec full-map harness (cbmc-heavy)
+        if: inputs.target == 'codec-heavy'
+        timeout-minutes: 150
+        run: |
+          set -o pipefail
+          cargo kani -p genoid --lib --default-unwind 4 \
+            --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec-heavy.txt
       - name: save ordering model
         if: inputs.target == 'save-ordering' || inputs.target == 'state-codec+save-ordering'
         timeout-minutes: 30

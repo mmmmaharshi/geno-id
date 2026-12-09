@@ -889,6 +889,43 @@ fn state_codec_cursor_take_is_bounded() {
 }
 
 #[kani::proof]
+#[kani::unwind(8)]
+fn state_codec_lease_record_roundtrip() {
+    let node: [u8; 4] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 4);
+    let epoch: u64 = kani::any();
+    let tick: u64 = kani::any();
+    let start: u128 = kani::any();
+    let end_exclusive: u128 = kani::any();
+    let expires_at_ms: u64 = kani::any();
+    let lease = crate::dist::Lease {
+        epoch,
+        dimension: String::new(),
+        node_id: String::from_utf8(node[..len].to_vec()).unwrap(),
+        tick,
+        start,
+        end_exclusive,
+        expires_at_ms,
+    };
+    let mut out = Vec::new();
+    crate::dist::put_lease(&mut out, &lease);
+    assert_eq!(out.len(), 4 + len + 8 + 8 + 16 + 16 + 8);
+    let mut c = crate::dist::Cursor {
+        bytes: &out,
+        pos: 0,
+    };
+    assert_eq!(c.u32().unwrap() as usize, len);
+    assert_eq!(c.take(len).unwrap(), &node[..len]);
+    assert_eq!(c.u64().unwrap(), epoch);
+    assert_eq!(c.u64().unwrap(), tick);
+    assert_eq!(c.u128().unwrap(), start);
+    assert_eq!(c.u128().unwrap(), end_exclusive);
+    assert_eq!(c.u64().unwrap(), expires_at_ms);
+    assert!(c.done());
+}
+
+#[kani::proof]
 #[kani::unwind(24)]
 fn state_codec_bounded_state_roundtrip() {
     use crate::dist::{decode_state, encode_state, AllocState, DimensionState, Lease};
