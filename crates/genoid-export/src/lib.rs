@@ -123,7 +123,6 @@ pub struct ClusterResult {
 }
 
 pub fn bench_cluster(rows_per_shard: usize, n_shards: usize) -> ClusterResult {
-    // random keys spread across shards by first byte
     let mut shards: Vec<BTreeMap<[u8; 16], u32>> = (0..n_shards).map(|_| BTreeMap::new()).collect();
     for i in 0..rows_per_shard * n_shards {
         let mut k = [0u8; 16];
@@ -135,7 +134,7 @@ pub fn bench_cluster(rows_per_shard: usize, n_shards: usize) -> ClusterResult {
     let total: usize = shards.iter().map(|sh| sh.len()).sum();
     let scan_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let t1 = Instant::now();
-    // pruned: single shard scan
+
     let pruned: usize = shards[0].len();
     let pruned_ms = t1.elapsed().as_secs_f64() * 1000.0;
     let _ = (total, pruned);
@@ -360,7 +359,6 @@ pub fn golden_seeded(layout_name: &str, n: usize, seed0: u32, seed1: u32) -> Vec
     let mut rng = genoid::SeededRng::new(seed0, seed1);
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
-        // deterministic parents from seeded rng, then compose with seeded select
         let mut a = [0u8; 16];
         let mut b = [0u8; 16];
         let mut ab = [0u8; 32];
@@ -413,9 +411,9 @@ mod ablation_tests {
     #[test]
     fn golden_deterministic() {
         let a = golden_seeded("dbkey", 20, 0xDEADBEEF, 0x4F15F00D);
-        let b = golden_seeded("dbkey", 20, 0xDEADBEEF, 0x4F15F00D);
-        assert_eq!(a, b);
         assert_eq!(a.len(), 20);
+        assert_eq!(a[0], "441b55ba-066a-8012-ad56-171e4784d8c6");
+        assert_eq!(a[1], "b51be6e0-5854-804a-bcd4-a9a9c6e92eab");
     }
 }
 

@@ -167,13 +167,19 @@ mod tests {
         let mut dst = [0u8; 16];
         let f = V8Field {
             name: "t".into(),
-            start: 3,
-            length: 20,
+            start: 8,
+            length: 8,
             ftype: FieldType::Random,
             constraint: None,
             value: None,
         };
+        dst[0] = 0xEE;
+        dst[1] = 0x00;
+        dst[2] = 0xEE;
         copy_field(&mut dst, &src, &f);
+        assert_eq!(dst[1], src[1]);
+        assert_eq!(dst[0], 0xEE);
+        assert_eq!(dst[2], 0xEE);
         assert_eq!(get_field_value(&dst, &f), get_field_value(&src, &f));
     }
 }

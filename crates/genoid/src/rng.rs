@@ -50,8 +50,8 @@ impl Entropy for OsRng {
     }
 }
 
-// Seeded RNG porting createSeededRandom (TS) exactly: u32 wrapping arithmetic.
-/// Deterministic RNG matching TS createSeededRandom bit-for-bit; test and golden-vector use only.
+/// Deterministic seeded source: u32 wrapping arithmetic, mirrored by the Lean model
+/// and used by tests, benches, and golden-vector runs.
 pub struct SeededRng {
     s: u32,
 }

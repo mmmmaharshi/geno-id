@@ -71,7 +71,6 @@ impl GenoPool {
         self.idx += 1;
         to_uuid_string(&self.buf[off..off + 16])
     }
-    // deterministic refill for tests / golden vectors
     /// Refill from a seeded RNG instead of the OS: deterministic tests and golden vectors.
     pub fn refill_seeded(&mut self, rng: &mut SeededRng) {
         rng.fill(&mut self.buf);
