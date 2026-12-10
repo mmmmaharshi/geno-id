@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-use crate::registry::layout_id;
+use crate::layout_hash::layout_id;
 use crate::structured::{
     read_field_u64, validate_layout, write_field_value, FieldType, V8Field, V8Layout,
 };

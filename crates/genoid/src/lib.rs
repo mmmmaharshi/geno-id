@@ -9,11 +9,13 @@ mod dist;
 mod generators;
 #[cfg(kani)]
 mod kani_proofs;
+mod layout_hash;
 mod net;
 mod pool;
 mod registry;
 mod rng;
 mod secure;
+mod store;
 mod structured;
 mod uuid;
 pub use bounded::{bounded_u128, bounded_u64};
