@@ -3,14 +3,14 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::rng::fill_random;
+use crate::structured::stamp_version_variant;
 use crate::to_uuid_string;
 
 /// Random v4 UUID from the OS CSPRNG (version nibble 4, RFC 4122 variant).
 pub fn gen_v4_native() -> String {
     let mut b = [0u8; 16];
     fill_random(&mut b);
-    b[6] = (b[6] & 0x0F) | 0x40;
-    b[8] = (b[8] & 0x3F) | 0x80;
+    stamp_version_variant(&mut b, 4);
     to_uuid_string(&b)
 }
 
@@ -38,8 +38,7 @@ pub fn gen_v7_at(ts: u64) -> String {
     b[4] = ((ts >> 8) & 0xFF) as u8;
     b[5] = (ts & 0xFF) as u8;
     b[6..16].copy_from_slice(&rnd);
-    b[6] = (b[6] % 16) + 0x70;
-    b[8] = (b[8] % 64) + 0x80;
+    stamp_version_variant(&mut b, 7);
     to_uuid_string(&b)
 }
 
@@ -80,8 +79,7 @@ pub fn gen_math_random() -> String {
     for chunk in b.chunks_mut(4) {
         chunk.copy_from_slice(&xs_next().to_le_bytes());
     }
-    b[6] = (b[6] & 0x0F) | 0x40;
-    b[8] = (b[8] & 0x3F) | 0x80;
+    stamp_version_variant(&mut b, 4);
     to_uuid_string(&b)
 }
 
@@ -93,8 +91,7 @@ pub fn gen_hash_uuid() -> String {
     let digest = Sha256::digest(seed);
     let mut b = [0u8; 16];
     b.copy_from_slice(&digest[..16]);
-    b[6] = (b[6] % 16) + 0x50;
-    b[8] = (b[8] % 64) + 0x80;
+    stamp_version_variant(&mut b, 5);
     to_uuid_string(&b)
 }
 

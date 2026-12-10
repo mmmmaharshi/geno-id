@@ -271,8 +271,7 @@ mod tests {
 pub fn gen_raw_v8() -> String {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).unwrap();
-    b[6] = (b[6] & 0x0F) | 0x80;
-    b[8] = (b[8] & 0x3F) | 0x80;
+    genoid::force_version_variant(&mut b);
     genoid::to_uuid_string(&b)
 }
 
@@ -291,8 +290,7 @@ fn compose_entry(entry: &[u8], crossover: bool, mutate: bool) -> [u8; 16] {
         let mix = entry[(mut_pos + 1) % 16];
         child[mut_pos] ^= mix;
     }
-    child[6] = (child[6] & 0x0F) | 0x80;
-    child[8] = (child[8] & 0x3F) | 0x80;
+    genoid::force_version_variant(&mut child);
     child
 }
 
@@ -349,8 +347,7 @@ pub fn degraded_lcg_bytes(n: usize, seed: u32) -> Vec<u8> {
 }
 
 pub fn v8_format(mut b: [u8; 16]) -> String {
-    b[6] = (b[6] & 0x0F) | 0x80;
-    b[8] = (b[8] & 0x3F) | 0x80;
+    genoid::force_version_variant(&mut b);
     genoid::to_uuid_string(&b)
 }
 
@@ -675,8 +672,7 @@ impl XorShift128Plus {
 pub fn gen_mr_raw_v8(rng: &mut XorShift128Plus) -> String {
     let mut b = [0u8; 16];
     rng.fill(&mut b);
-    b[6] = (b[6] & 0x0F) | 0x80;
-    b[8] = (b[8] & 0x3F) | 0x80;
+    genoid::force_version_variant(&mut b);
     genoid::to_uuid_string(&b)
 }
 

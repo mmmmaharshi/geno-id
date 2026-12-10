@@ -147,11 +147,16 @@ pub fn copy_field(dst: &mut [u8], src: &[u8], f: &V8Field) {
     }
 }
 
+/// Stamp a version nibble and the RFC 4122 variant bits onto bytes 6 and 8.
+pub fn stamp_version_variant(bytes: &mut [u8], version: u8) {
+    assert!(bytes.len() >= 9);
+    bytes[6] = (bytes[6] % 16) + (version << 4);
+    bytes[8] = (bytes[8] % 64) + 0x80;
+}
+
 /// Stamp version nibble 8 and the RFC 4122 variant bits onto bytes 6 and 8.
 pub fn force_version_variant(bytes: &mut [u8]) {
-    assert!(bytes.len() >= 9);
-    bytes[6] = (bytes[6] % 16) + 0x80;
-    bytes[8] = (bytes[8] % 64) + 0x80;
+    stamp_version_variant(bytes, 8);
 }
 
 /// Reject empty or duplicate names, zero-length or out-of-range fields, min>max ranges, valueless fixed fields, and overlaps.

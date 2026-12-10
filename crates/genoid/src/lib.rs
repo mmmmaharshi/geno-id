@@ -44,9 +44,9 @@ pub use structured::{
     gen_structured_many, gen_structured_many_at, gen_structured_many_seeded_at,
     gen_structured_single, gen_structured_single_at, get_field_value,
     get_structured_generation_mode, multitenant_layout, read_field_u64, read_structured_map,
-    repair_constraints, repair_constraints_entropy, validate_id, validate_layout,
-    write_field_value, CompiledLayout, Constraint, FieldType, StructuredGenerator, V8Field,
-    V8Layout,
+    repair_constraints, repair_constraints_entropy, stamp_version_variant, validate_id,
+    validate_layout, write_field_value, CompiledLayout, Constraint, FieldType, StructuredGenerator,
+    V8Field, V8Layout,
 };
 pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
 

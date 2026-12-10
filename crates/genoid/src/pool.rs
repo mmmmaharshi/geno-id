@@ -1,6 +1,7 @@
 //! Pooled GenoID generation: GA crossover/mutation over a CSPRNG pool.
 
 use crate::rng::{fill_random, SeededRng};
+use crate::structured::force_version_variant;
 use crate::to_uuid_string;
 
 #[inline]
@@ -57,8 +58,7 @@ impl GenoPool {
             child[cut..].copy_from_slice(&self.buf[off + 16 + cut..off + 32]);
             let mix = self.buf[off + ((mut_pos + 1) % 16)];
             mutate_child(&mut child, mut_pos, mix, true);
-            child[6] = (child[6] % 16) + 0x80;
-            child[8] = (child[8] % 64) + 0x80;
+            force_version_variant(&mut child);
             self.buf[off..off + 16].copy_from_slice(&child);
         }
     }
@@ -108,8 +108,7 @@ impl BufferedV8 {
         self.pos += 16;
         let mut b = [0u8; 16];
         b.copy_from_slice(&self.buf[s..s + 16]);
-        b[6] = (b[6] % 16) + 0x80;
-        b[8] = (b[8] % 64) + 0x80;
+        force_version_variant(&mut b);
         to_uuid_string(&b)
     }
 }
@@ -122,8 +121,7 @@ impl BufferedV8 {
 pub fn gen_genoid() -> String {
     let mut b = [0u8; 16];
     fill_random(&mut b);
-    b[6] = (b[6] % 16) + 0x80;
-    b[8] = (b[8] % 64) + 0x80;
+    force_version_variant(&mut b);
     to_uuid_string(&b)
 }
 #[cfg(test)]

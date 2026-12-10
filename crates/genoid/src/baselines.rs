@@ -8,11 +8,6 @@ fn random_bytes(n: usize) -> Vec<u8> {
     b
 }
 
-fn force_v8(b: &mut [u8]) {
-    b[6] = (b[6] % 16) + 0x80;
-    b[8] = (b[8] % 64) + 0x80;
-}
-
 const PG_KEY: [u8; 6] = [0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a];
 
 fn xor_timestamp(value: u64) -> u64 {
@@ -50,8 +45,7 @@ pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
     for (i, slot) in b.iter_mut().take(6).enumerate() {
         *slot = ((enc >> (8 * (5 - i))) & 0xFF) as u8;
     }
-    b[6] = (b[6] % 16) + 0x40;
-    b[8] = (b[8] % 64) + 0x80;
+    crate::structured::stamp_version_variant(&mut b, 4);
     to_uuid_string(&b)
 }
 
@@ -62,7 +56,7 @@ pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
     for (i, slot) in b.iter_mut().take(6).enumerate() {
         *slot = ((now >> (8 * (5 - i))) & 0xFF) as u8;
     }
-    force_v8(&mut b);
+    crate::structured::force_version_variant(&mut b);
     to_uuid_string(&b)
 }
 
