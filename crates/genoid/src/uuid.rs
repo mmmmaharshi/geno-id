@@ -16,7 +16,9 @@ pub const STANDARD_FREE_MASK: [u8; 16] = [
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 ];
 
-/// Format 16 bytes as lowercase hyphenated UUID text; panics on fewer than 16 bytes.
+/// Format 16 bytes as lowercase hyphenated UUID text.
+///
+/// Panics on fewer than 16 bytes; use try_to_uuid_string for untrusted input.
 pub fn to_uuid_string(b: &[u8]) -> String {
     assert!(
         b.len() >= 16,
@@ -27,6 +29,19 @@ pub fn to_uuid_string(b: &[u8]) -> String {
     src.copy_from_slice(&b[..16]);
     let mut out = [0u8; 36];
     write_hyphenated(&src, &mut out).to_owned()
+}
+
+/// Format a byte slice as lowercase hyphenated UUID text.
+///
+/// Unlike to_uuid_string this never panics: a slice shorter than 16 bytes is an error.
+pub fn try_to_uuid_string(b: &[u8]) -> Result<String, String> {
+    if b.len() < 16 {
+        return Err(format!(
+            "toUuidString: expected at least 16 bytes, got {}",
+            b.len()
+        ));
+    }
+    Ok(to_uuid_string(b))
 }
 
 /// Parse hyphenated or plain UUID text into 16 bytes; rejects anything that is not 32 hex digits.

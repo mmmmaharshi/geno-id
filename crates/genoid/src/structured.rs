@@ -128,13 +128,14 @@ fn write_bit(bytes: &mut [u8], pos: usize, v: u8) {
     }
 }
 
-/// Read a field as u128, MSB-first; panics if the field runs past bit 128.
+/// Read a field as u128, MSB-first.
+///
+/// Returns 0 when the geometry is invalid (field past bit 128) or the buffer is
+/// shorter than 16 bytes, so untrusted layouts and short columns cannot abort.
 pub fn get_field_value(bytes: &[u8], f: &V8Field) -> u128 {
-    assert!(
-        f.start + f.length <= 128,
-        "field {} exceeds 128-bit UUID",
-        f.name
-    );
+    if !geometry_ok(bytes, f) {
+        return 0;
+    }
     let mut v: u128 = 0;
     for i in 0..f.length {
         v = (v << 1) | read_bit(bytes, f.start + i) as u128;
@@ -142,8 +143,13 @@ pub fn get_field_value(bytes: &[u8], f: &V8Field) -> u128 {
     v
 }
 
-/// Read a field as u64, MSB-first; overflows (debug: panics) on fields wider than 64 bits.
+/// Read a field as u64, MSB-first; keeps the low 64 bits of wider fields.
+///
+/// Returns 0 when the geometry is invalid or the buffer is shorter than 16 bytes.
 pub fn read_field_u64(bytes: &[u8], f: &V8Field) -> u64 {
+    if !geometry_ok(bytes, f) {
+        return 0;
+    }
     let mut v: u64 = 0;
     for i in 0..f.length {
         v = (v << 1) | read_bit(bytes, f.start + i) as u64;
@@ -151,9 +157,13 @@ pub fn read_field_u64(bytes: &[u8], f: &V8Field) -> u64 {
     v
 }
 
-/// Write a u64 into a field, MSB-first; panics if the field runs past bit 128.
+/// Write a u64 into a field, MSB-first.
+///
+/// Does nothing when the geometry is invalid or the buffer is shorter than 16 bytes.
 pub fn write_field_value(bytes: &mut [u8], f: &V8Field, mut value: u64) {
-    assert!(f.start + f.length <= 128);
+    if !geometry_ok(bytes, f) {
+        return;
+    }
     for i in (0..f.length).rev() {
         write_bit(bytes, f.start + i, (value & 1) as u8);
         value >>= 1;
@@ -161,16 +171,24 @@ pub fn write_field_value(bytes: &mut [u8], f: &V8Field, mut value: u64) {
 }
 
 /// Copy one field's bits from src into dst.
+///
+/// Does nothing when the geometry is invalid or either buffer is shorter than 16 bytes.
 pub fn copy_field(dst: &mut [u8], src: &[u8], f: &V8Field) {
-    assert!(f.start + f.length <= 128);
+    if !geometry_ok(src, f) || dst.len() < 16 {
+        return;
+    }
     for i in 0..f.length {
         write_bit(dst, f.start + i, read_bit(src, f.start + i));
     }
 }
 
 /// Stamp a version nibble and the RFC 4122 variant bits onto bytes 6 and 8.
+///
+/// Does nothing on a buffer shorter than 9 bytes.
 pub fn stamp_version_variant(bytes: &mut [u8], version: u8) {
-    assert!(bytes.len() >= 9);
+    if bytes.len() < 9 {
+        return;
+    }
     bytes[6] = (bytes[6] % 16) + (version << 4);
     bytes[8] = (bytes[8] % 64) + 0x80;
 }
@@ -178,6 +196,12 @@ pub fn stamp_version_variant(bytes: &mut [u8], version: u8) {
 /// Stamp version nibble 8 and the RFC 4122 variant bits onto bytes 6 and 8.
 pub fn force_version_variant(bytes: &mut [u8]) {
     stamp_version_variant(bytes, 8);
+}
+
+/// True when the field lies inside a full 16-byte UUID.
+#[inline]
+fn geometry_ok(bytes: &[u8], f: &V8Field) -> bool {
+    bytes.len() >= 16 && f.length > 0 && f.start.saturating_add(f.length) <= 128
 }
 
 /// Reject empty or duplicate names, zero-length or out-of-range fields, min>max ranges, valueless fixed fields, and overlaps.
@@ -409,7 +433,10 @@ pub fn repair_constraints_entropy<E: Entropy + ?Sized>(
     bytes: &mut [u8],
     entropy: &mut E,
 ) -> usize {
-    let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("repair needs 16 bytes"));
+    if bytes.len() < 16 {
+        return 0;
+    }
+    let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("sixteen bytes checked"));
     let mut repairs = 0;
     let mut dirty = false;
     for f in &layout.fields {
@@ -726,12 +753,17 @@ pub fn gen_structured_single(layout: &V8Layout) -> String {
 
 /// Generate one structured UUID with a caller-supplied timestamp (hosts without a clock pass their own time).
 pub fn gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> String {
-    let plan = plan_for(layout).expect("invalid layout");
+    try_gen_structured_single_at(layout, now_ms).expect("invalid layout")
+}
+
+/// Fallible single-ID generation: an invalid layout is an error, never an abort.
+pub fn try_gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> Result<String, String> {
+    let plan = plan_for(layout)?;
     let mut entropy = OsRng;
     let child = with_scratch_state(now_ms, plan.counters.len(), |state| {
         gen_one_planned(&plan, layout, now_ms, state, &mut entropy)
     });
-    to_uuid_string(&child)
+    Ok(to_uuid_string(&child))
 }
 
 /// Generate `n` structured UUIDs; monotonic counters advance across the batch.
