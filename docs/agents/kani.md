@@ -31,3 +31,25 @@ Slice batches redirect each harness to `kani-<harness>.txt`; the workflow
 uploads those files even when a step times out, so a timeout still yields
 per-slice verdicts instead of nothing. A harness without a `VERIFICATION`
 line is a timeout, not a counterexample.
+
+## Why the graded mulhi domain stops at n = 2048 / 4096
+
+Kani proves multiply-high equality for `any x` up to `n <= 4096`; the Lean
+bijection in `lean/Genoid/Bounded.lean` proves it for every `n`, so the Kani
+slices are cross-checks of the shipped code, not the source of the claim.
+
+Cost grows with the slice's `n` and is lumpy. The 4096 batch
+(`kani-probe`, `2049-4096`, one runner per 128-wide slice) took between
+408s and 11518s, with the slowest slice at `n` around 1537. The per-slice job
+cap is 19800s. Slices above 4096 at the same width would sit in that tail and
+are more likely to be killed than to finish, at hours of runner time each.
+
+Policy: extend the graded domain only when it buys something the Lean proof
+does not. A further doubling does not, so n > 4096 stays Lean-proven plus
+the boundary-value deterministic tests in
+`crates/genoid/tests/lemire_vectors.rs`.
+
+The same reasoning closed the `AllocState` map/String harness: six CBMC
+kills, the last a dedicated 160-minute runner SIGTERMed at 59 minutes. It is
+gated behind `kani-codec-heavy` and is not worth another attempt; the
+framing levels underneath it are proven individually.
