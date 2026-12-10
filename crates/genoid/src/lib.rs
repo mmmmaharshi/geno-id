@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 pub mod baselines;
+mod bits;
 mod bounded;
 mod compiler;
 mod dist;

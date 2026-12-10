@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use sha2::{Digest, Sha256};
 
+use crate::bits::{mask_u128, mask_u64};
 use crate::bounded::{bounded_u128, bounded_u64};
 use crate::generators::now_ms;
 use crate::registry::layout_id;
@@ -211,35 +212,19 @@ impl FillPlan {
     }
 }
 
-fn max_for_len(len: usize) -> u64 {
-    if len >= 64 {
-        u64::MAX
-    } else {
-        (1u64 << len) - 1
-    }
-}
-
-fn field_max_u128(len: usize) -> u128 {
-    if len >= 128 {
-        u128::MAX
-    } else {
-        (1u128 << len) - 1
-    }
-}
-
 /// Number of admissible values of a bounded field.
 pub fn domain_size(field: &V8Field) -> u128 {
     let Some(c) = &field.constraint else {
-        return field_max_u128(field.length) + 1;
+        return mask_u128(field.length) + 1;
     };
     if let Some(a) = &c.allowed {
         return (a.len() as u128).max(1);
     }
     match (c.min, c.max) {
         (Some(mn), Some(mx)) => mx as u128 - mn as u128 + 1,
-        (Some(mn), None) => field_max_u128(field.length) - mn as u128 + 1,
+        (Some(mn), None) => mask_u128(field.length) - mn as u128 + 1,
         (None, Some(mx)) => mx as u128 + 1,
-        (None, None) => field_max_u128(field.length) + 1,
+        (None, None) => mask_u128(field.length) + 1,
     }
 }
 
@@ -295,7 +280,7 @@ fn counter_maxes(plan: &FillPlan) -> Vec<u64> {
     plan.steps
         .iter()
         .filter_map(|s| match s.op {
-            FillOp::Counter { .. } => Some(max_for_len(s.field.length)),
+            FillOp::Counter { .. } => Some(mask_u64(s.field.length)),
             _ => None,
         })
         .collect()

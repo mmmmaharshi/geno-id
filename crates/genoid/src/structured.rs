@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use crate::bits::{mask_u128, mask_u64};
 use crate::bounded::{bounded_u128, bounded_u64};
 use crate::generators::now_ms;
 use crate::rng::{Entropy, OsRng};
@@ -198,7 +199,7 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
         if f.start + f.length > 128 {
             return Err(format!("field {} exceeds 128-bit UUID", f.name));
         }
-        let field_max = field_max_u64(f.length);
+        let field_max = mask_u64(f.length);
         if matches!(
             f.ftype,
             FieldType::Counter | FieldType::TimestampMs | FieldType::TimestampUs
@@ -384,15 +385,6 @@ pub fn allowed_ok(c: &Constraint, v: u64) -> bool {
     true
 }
 
-#[inline]
-fn field_max_u64(len: usize) -> u64 {
-    if len >= 64 {
-        u64::MAX
-    } else {
-        (1u64 << len) - 1
-    }
-}
-
 struct ClosureEntropy<F>(F);
 
 impl<F: FnMut(u32) -> u32> Entropy for ClosureEntropy<F> {
@@ -445,7 +437,7 @@ pub fn repair_constraints_entropy<E: Entropy + ?Sized>(
         } else if let (Some(mn), Some(mx)) = (c.min, c.max) {
             mn as u128 + bounded_u128(entropy, mx.saturating_sub(mn) as u128 + 1)
         } else if let Some(mn) = c.min {
-            let hi = field_max_u64(f.length);
+            let hi = mask_u64(f.length);
             mn as u128 + bounded_u128(entropy, hi.saturating_sub(mn) as u128 + 1)
         } else if let Some(mx) = c.max {
             bounded_u128(entropy, mx as u128 + 1)
@@ -545,15 +537,6 @@ pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
     gen_structured_many_at(layout, n, now_ms())
 }
 
-/// Bit mask with the low `len` bits set; saturates for full-width fields.
-fn mask_u128(len: usize) -> u128 {
-    if len >= 128 {
-        u128::MAX
-    } else {
-        (1u128 << len) - 1
-    }
-}
-
 /// Right-shift placing an MSB-first field at `start` of width `len` in a u128 word.
 fn shift_u128(start: usize, len: usize) -> u32 {
     (128 - (start + len)) as u32
@@ -573,7 +556,7 @@ fn counter_fields(layout: &V8Layout) -> Vec<CounterField> {
             if f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic) {
                 Some(CounterField {
                     field: i,
-                    max: field_max_u64(f.length),
+                    max: mask_u64(f.length),
                 })
             } else {
                 None
