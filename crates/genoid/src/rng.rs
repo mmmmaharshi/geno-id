@@ -33,6 +33,15 @@ pub trait Entropy {
         u64::from_le_bytes(b)
     }
 
+    /// Fill several buffers in order. Sources that pay a syscall per call
+    /// override this to make one request; the default keeps the per-buffer
+    /// sequence, so seeded streams are unchanged.
+    fn fill_parts(&mut self, parts: &mut [&mut [u8]]) {
+        for part in parts.iter_mut() {
+            self.fill(part);
+        }
+    }
+
     /// Next 128 bits, little-endian from Entropy::fill.
     fn next_u128(&mut self) -> u128 {
         let mut b = [0u8; 16];
@@ -47,6 +56,30 @@ pub struct OsRng;
 impl Entropy for OsRng {
     fn fill(&mut self, buf: &mut [u8]) {
         fill_random(buf);
+    }
+
+    /// One CSPRNG request for every buffer a caller needs at once.
+    fn fill_parts(&mut self, parts: &mut [&mut [u8]]) {
+        let total: usize = parts.iter().map(|p| p.len()).sum();
+        if total <= 40 {
+            let mut tmp = [0u8; 40];
+            fill_random(&mut tmp[..total]);
+            let mut off = 0;
+            for part in parts.iter_mut() {
+                let n = part.len();
+                part.copy_from_slice(&tmp[off..off + n]);
+                off += n;
+            }
+        } else {
+            let mut tmp = vec![0u8; total];
+            fill_random(&mut tmp);
+            let mut off = 0;
+            for part in parts.iter_mut() {
+                let n = part.len();
+                part.copy_from_slice(&tmp[off..off + n]);
+                off += n;
+            }
+        }
     }
 }
 

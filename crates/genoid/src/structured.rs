@@ -185,12 +185,11 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
     if layout.fields.len() > 64 {
         return Err("a layout may declare at most 64 fields".into());
     }
-    let mut seen = HashSet::new();
-    for f in &layout.fields {
+    for (fi, f) in layout.fields.iter().enumerate() {
         if f.name.is_empty() {
             return Err("field name must be non-empty".into());
         }
-        if !seen.insert(f.name.clone()) {
+        if layout.fields[..fi].iter().any(|g| g.name == f.name) {
             return Err(format!("duplicate field {}", f.name));
         }
         if f.length == 0 {
@@ -293,21 +292,22 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
             return Err(format!("field {}: counter must be monotonic", f.name));
         }
     }
-    let mut covered = [false; 128];
+    // Bits are indexed MSB-first, the same order compose uses.
+    let mut covered = 0u128;
     for f in &layout.fields {
-        for i in 0..f.length {
-            if covered[f.start + i] {
-                return Err(format!("overlapping field {}", f.name));
-            }
-            covered[f.start + i] = true;
+        let bits = field_bits(f.start, f.length);
+        if covered & bits != 0 {
+            return Err(format!("overlapping field {}", f.name));
         }
+        covered |= bits;
     }
     // version (48..52) and variant (64..66) bits are forced at composition;
     // a declared field covering them would read back corrupted.
     const FORCED_BITS: [usize; 6] = [48, 49, 50, 51, 64, 65];
     for f in &layout.fields {
+        let bits = field_bits(f.start, f.length);
         for &i in &FORCED_BITS {
-            if i >= f.start && i < f.start + f.length {
+            if bits & (1u128 << (127 - i)) != 0 {
                 return Err(format!(
                     "field {} covers forced version/variant bit {}",
                     f.name, i
@@ -497,6 +497,203 @@ impl CompiledLayout {
     }
 }
 
+/// One constrained field with its bit geometry and value rule resolved.
+pub(crate) enum RepairOp {
+    Fixed {
+        mask: u128,
+        shift: u32,
+        want: u128,
+    },
+    Allowed {
+        mask: u128,
+        shift: u32,
+        values: Vec<u64>,
+    },
+    Range {
+        mask: u128,
+        shift: u32,
+        lo: u64,
+        hi: u64,
+    },
+    Monotonic,
+    Free,
+}
+
+/// Everything derivable from a layout that the one-shot API would otherwise
+/// recompute per ID.
+pub(crate) struct LayoutPlan {
+    compiled: CompiledLayout,
+    counters: Vec<CounterField>,
+    positions: Vec<usize>,
+    repairs: Vec<RepairOp>,
+}
+
+impl LayoutPlan {
+    fn build(layout: &V8Layout) -> Result<Self, String> {
+        let counters = counter_fields(layout);
+        let positions = counters.iter().map(|f| f.field).collect();
+        Ok(Self {
+            compiled: CompiledLayout::new(layout)?,
+            counters,
+            positions,
+            repairs: repair_ops(layout),
+        })
+    }
+
+    /// Same semantics as repair_constraints_entropy, with masks, shifts and
+    /// value rules resolved once per layout.
+    fn repair<E: Entropy + ?Sized>(&self, bytes: &mut [u8], entropy: &mut E) -> usize {
+        let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("repair needs 16 bytes"));
+        let mut repairs = 0usize;
+        let mut dirty = false;
+        for op in &self.repairs {
+            match op {
+                RepairOp::Fixed { mask, shift, want } => {
+                    if (w >> shift) & mask != *want {
+                        w = (w & !(mask << shift)) | (want << shift);
+                        repairs += 1;
+                        dirty = true;
+                    }
+                }
+                RepairOp::Allowed {
+                    mask,
+                    shift,
+                    values,
+                } => {
+                    if values.is_empty() {
+                        continue;
+                    }
+                    let get = (w >> shift) & mask;
+                    if values.iter().any(|&v| v as u128 == get) {
+                        continue;
+                    }
+                    let pick = bounded_u64(entropy, values.len() as u64) as usize;
+                    w = (w & !(mask << shift)) | ((values[pick] as u128 & mask) << shift);
+                    repairs += 1;
+                    dirty = true;
+                }
+                RepairOp::Range {
+                    mask,
+                    shift,
+                    lo,
+                    hi,
+                } => {
+                    let get = (w >> shift) & mask;
+                    if get >= *lo as u128 && get <= *hi as u128 {
+                        continue;
+                    }
+                    let span = hi.saturating_sub(*lo) as u128 + 1;
+                    let v = *lo as u128 + bounded_u128(entropy, span);
+                    w = (w & !(mask << shift)) | ((v & mask) << shift);
+                    repairs += 1;
+                    dirty = true;
+                }
+                RepairOp::Monotonic | RepairOp::Free => {}
+            }
+        }
+        if dirty {
+            bytes[..16].copy_from_slice(&w.to_be_bytes());
+        }
+        repairs
+    }
+}
+
+fn repair_ops(layout: &V8Layout) -> Vec<RepairOp> {
+    layout
+        .fields
+        .iter()
+        .map(|f| {
+            let mask = mask_u128(f.length);
+            let shift = shift_u128(f.start, f.length);
+            if f.ftype == FieldType::Fixed {
+                return RepairOp::Fixed {
+                    mask,
+                    shift,
+                    want: f.value.unwrap_or(0) as u128 & mask,
+                };
+            }
+            let Some(c) = &f.constraint else {
+                return RepairOp::Free;
+            };
+            if c.monotonic {
+                return RepairOp::Monotonic;
+            }
+            if let Some(a) = &c.allowed {
+                return RepairOp::Allowed {
+                    mask,
+                    shift,
+                    values: a.clone(),
+                };
+            }
+            let hi = match (c.min, c.max) {
+                (Some(_), Some(mx)) => mx,
+                (Some(_), None) => mask_u64(f.length),
+                (None, Some(mx)) => {
+                    return RepairOp::Range {
+                        mask,
+                        shift,
+                        lo: 0,
+                        hi: mx,
+                    }
+                }
+                (None, None) => return RepairOp::Free,
+            };
+            RepairOp::Range {
+                mask,
+                shift,
+                lo: c.min.unwrap_or(0),
+                hi,
+            }
+        })
+        .collect()
+}
+
+thread_local! {
+    /// Last few layout plans. The one-shot API is called per ID with the same
+    /// layout, so validation, masks, counter fields, and positions are derived
+    /// once per layout rather than once per ID.
+    static PLAN_CACHE: std::cell::RefCell<Vec<(V8Layout, std::rc::Rc<LayoutPlan>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Reused state buffer: reset to zeros on each borrow so counter semantics
+    /// stay identical to a freshly allocated state.
+    static STATE_SCRATCH: std::cell::RefCell<Option<GenState>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+const PLAN_CACHE_LEN: usize = 8;
+
+pub(crate) fn plan_for(layout: &V8Layout) -> Result<std::rc::Rc<LayoutPlan>, String> {
+    PLAN_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some((_, plan)) = cache.iter().find(|(l, _)| l == layout) {
+            return Ok(std::rc::Rc::clone(plan));
+        }
+        let plan = std::rc::Rc::new(LayoutPlan::build(layout)?);
+        if cache.len() >= PLAN_CACHE_LEN {
+            cache.remove(0);
+        }
+        cache.push((layout.clone(), std::rc::Rc::clone(&plan)));
+        Ok(plan)
+    })
+}
+
+fn with_scratch_state<R>(tick: u64, n_counters: usize, f: impl FnOnce(&mut GenState) -> R) -> R {
+    let mut state = STATE_SCRATCH
+        .with(|cell| cell.borrow_mut().take())
+        .unwrap_or(GenState {
+            tick,
+            counters: Vec::new(),
+            started: false,
+        });
+    state.tick = tick;
+    state.started = false;
+    state.counters.clear();
+    state.counters.resize(n_counters, 0);
+    let out = f(&mut state);
+    STATE_SCRATCH.with(|cell| *cell.borrow_mut() = Some(state));
+    out
+}
+
 /// Compose from precomputed masks/shifts with integer ops only; no validation, no sets.
 pub fn compose_structured_compiled(
     compiled: &CompiledLayout,
@@ -524,17 +721,32 @@ pub fn compose_structured_compiled(
 
 /// Generate one structured UUID from fresh CSPRNG parents with repair.
 pub fn gen_structured_single(layout: &V8Layout) -> String {
-    gen_structured_many(layout, 1).pop().unwrap()
+    gen_structured_single_at(layout, now_ms())
 }
 
 /// Generate one structured UUID with a caller-supplied timestamp (hosts without a clock pass their own time).
 pub fn gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> String {
-    gen_structured_many_at(layout, 1, now_ms).pop().unwrap()
+    let plan = plan_for(layout).expect("invalid layout");
+    let mut entropy = OsRng;
+    let child = with_scratch_state(now_ms, plan.counters.len(), |state| {
+        gen_one_planned(&plan, layout, now_ms, state, &mut entropy)
+    });
+    to_uuid_string(&child)
 }
 
 /// Generate `n` structured UUIDs; monotonic counters advance across the batch.
 pub fn gen_structured_many(layout: &V8Layout, n: usize) -> Vec<String> {
     gen_structured_many_at(layout, n, now_ms())
+}
+
+/// Bits covered by an MSB-first field at `start` of width `len`.
+#[inline]
+fn field_bits(start: usize, len: usize) -> u128 {
+    if len >= 128 {
+        u128::MAX
+    } else {
+        ((1u128 << len) - 1) << (128 - start - len)
+    }
 }
 
 /// Right-shift placing an MSB-first field at `start` of width `len` in a u128 word.
@@ -647,16 +859,40 @@ pub(crate) fn compose_one<E: Entropy + ?Sized>(
 ) -> [u8; 16] {
     let mut a = [0u8; 16];
     let mut b = [0u8; 16];
-    entropy.fill(&mut a);
-    entropy.fill(&mut b);
+    let mut sel = [0u8; 8];
+    entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
         write_typed_fields(layout, parent, tick, counters, positions);
         repair_constraints_entropy(layout, parent, entropy);
     }
-    let mut sel = [0u8; 8];
-    entropy.fill(&mut sel);
     let mut child = compose_structured_compiled(compiled, &a, &b, u64::from_le_bytes(sel));
     repair_constraints_entropy(layout, &mut child, entropy);
+    force_version_variant(&mut child);
+    child
+}
+
+/// One ID using the precompiled repair rules.
+fn gen_one_planned<E: Entropy + ?Sized>(
+    plan: &LayoutPlan,
+    layout: &V8Layout,
+    tick: u64,
+    state: &mut GenState,
+    entropy: &mut E,
+) -> [u8; 16] {
+    if !state.started {
+        init_counters(state, &plan.counters, entropy);
+    }
+    advance_counters(state, &plan.counters);
+    let mut a = [0u8; 16];
+    let mut b = [0u8; 16];
+    let mut sel = [0u8; 8];
+    entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
+    for parent in [&mut a, &mut b] {
+        write_typed_fields(layout, parent, tick, &state.counters, &plan.positions);
+        plan.repair(parent, entropy);
+    }
+    let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
+    plan.repair(&mut child, entropy);
     force_version_variant(&mut child);
     child
 }
