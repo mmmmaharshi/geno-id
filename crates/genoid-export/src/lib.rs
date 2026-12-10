@@ -1,15 +1,11 @@
 //! Exporters + DB-locality + cluster proxies (BTree for unit-scale checks, real SQLite in the CLI).
 
-use genoid::{uuid_to_bytes, FieldType, V8Field, V8Layout};
+use genoid::{uuid_to_bytes, FieldType, V8Field, V8Layout, STANDARD_FREE_MASK};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
 pub mod cost;
 pub mod pg;
-
-pub const STANDARD_FREE_MASK: [u8; 16] = [
-    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-];
 
 pub fn uuid_to_free_bits(uuid: &str) -> Result<String, String> {
     // Canonical TS parity (export-bits.ts): LSB-first within each byte,

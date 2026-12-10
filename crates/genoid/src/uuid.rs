@@ -10,6 +10,12 @@ pub fn hex_val(c: u8) -> u8 {
     }
 }
 
+/// Bytes of a v8 UUID that carry application bits: all of them except the
+/// version nibble (byte 6 high nibble) and the variant bits (byte 8 high two).
+pub const STANDARD_FREE_MASK: [u8; 16] = [
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+];
+
 /// Format 16 bytes as lowercase hyphenated UUID text; panics on fewer than 16 bytes.
 pub fn to_uuid_string(b: &[u8]) -> String {
     assert!(

@@ -51,7 +51,7 @@ pub use structured::{
     validate_layout, write_field_value, CompiledLayout, Constraint, FieldType, StructuredGenerator,
     V8Field, V8Layout,
 };
-pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes};
+pub use uuid::{hex_val, to_uuid_string, uuid_to_bytes, STANDARD_FREE_MASK};
 
 #[cfg(test)]
 mod tests {
