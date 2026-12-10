@@ -229,7 +229,7 @@ jobs:
           cargo kani setup
       - name: verify
         timeout-minutes: 160
-        run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec-heavy.txt
+        run: set -o pipefail; cargo kani -p genoid --lib --features kani-codec-heavy --default-unwind 4 --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec-heavy.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

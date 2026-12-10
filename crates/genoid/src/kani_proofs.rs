@@ -897,6 +897,7 @@ fn state_codec_dimension_header_roundtrip() {
 fn state_codec_lease_record_roundtrip() {
     crate::dist::kani_lease_record_roundtrip();
 }
+#[cfg(feature = "kani-codec-heavy")]
 #[kani::proof]
 #[kani::unwind(24)]
 fn state_codec_bounded_state_roundtrip() {
