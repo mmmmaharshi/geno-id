@@ -62,6 +62,24 @@ zero validation violations. Anything else is a finding: report it with
 the stream, the line number, the expected and actual bytes, and the
 specification sentence that settles it.
 
+## Validating their output
+
+Run the bundled checker on the directory holding their ten streams:
+
+```
+python scripts/verify-external-conformance.py <their-output-dir> [report.json]
+```
+
+It compares bytes against `golden/`, checks their `SHA256SUMS` against the
+reference, and (when a report is given) rejects an empty implementer name,
+a non-zero violation or duplicate count, a false vector flag, and a stream
+count below ten. It prints a JSON verdict and exits non-zero on any problem,
+naming the first differing line per stream. It never reads their source, so
+the result stays independent.
+
+Self-check: running it on `golden/` returns `conformant: true`; a single
+altered line in a copy returns `conformant: false` naming that line.
+
 ## What to send back
 
 A single `report.json`:
