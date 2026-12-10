@@ -512,6 +512,13 @@
       "domain": "node id any bytes of length <= 4, epoch/tick/expires any u64, start/end_exclusive any u128",
       "properties": "the record is exactly 4+len+8+8+16+16+8 bytes and a Cursor walk reads back every field and ends exactly at the end (heap-free fixed-buffer writer; CI run 48465651602, per-harness job, VERIFICATION:- SUCCESSFUL)",
       "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "file_store_save_never_exposes_partial_content",
+      "target": "crates/genoid/src/dist.rs visible_after_crash (model of FileStore::save ordering; real path covered by filestore_never_exposes_a_temp_file_after_a_crash)",
+      "domain": "crash step any u8 in 0..=3 (temp written, temp fsynced, renamed, parent dir fsynced)",
+      "properties": "MIXED is unreachable: a crash at any step exposes either the whole old file or the whole new file, never a partial one. Verified by Kani in CI run 48491050892 (0.02s); the first attempt (run 48465651602) failed on a bug in the harness's own flag test, since fixed. The four-element domain is also enumerated exhaustively by the local test save_crash_points_never_expose_partial_content.",
+      "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
   "pass": true
