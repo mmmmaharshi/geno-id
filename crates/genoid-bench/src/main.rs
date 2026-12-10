@@ -189,21 +189,7 @@ fn run_full() {
 
 fn run_rejection() {
     let cells = genoid_bench::rejection_sweep(10_000);
-    let rows: Vec<serde_json::Value> = cells
-        .iter()
-        .map(|c| {
-            serde_json::json!({
-                "k": c.k,
-                "allowedSize": c.allowed_size,
-                "density": c.density,
-                "genoRepairsPerId": c.geno_repairs_per_id,
-                "genoNsPerId": c.geno_ns_per_id,
-                "rejectionTrialsPerId": c.rejection_trials_per_id,
-                "rejectionTrialsMeasured": c.rejection_measured,
-                "speedupVsGeno": c.speedup,
-            })
-        })
-        .collect();
+    let rows: Vec<genoid_bench::RejectionRow> = cells.iter().map(Into::into).collect();
     let bad = cells
         .iter()
         .filter(|c| !c.geno_repairs_per_id.is_finite() || !c.rejection_trials_per_id.is_finite())
@@ -496,18 +482,38 @@ fn run_showdown() {
         ),
     ];
 
-    let json = serde_json::json!({
-        "throughput": arms.iter().map(|(name, s)| serde_json::json!({
-            "name": name, "opsPerSec": s.mean, "ci95": [s.ci95.0, s.ci95.1], "trials": s.trials
-        })).collect::<Vec<_>>(),
-        "uniformity": { "allowedChi2Df4": chi_allowed, "rangeChi2Df9": chi_range, "draws": draws },
-        "monotonic": { "inversions": inversions, "tickBumps": tick_bumps, "resets": resets, "clockRegressionPass": clock_ok },
-        "violations": violations,
-        "collisions": collisions,
-        "checks": checks.iter().map(|(name, observed, pass)| serde_json::json!({
-            "name": name, "observed": observed, "pass": pass
-        })).collect::<Vec<_>>(),
-    });
+    let json = genoid_bench::ShowdownDoc {
+        throughput: arms
+            .iter()
+            .map(|(name, s)| genoid_bench::ShowdownArm {
+                name: (*name).to_string(),
+                ops_per_sec: s.mean,
+                ci95: (s.ci95.0, s.ci95.1),
+                trials: s.trials,
+            })
+            .collect(),
+        uniformity: genoid_bench::ShowdownUniformity {
+            allowed_chi2_df4: chi_allowed,
+            range_chi2_df9: chi_range,
+            draws,
+        },
+        monotonic: genoid_bench::ShowdownMonotonic {
+            inversions,
+            tick_bumps,
+            resets,
+            clock_regression_pass: clock_ok,
+        },
+        violations,
+        collisions,
+        checks: checks
+            .iter()
+            .map(|(name, observed, pass)| genoid_bench::ShowdownCheck {
+                name: (*name).to_string(),
+                observed: observed.clone(),
+                pass: *pass,
+            })
+            .collect(),
+    };
     std::fs::create_dir_all("results").ok();
     std::fs::write(
         "results/showdown.json",

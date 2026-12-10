@@ -1169,3 +1169,83 @@ mod q1_throughput_tests {
         assert!(s.iqr >= 0.0);
     }
 }
+/// One row of results/rejection-sweep.json. Keys come from the fields, so a
+/// renamed field cannot drift from the published JSON.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RejectionRow {
+    pub k: usize,
+    pub allowed_size: usize,
+    pub density: f64,
+    pub geno_repairs_per_id: f64,
+    pub geno_ns_per_id: f64,
+    pub rejection_trials_per_id: f64,
+    #[serde(rename = "rejectionTrialsMeasured")]
+    pub rejection_measured: bool,
+    #[serde(rename = "speedupVsGeno")]
+    pub speedup: f64,
+}
+
+impl From<&crate::RejectionCell> for RejectionRow {
+    fn from(c: &crate::RejectionCell) -> Self {
+        Self {
+            k: c.k,
+            allowed_size: c.allowed_size,
+            density: c.density,
+            geno_repairs_per_id: c.geno_repairs_per_id,
+            geno_ns_per_id: c.geno_ns_per_id,
+            rejection_trials_per_id: c.rejection_trials_per_id,
+            rejection_measured: c.rejection_measured,
+            speedup: c.speedup,
+        }
+    }
+}
+
+/// One throughput arm in results/showdown.json.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowdownArm {
+    pub name: String,
+    pub ops_per_sec: f64,
+    pub ci95: (f64, f64),
+    pub trials: usize,
+}
+
+/// Conformance check row in results/showdown.json.
+#[derive(serde::Serialize)]
+pub struct ShowdownCheck {
+    pub name: String,
+    pub observed: String,
+    pub pass: bool,
+}
+
+/// The whole showdown document; field order is the published key order.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowdownDoc {
+    pub throughput: Vec<ShowdownArm>,
+    pub uniformity: ShowdownUniformity,
+    pub monotonic: ShowdownMonotonic,
+    pub violations: usize,
+    pub collisions: usize,
+    pub checks: Vec<ShowdownCheck>,
+}
+
+/// Uniformity block of the showdown document.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowdownUniformity {
+    pub allowed_chi2_df4: f64,
+    pub range_chi2_df9: f64,
+    pub draws: u32,
+}
+
+/// Monotonicity block of the showdown document.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowdownMonotonic {
+    pub inversions: usize,
+    pub tick_bumps: usize,
+    pub resets: usize,
+    pub clock_regression_pass: bool,
+}

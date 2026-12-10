@@ -1,4 +1,73 @@
 {
+  "throughput": [
+    {
+      "name": "platform v4",
+      "opsPerSec": 2364332.7802632977,
+      "ci95": [
+        2280604.7551276633,
+        2448060.805398932
+      ],
+      "trials": 5
+    },
+    {
+      "name": "genoid v8 (direct)",
+      "opsPerSec": 2360424.2773116482,
+      "ci95": [
+        2282629.6453494416,
+        2438218.909273855
+      ],
+      "trials": 5
+    },
+    {
+      "name": "buffered v8 (no GA)",
+      "opsPerSec": 2957711.7519311933,
+      "ci95": [
+        2934055.8425738798,
+        2981367.661288507
+      ],
+      "trials": 5
+    },
+    {
+      "name": "legacy GA pool",
+      "opsPerSec": 2372302.383562971,
+      "ci95": [
+        2336978.102523722,
+        2407626.6646022196
+      ],
+      "trials": 5
+    },
+    {
+      "name": "structured single",
+      "opsPerSec": 154736.42588789837,
+      "ci95": [
+        151323.37923761844,
+        158149.4725381783
+      ],
+      "trials": 5
+    },
+    {
+      "name": "structured stream",
+      "opsPerSec": 492042.0333089021,
+      "ci95": [
+        481300.34302187845,
+        502783.7235959258
+      ],
+      "trials": 5
+    }
+  ],
+  "uniformity": {
+    "allowedChi2Df4": 4.27985,
+    "rangeChi2Df9": 8.142399999999999,
+    "draws": 200000
+  },
+  "monotonic": {
+    "inversions": 0,
+    "tickBumps": 3,
+    "resets": 3,
+    "clockRegressionPass": true
+  },
+  "violations": 0,
+  "collisions": 0,
   "checks": [
     {
       "name": "Allowed-set uniformity",
@@ -35,74 +104,5 @@
       "observed": "0",
       "pass": true
     }
-  ],
-  "collisions": 0,
-  "monotonic": {
-    "clockRegressionPass": true,
-    "inversions": 0,
-    "resets": 3,
-    "tickBumps": 3
-  },
-  "throughput": [
-    {
-      "ci95": [
-        4293150.838764288,
-        4686620.626321479
-      ],
-      "name": "platform v4",
-      "opsPerSec": 4489885.732542884,
-      "trials": 5
-    },
-    {
-      "ci95": [
-        2989618.53798199,
-        5571413.251724231
-      ],
-      "name": "genoid v8 (direct)",
-      "opsPerSec": 4280515.89485311,
-      "trials": 5
-    },
-    {
-      "ci95": [
-        7997601.61037132,
-        9952754.631335082
-      ],
-      "name": "buffered v8 (no GA)",
-      "opsPerSec": 8975178.1208532,
-      "trials": 5
-    },
-    {
-      "ci95": [
-        6879996.987539944,
-        8762973.942675177
-      ],
-      "name": "legacy GA pool",
-      "opsPerSec": 7821485.46510756,
-      "trials": 5
-    },
-    {
-      "ci95": [
-        324172.4906679028,
-        337129.5226191725
-      ],
-      "name": "structured single",
-      "opsPerSec": 330651.00664353766,
-      "trials": 5
-    },
-    {
-      "ci95": [
-        787856.9697084257,
-        1067183.35431194
-      ],
-      "name": "structured stream",
-      "opsPerSec": 927520.1620101829,
-      "trials": 5
-    }
-  ],
-  "uniformity": {
-    "allowedChi2Df4": 4.27985,
-    "draws": 200000,
-    "rangeChi2Df9": 8.142399999999999
-  },
-  "violations": 0
+  ]
 }
