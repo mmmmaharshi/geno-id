@@ -9,7 +9,6 @@ pub struct BenchStats {
     pub trials: usize,
     pub mean: f64,
     pub std: f64,
-    pub cv: f64,
     pub min: f64,
     pub max: f64,
     pub median: f64,
@@ -35,14 +34,12 @@ fn t_crit95(df: usize) -> f64 {
 
 fn summarize(samples: Vec<f64>, n: usize) -> BenchStats {
     let trials = samples.len();
-    let mean = samples.iter().sum::<f64>() / trials as f64;
-    let var = if trials > 1 {
-        samples.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (trials - 1) as f64
+    let mean = if trials == 0 {
+        f64::NAN
     } else {
-        0.0
+        mean_of(&samples)
     };
-    let std = var.sqrt();
-    let cv = if mean > 0.0 { std / mean } else { 0.0 };
+    let std = var_of(&samples).sqrt();
     let min = samples.iter().cloned().fold(f64::INFINITY, f64::min);
     let max = samples.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     let se = if trials > 1 {
@@ -56,7 +53,6 @@ fn summarize(samples: Vec<f64>, n: usize) -> BenchStats {
         trials,
         mean,
         std,
-        cv,
         min,
         max,
         median: median_of(&samples),
@@ -427,8 +423,9 @@ pub struct E345Result {
 }
 
 pub fn e3_collision_uniformity(n_coll: usize) -> E345Result {
+    let n = n_coll.min(50_000);
     let layout = dbkey_layout();
-    let c = collision_test(|| gen_structured_single(&layout), n_coll.min(50_000));
+    let c = collision_test(|| gen_structured_single(&layout), n);
     let random_bits: usize = layout
         .fields
         .iter()
@@ -437,7 +434,7 @@ pub fn e3_collision_uniformity(n_coll: usize) -> E345Result {
         .sum();
     let bound50 = birthday_bound50(random_bits as f64);
     E345Result {
-        n: n_coll.min(50_000),
+        n,
         collisions: c,
         bound50,
         pass: c == 0,

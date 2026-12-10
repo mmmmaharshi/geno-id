@@ -8,6 +8,25 @@ const V7_FREE_MASK: [u8; 16] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 ];
 
+/// NIST monobit statistic as a two-sided p-value.
+fn monobit_p_value(ones: u64, total: u64) -> f64 {
+    let s = (ones as f64 - total as f64 * 0.5).abs() / (total as f64 * 0.25).sqrt();
+    erfc(s / std::f64::consts::SQRT_2)
+}
+
+/// NIST runs test; `runs` is the observed run count (transitions + 1).
+/// Returns None when the monobit prerequisite fails.
+fn runs_p_value(total: u64, runs: u64, pi: f64) -> Option<f64> {
+    if (pi - 0.5).abs() >= 2.0 / (total as f64).sqrt() {
+        return None;
+    }
+    let obs = runs as f64;
+    Some(erfc(
+        (obs - 2.0 * total as f64 * pi * (1.0 - pi)).abs()
+            / (2.0 * (2.0 * total as f64).sqrt() * pi * (1.0 - pi)),
+    ))
+}
+
 pub fn erfc(x: f64) -> f64 {
     let z = x.abs();
     let t = 1.0 / (1.0 + 0.5 * z);
@@ -215,32 +234,12 @@ pub fn run_battery(name: &str, bytes: &[[u8; 16]], mask: &[u8; 16]) -> BatteryRe
     let sumprod = acc.sumprod;
     let nbits = total_free as usize;
     let pi = ones_free as f64 / total_free as f64;
-    // Standard normal approx consistent with TS erfc path
-    let monobit_p = {
-        let s =
-            (ones_free as f64 - total_free as f64 * 0.5).abs() / (total_free as f64 * 0.25).sqrt();
-        erfc(s / std::f64::consts::SQRT_2)
-    };
-    let (runs_p, runs_skipped) = if (pi - 0.5).abs() >= 2.0 / (total_free as f64).sqrt() {
-        (None, true)
-    } else {
-        let obs = (runs + 1) as f64;
-        let p = erfc(
-            (obs - 2.0 * total_free as f64 * pi * (1.0 - pi)).abs()
-                / (2.0 * (2.0 * total_free as f64).sqrt() * pi * (1.0 - pi)),
-        );
-        (Some(p), false)
-    };
+    let monobit_p = monobit_p_value(ones_free, total_free);
+    let runs_p = runs_p_value(total_free, runs + 1, pi);
+    let runs_skipped = runs_p.is_none();
     let mut chi = Vec::new();
     for &i in &active {
-        let k = freq[i].len();
-        let exp = n as f64 / k as f64;
-        let mut c2 = 0.0;
-        for &f in &freq[i] {
-            let d = f as f64 - exp;
-            c2 += d * d / exp;
-        }
-        let df = k - 1;
+        let (c2, df) = chi_stat(&freq[i]);
         chi.push(ChiResult {
             pos: i,
             chi2: c2,
@@ -421,8 +420,7 @@ pub fn fast_battery(bits: &[u8]) -> FastBattery {
     let n = bits.len() as f64;
     let ones: usize = bits.iter().map(|&b| b as usize).sum();
     let pi = ones as f64 / n;
-    let s_abs = ((ones as f64 - n / 2.0).abs()) / (n.sqrt() / 2.0);
-    let monobit_p = erfc(s_abs / std::f64::consts::SQRT_2);
+    let monobit_p = monobit_p_value(ones as u64, bits.len() as u64);
     // block frequency m=128
     let m = 128usize;
     let nb = (n as usize) / m;
@@ -440,14 +438,7 @@ pub fn fast_battery(bits: &[u8]) -> FastBattery {
             runs += 1;
         }
     }
-    let runs_p = if (pi - 0.5).abs() >= 2.0 / n.sqrt() {
-        0.0
-    } else {
-        erfc(
-            (((runs as f64 - 1.0) - 2.0 * n * pi * (1.0 - pi)).abs())
-                / (2.0 * (2.0 * n).sqrt() * pi * (1.0 - pi)),
-        )
-    };
+    let runs_p = runs_p_value(bits.len() as u64, runs, pi).unwrap_or(0.0);
     // longest run of ones in 1M (simplified categories)
     let mut longest = 0usize;
     let mut cur = 0usize;
@@ -682,22 +673,24 @@ pub fn classify_rejection_cell(c: &RejectionCellInput) -> Result<RejectionCellEv
     }
 }
 
-pub fn chi_square_gof(observed: &[u64]) -> (f64, usize, f64) {
-    if observed.is_empty() {
-        return (0.0, 0, 1.0);
-    }
+/// Chi-square statistic and degrees of freedom for a uniform-fit histogram.
+fn chi_stat(observed: &[u64]) -> (f64, usize) {
     let total: u64 = observed.iter().sum();
-    if total == 0 {
-        return (0.0, 0, 1.0);
-    }
     let k = observed.len();
+    if k == 0 || total == 0 {
+        return (0.0, 0);
+    }
     let expected = total as f64 / k as f64;
     let mut chi2 = 0.0;
     for &o in observed {
         let d = o as f64 - expected;
         chi2 += d * d / expected;
     }
-    let df = k - 1;
+    (chi2, k - 1)
+}
+
+pub fn chi_square_gof(observed: &[u64]) -> (f64, usize, f64) {
+    let (chi2, df) = chi_stat(observed);
     (chi2, df, chi_p(chi2, df))
 }
 
