@@ -177,7 +177,6 @@ dependencies = [
 name = "genoid-tool"
 version = "1.31.1"
 dependencies = [
- "genoid",
  "serde_json",
  "sha2",
 ]
