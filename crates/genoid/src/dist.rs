@@ -384,13 +384,11 @@ fn put_u32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_be_bytes());
 }
 
-fn put_u64(out: &mut Vec<u8>, v: u64) {
-    out.extend_from_slice(&v.to_be_bytes());
-}
-
-pub(crate) fn put_u128(out: &mut Vec<u8>, v: u128) {
-    out.extend_from_slice(&((v >> 64) as u64).to_be_bytes());
-    out.extend_from_slice(&(v as u64).to_be_bytes());
+pub(crate) fn u128_be(v: u128) -> [u8; 16] {
+    let mut b = [0u8; 16];
+    b[..8].copy_from_slice(&((v >> 64) as u64).to_be_bytes());
+    b[8..].copy_from_slice(&(v as u64).to_be_bytes());
+    b
 }
 
 #[cfg(any(test, kani))]
@@ -492,12 +490,101 @@ pub(crate) fn write_lease_record(
     put(node_id);
     put(&epoch.to_be_bytes());
     put(&tick.to_be_bytes());
-    put(&((start >> 64) as u64).to_be_bytes());
-    put(&(start as u64).to_be_bytes());
-    put(&((end_exclusive >> 64) as u64).to_be_bytes());
-    put(&(end_exclusive as u64).to_be_bytes());
+    put(&u128_be(start));
+    put(&u128_be(end_exclusive));
     put(&expires_at_ms.to_be_bytes());
     pos
+}
+
+pub(crate) fn dimension_header_len(name_len: usize) -> usize {
+    4 + name_len + 8 + 8 + 16 + 4
+}
+
+pub(crate) fn write_dimension_header(
+    buf: &mut [u8],
+    name: &[u8],
+    lease_seq: u64,
+    next_tick: u64,
+    next_counter: u128,
+    lease_count: u32,
+) -> usize {
+    let len = dimension_header_len(name.len());
+    assert!(buf.len() >= len);
+    let mut pos = 0;
+    let mut put = |bytes: &[u8]| {
+        buf[pos..pos + bytes.len()].copy_from_slice(bytes);
+        pos += bytes.len();
+    };
+    put(&(name.len() as u32).to_be_bytes());
+    put(name);
+    put(&lease_seq.to_be_bytes());
+    put(&next_tick.to_be_bytes());
+    put(&u128_be(next_counter));
+    put(&lease_count.to_be_bytes());
+    pos
+}
+
+#[cfg(any(test, kani))]
+pub(crate) fn dimension_header_roundtrip<const N: usize>(
+    name: &[u8],
+    lease_seq: u64,
+    next_tick: u64,
+    next_counter: u128,
+    lease_count: u32,
+) {
+    let mut buf = [0u8; N];
+    let written = write_dimension_header(
+        &mut buf,
+        name,
+        lease_seq,
+        next_tick,
+        next_counter,
+        lease_count,
+    );
+    assert_eq!(written, dimension_header_len(name.len()));
+    let mut c = Cursor {
+        bytes: &buf[..written],
+        pos: 0,
+    };
+    assert_eq!(c.u32().unwrap() as usize, name.len());
+    assert_eq!(c.take(name.len()).unwrap(), name);
+    assert_eq!(c.u64().unwrap(), lease_seq);
+    assert_eq!(c.u64().unwrap(), next_tick);
+    assert_eq!(c.u128().unwrap(), next_counter);
+    assert_eq!(c.u32().unwrap(), lease_count);
+    assert!(c.done());
+}
+
+#[cfg(kani)]
+pub(crate) fn kani_dimension_header_roundtrip() {
+    let name: [u8; 4] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 4);
+    let lease_seq: u64 = kani::any();
+    let next_tick: u64 = kani::any();
+    let next_counter: u128 = kani::any();
+    let lease_count: u32 = kani::any();
+    dimension_header_roundtrip::<64>(
+        &name[..len],
+        lease_seq,
+        next_tick,
+        next_counter,
+        lease_count,
+    );
+}
+
+pub(crate) fn put_dimension(out: &mut Vec<u8>, name: &str, dim: &DimensionState) {
+    let base = out.len();
+    out.resize(base + dimension_header_len(name.len()), 0);
+    let written = write_dimension_header(
+        &mut out[base..],
+        name.as_bytes(),
+        dim.lease_seq,
+        dim.next_tick,
+        dim.next_counter,
+        dim.leases.len() as u32,
+    );
+    debug_assert_eq!(written, dimension_header_len(name.len()));
 }
 
 pub(crate) fn put_lease(out: &mut Vec<u8>, lease: &Lease) {
@@ -522,12 +609,7 @@ pub(crate) fn encode_state(layout_id: &[u8; 16], state: &AllocState) -> Vec<u8> 
     out.extend_from_slice(layout_id);
     put_u32(&mut out, state.dimensions.len() as u32);
     for (name, dim) in &state.dimensions {
-        put_u32(&mut out, name.len() as u32);
-        out.extend_from_slice(name.as_bytes());
-        put_u64(&mut out, dim.lease_seq);
-        put_u64(&mut out, dim.next_tick);
-        put_u128(&mut out, dim.next_counter);
-        put_u32(&mut out, dim.leases.len() as u32);
+        put_dimension(&mut out, name, dim);
         for lease in dim.leases.values() {
             put_lease(&mut out, lease);
         }
@@ -1264,6 +1346,14 @@ mod state_codec_tests {
     #[test]
     fn save_crash_model_rejects_an_unknown_step() {
         assert_eq!(visible_after_crash(4) & MIXED, MIXED);
+    }
+
+    #[test]
+    fn dimension_header_roundtrip_holds_concretely() {
+        for name in [&b""[..], b"counter", b"shard-counter"] {
+            dimension_header_roundtrip::<128>(name, 3, 11, u128::MAX - 7, 0);
+            dimension_header_roundtrip::<128>(name, 0, 0, 0, u32::MAX);
+        }
     }
 
     #[test]

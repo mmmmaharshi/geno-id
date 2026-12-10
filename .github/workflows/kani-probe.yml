@@ -148,6 +148,7 @@ jobs:
           - state_codec_u128_roundtrip
           - state_codec_cursor_take_is_bounded
           - state_codec_lease_record_roundtrip
+          - state_codec_dimension_header_roundtrip
     steps:
       - uses: actions/checkout@v4
       - uses: lockyer-labs/setup-eatmydata@v0.1.0
