@@ -115,15 +115,6 @@ fn run_browser() {
     let n_sync = 50_000;
     let layout = dbkey_layout();
     let mut pool = GenoPool::new(64);
-    let algos: Vec<(&str, f64, u64)> = vec![
-        ("v4", 122.0, 0),
-        ("v7", 74.0, 0),
-        ("hash", 121.0, 0),
-        ("mr", 122.0, 0),
-        ("geno", 122.0, 0),
-        ("geno-struct", 50.0, 0),
-    ];
-    let _ = algos;
     let v4 = genoid_bench::bench_repeated(gen_v4_native, n_sync, trials);
     let v7 = genoid_bench::bench_repeated(gen_v7, n_sync, trials);
     let hash = genoid_bench::bench_repeated(gen_hash_uuid, 5_000, 3);

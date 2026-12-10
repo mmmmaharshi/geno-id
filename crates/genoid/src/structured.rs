@@ -32,22 +32,42 @@ pub enum FieldType {
     Encrypted,
 }
 
+impl FieldType {
+    /// Every field type, in declaration order.
+    pub const ALL: [FieldType; 10] = [
+        FieldType::TimestampMs,
+        FieldType::TimestampUs,
+        FieldType::Counter,
+        FieldType::Shard,
+        FieldType::Node,
+        FieldType::Process,
+        FieldType::Fixed,
+        FieldType::Random,
+        FieldType::Mac,
+        FieldType::Encrypted,
+    ];
+
+    /// Stable wire name used by layouts, traces, and the JSON bridge.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::TimestampMs => "timestamp-ms",
+            Self::TimestampUs => "timestamp-us",
+            Self::Counter => "counter",
+            Self::Shard => "shard",
+            Self::Node => "node",
+            Self::Process => "process",
+            Self::Fixed => "fixed",
+            Self::Random => "random",
+            Self::Mac => "mac",
+            Self::Encrypted => "encrypted",
+        }
+    }
+}
+
 impl std::str::FromStr for FieldType {
     type Err = ();
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "timestamp-ms" => Ok(Self::TimestampMs),
-            "timestamp-us" => Ok(Self::TimestampUs),
-            "counter" => Ok(Self::Counter),
-            "shard" => Ok(Self::Shard),
-            "node" => Ok(Self::Node),
-            "process" => Ok(Self::Process),
-            "fixed" => Ok(Self::Fixed),
-            "random" => Ok(Self::Random),
-            "mac" => Ok(Self::Mac),
-            "encrypted" => Ok(Self::Encrypted),
-            _ => Err(()),
-        }
+        Self::ALL.into_iter().find(|t| t.as_str() == s).ok_or(())
     }
 }
 

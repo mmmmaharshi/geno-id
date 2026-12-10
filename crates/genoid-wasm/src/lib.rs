@@ -70,18 +70,7 @@ fn field_type_from(s: &str) -> Result<genoid::FieldType, JsValue> {
 }
 
 fn field_type_to_str(t: &genoid::FieldType) -> &'static str {
-    match t {
-        genoid::FieldType::TimestampMs => "timestamp-ms",
-        genoid::FieldType::TimestampUs => "timestamp-us",
-        genoid::FieldType::Counter => "counter",
-        genoid::FieldType::Shard => "shard",
-        genoid::FieldType::Node => "node",
-        genoid::FieldType::Process => "process",
-        genoid::FieldType::Fixed => "fixed",
-        genoid::FieldType::Random => "random",
-        genoid::FieldType::Mac => "mac",
-        genoid::FieldType::Encrypted => "encrypted",
-    }
+    t.as_str()
 }
 
 fn to_layout(f: JsField) -> Result<genoid::V8Field, JsValue> {

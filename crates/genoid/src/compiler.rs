@@ -78,18 +78,7 @@ pub struct FillPlan {
 }
 
 fn type_tag(t: &FieldType) -> &'static str {
-    match t {
-        FieldType::TimestampMs => "timestamp-ms",
-        FieldType::TimestampUs => "timestamp-us",
-        FieldType::Counter => "counter",
-        FieldType::Shard => "shard",
-        FieldType::Node => "node",
-        FieldType::Process => "process",
-        FieldType::Fixed => "fixed",
-        FieldType::Random => "random",
-        FieldType::Mac => "mac",
-        FieldType::Encrypted => "encrypted",
-    }
+    t.as_str()
 }
 
 fn hex16(b: &[u8; 16]) -> String {

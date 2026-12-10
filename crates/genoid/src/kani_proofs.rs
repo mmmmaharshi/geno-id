@@ -6,7 +6,6 @@ use crate::dist::{
 use crate::registry::{decode_layout, encode_layout, signature_message};
 use crate::rng::Entropy;
 use crate::structured::{Constraint, FieldType, V8Field, V8Layout};
-use std::os::unix::ffi::OsStringExt;
 
 struct TwoWords {
     xs: [u64; 2],

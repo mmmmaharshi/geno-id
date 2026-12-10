@@ -46,7 +46,6 @@ pub fn uuid_to_random_bits(uuid: &str, layout: &V8Layout) -> Result<String, Stri
 }
 
 pub fn export_bits(
-    label: &str,
     ids: &[String],
     free: bool,
     layout: Option<&V8Layout>,
@@ -62,7 +61,6 @@ pub fn export_bits(
             out.push_str(&uuid_to_random_bits(id, layout.ok_or("layout required")?)?);
         }
     }
-    let _ = label;
     Ok(out)
 }
 
@@ -232,7 +230,7 @@ mod tests {
     #[test]
     fn export_roundtrip() {
         let ids: Vec<String> = (0..10).map(|_| gen_v4_native()).collect();
-        let bits = export_bits("v4", &ids, true, None).unwrap();
+        let bits = export_bits(&ids, true, None).unwrap();
         assert_eq!(bits.len(), 10 * 122);
         assert!(bits.bytes().all(|c| c == b'0' || c == b'1'));
     }
@@ -505,10 +503,11 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
             genoid::uuid_to_bytes(&genoid::gen_structured_single(&shard_first_layout())).unwrap()
         }
         "uuid_v4" => genoid::uuid_to_bytes(&genoid::gen_v4_native()).unwrap(),
-        _ => {
+        "genoid_v8" => {
             let s = pool.next_id();
             genoid::uuid_to_bytes(&s).unwrap()
         }
+        other => panic!("unknown database arm: {other}"),
     }
 }
 
