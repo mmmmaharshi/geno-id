@@ -127,13 +127,16 @@ pub fn bench_cluster(rows_per_shard: usize, n_shards: usize) -> ClusterResult {
         shards[s].insert(k, i as u32);
     }
     let t0 = Instant::now();
-    let total: usize = shards.iter().map(|sh| sh.len()).sum();
+    let scan: u64 = shards
+        .iter()
+        .flat_map(|sh| sh.keys())
+        .map(|k| k[0] as u64)
+        .sum();
     let scan_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let t1 = Instant::now();
-
-    let pruned: usize = shards[0].len();
+    let pruned: u64 = shards[0].keys().map(|k| k[0] as u64).sum();
     let pruned_ms = t1.elapsed().as_secs_f64() * 1000.0;
-    let _ = (total, pruned);
+    std::hint::black_box((scan, pruned));
     ClusterResult {
         shards: n_shards,
         rows: rows_per_shard * n_shards,
