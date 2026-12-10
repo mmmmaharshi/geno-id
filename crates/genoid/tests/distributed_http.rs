@@ -4,6 +4,10 @@
 //! generates through the HTTP allocator, the parent kills the workers
 //! mid-block, restarts one, and checks that no counter value is ever reused.
 
+mod common;
+
+use common::multi_layout;
+
 use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -13,9 +17,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use genoid::{
-    complete_layout, dbkey_layout, read_field_u64, serve_counter_allocator, uuid_to_bytes,
-    validate_id, Constraint, CounterAllocator, DistributedGenerator, FieldType, FileStore,
-    HttpCounterAllocator, InMemoryCounterAllocator, Lease, OsRng, V8Field, V8Layout,
+    dbkey_layout, read_field_u64, serve_counter_allocator, uuid_to_bytes, validate_id,
+    CounterAllocator, DistributedGenerator, FileStore, HttpCounterAllocator,
+    InMemoryCounterAllocator, Lease, OsRng, V8Layout,
 };
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -24,44 +28,6 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     std::env::temp_dir().join(format!("genoid-{tag}-{}-{nanos}", std::process::id()))
-}
-
-fn multi_layout() -> V8Layout {
-    complete_layout(
-        "two-counters",
-        vec![
-            V8Field {
-                name: "timestamp".into(),
-                start: 0,
-                length: 48,
-                ftype: FieldType::TimestampMs,
-                constraint: None,
-                value: None,
-            },
-            V8Field {
-                name: "c1".into(),
-                start: 52,
-                length: 8,
-                ftype: FieldType::Counter,
-                constraint: Some(Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-            V8Field {
-                name: "c2".into(),
-                start: 66,
-                length: 12,
-                ftype: FieldType::Counter,
-                constraint: Some(Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-        ],
-    )
 }
 
 fn start_server_with_layout(

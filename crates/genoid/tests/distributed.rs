@@ -1,6 +1,10 @@
 //! Distributed leased-generator tests: multi-node uniqueness, clock skew,
 //! restart safety, lease fencing, expiry, and durable stores.
 
+mod common;
+
+use common::multi_layout;
+
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -291,44 +295,6 @@ fn corrupt_persisted_state_is_rejected() {
     let layout = dbkey_layout();
     let store = MemoryStore::from_snapshot(Some(vec![1, 2, 3]));
     assert!(InMemoryCounterAllocator::new(&layout, store).is_err());
-}
-
-fn multi_layout() -> V8Layout {
-    complete_layout(
-        "two-counters",
-        vec![
-            V8Field {
-                name: "timestamp".into(),
-                start: 0,
-                length: 48,
-                ftype: FieldType::TimestampMs,
-                constraint: None,
-                value: None,
-            },
-            V8Field {
-                name: "c1".into(),
-                start: 52,
-                length: 8,
-                ftype: FieldType::Counter,
-                constraint: Some(Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-            V8Field {
-                name: "c2".into(),
-                start: 66,
-                length: 12,
-                ftype: FieldType::Counter,
-                constraint: Some(Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-        ],
-    )
 }
 
 fn triple(layout: &V8Layout, id: &str) -> (u64, u64, u64) {
