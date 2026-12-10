@@ -506,7 +506,6 @@ mod tests {
             trials: 5,
             mean: 1e6,
             std: 10.0,
-            cv: 0.0,
             min: 0.0,
             max: 0.0,
             median: 1e6,
