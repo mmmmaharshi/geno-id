@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::registry::layout_id;
 use crate::rng::Entropy;
-#[cfg(test)]
+#[cfg(any(test, kani))]
 pub(crate) use crate::store::temp_path_for;
 pub use crate::store::{AllocError, DurableStore, FileStore, MemoryStore};
 use crate::structured::{validate_layout, CompiledLayout, FieldType, V8Field, V8Layout};
