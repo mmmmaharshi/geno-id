@@ -461,29 +461,35 @@ pub struct CiResult {
     pub collisions: Vec<CollisionEntry>,
 }
 
+/// Display name of a host platform.
+fn plat(p: &str) -> &'static str {
+    match p {
+        "darwin" | "macos" => "macOS",
+        "win32" | "windows" => "Windows",
+        _ => "Linux",
+    }
+}
+
+/// Bun's summary label names Linux hosts by distribution.
+fn bun_os(p: &str) -> &'static str {
+    match p {
+        "linux" => "Ubuntu",
+        other => plat(other),
+    }
+}
+
 pub fn env_label(e: &EnvInfo) -> String {
-    fn plat(p: &str) -> &str {
-        match p {
-            "darwin" | "macos" => "macOS",
-            "win32" | "windows" => "Windows",
-            _ => "Linux",
+    match e.runtime.as_str() {
+        "deno" => {
+            let v = e.node.strip_prefix("deno-").unwrap_or(&e.node);
+            format!("Deno {v} ({})", plat(&e.platform))
+        }
+        "bun" => format!("{} (Bun)", bun_os(&e.platform)),
+        _ => {
+            let major = e.node.split('.').next().unwrap_or(&e.node);
+            format!("Node {major} ({})", plat(&e.platform))
         }
     }
-    if e.runtime == "deno" {
-        let v = e.node.strip_prefix("deno-").unwrap_or(&e.node);
-        return format!("Deno {} ({})", v, plat(&e.platform));
-    }
-    if e.runtime != "bun" {
-        let major = e.node.split('.').next().unwrap_or(&e.node);
-        return format!("Node {} ({})", major, plat(&e.platform));
-    }
-    let os = match e.platform.as_str() {
-        "linux" => "Ubuntu",
-        "darwin" | "macos" => "macOS",
-        "windows" => "Windows",
-        _ => "Windows",
-    };
-    format!("{} (Bun)", os)
 }
 
 fn platform_rank(p: &str) -> i32 {
@@ -500,12 +506,7 @@ pub fn rank_env(e: &EnvInfo) -> i32 {
         return 20 + platform_rank(&e.platform);
     }
     if e.runtime == "bun" {
-        return match e.platform.as_str() {
-            "linux" => 0,
-            "darwin" => 1,
-            "win32" => 2,
-            _ => 9,
-        };
+        return platform_rank(&e.platform);
     }
     let major: i32 = e
         .node
