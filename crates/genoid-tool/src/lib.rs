@@ -8,8 +8,28 @@ pub struct PaperViolation {
 }
 
 pub fn lint_paper_text(text: &str) -> Vec<PaperViolation> {
+    const LEAKS: &[&str] = &[
+        "crates/",
+        "src/",
+        "results/",
+        "scripts/",
+        "paper/",
+        "conformance/",
+        "docs/",
+        "cargo ",
+        "\\.rs",
+        "npm ",
+        ".github/",
+        "state_codec_",
+        "bounded_u64",
+        "bounded_u128",
+        "kani_proofs",
+    ];
     let mut hits = Vec::new();
     for (i, raw) in text.split('\n').enumerate() {
+        if raw.trim_start().starts_with('%') {
+            continue;
+        }
         if raw.contains("---") {
             hits.push(PaperViolation {
                 line: i + 1,
@@ -31,8 +51,45 @@ pub fn lint_paper_text(text: &str) -> Vec<PaperViolation> {
                 text: raw.trim().into(),
             });
         }
+        let probe = strip_urls(raw);
+        for leak in LEAKS {
+            let hit = if leak.starts_with('\\') {
+                regex_like(&probe, leak)
+            } else {
+                probe.contains(leak)
+            };
+            if hit {
+                hits.push(PaperViolation {
+                    line: i + 1,
+                    rule: format!("code-leak: {leak}"),
+                    text: raw.trim().into(),
+                });
+            }
+        }
     }
     hits
+}
+
+fn strip_urls(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find("\\url{") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find('}') {
+            Some(end) => rest = &rest[start + end + 1..],
+            None => {
+                rest = "";
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn regex_like(raw: &str, suffix: &str) -> bool {
+    let tail = suffix.trim_start_matches('\\');
+    raw.contains(&format!(".{tail}"))
 }
 
 #[cfg(test)]
@@ -89,6 +146,22 @@ mod tests {
         assert!(v.iter().any(|x| x.rule == "triple-dash"));
         assert!(v.iter().any(|x| x.rule == "unicode-em-dash"));
         assert!(v.iter().any(|x| x.rule == "unicode-en-dash"));
+    }
+
+    #[test]
+    fn paper_flags_internal_code_paths() {
+        let v = lint_paper_text("see crates/genoid/src/dist.rs for details\n");
+        assert!(v.iter().any(|x| x.rule.starts_with("code-leak")), "{v:?}");
+        let v = lint_paper_text("run cargo kani --harness state_codec_u128_roundtrip\n");
+        assert!(v.iter().any(|x| x.rule.starts_with("code-leak")), "{v:?}");
+    }
+
+    #[test]
+    fn paper_allows_urls_and_comments() {
+        let v = lint_paper_text(
+            "\\url{https://example.org/docs/current/x}\n% see crates/ for the harness\n",
+        );
+        assert!(v.is_empty(), "{v:?}");
     }
 }
 

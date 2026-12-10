@@ -88,6 +88,23 @@ A pre-push hook blocks every push unless the user explicitly confirmed it (then 
 - Use `git twig new` instead of `git worktree add` for every new worktree. See `docs/agents/worktrees.md` for the full rules.
 - For syntax/structure code searches, use `ast-grep`; see `docs/agents/ast-grep.md`.
 
+## Manuscript rule (paper.tex)
+
+Academic prose only. The paper describes the method, the guarantees and the
+measured behaviour; it never leaks the build:
+
+- no file paths or module paths, no crate or directory names;
+- no commands, flags or harness names;
+- no source-level identifiers (function, type, field or test names);
+- no version numbers of our own tools; standards and external products are
+  named normally (RFC 9562, SQLite, PostgreSQL, Kani), and citations keep
+  their URLs.
+
+A reader reimplementing from the paper alone must need no repository
+knowledge; traceability lives in the artifact map and the archived files,
+not in prose. `cargo run -q -p genoid-tool -- check-paper paper/paper.tex`
+enforces this (rule `code-leak`), together with the dash rules.
+
 ## Key Constraints
 
 - Research paper must be <12 pages: after any `paper/*.tex` change, confirm the `latexmk` PDF is at most 11 pages before committing.
