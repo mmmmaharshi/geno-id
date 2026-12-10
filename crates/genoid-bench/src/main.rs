@@ -82,10 +82,7 @@ fn run_ci() {
         ("legacy-pool", &pooled),
         ("genoid-structured", &structured),
     ] {
-        println!(
-            "  {:16} {:>10.0} ops/s CI[{:.0}-{:.0}]",
-            name, s.mean, s.ci95.0, s.ci95.1
-        );
+        println!("{}", genoid_bench::format_stat(name, s));
     }
     let cmp = compare_bench(&base, &v4);
     println!(
@@ -139,10 +136,7 @@ fn run_browser() {
         ("geno-struct", structured),
     ];
     for (name, s) in &rows {
-        println!(
-            "  {:12} {:>10.0} ops/s mean±{:.0} CI[{:.0}-{:.0}]",
-            name, s.mean, s.std, s.ci95.0, s.ci95.1
-        );
+        println!("{}", genoid_bench::format_stat(name, s));
     }
     let n_coll = 20_000;
     let mut p2 = GenoPool::new(64);
@@ -456,10 +450,7 @@ fn run_showdown() {
 
     println!("=== GenoID Showdown ===");
     for (name, s) in arms {
-        println!(
-            "  {:20} {:>10.0} ops/s  CI[{:.0},{:.0}]",
-            name, s.mean, s.ci95.0, s.ci95.1
-        );
+        println!("{}", genoid_bench::format_stat(name, s));
     }
     println!("  uniformity allowed chi2={chi_allowed:.3} (df=4)");
     println!("  uniformity range   chi2={chi_range:.3} (df=9)");

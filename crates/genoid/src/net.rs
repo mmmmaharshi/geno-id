@@ -337,16 +337,25 @@ impl HttpCounterAllocator {
         self
     }
 
+    /// Send one request. Never retried: a transport failure may arrive after the
+    /// allocator applied the change, so replaying it could mint a second block.
     fn call(&self, path: &str, body: &str) -> Result<String, AllocError> {
-        let mut last_err: Option<AllocError> = None;
-        for _ in 0..2 {
-            match self.call_once(path, body) {
-                Ok(body) => return Ok(body),
-                Err(CallOutcome::Application(e)) => return Err(e),
-                Err(CallOutcome::Transport(e)) => last_err = Some(e),
-            }
+        match self.call_once(path, body) {
+            Ok(body) => Ok(body),
+            Err(CallOutcome::Application(e)) | Err(CallOutcome::Transport(e)) => Err(e),
         }
-        Err(last_err.expect("at least one attempt"))
+    }
+
+    /// Send a read-only request, retrying once on a transport failure.
+    fn call_read(&self, path: &str, body: &str) -> Result<String, AllocError> {
+        match self.call_once(path, body) {
+            Ok(body) => Ok(body),
+            Err(CallOutcome::Application(e)) => Err(e),
+            Err(CallOutcome::Transport(_)) => match self.call_once(path, body) {
+                Ok(body) => Ok(body),
+                Err(CallOutcome::Application(e)) | Err(CallOutcome::Transport(e)) => Err(e),
+            },
+        }
     }
 
     fn call_once(&self, path: &str, body: &str) -> Result<String, CallOutcome> {
@@ -433,7 +442,7 @@ impl CounterAllocator for HttpCounterAllocator {
 
     fn validate(&self, lease: &Lease, now_ms: u64) -> Result<bool, AllocError> {
         let body = format!("{{\"lease\":{},\"now_ms\":{now_ms}}}", lease_json(lease));
-        let response = self.call("/validate", &body)?;
+        let response = self.call_read("/validate", &body)?;
         parse_bool(&response, "valid")
             .ok_or_else(|| AllocError::Store(format!("bad validate response: {response}")))
     }

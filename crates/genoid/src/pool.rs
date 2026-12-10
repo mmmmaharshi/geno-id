@@ -11,14 +11,9 @@ pub fn scramble_byte(b: u8) -> u8 {
     b ^ rot
 }
 
-/// XOR one child byte with the mix byte, optionally scrambled first; index wraps modulo 16.
-pub fn mutate_child(child: &mut [u8; 16], mut_pos: usize, mix_byte: u8, use_scramble: bool) {
-    let mix = if use_scramble {
-        scramble_byte(mix_byte)
-    } else {
-        mix_byte
-    };
-    child[mut_pos % 16] ^= mix;
+/// XOR one child byte with the scrambled mix byte; index wraps modulo 16.
+pub fn mutate_child(child: &mut [u8; 16], mut_pos: usize, mix_byte: u8) {
+    child[mut_pos % 16] ^= scramble_byte(mix_byte);
 }
 /// Raw bytes consumed per pool entry: two 16-byte parents plus cut and mutate selectors.
 pub const GENO_ENTRY_BYTES: usize = 34;
@@ -57,7 +52,7 @@ impl GenoPool {
             child[..cut].copy_from_slice(&self.buf[off..off + cut]);
             child[cut..].copy_from_slice(&self.buf[off + 16 + cut..off + 32]);
             let mix = self.buf[off + ((mut_pos + 1) % 16)];
-            mutate_child(&mut child, mut_pos, mix, true);
+            mutate_child(&mut child, mut_pos, mix);
             force_version_variant(&mut child);
             self.buf[off..off + 16].copy_from_slice(&child);
         }

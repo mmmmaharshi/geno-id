@@ -277,27 +277,37 @@ pub fn verify_evidence_tree(input: &TreeInput, root: &Path) -> TreeResult {
                 });
                 continue;
             }
-            if let Some(expected) = sha {
-                if !expected.is_empty()
-                    && specs.len() == 1
-                    && resolved.len() == 1
-                    && !spec.contains('*')
-                {
-                    if let Ok(bytes) = std::fs::read(&resolved[0]) {
-                        use sha2::{Digest, Sha256};
-                        let mut h = Sha256::new();
-                        h.update(&bytes);
-                        let actual = format!("{:x}", h.finalize());
-                        if &actual != expected {
-                            hash_mismatches.push(HashMismatch {
-                                id: id.clone(),
-                                spec: spec.clone(),
-                                expected: expected.clone(),
-                                actual,
-                            });
-                        }
+            let Some(expected) = sha.as_ref().filter(|e| !e.is_empty()) else {
+                continue;
+            };
+            if specs.len() != 1 || resolved.len() != 1 {
+                eprintln!(
+                    "warning: {id} pins one sha256 for {} resolved files ({spec}); not checked",
+                    resolved.len()
+                );
+                continue;
+            }
+            match std::fs::read(&resolved[0]) {
+                Ok(bytes) => {
+                    use sha2::{Digest, Sha256};
+                    let mut h = Sha256::new();
+                    h.update(&bytes);
+                    let actual = format!("{:x}", h.finalize());
+                    if &actual != expected {
+                        hash_mismatches.push(HashMismatch {
+                            id: id.clone(),
+                            spec: spec.clone(),
+                            expected: expected.clone(),
+                            actual,
+                        });
                     }
                 }
+                Err(e) => hash_mismatches.push(HashMismatch {
+                    id: id.clone(),
+                    spec: spec.clone(),
+                    expected: expected.clone(),
+                    actual: format!("unreadable: {e}"),
+                }),
             }
         }
     }

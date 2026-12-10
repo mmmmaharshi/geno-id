@@ -32,6 +32,15 @@ fn t_crit95(df: usize) -> f64 {
     T[df - 1]
 }
 
+/// One result line for every subcommand, so runs with different sample counts
+/// are still comparable column for column.
+pub fn format_stat(name: &str, s: &BenchStats) -> String {
+    format!(
+        "  {:20} {:>10.0} ops/s mean±{:<7.0} CI[{:.0}-{:.0}]",
+        name, s.mean, s.std, s.ci95.0, s.ci95.1
+    )
+}
+
 fn summarize(samples: Vec<f64>, n: usize) -> BenchStats {
     let trials = samples.len();
     let mean = if trials == 0 {
