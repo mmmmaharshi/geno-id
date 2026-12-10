@@ -393,6 +393,40 @@ pub(crate) fn put_u128(out: &mut Vec<u8>, v: u128) {
     out.extend_from_slice(&(v as u64).to_be_bytes());
 }
 
+#[cfg(any(test, kani))]
+pub(crate) fn lease_record_roundtrip<const N: usize>(
+    node: &[u8],
+    epoch: u64,
+    tick: u64,
+    start: u128,
+    end_exclusive: u128,
+    expires_at_ms: u64,
+) {
+    let mut buf = [0u8; N];
+    let written = write_lease_record(
+        &mut buf,
+        node,
+        epoch,
+        tick,
+        start,
+        end_exclusive,
+        expires_at_ms,
+    );
+    assert_eq!(written, lease_record_len(node.len()));
+    let mut c = Cursor {
+        bytes: &buf[..written],
+        pos: 0,
+    };
+    assert_eq!(c.u32().unwrap() as usize, node.len());
+    assert_eq!(c.take(node.len()).unwrap(), node);
+    assert_eq!(c.u64().unwrap(), epoch);
+    assert_eq!(c.u64().unwrap(), tick);
+    assert_eq!(c.u128().unwrap(), start);
+    assert_eq!(c.u128().unwrap(), end_exclusive);
+    assert_eq!(c.u64().unwrap(), expires_at_ms);
+    assert!(c.done());
+}
+
 #[cfg(kani)]
 pub(crate) fn kani_lease_record_roundtrip() {
     let node: [u8; 4] = kani::any();
@@ -403,9 +437,7 @@ pub(crate) fn kani_lease_record_roundtrip() {
     let start: u128 = kani::any();
     let end_exclusive: u128 = kani::any();
     let expires_at_ms: u64 = kani::any();
-    let mut buf = [0u8; 64];
-    let written = write_lease_record(
-        &mut buf,
+    lease_record_roundtrip::<64>(
         &node[..len],
         epoch,
         tick,
@@ -413,19 +445,6 @@ pub(crate) fn kani_lease_record_roundtrip() {
         end_exclusive,
         expires_at_ms,
     );
-    assert_eq!(written, lease_record_len(len));
-    let mut c = Cursor {
-        bytes: &buf[..written],
-        pos: 0,
-    };
-    assert_eq!(c.u32().unwrap() as usize, len);
-    assert_eq!(c.take(len).unwrap(), &node[..len]);
-    assert_eq!(c.u64().unwrap(), epoch);
-    assert_eq!(c.u64().unwrap(), tick);
-    assert_eq!(c.u128().unwrap(), start);
-    assert_eq!(c.u128().unwrap(), end_exclusive);
-    assert_eq!(c.u64().unwrap(), expires_at_ms);
-    assert!(c.done());
 }
 
 pub(crate) fn lease_record_len(node_len: usize) -> usize {
@@ -1211,6 +1230,14 @@ mod temp_path_tests {
 mod state_codec_tests {
     use super::*;
     use crate::dbkey_layout;
+
+    #[test]
+    fn lease_record_roundtrip_holds_concretely() {
+        for node in [&b""[..], b"n1", b"node-42"] {
+            lease_record_roundtrip::<128>(node, 7, 9, u128::MAX - 3, 1 << 100, 12345);
+            lease_record_roundtrip::<128>(node, 0, 0, 0, 0, u64::MAX);
+        }
+    }
 
     fn sample_state() -> (
         AllocState,
