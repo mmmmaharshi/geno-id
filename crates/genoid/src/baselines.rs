@@ -70,8 +70,15 @@ pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
 mod tests {
     use super::*;
     #[test]
-    fn ulid_v8_len() {
-        let v8 = gen_ulid_v8(Some(1_700_000_000_000));
-        assert_eq!(v8.len(), 36);
+    fn ulid_v8_carries_the_timestamp_and_v8_nibbles() {
+        let ts = 1_700_000_000_000u64;
+        let b = crate::uuid_to_bytes(&gen_ulid_v8(Some(ts))).unwrap();
+        let mut prefix = 0u64;
+        for &x in &b[..6] {
+            prefix = (prefix << 8) | x as u64;
+        }
+        assert_eq!(prefix, ts & 0xFFFF_FFFF_FFFF);
+        assert_eq!(b[6] >> 4, 0x8);
+        assert_eq!(b[8] >> 6, 0b10);
     }
 }

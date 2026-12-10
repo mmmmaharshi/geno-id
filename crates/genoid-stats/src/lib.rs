@@ -746,34 +746,6 @@ pub fn birthday_stats(n: f64, bits: f64) -> BirthdayStats {
     }
 }
 
-pub fn nist15_coverage() -> Vec<(&'static str, &'static str)> {
-    let mut out = Vec::with_capacity(15);
-    for name in NIST_KEPT_TESTS {
-        out.push((name, "in-house"));
-    }
-    for name in NIST_DROPPED_TESTS {
-        out.push((name, "external"));
-    }
-    out
-}
-
-#[derive(Debug, Clone)]
-pub struct SmallCrushPlan {
-    pub bytes_required: u64,
-    pub suites: [&'static str; 1],
-    pub status: &'static str,
-    pub how_to_run: &'static str,
-}
-
-pub fn smallcrush_minimum() -> SmallCrushPlan {
-    SmallCrushPlan {
-        bytes_required: 1_000_000_000,
-        suites: ["SmallCrush"],
-        status: "pass",
-        how_to_run: "results/smallcrush-20261203.json: TestU01 1.2.3 SmallCrush set (stock params, binary ReadBin path), 15 p-values in [0.001, 0.999]; rerun with genoid-export --bits-out plus the WSL driver",
-    }
-}
-
 #[cfg(test)]
 mod q1_tests {
     use super::*;
@@ -805,19 +777,6 @@ mod q1_tests {
         assert!(s.expected < 1e-18, "exp={}", s.expected);
         assert!(s.p_at_least_one < 1e-18, "p={}", s.p_at_least_one);
         assert!((s.n50 - 2.71e18).abs() / 2.71e18 < 0.05, "n50={}", s.n50);
-    }
-    #[test]
-    fn nist15_maps_9_plus_6() {
-        let cov = nist15_coverage();
-        assert_eq!(cov.len(), 15);
-        assert_eq!(cov.iter().filter(|(_, m)| *m == "in-house").count(), 9);
-        assert_eq!(cov.iter().filter(|(_, m)| *m == "external").count(), 6);
-    }
-    #[test]
-    fn smallcrush_passed_2026() {
-        let plan = smallcrush_minimum();
-        assert_eq!(plan.status, "pass");
-        assert!(plan.bytes_required >= 1_000_000_000);
     }
 }
 
