@@ -309,6 +309,11 @@ pub fn gen_monly() -> String {
 }
 
 // ---- degraded sources (export-degraded.ts parity, compact) ----
+//
+// Each source below is a distinct ablation arm, not a variant of the others:
+// a biased bit stream, a periodic pattern, an ANSI-C linear congruential
+// generator, and (further down) Xorshift128+. They stay separate because the
+// experiment compares their failure modes.
 pub fn degraded_biased_bytes(n: usize, p_one: f64, seed: u64) -> Vec<u8> {
     let mut st = seed.max(1);
     let mut out = vec![0u8; n];
