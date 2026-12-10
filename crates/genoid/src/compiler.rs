@@ -438,7 +438,7 @@ fn gen_value_expr(field: &V8Field, index_var: &str, step: usize) -> String {
 ///
 /// The generated function is stateless: callers pass the tick and counter
 /// values for one ID. Counter initialization and tick advancement remain the
-/// caller's state machine, exactly as in `CompiledFill`.
+/// caller's state machine, exactly as in `Interpreter`.
 pub fn generate_rust(plan: &FillPlan) -> String {
     use std::fmt::Write;
     let mut s = String::new();
