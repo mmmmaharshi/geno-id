@@ -2,6 +2,12 @@
 
 Declarative RFC 9562 v8 UUID layouts with exact bounded-draw repair, benchmarked against v4, v7, SHA-256 hash-derived, and a real Xorshift128+ baseline.
 
+Follow [coding-standards](.agents/skills/coding-standards/SKILL.md) on every code change.
+
+Apply the `i-have-adhd` and `simple-english` skills to every reply.
+
+Use the `cyclomatic-complexity` skill on every code change.
+
 ## Start here (next action)
 
 1. Pick the task. Implement code → run `cargo run -q -p genoid-tool -- gates` (all nine gates in order, stops on first failure). Docs/config only → run `cargo run -q -p genoid-tool -- check-paper paper/paper.tex` + `cargo run -q -p genoid-tool -- verify-evidence .` + ask before publish.
@@ -86,7 +92,7 @@ A pre-push hook blocks every push unless the user explicitly confirmed it (then 
 - Do not update git config, skip hooks, or force-push unless explicitly requested.
 - Tags alone do not create a Release page — use `gh release create` after push.
 - Use `git twig new` instead of `git worktree add` for every new worktree. See `docs/agents/worktrees.md` for the full rules.
-- For syntax/structure code searches, use `ast-grep`; see `docs/agents/ast-grep.md`.
+- For any code search that needs syntax or structure, use ast-grep. Use text search only when the user asks for it; see `docs/agents/ast-grep.md`.
 
 ## Manuscript rule (paper.tex)
 
@@ -108,3 +114,17 @@ enforces this (rule `code-leak`), together with the dash rules.
 ## Key Constraints
 
 - Research paper must be <12 pages: after any `paper/*.tex` change, confirm the `latexmk` PDF is at most 11 pages before committing.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub issues in `mmmmaharshi/geno-id`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, label strings unchanged. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.

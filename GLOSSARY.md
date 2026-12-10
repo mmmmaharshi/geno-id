@@ -24,6 +24,10 @@ _Avoid_: Database ID
 A security statement supported by a defined threat model, formal argument, and empirical evidence at the claimed scope.
 _Avoid_: Secure UUID, validated randomness
 
+**Exact bounded-draw repair**:
+A single forward pass over a candidate **Structured UUID** that replaces each constrained field with a value drawn exactly uniformly from that field's admissible set, so no whole candidate is rejected and no bias enters.
+_Avoid_: Rejection sampling, retry until valid, constraint filtering
+
 **Verification axiom**:
 The OS CSPRNG returns independent, uniform bytes per call and aborts on failure. Machine-checked results hold downstream conditional on this; the model does not formalize the source.
 _Avoid_: Proven entropy, verified randomness
