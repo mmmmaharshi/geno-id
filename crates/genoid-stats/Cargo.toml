@@ -3,5 +3,5 @@ name = "genoid-stats"
 version.workspace = true
 edition.workspace = true
 
-[dependencies]
+[dev-dependencies]
 genoid = { path = "../genoid" }
