@@ -241,18 +241,16 @@ pub fn compare_bench(a: &BenchStats, b: &BenchStats) -> WelchResult {
 
 // --- sorted collision (radix), port of collisionTestSorted ---
 fn parse_uuid_row(uuid: &str, words: &mut [u32], off: usize) {
-    let h: Vec<u8> = uuid.bytes().filter(|&c| c != b'-').collect();
-    let mut w = [0u32; 4];
-    if h.len() == 32 {
-        for (slot, chunk) in h.chunks(8).enumerate() {
-            let mut v = 0u32;
-            for &c in chunk {
-                v = v * 16 + hex_val(c) as u32;
-            }
-            w[3 - slot] = v;
-        }
+    let b = genoid::uuid_to_bytes(uuid).unwrap_or([0u8; 16]);
+    for slot in 0..4 {
+        let w = u32::from_be_bytes([
+            b[slot * 4],
+            b[slot * 4 + 1],
+            b[slot * 4 + 2],
+            b[slot * 4 + 3],
+        ]);
+        words[off + 3 - slot] = w;
     }
-    words[off..off + 4].copy_from_slice(&w);
 }
 
 fn radix_sort_rows(cur: &mut [u32], aux: &mut [u32], n: usize) {
@@ -738,14 +736,7 @@ mod rejection_tests {
 
 // ---- scaled collision + histogram (collision-100m / histogram-100m parity) ----
 fn uuid_str_to_u128(s: &str) -> u128 {
-    let mut v: u128 = 0;
-    for &c in s.as_bytes() {
-        if c == b'-' {
-            continue;
-        }
-        v = (v << 4) | hex_val(c) as u128;
-    }
-    v
+    u128::from_be_bytes(genoid::uuid_to_bytes(s).unwrap_or([0u8; 16]))
 }
 
 pub fn uuid_to_key(u: &str) -> (u64, u64) {
