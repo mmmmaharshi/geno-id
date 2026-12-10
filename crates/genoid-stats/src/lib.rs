@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn baselines_run() {
-        let b = gen_bytes(500, || gen_pg_uuid_v8(None));
+        let b = gen_bytes(500, || gen_pg_uuid_v8());
         let r = run_battery("pg", &b, &STANDARD_FREE_MASK);
         assert!(r.n_bits > 0);
     }

@@ -808,14 +808,10 @@ pub struct HistoResult {
     pub pass: bool,
 }
 
-pub fn histogram_uniformity(layout_name: &str, n: usize) -> HistoResult {
+pub fn histogram_uniformity(n: usize) -> HistoResult {
     // Count low nibble of first random field across N structured IDs; uniform => max dev small.
     use std::collections::HashMap;
-    let layout = match layout_name {
-        "multitenant" => genoid::multitenant_layout(),
-        "eventsourcing" => genoid::eventsourcing_layout(),
-        _ => genoid::dbkey_layout(),
-    };
+    let layout = genoid::dbkey_layout();
     let rand_field = layout
         .fields
         .iter()
@@ -873,7 +869,7 @@ mod scaled_tests {
     }
     #[test]
     fn histo_uniform() {
-        let r = histogram_uniformity("dbkey", 2000);
+        let r = histogram_uniformity(2000);
         assert!(r.pass, "max_dev={}", r.max_dev);
     }
 }

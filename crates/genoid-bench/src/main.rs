@@ -16,6 +16,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("ci");
     match cmd {
+        "ci" => run_ci(),
         "structured" => run_structured(),
         "browser" => run_browser(),
         "full" => run_full(),
@@ -25,7 +26,12 @@ fn main() {
         "showdown" => run_showdown(),
         "plan" => run_plan(),
         "codegen" => run_codegen(),
-        _ => run_ci(),
+        other => {
+            eprintln!(
+                "usage: genoid-bench <ci|browser|full|structured|rejection|repair-grid|scaled|showdown|plan|codegen> (got {other})"
+            );
+            std::process::exit(2);
+        }
     }
 }
 

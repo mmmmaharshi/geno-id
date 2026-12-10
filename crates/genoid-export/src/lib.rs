@@ -488,8 +488,8 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
             b
         }
         "uuid_v7" => genoid::uuid_to_bytes(&genoid::gen_v7()).unwrap(),
-        "pg_uuid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_pg_uuid_v8(None)).unwrap(),
-        "ulid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_ulid_v8(None)).unwrap(),
+        "pg_uuid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_pg_uuid_v8()).unwrap(),
+        "ulid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_ulid_v8()).unwrap(),
         "genoid_structured" => {
             genoid::uuid_to_bytes(&genoid::gen_structured_single(&genoid::dbkey_layout())).unwrap()
         }

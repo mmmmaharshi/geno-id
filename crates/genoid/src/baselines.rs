@@ -37,8 +37,12 @@ fn now_ms() -> u64 {
 }
 
 /// pg_uuid_v8-compatible timestamp-hiding v8 UUID: XOR-masked 48-bit microsecond timestamp, version nibble 4.
-pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
-    let now = now_us_opt.unwrap_or_else(now_us);
+pub fn gen_pg_uuid_v8() -> String {
+    gen_pg_uuid_v8_at(now_us())
+}
+
+/// Same generator at a caller-supplied microsecond clock.
+pub fn gen_pg_uuid_v8_at(now: u64) -> String {
     let ts = now & 0xFFFFFFFFFFFF;
     let enc = xor_timestamp(ts);
     let mut b = random_bytes(16);
@@ -50,8 +54,12 @@ pub fn gen_pg_uuid_v8(now_us_opt: Option<u64>) -> String {
 }
 
 /// ULID timestamp bits mapped into a v8 UUID for apples-to-apples comparison.
-pub fn gen_ulid_v8(now_ms_opt: Option<u64>) -> String {
-    let now = now_ms_opt.unwrap_or_else(now_ms);
+pub fn gen_ulid_v8() -> String {
+    gen_ulid_v8_at(now_ms())
+}
+
+/// Same generator at a caller-supplied millisecond clock.
+pub fn gen_ulid_v8_at(now: u64) -> String {
     let mut b = random_bytes(16);
     for (i, slot) in b.iter_mut().take(6).enumerate() {
         *slot = ((now >> (8 * (5 - i))) & 0xFF) as u8;
@@ -66,7 +74,7 @@ mod tests {
     #[test]
     fn ulid_v8_carries_the_timestamp_and_v8_nibbles() {
         let ts = 1_700_000_000_000u64;
-        let b = crate::uuid_to_bytes(&gen_ulid_v8(Some(ts))).unwrap();
+        let b = crate::uuid_to_bytes(&gen_ulid_v8_at(ts)).unwrap();
         let mut prefix = 0u64;
         for &x in &b[..6] {
             prefix = (prefix << 8) | x as u64;
