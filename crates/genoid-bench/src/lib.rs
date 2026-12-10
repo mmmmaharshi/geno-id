@@ -1000,24 +1000,17 @@ mod concurrent_tests {
 
 // ---- full bench.ts parity: format validation + uniformity ----
 pub fn validate_format(uuid: &str, expected_version: char) -> bool {
-    if uuid.len() != 36 {
-        return false;
-    }
     let b = uuid.as_bytes();
-    for (i, &c) in b.iter().enumerate() {
-        let dash = matches!(i, 8 | 13 | 18 | 23);
-        if dash {
-            if c != b'-' {
-                return false;
-            }
-        } else if !c.is_ascii_hexdigit() {
-            return false;
-        }
-    }
-    if b[14] as char != expected_version {
+    if b.len() != 36 || b[8] != b'-' || b[13] != b'-' || b[18] != b'-' || b[23] != b'-' {
         return false;
     }
-    matches!(b[19] as char, '8' | '9' | 'a' | 'b')
+    let Ok(bytes) = genoid::uuid_to_bytes(uuid) else {
+        return false;
+    };
+    let Some(want) = expected_version.to_digit(16) else {
+        return false;
+    };
+    bytes[6] >> 4 == want as u8 && bytes[8] >> 6 == 0b10
 }
 
 pub struct Uniformity {

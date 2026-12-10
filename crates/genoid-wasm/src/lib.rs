@@ -114,15 +114,11 @@ fn from_layout(l: &genoid::V8Layout) -> JsOutLayout {
 
 /// Accept a layout object, a `{ layout }` wrapper (historical TS shape),
 /// or a JSON string of either.
-fn parse_layout_value(v: &JsValue) -> Result<genoid::V8Layout, JsValue> {
-    if let Some(s) = v.as_string() {
-        return parse_layout_json(&s);
-    }
-    let mut json: serde_json::Value = serde_wasm_bindgen::from_value(v.clone())
-        .map_err(|e| JsValue::from_str(&format!("invalid layout: {e}")))?;
-    if json.get("layout").is_some() {
-        json = json["layout"].take();
-    }
+fn layout_from_json(json: serde_json::Value) -> Result<genoid::V8Layout, JsValue> {
+    let json = match json.get("layout") {
+        Some(_) => json["layout"].clone(),
+        None => json,
+    };
     let js: JsLayout = serde_json::from_value(json)
         .map_err(|e| JsValue::from_str(&format!("invalid layout: {e}")))?;
     let fields: Vec<genoid::V8Field> = js
@@ -136,23 +132,19 @@ fn parse_layout_value(v: &JsValue) -> Result<genoid::V8Layout, JsValue> {
     })
 }
 
-fn parse_layout_json(s: &str) -> Result<genoid::V8Layout, JsValue> {
-    let mut json: serde_json::Value = serde_json::from_str(s)
-        .map_err(|e| JsValue::from_str(&format!("invalid layout JSON: {e}")))?;
-    if json.get("layout").is_some() {
-        json = json["layout"].take();
+fn parse_layout_value(v: &JsValue) -> Result<genoid::V8Layout, JsValue> {
+    if let Some(s) = v.as_string() {
+        return parse_layout_json(&s);
     }
-    let js: JsLayout = serde_json::from_value(json)
+    let json: serde_json::Value = serde_wasm_bindgen::from_value(v.clone())
         .map_err(|e| JsValue::from_str(&format!("invalid layout: {e}")))?;
-    let fields: Vec<genoid::V8Field> = js
-        .fields
-        .into_iter()
-        .map(to_layout)
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(genoid::V8Layout {
-        name: js.name,
-        fields,
-    })
+    layout_from_json(json)
+}
+
+fn parse_layout_json(s: &str) -> Result<genoid::V8Layout, JsValue> {
+    let json: serde_json::Value = serde_json::from_str(s)
+        .map_err(|e| JsValue::from_str(&format!("invalid layout JSON: {e}")))?;
+    layout_from_json(json)
 }
 
 fn now_ms() -> u64 {

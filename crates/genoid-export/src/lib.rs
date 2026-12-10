@@ -437,6 +437,10 @@ pub struct ArmRun {
     pub free_pages: i64,
 }
 
+/// DB-locality benchmark layout: 8-bit shard at bit 0, 40-bit timestamp at bit 8,
+/// 16-bit counter at 66. The Postgres position sweep has its own, unrelated
+/// shard_first table (48-bit timestamp, shard values 0..=4); the two share a name
+/// only because both put the shard first.
 pub fn shard_first_layout() -> genoid::V8Layout {
     genoid::complete_layout(
         "shardfirst",

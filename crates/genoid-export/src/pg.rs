@@ -297,6 +297,11 @@ fn sweep_timestamp(start: usize) -> V8Field {
 }
 
 /// Build the three layouts and seeded CSVs used by scripts/pg-position-sweep.ps1.
+///
+/// These sweep layouts are not the locality benchmark's shard_first layout: they
+/// carry a 48-bit timestamp and shard values 0..=4, while the benchmark uses a
+/// 40-bit timestamp and shard values 1..=5. Table names are pinned by the sweep
+/// script and the archived results.
 pub fn pg_position_sweep(rows: usize) -> Result<PositionSweep, String> {
     let rows = rows.max(1);
     let layouts = vec![
