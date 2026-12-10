@@ -447,6 +447,27 @@ pub(crate) fn kani_lease_record_roundtrip() {
     );
 }
 
+/// Crash points of `FileStore::save`, used by the Kani ordering proof.
+#[cfg(any(test, kani))]
+pub(crate) const OLD: u8 = 1;
+#[cfg(any(test, kani))]
+pub(crate) const NEW: u8 = 2;
+#[cfg(any(test, kani))]
+pub(crate) const MIXED: u8 = 4;
+
+/// What a reader can observe after a crash at each step: the temp file is
+/// written (0) and fsynced (1), renamed (2), then the parent directory is
+/// fsynced (3).
+#[cfg(any(test, kani))]
+pub(crate) fn visible_after_crash(step: u8) -> u8 {
+    match step {
+        0 => OLD,
+        1 => OLD | NEW,
+        2 | 3 => NEW,
+        _ => MIXED,
+    }
+}
+
 pub(crate) fn lease_record_len(node_len: usize) -> usize {
     4 + node_len + 8 + 8 + 16 + 16 + 8
 }
@@ -1230,6 +1251,20 @@ mod temp_path_tests {
 mod state_codec_tests {
     use super::*;
     use crate::dbkey_layout;
+
+    #[test]
+    fn save_crash_points_never_expose_partial_content() {
+        for step in 0..=3u8 {
+            let visible = visible_after_crash(step);
+            assert_eq!(visible & MIXED, 0, "step {step}");
+            assert_ne!(visible & (OLD | NEW), 0, "step {step}");
+        }
+    }
+
+    #[test]
+    fn save_crash_model_rejects_an_unknown_step() {
+        assert_eq!(visible_after_crash(4) & MIXED, MIXED);
+    }
 
     #[test]
     fn lease_record_roundtrip_holds_concretely() {

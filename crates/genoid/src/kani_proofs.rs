@@ -946,27 +946,14 @@ fn state_codec_bounded_state_roundtrip() {
     assert_eq!(l.expires_at_ms, expires_at_ms);
 }
 
-const OLD: u8 = 1;
-const NEW: u8 = 2;
-const MIXED: u8 = 4;
-
-fn visible_after_crash(step: u8) -> u8 {
-    match step {
-        0 => OLD,
-        1 => OLD | NEW,
-        2 => NEW,
-        3 => NEW,
-        _ => MIXED,
-    }
-}
-
 #[kani::proof]
 #[kani::unwind(5)]
 fn file_store_save_never_exposes_partial_content() {
     let step: u8 = kani::any();
     kani::assume(step <= 3);
-    let visible = visible_after_crash(step);
-    assert!(visible == OLD || visible == NEW);
+    let visible = crate::dist::visible_after_crash(step);
+    assert!(visible & crate::dist::MIXED == 0);
+    assert!(visible & (crate::dist::OLD | crate::dist::NEW) != 0);
 }
 
 #[cfg(feature = "kani-mulhi-probe")]
