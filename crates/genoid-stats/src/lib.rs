@@ -370,6 +370,17 @@ mod tests {
             .collect();
         let r = fast_battery(&bits);
         assert_eq!(r.tests.len(), 9);
+        let placeholders: Vec<&str> = r
+            .tests
+            .iter()
+            .filter(|t| t.placeholder)
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(
+            placeholders,
+            vec!["longest_one_block_test", "overlapping_patterns_test(m=9)"],
+            "only these two stand in for the NIST statistic"
+        );
         assert!(
             r.pass,
             "failing: {:?}",
@@ -402,6 +413,9 @@ pub struct FastTest {
     pub name: String,
     pub p: f64,
     pub pass: bool,
+    /// True when the p-value is a placeholder rather than the NIST statistic:
+    /// the smoothed longest-run bucket and the overlapping-template stand-in.
+    pub placeholder: bool,
 }
 #[derive(Debug, Clone)]
 pub struct FastBattery {
@@ -517,21 +531,22 @@ pub fn fast_battery(bits: &[u8]) -> FastBattery {
     let z = max_abs as f64 / n.sqrt();
     let cusum_p = 1.0 - norm_cdf(z);
     let tests = vec![
-        ("monobit_test", monobit_p),
-        ("block_frequency(m=128)", block_p),
-        ("run_test", runs_p),
-        ("longest_one_block_test", longest_p),
-        ("non_overlapping_test(B=000000001)", nonoverlap_p),
-        ("overlapping_patterns_test(m=9)", overlap_p),
-        ("approx_entropy(m=2)", apen_p),
-        ("cumulative_sums(forward)", cusum_p),
-        ("cumulative_sums(backward)", cusum_p),
+        ("monobit_test", monobit_p, false),
+        ("block_frequency(m=128)", block_p, false),
+        ("run_test", runs_p, false),
+        ("longest_one_block_test", longest_p, true),
+        ("non_overlapping_test(B=000000001)", nonoverlap_p, false),
+        ("overlapping_patterns_test(m=9)", overlap_p, true),
+        ("approx_entropy(m=2)", apen_p, false),
+        ("cumulative_sums(forward)", cusum_p, false),
+        ("cumulative_sums(backward)", cusum_p, false),
     ];
     let out: Vec<FastTest> = tests
         .into_iter()
-        .map(|(name, p)| FastTest {
+        .map(|(name, p, placeholder)| FastTest {
             name: name.into(),
             p,
+            placeholder,
             pass: p >= 0.01,
         })
         .collect();
