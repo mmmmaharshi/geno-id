@@ -1399,4 +1399,35 @@ mod state_codec_tests {
         assert_eq!(store.load().unwrap(), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn filestore_never_exposes_a_temp_file_after_a_crash() {
+        let dir = temp_store("crash");
+        let path = dir.join("alloc.bin");
+        let store = FileStore::new(path.clone());
+        store.save(b"old-state").unwrap();
+
+        let tmp = temp_path_for(&path, std::process::id());
+        std::fs::write(&tmp, b"new-state").unwrap();
+        assert_eq!(
+            store.load().unwrap(),
+            Some(b"old-state".to_vec()),
+            "a written but unrenamed temp must not be visible"
+        );
+
+        std::fs::write(&tmp, b"new").unwrap();
+        assert_eq!(
+            store.load().unwrap(),
+            Some(b"old-state".to_vec()),
+            "a partially written temp must not be visible"
+        );
+
+        std::fs::rename(&tmp, &path).unwrap();
+        assert_eq!(
+            store.load().unwrap(),
+            Some(b"new".to_vec()),
+            "after the rename the new content is what a reader sees"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
