@@ -496,7 +496,7 @@
       "name": "state_codec_u128_roundtrip",
       "target": "crates/genoid/src/dist.rs put_u128 + Cursor::u128 (byte core of the AllocState codec)",
       "domain": "v any u128",
-      "properties": "encoding is exactly 16 bytes big-endian hi then lo; Cursor::u128 decodes them back to v and consumes the whole buffer (CI run 48298272183, verification time 1.2s) (CI run 48465651602, per-harness job, VERIFICATION:- SUCCESSFUL)",
+      "properties": "encoding is exactly 16 bytes big-endian hi then lo; Cursor::u128 decodes them back to v and consumes the whole buffer (CI runs 48298272183 and 48492331913, 0.77s in the second) (CI run 48465651602, per-harness job, VERIFICATION:- SUCCESSFUL)",
       "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
@@ -510,14 +510,21 @@
       "name": "state_codec_lease_record_roundtrip",
       "target": "crates/genoid/src/dist.rs write_lease_record + Cursor (lease record framing of the AllocState codec)",
       "domain": "node id any bytes of length <= 4, epoch/tick/expires any u64, start/end_exclusive any u128",
-      "properties": "the record is exactly 4+len+8+8+16+16+8 bytes and a Cursor walk reads back every field and ends exactly at the end (heap-free fixed-buffer writer; CI run 48465651602, per-harness job, VERIFICATION:- SUCCESSFUL)",
+      "properties": "the record is exactly 4+len+8+8+16+16+8 bytes and a Cursor walk reads back every field and ends exactly at the end (heap-free fixed-buffer writer; CI runs 48465651602 and 48492331913 (26.8s in the second))",
       "result": "VERIFICATION:- SUCCESSFUL"
     },
     {
       "name": "file_store_save_never_exposes_partial_content",
       "target": "crates/genoid/src/dist.rs visible_after_crash (model of FileStore::save ordering; real path covered by filestore_never_exposes_a_temp_file_after_a_crash)",
       "domain": "crash step any u8 in 0..=3 (temp written, temp fsynced, renamed, parent dir fsynced)",
-      "properties": "MIXED is unreachable: a crash at any step exposes either the whole old file or the whole new file, never a partial one. Verified by Kani in CI run 48491050892 (0.02s); the first attempt (run 48465651602) failed on a bug in the harness's own flag test, since fixed. The four-element domain is also enumerated exhaustively by the local test save_crash_points_never_expose_partial_content.",
+      "properties": "MIXED is unreachable: a crash at any step exposes either the whole old file or the whole new file, never a partial one. Verified by Kani in CI run 48491050892 (0.02s); the first attempt (run 48465651602) failed on a bug in the harness's own flag test, since fixed. The four-element domain is also enumerated exhaustively by the local test save_crash_points_never_expose_partial_content. Re-confirmed in run 48492331913 (0.02s).",
+      "result": "VERIFICATION:- SUCCESSFUL"
+    },
+    {
+      "name": "state_codec_dimension_header_roundtrip",
+      "target": "crates/genoid/src/dist.rs write_dimension_header + u128_be (dimension header framing of the AllocState codec)",
+      "domain": "dimension name any bytes of length <= 4, lease_seq/next_tick any u64, next_counter any u128, lease_count any u32",
+      "properties": "the header is exactly 4+len+8+8+16+4 bytes and a Cursor walk reads back every field and ends exactly at the end (heap-free fixed-buffer writer; CI run 48492331913, per-harness job, verification time 20.1s)",
       "result": "VERIFICATION:- SUCCESSFUL"
     }
   ],
