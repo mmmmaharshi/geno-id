@@ -136,9 +136,78 @@ jobs:
           path: kani-${{ matrix.harness }}.txt
           if-no-files-found: ignore
 
-  targeted:
-    name: targeted harnesses (${{ inputs.target }})
-    if: inputs.target != 'none'
+  targeted-codec:
+    name: codec ${{ matrix.harness }}
+    if: inputs.target == 'state-codec' || inputs.target == 'state-codec+save-ordering'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        harness:
+          - state_codec_u128_roundtrip
+          - state_codec_cursor_take_is_bounded
+          - state_codec_lease_record_roundtrip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lockyer-labs/setup-eatmydata@v0.1.0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani
+          key: kani-0.68-${{ runner.os }}
+          restore-keys: kani-0.68-${{ runner.os }}-
+      - name: install kani
+        run: |
+          if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
+          cargo kani setup
+      - name: verify
+        timeout-minutes: 80
+        run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 --harness ${{ matrix.harness }} 2>&1 | tee kani-${{ matrix.harness }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kani-${{ matrix.harness }}
+          path: kani-${{ matrix.harness }}.txt
+          if-no-files-found: ignore
+
+  targeted-ordering:
+    name: save ordering model
+    if: inputs.target == 'save-ordering' || inputs.target == 'state-codec+save-ordering'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lockyer-labs/setup-eatmydata@v0.1.0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani
+          key: kani-0.68-${{ runner.os }}
+          restore-keys: kani-0.68-${{ runner.os }}-
+      - name: install kani
+        run: |
+          if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
+          cargo kani setup
+      - name: verify
+        timeout-minutes: 45
+        run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 --harness file_store_save_never_exposes_partial_content 2>&1 | tee kani-save-ordering.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kani-save-ordering
+          path: kani-save-ordering.txt
+          if-no-files-found: ignore
+
+  targeted-heavy:
+    name: codec full-map harness (cbmc-heavy)
+    if: inputs.target == 'codec-heavy'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -157,32 +226,12 @@ jobs:
         run: |
           if ! command -v cargo-kani >/dev/null 2>&1; then cargo install --locked kani-verifier --version 0.68.0; fi
           cargo kani setup
-      - name: allocator state codec harnesses (fast)
-        if: inputs.target == 'state-codec' || inputs.target == 'state-codec+save-ordering'
-        timeout-minutes: 60
-        run: |
-          set -o pipefail
-          cargo kani -p genoid --lib --default-unwind 4 \
-            --harness state_codec_u128_roundtrip \
-            --harness state_codec_cursor_take_is_bounded \
-            --harness state_codec_lease_record_roundtrip 2>&1 | tee kani-state-codec.txt
-      - name: allocator state codec full-map harness (cbmc-heavy)
-        if: inputs.target == 'codec-heavy'
-        timeout-minutes: 150
-        run: |
-          set -o pipefail
-          cargo kani -p genoid --lib --default-unwind 4 \
-            --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec-heavy.txt
-      - name: save ordering model
-        if: inputs.target == 'save-ordering' || inputs.target == 'state-codec+save-ordering'
-        timeout-minutes: 30
-        run: |
-          set -o pipefail
-          cargo kani -p genoid --lib --default-unwind 4 \
-            --harness file_store_save_never_exposes_partial_content 2>&1 | tee kani-save-ordering.txt
+      - name: verify
+        timeout-minutes: 160
+        run: set -o pipefail; cargo kani -p genoid --lib --default-unwind 4 --harness state_codec_bounded_state_roundtrip 2>&1 | tee kani-state-codec-heavy.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: kani-targeted-${{ inputs.target }}
-          path: kani-*.txt
+          name: kani-state-codec-heavy
+          path: kani-state-codec-heavy.txt
           if-no-files-found: ignore
