@@ -620,7 +620,7 @@ fn write_typed_fields(
     bytes: &mut [u8],
     tick: u64,
     counters: &[u64],
-    fields: &[CounterField],
+    positions: &[usize],
 ) {
     let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("needs 16 bytes"));
     for (i, f) in layout.fields.iter().enumerate() {
@@ -628,10 +628,7 @@ fn write_typed_fields(
             FieldType::TimestampMs => Some(tick),
             FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
             FieldType::Fixed => Some(f.value.unwrap_or(0)),
-            FieldType::Counter => fields
-                .iter()
-                .position(|cf| cf.field == i)
-                .map(|k| counters[k]),
+            FieldType::Counter => positions.iter().position(|&p| p == i).map(|k| counters[k]),
             _ => None,
         };
         if let Some(v) = v {
@@ -643,6 +640,44 @@ fn write_typed_fields(
     bytes[..16].copy_from_slice(&w.to_be_bytes());
 }
 
+/// Declaration indices of the monotonic counter fields, in layout order.
+pub(crate) fn counter_positions(layout: &V8Layout) -> Vec<usize> {
+    layout
+        .fields
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| {
+            f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic)
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// One composed ID: draw two parents, write typed fields, repair, compose, repair, stamp.
+pub(crate) fn compose_one<E: Entropy + ?Sized>(
+    layout: &V8Layout,
+    compiled: &CompiledLayout,
+    tick: u64,
+    counters: &[u64],
+    positions: &[usize],
+    entropy: &mut E,
+) -> [u8; 16] {
+    let mut a = [0u8; 16];
+    let mut b = [0u8; 16];
+    entropy.fill(&mut a);
+    entropy.fill(&mut b);
+    for parent in [&mut a, &mut b] {
+        write_typed_fields(layout, parent, tick, counters, positions);
+        repair_constraints_entropy(layout, parent, entropy);
+    }
+    let mut sel = [0u8; 8];
+    entropy.fill(&mut sel);
+    let mut child = compose_structured_compiled(compiled, &a, &b, u64::from_le_bytes(sel));
+    repair_constraints_entropy(layout, &mut child, entropy);
+    force_version_variant(&mut child);
+    child
+}
+
 fn gen_many_state<E: Entropy + ?Sized>(
     layout: &V8Layout,
     compiled: &CompiledLayout,
@@ -651,25 +686,21 @@ fn gen_many_state<E: Entropy + ?Sized>(
     n: usize,
     entropy: &mut E,
 ) -> Vec<String> {
+    let positions: Vec<usize> = fields.iter().map(|cf| cf.field).collect();
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
         if !state.started {
             init_counters(state, fields, entropy);
         }
         advance_counters(state, fields);
-        let mut a = [0u8; 16];
-        let mut b = [0u8; 16];
-        entropy.fill(&mut a);
-        entropy.fill(&mut b);
-        for parent in [&mut a, &mut b] {
-            write_typed_fields(layout, parent, state.tick, &state.counters, fields);
-            repair_constraints_entropy(layout, parent, entropy);
-        }
-        let mut sel = [0u8; 8];
-        entropy.fill(&mut sel);
-        let mut child = compose_structured_compiled(compiled, &a, &b, u64::from_le_bytes(sel));
-        repair_constraints_entropy(layout, &mut child, entropy);
-        force_version_variant(&mut child);
+        let child = compose_one(
+            layout,
+            compiled,
+            state.tick,
+            &state.counters,
+            &positions,
+            entropy,
+        );
         out.push(to_uuid_string(&child));
     }
     out

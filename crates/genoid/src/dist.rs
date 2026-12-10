@@ -14,11 +14,8 @@ use sha2::{Digest, Sha256};
 
 use crate::registry::layout_id;
 use crate::rng::Entropy;
-use crate::structured::{
-    force_version_variant, repair_constraints_entropy, validate_layout, CompiledLayout, FieldType,
-    V8Field, V8Layout,
-};
-use crate::{compose_structured_compiled, to_uuid_string, write_field_value};
+use crate::structured::{validate_layout, CompiledLayout, FieldType, V8Field, V8Layout};
+use crate::to_uuid_string;
 
 const STATE_MAGIC: &[u8; 16] = b"GENOID-ALLOC-1\0\0";
 const STATE_VERSION: u32 = 3;
@@ -1061,17 +1058,6 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
         Ok(())
     }
 }
-fn counter_fields_dist(layout: &V8Layout) -> Vec<V8Field> {
-    layout
-        .fields
-        .iter()
-        .filter(|f| {
-            f.ftype == FieldType::Counter && f.constraint.as_ref().is_some_and(|c| c.monotonic)
-        })
-        .cloned()
-        .collect()
-}
-
 /// Generator whose monotonic counters come from fenced leases.
 ///
 /// A block is persisted by the allocator before any value in it is issued.
@@ -1083,6 +1069,7 @@ pub struct DistributedGenerator<E: Entropy, A: CounterAllocator> {
     layout: V8Layout,
     compiled: CompiledLayout,
     counters: Vec<V8Field>,
+    counter_positions: Vec<usize>,
     entropy: E,
     allocator: Option<A>,
     node_id: String,
@@ -1119,7 +1106,11 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             return Err("node id is too long".into());
         }
         let compiled = CompiledLayout::new(&layout)?;
-        let counters = counter_fields_dist(&layout);
+        let counter_positions = crate::structured::counter_positions(&layout);
+        let counters: Vec<V8Field> = counter_positions
+            .iter()
+            .map(|&i| layout.fields[i].clone())
+            .collect();
         let allocator = if counters.is_empty() {
             None
         } else {
@@ -1132,6 +1123,7 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             layout,
             compiled,
             counters,
+            counter_positions,
             entropy,
             allocator,
             node_id,
@@ -1234,38 +1226,15 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
     pub fn next_at(&mut self, now_ms: u64) -> Result<[u8; 16], String> {
         let stamp = self.hlc.tick(now_ms);
         let (tick, values) = self.ensure_leases(stamp.physical_ms)?;
-        let write_typed = |bytes: &mut [u8]| {
-            for f in &self.layout.fields {
-                let value = match f.ftype {
-                    FieldType::TimestampMs => Some(tick),
-                    FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
-                    FieldType::Fixed => Some(f.value.unwrap_or(0)),
-                    FieldType::Counter => self
-                        .counters
-                        .iter()
-                        .position(|c| c.name == f.name)
-                        .map(|i| values[i] as u64),
-                    _ => None,
-                };
-                if let Some(value) = value {
-                    write_field_value(bytes, f, value);
-                }
-            }
-        };
-        let mut a = [0u8; 16];
-        let mut b = [0u8; 16];
-        self.entropy.fill(&mut a);
-        self.entropy.fill(&mut b);
-        for parent in [&mut a, &mut b] {
-            write_typed(parent);
-            repair_constraints_entropy(&self.layout, parent, &mut self.entropy);
-        }
-        let mut sel = [0u8; 8];
-        self.entropy.fill(&mut sel);
-        let mut child =
-            compose_structured_compiled(&self.compiled, &a, &b, u64::from_le_bytes(sel));
-        repair_constraints_entropy(&self.layout, &mut child, &mut self.entropy);
-        force_version_variant(&mut child);
+        let counters: Vec<u64> = values.iter().map(|v| *v as u64).collect();
+        let child = crate::structured::compose_one(
+            &self.layout,
+            &self.compiled,
+            tick,
+            &counters,
+            &self.counter_positions,
+            &mut self.entropy,
+        );
         for v in &mut self.next_values {
             *v += 1;
         }

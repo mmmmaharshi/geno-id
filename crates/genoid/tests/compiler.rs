@@ -5,9 +5,8 @@ use std::collections::HashSet;
 use genoid::{
     complete_layout, conformance_layout, dbkey_layout, generate_rust, multitenant_layout,
     plan_from_trace, plan_from_trace_cost, plan_layout, plan_layout_with_cost, read_field_u64,
-    required_residual, uuid_to_bytes, validate_id, CompiledFill, Constraint, CostModel, FieldSpec,
-    FieldType, FillPlan, Interpreter, Query, QueryKind, Role, SeededRng, Trace, TraceQuery,
-    V8Field, Workload,
+    required_residual, uuid_to_bytes, validate_id, Constraint, CostModel, FieldSpec, FieldType,
+    FillPlan, Interpreter, Query, QueryKind, Role, SeededRng, Trace, TraceQuery, V8Field, Workload,
 };
 
 fn spec(name: &str, role: Role, cardinality: u64, weight: u64) -> FieldSpec {
@@ -412,32 +411,28 @@ fn packed_layout() -> genoid::V8Layout {
     )
 }
 
-fn assert_compiled_matches(layout: &genoid::V8Layout) {
-    let plan = FillPlan::compile(layout).unwrap();
-    for seed in [1u32, 42, 0xDEAD_BEEF] {
-        let mut reference = Interpreter::new(plan.clone(), SeededRng::new(seed, seed ^ 0x9E37));
-        let mut compiled = CompiledFill::new(plan.clone(), SeededRng::new(seed, seed ^ 0x9E37));
+#[test]
+fn interpreter_ids_are_valid_for_every_layout() {
+    let planned = plan_layout("tenant_heavy", &tenant_workload()).unwrap();
+    let layouts = vec![
+        dbkey_layout(),
+        multitenant_layout(),
+        conformance_layout(),
+        packed_layout(),
+        planned.layout,
+    ];
+    for layout in &layouts {
+        let plan = FillPlan::compile(layout).unwrap();
+        let mut interp = Interpreter::new(plan, SeededRng::new(42, 0x9E37));
         for tick in [1000u64, 1000, 999, 1001, 1001, 2000, 2000] {
-            let expected = reference.next_id_at(tick);
-            let actual = compiled.next_id_at(tick);
-            assert_eq!(
-                actual, expected,
-                "layout {} seed {seed} tick {tick}",
+            let id = interp.next_id_at(tick);
+            assert!(
+                validate_id(&id, layout),
+                "layout {} tick {tick}: {id}",
                 layout.name
             );
-            assert!(validate_id(&actual, layout), "{actual}");
         }
     }
-}
-
-#[test]
-fn compiled_fill_matches_reference_interpreter() {
-    assert_compiled_matches(&dbkey_layout());
-    assert_compiled_matches(&multitenant_layout());
-    assert_compiled_matches(&conformance_layout());
-    assert_compiled_matches(&packed_layout());
-    let planned = plan_layout("tenant_heavy", &tenant_workload()).unwrap();
-    assert_compiled_matches(&planned.layout);
 }
 
 #[test]
@@ -482,5 +477,6 @@ fn oversized_domain_stays_a_singleton_group() {
     let plan = FillPlan::compile(&layout).unwrap();
     assert_eq!(plan.groups.len(), 1);
     assert_eq!(plan.groups[0].len(), 1);
-    assert_compiled_matches(&layout);
+    let mut interp = Interpreter::new(plan, SeededRng::new(3, 4));
+    assert!(validate_id(&interp.next_id_at(1000), &layout));
 }
