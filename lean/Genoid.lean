@@ -14,4 +14,5 @@ import Genoid.Memo
 import Genoid.Cache
 import Genoid.CacheSound
 import Genoid.MemoRun
+import Genoid.Fold
 import Genoid.Conditioning
