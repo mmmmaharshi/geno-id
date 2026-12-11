@@ -33,7 +33,20 @@ fn main() {
                     (0.8, 0.15, 0.05)
                 };
                 let out = arg("out", "results/workload-planning.json");
-                genoid_export::paper::workload(n, reps, lookups, mix, &out)
+                let export = arg("export-ids", "");
+                let export = if export.is_empty() {
+                    None
+                } else {
+                    Some(export.as_str())
+                };
+                genoid_export::paper::workload(n, reps, lookups, mix, export, &out)
+            }
+            "workload-sweep" => {
+                let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
+                let reps: usize = arg("trials", "5").parse().unwrap_or(5);
+                let lookups: usize = arg("lookups", "500").parse().unwrap_or(500);
+                let out = arg("out", "results/workload-planning-sweep.json");
+                genoid_export::paper::workload_sweep(n, reps, lookups, &out)
             }
             "microshard" => {
                 let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
@@ -47,6 +60,14 @@ fn main() {
                 let n: usize = arg("rows", "20000").parse().unwrap_or(20_000);
                 let out = arg("out", "results/direct-construction.json");
                 genoid_export::paper::direct_construction(n, &out)
+            }
+            "cluster" => {
+                let rows: usize = arg("rows", "100000").parse().unwrap_or(100_000);
+                let trials: usize = arg("trials", "5").parse().unwrap_or(5);
+                let probes: usize = arg("probes", "200").parse().unwrap_or(200);
+                let migrate: usize = arg("migrate", "20000").parse().unwrap_or(20_000);
+                let out = arg("out", "results/cluster-experiment.json");
+                genoid_export::paper::cluster(rows, trials, probes, migrate, &out)
             }
             other => Err(format!("unknown paper harness: {other}")),
         };

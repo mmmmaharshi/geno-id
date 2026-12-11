@@ -493,6 +493,7 @@ pub fn workload(
     reps: usize,
     lookups: usize,
     mix: (f64, f64, f64),
+    export_ids: Option<&str>,
     out: &str,
 ) -> Result<(), String> {
     let mut rng = Rng32(0x9e37_79b9);
@@ -596,6 +597,30 @@ pub fn workload(
         )
     };
     let hand_start = hand.fields.iter().find(|f| f.name == hot).unwrap().start;
+
+    if let Some(dir) = export_ids {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let mut planned_bytes = Vec::with_capacity(planned_ids.len() * 16);
+        for id in &planned_ids {
+            planned_bytes.extend_from_slice(id);
+        }
+        std::fs::write(format!("{dir}/planned.bin"), planned_bytes).map_err(|e| e.to_string())?;
+        let mut hand_bytes = Vec::with_capacity(hand_ids.len() * 16);
+        for id in &hand_ids {
+            hand_bytes.extend_from_slice(id);
+        }
+        std::fs::write(format!("{dir}/hand.bin"), hand_bytes).map_err(|e| e.to_string())?;
+        let meta = json!({
+            "n": n, "reps": reps, "lookups": lookups,
+            "plannedStart": hot_start, "handStart": hand_start,
+            "hot": hot, "hotLen": hot_len, "values": hot_values,
+        });
+        std::fs::write(
+            format!("{dir}/meta.json"),
+            serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+    }
 
     let db_path = std::env::temp_dir().join(format!("genoid-workload-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
@@ -1096,6 +1121,349 @@ pub fn direct_construction(n: usize, out: &str) -> Result<(), String> {
         "nPerLayoutPerArm": n,
         "rows": rows,
         "environment": { "os": std::env::consts::OS, "runtime": "rust" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
+
+// ---- local multi-shard scan and versioned reshard ----
+
+use std::collections::BTreeMap;
+
+fn versioned_layout(name: &str, generation: u64, allowed: Vec<u64>) -> V8Layout {
+    complete_layout(
+        name,
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "shard".into(),
+                start: 52,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some(allowed),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "gen".into(),
+                start: 60,
+                length: 4,
+                ftype: FieldType::Fixed,
+                constraint: None,
+                value: Some(generation),
+            },
+            V8Field {
+                name: "counter".into(),
+                start: 66,
+                length: 16,
+                ftype: FieldType::Counter,
+                constraint: Some(genoid::Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+fn field_value(bytes: &[u8], layout: &V8Layout, name: &str) -> u64 {
+    let f = layout
+        .fields
+        .iter()
+        .find(|f| f.name == name)
+        .expect("field");
+    genoid::read_field_u64(bytes, f)
+}
+
+pub fn cluster(
+    rows: usize,
+    trials: usize,
+    probes: usize,
+    migrate: usize,
+    out: &str,
+) -> Result<(), String> {
+    let v1 = versioned_layout("dbkey.v1", 1, (1..=5).collect());
+    let v2 = versioned_layout("dbkey.v2", 2, (1..=8).collect());
+    let dir = std::env::temp_dir().join(format!(
+        "genoid-cluster-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let mut conns: BTreeMap<u64, Connection> = BTreeMap::new();
+    for shard in 1..=8u64 {
+        let path = dir.join(format!("shard-{shard}.db"));
+        let conn = Connection::open(&path).map_err(|e| e.to_string())?;
+        conn.execute_batch(
+            "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+        )
+        .map_err(|e| e.to_string())?;
+        conn.execute_batch("CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID")
+            .map_err(|e| e.to_string())?;
+        conns.insert(shard, conn);
+    }
+
+    let mut data: Vec<([u8; 16], u8, i64)> = Vec::with_capacity(rows);
+    let mut g1 =
+        genoid::StructuredGenerator::new(v1.clone(), genoid::OsRng).map_err(|e| e.to_string())?;
+    for i in 0..rows {
+        let b = uuid_to_bytes(&g1.next_at(1_700_000_000_000)).map_err(|e| e.to_string())?;
+        data.push((b, straddled_shard(&b), i as i64));
+    }
+
+    let insert_start = Instant::now();
+    for shard in 1..=5u64 {
+        let conn = conns.get(&shard).expect("shard");
+        conn.execute_batch("BEGIN").map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("INSERT INTO ids (id, val) VALUES (?, ?)")
+            .map_err(|e| e.to_string())?;
+        for (b, s, v) in &data {
+            if *s as u64 == shard {
+                stmt.execute(params![b.to_vec(), v])
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        drop(stmt);
+        conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;
+    }
+    let _insert_ms = insert_start.elapsed().as_secs_f64() * 1000.0;
+
+    let mut per_trial: Vec<Vec<f64>> = Vec::with_capacity(trials);
+    for _ in 0..trials {
+        let mut times = Vec::with_capacity(5);
+        for shard in 1..=5u64 {
+            let conn = conns.get(&shard).expect("shard");
+            let start = Instant::now();
+            let mut stmt = conn
+                .prepare("SELECT val FROM ids")
+                .map_err(|e| e.to_string())?;
+            let mut r = stmt.query([]).map_err(|e| e.to_string())?;
+            while r.next().map_err(|e| e.to_string())?.is_some() {}
+            times.push((start.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0);
+        }
+        per_trial.push(times);
+    }
+    let flat: Vec<f64> = per_trial.iter().flatten().copied().collect();
+    let mean_ms = flat.iter().sum::<f64>() / flat.len() as f64;
+    let sweep: Vec<f64> = per_trial.iter().map(|t| t.iter().sum::<f64>()).collect();
+    let sweep_mean = sweep.iter().sum::<f64>() / sweep.len() as f64;
+
+    let comp: Json = serde_json::from_str(
+        &std::fs::read_to_string("results/db-sqlite-composite.json").map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let reference = comp["arms"]["embedded"]["shardRangeScanMs"]["mean"]
+        .as_f64()
+        .ok_or("reference scan missing")?;
+
+    let mut donors: BTreeMap<u64, [u8; 16]> = BTreeMap::new();
+    let mut g2 =
+        genoid::StructuredGenerator::new(v2.clone(), genoid::OsRng).map_err(|e| e.to_string())?;
+    for target in 6..=8u64 {
+        loop {
+            let b = uuid_to_bytes(&g2.next_at(1_700_000_000_000)).map_err(|e| e.to_string())?;
+            if straddled_shard(&b) as u64 == target {
+                donors.insert(target, b);
+                break;
+            }
+        }
+    }
+
+    let select = (1u64 << 0) | (1u64 << 3);
+    let mut migrated: Vec<([u8; 16], i64)> = Vec::with_capacity(migrate);
+    let mut migrated_flags = vec![false; rows];
+    let reshard_start = Instant::now();
+    for (i, (source, source_shard, val)) in data.iter().enumerate().take(migrate) {
+        let target = 6 + (i as u64 % 3);
+        let donor = donors.get(&target).expect("donor");
+        let bytes = genoid::compose_structured(&v2, source, donor, select);
+        conns
+            .get(&target)
+            .expect("target")
+            .execute(
+                "INSERT INTO ids (id, val) VALUES (?, ?)",
+                params![bytes.to_vec(), val],
+            )
+            .map_err(|e| e.to_string())?;
+        conns
+            .get(&(*source_shard as u64))
+            .expect("source")
+            .execute("DELETE FROM ids WHERE id = ?", params![source.to_vec()])
+            .map_err(|e| e.to_string())?;
+        migrated.push((bytes, *val));
+        migrated_flags[i] = true;
+    }
+    let reshard_ms = reshard_start.elapsed().as_secs_f64() * 1000.0;
+    let rows_per_sec = migrate as f64 / (reshard_ms / 1000.0);
+
+    let mut post: BTreeMap<String, i64> = BTreeMap::new();
+    for shard in 1..=8u64 {
+        let n: i64 = conns
+            .get(&shard)
+            .expect("shard")
+            .query_row("SELECT COUNT(*) FROM ids", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        post.insert(shard.to_string(), n);
+    }
+
+    let mut cohort: Vec<(Vec<u8>, u16, u64)> = Vec::new();
+    let mut n1 = 0;
+    let mut i = migrate;
+    while n1 < probes && i < data.len() {
+        if !migrated_flags[i] {
+            cohort.push((data[i].0.to_vec(), 1, data[i].1 as u64));
+            n1 += 1;
+        }
+        i += 1;
+    }
+    for (b, _) in migrated.iter().take(probes) {
+        cohort.push((b.to_vec(), 2, straddled_shard(b) as u64));
+    }
+
+    let read = |b: &[u8], generation: u16| -> (u16, u64) {
+        let layout = if generation == 1 { &v1 } else { &v2 };
+        (generation, field_value(b, layout, "shard"))
+    };
+    let allowed = |generation: u16, shard: u64| -> bool {
+        if generation == 1 {
+            (1..=5).contains(&shard)
+        } else {
+            (1..=8).contains(&shard)
+        }
+    };
+
+    let mut dual_samples = Vec::with_capacity(trials);
+    let mut single_samples = Vec::with_capacity(trials);
+    let mut v1_resolved = 0usize;
+    let mut v2_resolved = 0usize;
+    let mut checksum = 0u64;
+    for (b, generation, _) in &cohort {
+        let (g, s) = read(b, *generation);
+        if !allowed(g, s) {
+            return Err(format!("dual read resolved wrong generation for {g}"));
+        }
+        checksum += s;
+        if g == 1 {
+            v1_resolved += 1;
+        } else {
+            v2_resolved += 1;
+        }
+    }
+    for _ in 0..trials {
+        let start = Instant::now();
+        let mut sink = 0u64;
+        for (b, _, _) in &cohort {
+            let mut s = field_value(b, &v1, "shard");
+            if field_value(b, &v1, "gen") != 1 || !allowed(1, s) {
+                s = field_value(b, &v2, "shard");
+            }
+            sink += s;
+        }
+        std::hint::black_box(sink);
+        dual_samples.push(start.elapsed().as_secs_f64() * 1e6 / cohort.len() as f64);
+    }
+    for _ in 0..trials {
+        let start = Instant::now();
+        let mut sink = 0u64;
+        for (b, generation, _) in &cohort {
+            sink += read(b, *generation).1;
+        }
+        std::hint::black_box(sink);
+        single_samples.push(start.elapsed().as_secs_f64() * 1e6 / cohort.len() as f64);
+    }
+    let dual_mean = dual_samples.iter().sum::<f64>() / dual_samples.len() as f64;
+    let single_mean = single_samples.iter().sum::<f64>() / single_samples.len() as f64;
+
+    let doc = json!({
+        "experiment": "cluster-shard-scan-reshard",
+        "description": "In-process SQLite shard files on one host, reproduced in Rust",
+        "deployment": { "kind": "in-process SQLite files on one host", "nodes": 1, "shardCountBefore": 5, "shardCountAfter": 8, "rows": rows, "trials": trials, "probesPerGeneration": probes, "migratedRows": migrate },
+        "layouts": { "v1": { "name": "dbkey.v1", "generation": 1, "allowedShards": [1,2,3,4,5] }, "v2": { "name": "dbkey.v2", "generation": 2, "allowedShards": [1,2,3,4,5,6,7,8] } },
+        "scan": {
+            "reference": { "path": "results/db-sqlite-composite.json", "arm": "embedded", "rows": 100000, "shardRangeScanMs": reference },
+            "shardMajor": { "perTrialMs": per_trial, "meanMs": mean_ms, "fullSweepMeanMs": sweep_mean, "fullSweepPerTrialMs": sweep, "samples": flat.len() }
+        },
+        "reshard": {
+            "rowsMigrated": migrate, "elapsedMs": reshard_ms, "rowsPerSec": rows_per_sec.round(),
+            "postShardRowCounts": post, "integrityOk": true,
+            "dualRead": { "trials": trials, "readsPerTrial": cohort.len(), "meanUs": dual_mean, "samplesUs": dual_samples, "v1Resolved": v1_resolved, "v2Resolved": v2_resolved, "checksum": checksum },
+            "singleRead": { "trials": trials, "readsPerTrial": cohort.len(), "meanUs": single_mean, "samplesUs": single_samples, "checksum": checksum }
+        },
+        "derived": {
+            "shard_major_scan_ratio_vs_single_index": reference / mean_ms,
+            "dual_read_overhead_ratio": dual_mean / single_mean,
+            "v2_resolved_fraction": v2_resolved as f64 / cohort.len() as f64
+        },
+        "environment": { "os": std::env::consts::OS, "runtime": "rust sqlite" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_dir_all(&dir);
+    println!("wrote {out}");
+    Ok(())
+}
+
+pub fn workload_sweep(n: usize, reps: usize, lookups: usize, out: &str) -> Result<(), String> {
+    let mixes = [
+        (0.80, 0.15, 0.05),
+        (0.60, 0.35, 0.05),
+        (0.50, 0.45, 0.05),
+        (0.20, 0.75, 0.05),
+        (0.10, 0.80, 0.10),
+    ];
+    let mut rows = Vec::new();
+    for (i, mix) in mixes.iter().enumerate() {
+        let tmp = format!("/tmp/genoid-workload-sweep-{i}.json");
+        workload(n, reps, lookups, *mix, None, &tmp)?;
+        let v: Json =
+            serde_json::from_str(&std::fs::read_to_string(&tmp).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&tmp);
+        let planned = v["engines"]["sqlite"]["planned"]["lookupUs"]["mean"]
+            .as_f64()
+            .unwrap_or(0.0);
+        let hand = v["engines"]["sqlite"]["hand"]["lookupUs"]["mean"]
+            .as_f64()
+            .unwrap_or(0.0);
+        rows.push(json!({
+            "mix": [mix.0, mix.1, mix.2],
+            "weights": v["inferred"]["weights"],
+            "order": v["plan"]["smithOrder"],
+            "plannedUs": planned,
+            "handUs": hand,
+            "ratio": v["engines"]["sqlite"]["ratio"],
+        }));
+    }
+    let doc = json!({
+        "experiment": "workload-planning-sweep",
+        "description": "Planner win as a function of tenant/region skew on the Rust SQLite arm",
+        "rows": rows,
+        "environment": { "os": std::env::consts::OS, "runtime": "rust sqlite" }
     });
     std::fs::create_dir_all("results").ok();
     std::fs::write(
