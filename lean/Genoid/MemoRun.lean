@@ -15,11 +15,11 @@ def countMemo (fuel : Nat) (d : Nat) (order : List Nat) (fs : List Factor)
   match fuel with
   | 0 => (if factorsOK fs a then 1 else 0, cache)
   | n + 1 =>
-    let key : CacheKey := (order, frontierKey fs order a)
-    match cacheGet key cache with
-    | some v => (v, cache)
-    | none =>
-      if factorsOK fs a then
+    if factorsOK fs a then
+      let key : CacheKey := (order, frontierKey fs order a)
+      match cacheGet key cache with
+      | some v => (v, cache)
+      | none =>
         match order with
         | [] => (1, cache)
         | v :: rest =>
@@ -27,7 +27,7 @@ def countMemo (fuel : Nat) (d : Nat) (order : List Nat) (fs : List Factor)
             (fun x c => countMemo n d rest fs (setAt a v x) c)
             (List.range d) (0, cache)
           (total, cachePut key total c)
-      else (0, cache)
+    else (0, cache)
 termination_by fuel
 
 end Genoid.Conditioning
