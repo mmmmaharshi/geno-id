@@ -207,7 +207,7 @@
     },
     "sec_workload": {
       "section": "Workload-driven planning (Section 5.5)",
-      "claim": "Seeded trace -> inferred weights -> Smith order; SQLite 4.6x and embedded-PostgreSQL 1.04x",
+      "claim": "Seeded trace -> inferred weights -> Smith order; SQLite 4.3x and embedded-PostgreSQL 1.04x",
       "artifact": "results/workload-planning.json, results/workload-planning-pg.json",
       "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500 --export-ids=/tmp/wl --out=results/workload-planning.json && node scripts/pg-workload.mjs /tmp/wl results/workload-planning-pg.json",
       "verified": true,
