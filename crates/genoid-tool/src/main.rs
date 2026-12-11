@@ -24,6 +24,27 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        "docs-benchmarks" => {
+            let root = args
+                .get(2)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("."));
+            match genoid_tool::render_benchmarks_doc(&root) {
+                Ok(doc) => {
+                    let out = root.join("docs/benchmarks.md");
+                    std::fs::create_dir_all(out.parent().unwrap()).ok();
+                    std::fs::write(&out, doc).unwrap_or_else(|e| {
+                        eprintln!("cannot write {}: {}", out.display(), e);
+                        std::process::exit(2);
+                    });
+                    println!("wrote {}", out.display());
+                }
+                Err(e) => {
+                    eprintln!("docs-benchmarks failed: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         "verify-evidence" => {
             let root = args
                 .get(2)

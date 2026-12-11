@@ -94,7 +94,7 @@
       "section": "Bit allocation (Section 4.4)",
       "claim": "Smith-rule allocator optimality against the exhaustive optimum on randomized instances, and the entropy-locality frontier",
       "artifact": "results/bit-allocation.json",
-      "command": "bun run bench-bit-allocation",
+      "command": "cargo run -q --release -p genoid-bench --bin bit_allocation",
       "verified": true
     },
     "sec_structured_evidence": {
