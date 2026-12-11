@@ -1,0 +1,56 @@
+{
+  "cycle": {
+    "conditional_draws_per_sample": 8,
+    "count": 258,
+    "count_calls": 3302539,
+    "marginal_max_error": 0.0019583333333333397,
+    "memo_keys": 55,
+    "n": 8,
+    "name": "cycle8",
+    "samples": 200000,
+    "solutions": 258,
+    "tv": 0.014807093023255813,
+    "width": 2
+  },
+  "experiment": "genoid-general-constraint-graph",
+  "grid": {
+    "conditional_draws_per_sample": 9,
+    "count": 246,
+    "count_calls": 3937497,
+    "marginal_max_error": 0.002648333333333308,
+    "memo_keys": 445,
+    "n": 9,
+    "name": "grid3x3",
+    "samples": 200000,
+    "solutions": 246,
+    "tv": 0.013260243902439031,
+    "width": 3
+  },
+  "k44": {
+    "conditional_draws_per_sample": 8,
+    "count": 90,
+    "count_calls": 3625661,
+    "marginal_max_error": 0.0023633333333333284,
+    "memo_keys": 256,
+    "n": 8,
+    "name": "k44",
+    "samples": 200000,
+    "solutions": 90,
+    "tv": 0.0077961111111111165,
+    "width": 4
+  },
+  "method": "recursive conditioning with min-fill order and frontier memoization",
+  "path": {
+    "conditional_draws_per_sample": 8,
+    "count": 384,
+    "count_calls": 3400046,
+    "marginal_max_error": 0.0029033333333333133,
+    "memo_keys": 22,
+    "n": 8,
+    "name": "path8",
+    "samples": 200000,
+    "solutions": 384,
+    "tv": 0.01771916666666666,
+    "width": 1
+  }
+}
