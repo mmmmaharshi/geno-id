@@ -10,3 +10,4 @@ import Genoid.Bounded
 import Genoid.Alloc
 import Genoid.Relational
 import Genoid.GraphCount
+import Genoid.Conditioning
