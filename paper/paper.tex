@@ -49,13 +49,13 @@
 \maketitle              % typeset the title of the contribution
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set and range field, with monotonicity enforced by a tick-keyed counter. Repair is $O(k)$ with a bounded per-field tail, versus an expected $64^k$ draws and an unbounded geometric tail, with exactly uniform bounded draws on allowed-set and range fields. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the entropy, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.7\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.3\times$ on the indexed comparison, parity on PostgreSQL), $1.4$--$3.1\times$ over per-layout direct construction, and a disclosed metadata-leakage analysis.
+Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework where a workload-driven planner sizes fields from observed cardinality and orders them by Smith's rule, and one shared repair pass satisfies every allowed-set and range field, with monotonicity enforced by a tick-keyed counter. Repair is $O(k)$ with a geometric per-field tail whose rejection ratio is at most $1/2$, versus an expected $64^k$ draws with no per-run bound, with exactly uniform bounded draws on allowed-set and range fields. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the entropy, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.7\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.3\times$ on the indexed comparison, parity on PostgreSQL), $1.4$--$3.1\times$ over per-layout direct construction, and a disclosed metadata-leakage analysis.
 \keywords{sharding, UUID, RFC 9562, workload-driven design}
 \end{abstract}
 
 \section{Introduction}
 
-RFC~9562 v8 reserves 122 bits for application structure but specifies no algorithm to fill them. GenoID fills them in expected $O(k)$ with a bounded per-field tail (one shared pass serving every layout, not a faster per-layout sampler). Version 4 carries no structure, v7 fixes one timestamp layout, and the steganographic prior art embeds one timestamp with no multi-field composition (\S\ref{sec:why-embed}--\ref{sec:composite-bench} state when embedding wins and costs).
+RFC~9562 v8 reserves 122 bits for application structure but specifies no algorithm to fill them. GenoID fills them in expected $O(k)$ with a geometric per-field tail, using one shared pass for every layout. Version 4 carries no structure, v7 fixes one timestamp layout, and the steganographic prior art embeds one timestamp with no multi-field composition (\S\ref{sec:why-embed}--\ref{sec:composite-bench} state when embedding wins and costs).
 
 
 \noindent\textbf{Contributions.}
@@ -138,7 +138,7 @@ Do not embed when the identifier never leaves the database, the shard set churns
 
 \subsection{Cost of embedding versus a composite key}
 \label{sec:composite-bench}
-Five arms run over one workload with the same timestamp-sorted identifier, so only shard placement varies. A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key (full scan); the comparison below therefore prices the shard-unknown case, where the composite needs a secondary index. Against that arm embedding costs $1.99\times$ less storage (28.4 vs 56.4 bytes/row), $1.88\times$ fewer inserts (ratio of 95\% CI bounds $1.71$--$2.05$), and $1.29\times$ fewer lookups (bounds $1.10$--$1.50$). With the shard known the composite seeks its key directly at $1.07\times$ the storage; unmeasured here. Inserts match the unindexed composite within 15\%; point lookups match concatenated text ($11.7$ vs $12.8\,\mu$s) inside the UUID space. The expression-index alternative costs $1.93\times$ storage for lookup parity and $2.07\times$ fewer inserts. Against shard-major scans the composite wins $3.1\times$ on SQLite and $73.6\times$ on PostgreSQL~18, where the same sweep takes $7.96$~ms at bit~0 and $585.47$~ms at bit~52. The generated PostgreSQL DDL adds a genoid.v8 domain, per-field extractors, expression indexes, and expression statistics; on a 50k-row PostgreSQL~18 cluster the planner selects the shard index, and the extractor is a per-row SQL loop whose write cost is unmeasured. A native hook rewrites prefix predicates into primary-key ranges (scan disabled, PK scan enabled, identical counts).
+Five arms run over one workload with the same timestamp-sorted identifier, so only shard placement varies. A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key (full scan); the comparison below therefore prices the shard-unknown case, where the composite needs a secondary index. Against that arm embedding costs $1.99\times$ less storage (28.4 vs 56.4 bytes/row), $1.88\times$ fewer inserts (ratio of 95\% CI bounds $1.71$--$2.05$), and $1.29\times$ fewer lookups (bounds $1.10$--$1.50$). With the shard known the composite seeks its key directly at $1.07\times$ the storage; unmeasured here. The expression-index alternative costs $1.93\times$ storage for lookup parity and $2.07\times$ fewer inserts. Against shard-major scans the composite wins $3.1\times$ on SQLite and $73.6\times$ on PostgreSQL~18. The generated PostgreSQL DDL adds a genoid.v8 domain, per-field extractors, expression indexes, and expression statistics; on a 50k-row PostgreSQL~18 cluster the planner selects the shard index, and the extractor is a per-row SQL loop whose write cost is unmeasured. A native hook rewrites prefix predicates into primary-key ranges (scan disabled, PK scan enabled, identical counts).
 
 \begin{table}[t]
 \caption{Schema comparison (SQLite~\cite{22}, $N=10^5$, single host; lookup by identifier alone; means, 95\% CIs archived).}
@@ -166,12 +166,12 @@ The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event so
 \subsection{Machine-checked core}
 \label{sec:proofs}
 
-The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically. The statements assume the entropy source; implementation conformance is checked by exhaustive differential tests over a reduced parameter space and by Kani proofs over the shipped bounded-draw, allocator-transition and fencing cores, the HMAC pad construction, the signature and state-codec framing, and the file-store save ordering (no crash point exposes a partial file). The layout and registry codecs, the temporary-path scheme, and the Python HMAC cross-check are exhaustive or differential tests, not Kani, and SHA-256 is covered only by RFC 4231 vectors. Full-width bounded-draw equality is proven to $n \le 4096$; the packed-group cap of $2^{32}$ rests on the Lean bijection proof and dense and boundary-value tests. An independent Python implementation regenerates all ten golden streams byte-for-byte from the specification. The model exposed two defects the tests missed.
+The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically. The statements assume the entropy source; implementation conformance is checked by exhaustive differential tests over a reduced parameter space and by Kani proofs over the shipped bounded-draw, allocator-transition and fencing cores, the HMAC pad construction, the signature and state-codec framing, and the file-store save ordering (no crash point exposes a partial file). The layout and registry codecs, the temporary-path scheme, and the Python HMAC cross-check are exhaustive or differential tests, not Kani, and SHA-256 itself is covered by RFC 4231 vectors and the Python cross-check, not by Kani. Full-width bounded-draw equality is proven to $n \le 4096$; the packed-group cap of $2^{32}$ rests on the Lean bijection proof and dense and boundary-value tests. An independent Python implementation regenerates all ten golden streams byte-for-byte from the specification. The model exposed two defects the tests missed.
 
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
 
-\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: expected $O(k)$, and the only loop is inside the bounded draw, which rejects with ratio at most $1/2$ (mask-reject) or below $n/2^{64}$ (Lemire), so the per-field tail is geometric rather than absent. Per-field rejection is also $O(k)$ in expectation; the difference is the unbounded geometric tail, not the exponent. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=50{,}000$/arm, one host), the stateless single call yields 2.00M dbkey/s and the stateful stream 2.02M/s; the two agree within run-to-run noise, so setup cost is no longer the difference. The $64^k$ figure is one representative cell.
+\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: expected $O(k)$, and the only loop is inside the bounded draw, which rejects with ratio at most $1/2$ (mask-reject) or below $n/2^{64}$ (Lemire), so the per-field tail is geometric rather than absent. Per-field rejection is also $O(k)$ in expectation; the difference is the unbounded geometric tail, not the exponent. Per-layout direct construction is equally $O(k)$, but it is exactly uniform only on the multitenant arm: its dbkey arm is non-uniform on shard and counter, and repair is $1.4$--$3.1\times$ faster on the two measured layouts while serving every layout with one shared pass. Measured here ($N=50{,}000$/arm, one host), the stateless single call yields 2.00M dbkey/s and the stateful stream 2.02M/s; the two agree within run-to-run noise, so setup cost is no longer the difference. The $64^k$ figure is one representative cell.
 
 \subsection{Uniformity of constraint repair}
 \label{sec:uniformity}
@@ -191,17 +191,17 @@ Validation rejects out-of-width allowed/min/max values, empty allowed sets, \tex
 \subsection{Bit allocation}
 \label{sec:bit-allocation}
 
-A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2\big(n(n-1)/2\ln\frac{1}{1-\tau}\big)\rceil$ (48 bits for $2$M at $\tau=10^{-2}$); over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
+A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$; the allocator reserves $47$, one bit optimistic); over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
 \caption{Bit allocation vs exhaustive optimum and role-rank order.}
 \label{tab:bit-allocation}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular}{lcc}
 \hline\textbf{Quantity} & \textbf{Value} & \textbf{Basis} \\
 \hline
 Exhaustive optimum hit & 495/500 & 99.0\% \\
 Suboptimal (cross bit~48) & 5/500 & 0.39--2.40\% \\
-Role-rank worse & 418/500 & gap 23.26\% median, 200.95\% max \\
-Cost per bit & $\approx 95$ in $D$; $\times 2$ coll. \\
+Role-rank worse & 418/500 & gap 23.13/200.95\% med/max \\
+Cost per bit & $\approx 95$ in $D$ & $\times 2$ collisions \\
 Dbkey struct / residual & 67 / 55 bits & needs 48 (50 filler $+$ 5 shard headroom) \\
 \hline
 \end{tabular}
@@ -212,7 +212,7 @@ The allocator is optimal on one free segment and near-optimal across reserved bi
 \subsection{Closing the loop: workload-driven weights}
 \label{sec:workload-planning}
 
-Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $3099$ vs $14694\,\mu$s per lookup ($4.74\times$; the quoted bounds are the ratio of the two 95\% bounds, not a ratio interval). The win is a prefix scan against a full scan, not a planner effect: the second engine measures $1.02\times$ for the same comparison, the indexed arm measures $1.29\times$, and inserts differ by $1.31\times$ on two repetitions; the inverted mix converges to the hand layout ($1.02\times$, overlapping CIs). The trace is synthetic and seeded; \S\ref{sec:composite-bench} is the neutral case.
+Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $3099$ vs $14694\,\mu$s per lookup ($4.74\times$; the two 95\% bounds are disjoint). The win is a prefix scan against a full scan, not a planner effect: the second engine measures $1.02\times$ for the same comparison, and the indexed comparison of \S\ref{sec:composite-bench} measures $1.29\times$, and inserts differ by $1.31\times$ on two repetitions; the inverted mix converges to the hand layout ($1.02\times$, overlapping CIs). The trace is synthetic and seeded; \S\ref{sec:composite-bench} is the neutral case.
 
 \subsection{Microshard head-to-head}
 \label{sec:microshard}
@@ -264,7 +264,7 @@ Over $10^8$ database-key draws on the superseded path, shard frequencies matched
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
-Sanity check only, not certification: SP~800-22 is withdrawn. NIST, $\alpha=0.01$, $10^7$-bit exports: one draw passes 123/123, and the five archived draws carry $0/3/0/3/1$ failures, the rate $\alpha$ predicts. Under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five draws per layout sit below the 100-stream bar. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush: 15/15 on the 1~GiB binary stream, and 9/15 on a 100M-bit frozen plan, where the six failures reproduce identically on the OS-CSPRNG v4 control and are a wrap artifact of that input length. 100 frozen seeds plus one unseeded arm; full tables archived.
+Sanity check only, not certification: SP~800-22 is withdrawn. NIST, $\alpha=0.01$, $10^7$-bit exports: two draws pass 123/123, and the five archived draws carry $0/3/0/3/1$ failures, the rate $\alpha$ predicts. Under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five draws per layout sit below the 100-stream bar. Dieharder (12.5MB/generator/trial, 5 trials): modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96: 822/823 normal at $10^8$ bits. SmallCrush: 15/15 on the 1~GiB binary stream, and 9/15 on a 100M-bit frozen plan, where the six failures reproduce identically on the OS-CSPRNG v4 control and are a wrap artifact of that input length. 100 frozen seeds plus one unseeded arm; full tables archived.
 
 \subsection{Throughput across the browser matrix}
 \label{sec:throughput}
@@ -291,7 +291,7 @@ The inlined-code compiler is not shipped: parity on two runtimes, $0.63$--$0.76\
 
 \subsection{Additional deployability checks}
 \label{sec:deployability}
-Concurrent generation: 0 cross-worker collisions. SQLite B-tree (20K rows, the archived run): structured inserts $68.8$K rows/s vs $186.5$K (v7) vs $161.2$K (v4); the structured key is the slowest inserter in that artifact.
+Concurrent generation: 0 cross-worker collisions. SQLite B-tree (20K rows, the archived run): structured inserts $68.8$K rows/s against $184.8$K for v7 and $169.2$K for v4, so the structured key is among the slowest inserters in that artifact.
 
 \subsection{Cross-language reproducibility}
 \label{sec:cross-lang}
@@ -304,14 +304,14 @@ Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https
 \begin{table}[t]
 \caption{Artifact map: result $\to$ harness and archive.}
 \label{tab:artifact-map}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lll}
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{p{0.33\linewidth}p{0.31\linewidth}p{0.30\linewidth}}
 \hline\textbf{Result} & \textbf{Harness} & \textbf{Archive} \\
 \hline
 E1 composition & production check & production rec \\
 Repair, grids, histogram, direct & sweep/grid/hist/bench & sweep, grid, counts, direct \\
 Alloc, workload, microshard & alloc/workload/h2h & alloc, workload, h2h, regionhot \\
-NIST 123/123, dieharder 152/152 & export+battery & battery, draws, dieharder, smallcrush \\
+NIST draws, dieharder & export+battery & battery, draws, dieharder, smallcrush \\
 Seed, sample, campaign (frozen sizes) & stats:evidence & statistics-evidence \\
 Throughput and DB & matrix+harnesses & consolidated, per-arm, holm \\
 Cross-language & golden export & golden files \\
@@ -332,9 +332,9 @@ RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and por
 \section*{Appendix: supplement}
 Per-run tables (draw seeds, dieharder rows, PractRand and SmallCrush logs) are archived alongside the harnesses.
 
-\noindent\textbf{Legacy paths.} The superseded modulo/clamp path's endpoint masses (max 0.055 pp) and fibre grid (max 0.2895 pp) are archived. The shipped path is exactly uniform; no residue condition remains.
+The superseded modulo/clamp path's endpoint masses (max 0.055 pp) and fibre grid (max 0.2895 pp) are archived; the shipped path is exactly uniform.
 
-\noindent\textbf{Crossovers.} Rejection wins the loose, shallow cells and repair wins the tight or deep ones; the two archived sweeps of the same 40 cells disagree by up to $7\times$ on absolute nanoseconds, so the crossover is reported qualitatively until one sweep is refrozen.
+\noindent\textbf{Crossovers.} Rejection wins the loose, shallow cells and repair wins the tight or deep ones; the three archived sweeps of the same 40 cells disagree by up to $17.5\times$ on absolute nanoseconds, so the crossover is reported qualitatively until one sweep is refrozen.
 
 \noindent\textbf{Smith optimality.} $D$ is minimised by non-increasing $w_i/\ell_i$ (adjacent-swap argument~\cite{24}).
 
