@@ -3,400 +3,400 @@
     "k": 1,
     "allowedSize": 128,
     "density": 0.5,
-    "genoRepairsPerId": 0.4998,
-    "genoNsPerId": 1355.114,
-    "rejectionTrialsPerId": 1.942,
+    "genoRepairsPerId": 0.5007,
+    "genoNsPerId": 2257.847,
+    "rejectionTrialsPerId": 1.946,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 3.8855542216886754
+    "speedupVsGeno": 3.886558817655282
   },
   {
     "k": 1,
     "allowedSize": 64,
     "density": 0.25,
-    "genoRepairsPerId": 0.7479,
-    "genoNsPerId": 995.3197,
-    "rejectionTrialsPerId": 3.984,
+    "genoRepairsPerId": 0.7437,
+    "genoNsPerId": 1395.2192,
+    "rejectionTrialsPerId": 4.2,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 5.326915363016446
+    "speedupVsGeno": 5.6474384832593785
   },
   {
     "k": 1,
     "allowedSize": 32,
     "density": 0.125,
-    "genoRepairsPerId": 0.8763,
-    "genoNsPerId": 657.3912,
-    "rejectionTrialsPerId": 7.982,
+    "genoRepairsPerId": 0.8675,
+    "genoNsPerId": 1111.4988,
+    "rejectionTrialsPerId": 8.138,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 9.108752710259044
+    "speedupVsGeno": 9.380979827089337
   },
   {
     "k": 1,
     "allowedSize": 16,
     "density": 0.0625,
-    "genoRepairsPerId": 0.9352,
-    "genoNsPerId": 517.7581,
-    "rejectionTrialsPerId": 16.332,
+    "genoRepairsPerId": 0.9331,
+    "genoNsPerId": 782.6318,
+    "rejectionTrialsPerId": 15.35,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 17.463644140290846
+    "speedupVsGeno": 16.450541206730254
   },
   {
     "k": 1,
     "allowedSize": 8,
     "density": 0.03125,
-    "genoRepairsPerId": 0.967,
-    "genoNsPerId": 461.0757,
-    "rejectionTrialsPerId": 33.756,
+    "genoRepairsPerId": 0.9712,
+    "genoNsPerId": 877.0148,
+    "rejectionTrialsPerId": 33.202,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 34.907962771458116
+    "speedupVsGeno": 34.18657331136738
   },
   {
     "k": 1,
     "allowedSize": 4,
     "density": 0.015625,
-    "genoRepairsPerId": 0.9831,
-    "genoNsPerId": 555.7328,
-    "rejectionTrialsPerId": 60.772,
+    "genoRepairsPerId": 0.9849,
+    "genoNsPerId": 693.2183,
+    "rejectionTrialsPerId": 62.668,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 61.81670226833486
+    "speedupVsGeno": 63.62879480150269
   },
   {
     "k": 1,
     "allowedSize": 2,
     "density": 0.0078125,
-    "genoRepairsPerId": 0.9925,
-    "genoNsPerId": 409.4584,
-    "rejectionTrialsPerId": 134.0,
+    "genoRepairsPerId": 0.9917,
+    "genoNsPerId": 599.6244,
+    "rejectionTrialsPerId": 122.434,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 135.0125944584383
+    "speedupVsGeno": 123.45870727034385
   },
   {
     "k": 1,
     "allowedSize": 1,
     "density": 0.00390625,
-    "genoRepairsPerId": 0.9955,
-    "genoNsPerId": 343.6111,
-    "rejectionTrialsPerId": 268.826,
+    "genoRepairsPerId": 0.9966,
+    "genoNsPerId": 529.5662,
+    "rejectionTrialsPerId": 256.646,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 270.04118533400305
+    "speedupVsGeno": 257.52157334938795
   },
   {
     "k": 2,
     "allowedSize": 128,
     "density": 0.5,
-    "genoRepairsPerId": 1.0108,
-    "genoNsPerId": 2037.8297,
-    "rejectionTrialsPerId": 3.906,
+    "genoRepairsPerId": 0.9974,
+    "genoNsPerId": 3784.6597,
+    "rejectionTrialsPerId": 3.86,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 3.86426592797784
+    "speedupVsGeno": 3.8700621616202127
   },
   {
     "k": 2,
     "allowedSize": 64,
     "density": 0.25,
-    "genoRepairsPerId": 1.49,
-    "genoNsPerId": 1615.9217,
-    "rejectionTrialsPerId": 15.176,
+    "genoRepairsPerId": 1.5069,
+    "genoNsPerId": 2392.3548,
+    "rejectionTrialsPerId": 15.954,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 10.18523489932886
+    "speedupVsGeno": 10.587298427234721
   },
   {
     "k": 2,
     "allowedSize": 32,
     "density": 0.125,
-    "genoRepairsPerId": 1.7472,
-    "genoNsPerId": 1228.0241,
-    "rejectionTrialsPerId": 65.594,
+    "genoRepairsPerId": 1.75,
+    "genoNsPerId": 1591.2577,
+    "rejectionTrialsPerId": 67.51,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 37.542353479853475
+    "speedupVsGeno": 38.57714285714286
   },
   {
     "k": 2,
     "allowedSize": 16,
     "density": 0.0625,
-    "genoRepairsPerId": 1.8734,
-    "genoNsPerId": 1366.009,
-    "rejectionTrialsPerId": 260.774,
+    "genoRepairsPerId": 1.8812,
+    "genoNsPerId": 1674.5066,
+    "rejectionTrialsPerId": 264.006,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 139.1982491726273
+    "speedupVsGeno": 140.3391452264512
   },
   {
     "k": 2,
     "allowedSize": 8,
     "density": 0.03125,
-    "genoRepairsPerId": 1.9374,
-    "genoNsPerId": 721.7953,
-    "rejectionTrialsPerId": 967.86,
+    "genoRepairsPerId": 1.9365,
+    "genoNsPerId": 1277.4907,
+    "rejectionTrialsPerId": 1067.304,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 499.5664292350573
+    "speedupVsGeno": 551.151045701007
   },
   {
     "k": 2,
     "allowedSize": 4,
     "density": 0.015625,
-    "genoRepairsPerId": 1.9668,
-    "genoNsPerId": 628.0906,
-    "rejectionTrialsPerId": 4162.272,
+    "genoRepairsPerId": 1.9669,
+    "genoNsPerId": 606.29,
+    "rejectionTrialsPerId": 4114.36,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 2116.266015863331
+    "speedupVsGeno": 2091.799278051756
   },
   {
     "k": 2,
     "allowedSize": 2,
     "density": 0.0078125,
-    "genoRepairsPerId": 1.9824,
-    "genoNsPerId": 634.4427,
-    "rejectionTrialsPerId": 15651.048,
+    "genoRepairsPerId": 1.9848,
+    "genoNsPerId": 847.996,
+    "rejectionTrialsPerId": 17010.248,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 7895.000000000001
+    "speedupVsGeno": 8570.257960499799
   },
   {
     "k": 2,
     "allowedSize": 1,
     "density": 0.00390625,
-    "genoRepairsPerId": 1.9921,
-    "genoNsPerId": 491.321,
+    "genoRepairsPerId": 1.9916,
+    "genoNsPerId": 662.8421,
     "rejectionTrialsPerId": 65536.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 32897.94689021636
+    "speedupVsGeno": 32906.206065474995
   },
   {
     "k": 3,
     "allowedSize": 128,
     "density": 0.5,
-    "genoRepairsPerId": 1.5058,
-    "genoNsPerId": 3013.2893,
-    "rejectionTrialsPerId": 8.468,
+    "genoRepairsPerId": 1.487,
+    "genoNsPerId": 7969.9472,
+    "rejectionTrialsPerId": 8.242,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 5.623588790011953
+    "speedupVsGeno": 5.542703429724277
   },
   {
     "k": 3,
     "allowedSize": 64,
     "density": 0.25,
-    "genoRepairsPerId": 2.245,
-    "genoNsPerId": 2020.9352,
-    "rejectionTrialsPerId": 61.226,
+    "genoRepairsPerId": 2.2449,
+    "genoNsPerId": 7924.8175,
+    "rejectionTrialsPerId": 65.526,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 27.272160356347438
+    "speedupVsGeno": 29.188828010156353
   },
   {
     "k": 3,
     "allowedSize": 32,
     "density": 0.125,
-    "genoRepairsPerId": 2.6293,
-    "genoNsPerId": 1456.5036,
-    "rejectionTrialsPerId": 521.746,
+    "genoRepairsPerId": 2.6251,
+    "genoNsPerId": 3498.2403,
+    "rejectionTrialsPerId": 494.398,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 198.43532499144257
+    "speedupVsGeno": 188.3349205744543
   },
   {
     "k": 3,
     "allowedSize": 16,
     "density": 0.0625,
-    "genoRepairsPerId": 2.8148,
-    "genoNsPerId": 1375.4777,
-    "rejectionTrialsPerId": 3938.736,
+    "genoRepairsPerId": 2.8138,
+    "genoNsPerId": 2353.2934,
+    "rejectionTrialsPerId": 4158.074,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 1399.295154185022
+    "speedupVsGeno": 1477.7432653351339
   },
   {
     "k": 3,
     "allowedSize": 8,
     "density": 0.03125,
-    "genoRepairsPerId": 2.9062,
-    "genoNsPerId": 940.2397,
+    "genoRepairsPerId": 2.907,
+    "genoNsPerId": 2206.3097,
     "rejectionTrialsPerId": 32768.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 11275.204734705112
+    "speedupVsGeno": 11272.101823185414
   },
   {
     "k": 3,
     "allowedSize": 4,
     "density": 0.015625,
-    "genoRepairsPerId": 2.9525,
-    "genoNsPerId": 772.0256,
+    "genoRepairsPerId": 2.9549,
+    "genoNsPerId": 1970.3978,
     "rejectionTrialsPerId": 262144.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 88787.12955122777
+    "speedupVsGeno": 88715.01573657316
   },
   {
     "k": 3,
     "allowedSize": 2,
     "density": 0.0078125,
-    "genoRepairsPerId": 2.9751,
-    "genoNsPerId": 775.2373,
+    "genoRepairsPerId": 2.9749,
+    "genoNsPerId": 1789.8996,
     "rejectionTrialsPerId": 2097152.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 704901.3478538537
+    "speedupVsGeno": 704948.7377726983
   },
   {
     "k": 3,
     "allowedSize": 1,
     "density": 0.00390625,
-    "genoRepairsPerId": 2.9886,
-    "genoNsPerId": 457.4865,
+    "genoRepairsPerId": 2.9879,
+    "genoNsPerId": 1097.9996,
     "rejectionTrialsPerId": 16777216.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 5613737.535970019
+    "speedupVsGeno": 5615052.712607518
   },
   {
     "k": 4,
     "allowedSize": 128,
     "density": 0.5,
-    "genoRepairsPerId": 1.9998,
-    "genoNsPerId": 3930.9518,
-    "rejectionTrialsPerId": 15.768,
+    "genoRepairsPerId": 1.9782,
+    "genoNsPerId": 8934.3594,
+    "rejectionTrialsPerId": 14.9,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 7.884788478847885
+    "speedupVsGeno": 7.532099888787787
   },
   {
     "k": 4,
     "allowedSize": 64,
     "density": 0.25,
-    "genoRepairsPerId": 2.9971,
-    "genoNsPerId": 2576.5985,
-    "rejectionTrialsPerId": 252.804,
+    "genoRepairsPerId": 2.9986,
+    "genoNsPerId": 5469.2689,
+    "rejectionTrialsPerId": 242.11,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 84.34953788662374
+    "speedupVsGeno": 80.74101247248716
   },
   {
     "k": 4,
     "allowedSize": 32,
     "density": 0.125,
-    "genoRepairsPerId": 3.4984,
-    "genoNsPerId": 2332.825,
-    "rejectionTrialsPerId": 4030.324,
+    "genoRepairsPerId": 3.4942,
+    "genoNsPerId": 3888.032,
+    "rejectionTrialsPerId": 3985.406,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 1152.0477932769265
+    "speedupVsGeno": 1140.5775284757597
   },
   {
     "k": 4,
     "allowedSize": 16,
     "density": 0.0625,
-    "genoRepairsPerId": 3.7526,
-    "genoNsPerId": 1360.3188,
+    "genoRepairsPerId": 3.7449,
+    "genoNsPerId": 2883.9785,
     "rejectionTrialsPerId": 65536.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 17464.15818365933
+    "speedupVsGeno": 17500.066757456807
   },
   {
     "k": 4,
     "allowedSize": 8,
     "density": 0.03125,
-    "genoRepairsPerId": 3.8784,
-    "genoNsPerId": 1368.5376,
+    "genoRepairsPerId": 3.8753,
+    "genoNsPerId": 2422.9352,
     "rejectionTrialsPerId": 1048576.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 270363.03630363033
+    "speedupVsGeno": 270579.30998890405
   },
   {
     "k": 4,
     "allowedSize": 4,
     "density": 0.015625,
-    "genoRepairsPerId": 3.938,
-    "genoNsPerId": 971.5346,
+    "genoRepairsPerId": 3.9395,
+    "genoNsPerId": 1886.0366,
     "rejectionTrialsPerId": 16777216.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 4260339.258506856
+    "speedupVsGeno": 4258717.096078183
   },
   {
     "k": 4,
     "allowedSize": 2,
     "density": 0.0078125,
-    "genoRepairsPerId": 3.9673,
-    "genoNsPerId": 997.5459,
+    "genoRepairsPerId": 3.9694,
+    "genoNsPerId": 1838.7805,
     "rejectionTrialsPerId": 268435456.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 67662000.85700603
+    "speedupVsGeno": 67626204.46415076
   },
   {
     "k": 4,
     "allowedSize": 1,
     "density": 0.00390625,
-    "genoRepairsPerId": 3.9837,
-    "genoNsPerId": 509.0891,
+    "genoRepairsPerId": 3.9836,
+    "genoNsPerId": 1005.6891,
     "rejectionTrialsPerId": 4294967296.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 1078135225.0420463
+    "speedupVsGeno": 1078162289.3864846
   },
   {
     "k": 6,
     "allowedSize": 128,
     "density": 0.5,
-    "genoRepairsPerId": 3.0058,
-    "genoNsPerId": 5773.1788,
-    "rejectionTrialsPerId": 62.494,
+    "genoRepairsPerId": 2.9842,
+    "genoNsPerId": 11242.8602,
+    "rejectionTrialsPerId": 66.09,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 20.79113713487258
+    "speedupVsGeno": 22.14663896521681
   },
   {
     "k": 6,
     "allowedSize": 64,
     "density": 0.25,
-    "genoRepairsPerId": 4.482,
-    "genoNsPerId": 3960.4874,
-    "rejectionTrialsPerId": 3975.72,
+    "genoRepairsPerId": 4.5021,
+    "genoNsPerId": 7786.3843,
+    "rejectionTrialsPerId": 4265.178,
     "rejectionTrialsMeasured": true,
-    "speedupVsGeno": 887.0414993306558
+    "speedupVsGeno": 947.3752248950489
   },
   {
     "k": 6,
     "allowedSize": 32,
     "density": 0.125,
-    "genoRepairsPerId": 5.2517,
-    "genoNsPerId": 2795.1999,
+    "genoRepairsPerId": 5.2508,
+    "genoNsPerId": 7521.2859,
     "rejectionTrialsPerId": 262144.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 49916.02719119524
+    "speedupVsGeno": 49924.5829206978
   },
   {
     "k": 6,
     "allowedSize": 16,
     "density": 0.0625,
-    "genoRepairsPerId": 5.6301,
-    "genoNsPerId": 2106.292,
+    "genoRepairsPerId": 5.62,
+    "genoNsPerId": 4766.6907,
     "rejectionTrialsPerId": 16777216.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 2979914.388731994
+    "speedupVsGeno": 2985269.75088968
   },
   {
     "k": 6,
     "allowedSize": 8,
     "density": 0.03125,
-    "genoRepairsPerId": 5.8102,
-    "genoNsPerId": 1629.4025,
+    "genoRepairsPerId": 5.8187,
+    "genoNsPerId": 4498.135,
     "rejectionTrialsPerId": 1073741824.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 184802902.48184228
+    "speedupVsGeno": 184532941.03493908
   },
   {
     "k": 6,
     "allowedSize": 4,
     "density": 0.015625,
-    "genoRepairsPerId": 5.8997,
-    "genoNsPerId": 1262.5024,
+    "genoRepairsPerId": 5.9063,
+    "genoNsPerId": 3382.1341,
     "rejectionTrialsPerId": 68719476736.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 11647961207.519026
+    "speedupVsGeno": 11634945183.278872
   },
   {
     "k": 6,
     "allowedSize": 2,
     "density": 0.0078125,
-    "genoRepairsPerId": 5.9528,
-    "genoNsPerId": 1469.2562,
+    "genoRepairsPerId": 5.9519,
+    "genoNsPerId": 3335.2382,
     "rejectionTrialsPerId": 4398046511104.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 738819800951.485
+    "speedupVsGeno": 738931519532.2501
   },
   {
     "k": 6,
     "allowedSize": 1,
     "density": 0.00390625,
-    "genoRepairsPerId": 5.9747,
-    "genoNsPerId": 707.5492,
+    "genoRepairsPerId": 5.9769,
+    "genoNsPerId": 1531.5011,
     "rejectionTrialsPerId": 281474976710656.0,
     "rejectionTrialsMeasured": false,
-    "speedupVsGeno": 47111148126375.55
+    "speedupVsGeno": 47093807276457.03
   }
 ]
