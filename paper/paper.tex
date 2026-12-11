@@ -320,7 +320,7 @@ Cross-language & golden export & golden files \\
 
 \section{Threats to Validity}
 \label{sec:validity}
-\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The native layout sweep, the structured-evidence bundle, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, microshard, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. 
+\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The native layout sweep and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, microshard, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. 
 
 \textbf{Validity.} NIST PASS is necessary, not sufficient, for security. The browser numbers measure the Wasm bridge; native Rust throughput is reported by the separate CI benchmark jobs, not cross-compared. Welch $t$-tests throughout the native harness; Holm over the 99 arm-versus-baseline tests (113 of 126 significant; the 27 pairwise comparisons reuse the same samples and are reported separately).
 
