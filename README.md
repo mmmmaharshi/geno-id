@@ -6,6 +6,22 @@
 
 Create RFC 9562 v8 UUIDs that contain your data: a shard ID, a tenant, a timestamp, a monotonic counter. All fit inside one standard identifier.
 
+## Reproduce the paper
+
+The manuscript's evidence is produced by this Rust workspace. Full-size commands and the artifact-to-claim map are in `results/artifact-manifest.json`; `python3 scripts/verify-paper-harnesses.py` runs every harness at reduced size and is the CI gate.
+
+```sh
+cargo run -q --release -p genoid-export -- --paper-harness=composite --rows=100000 --trials=10 --lookups=100
+cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500
+cargo run -q --release -p genoid-export -- --paper-harness=workload-sweep --rows=200000 --trials=5 --lookups=500
+cargo run -q --release -p genoid-export -- --paper-harness=microshard --rows=200000 --trials=5 --lookups=500 --burst=2000000
+cargo run -q --release -p genoid-export -- --paper-harness=direct --rows=20000
+cargo run -q --release -p genoid-export -- --paper-harness=cluster --rows=100000 --trials=5 --probes=200 --migrate=20000
+cargo run -q --release -p genoid-bench -- e1 500000
+```
+
+The embedded-PostgreSQL arm runs `node scripts/pg-workload.mjs` after exporting IDs with `--export-ids`; the statistical suites are recorded in `results/statistics/rust-batteries.md`.
+
 ## Node.js bridge (npm package)
 
 Import the package. The Rust engine powers the `import ... from "@manohar_maharshi/genoid"` API through one portable WebAssembly binary (`crates/genoid-wasm`, shipped under `npm/genoid/wasm`). There is no per-platform native build. The same files load in Node, bundlers, and browsers.
