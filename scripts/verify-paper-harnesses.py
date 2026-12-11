@@ -90,6 +90,10 @@ def main():
     )
     assert tenant["ratio"] > 1.0
 
+    ablation = harness("ablation", tmp / "ablation.json", ["--rows=20000"])
+    assert ablation["twoParentCollisions"] == 0
+    assert ablation["singleParentCollisions"] == 0
+
     e1_path = tmp / "e1.json"
     run([
         "cargo", "run", "-q", "--release", "-p", "genoid-bench", "--",
@@ -99,7 +103,7 @@ def main():
     assert e1["pass"] is True
     assert e1["total_field_checks"] == 150000
 
-    print("paper harnesses reproduce: composite, workload, microshard, direct, cluster, sweep, scale, tenant4096, e1")
+    print("paper harnesses reproduce: composite, workload, microshard, direct, cluster, sweep, scale, tenant4096, ablation, e1")
 
 
 if __name__ == "__main__":

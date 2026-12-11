@@ -65,6 +65,19 @@ fn main() {
                 let out = arg("out", "results/workload-planning-tenant4096.json");
                 genoid_export::paper::workload_tenant4096(n, reps, lookups, &out)
             }
+            "pg-composite" => {
+                let uri = arg("pg-uri", "postgresql://postgres@127.0.0.1:55432/postgres");
+                let n: usize = arg("rows", "100000").parse().unwrap_or(100_000);
+                let trials: usize = arg("trials", "3").parse().unwrap_or(3);
+                let lookups: usize = arg("lookups", "100").parse().unwrap_or(100);
+                let out = arg("out", "results/db-native-pg.json");
+                genoid_export::paper::pg_composite(&uri, n, trials, lookups, &out)
+            }
+            "ablation" => {
+                let n: usize = arg("rows", "500000").parse().unwrap_or(500_000);
+                let out = arg("out", "results/ablation-single-parent.json");
+                genoid_export::paper::ablation(n, &out)
+            }
             "microshard" => {
                 let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
                 let reps: usize = arg("trials", "5").parse().unwrap_or(5);

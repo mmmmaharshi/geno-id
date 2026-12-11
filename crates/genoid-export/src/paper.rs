@@ -1665,3 +1665,345 @@ pub fn workload_tenant4096(n: usize, reps: usize, lookups: usize, out: &str) -> 
     println!("wrote {out}");
     Ok(())
 }
+
+// ---- native PostgreSQL composite sweep ----
+
+struct PgArm {
+    name: &'static str,
+    ddl: &'static [&'static str],
+    row_kind: RowKind,
+    scan: &'static str,
+    layout: fn() -> V8Layout,
+    extract: fn(&[u8]) -> u8,
+}
+
+fn pg_arms() -> Vec<PgArm> {
+    vec![
+        PgArm {
+            name: "composite",
+            ddl: &["CREATE TABLE ids (shard INTEGER, id BYTEA, val INTEGER, PRIMARY KEY (shard, id))"],
+            row_kind: RowKind::ShardId,
+            scan: "SELECT val FROM ids WHERE shard = 3",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        PgArm {
+            name: "composite-indexed",
+            ddl: &[
+                "CREATE TABLE ids (shard INTEGER, id BYTEA, val INTEGER, PRIMARY KEY (shard, id))",
+                "CREATE INDEX idx_id ON ids(id)",
+            ],
+            row_kind: RowKind::ShardId,
+            scan: "SELECT val FROM ids WHERE shard = 3",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        PgArm {
+            name: "embedded",
+            ddl: &["CREATE TABLE ids (id BYTEA PRIMARY KEY, val INTEGER)"],
+            row_kind: RowKind::Id,
+            scan: "SELECT val FROM ids WHERE (get_byte(id,6) & 15) = 0 AND (get_byte(id,7) & 240) = 48",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        PgArm {
+            name: "embedded56",
+            ddl: &["CREATE TABLE ids (id BYTEA PRIMARY KEY, val INTEGER)"],
+            row_kind: RowKind::Id,
+            scan: "SELECT val FROM ids WHERE get_byte(id,7) = 3",
+            layout: dbkey_off56_layout,
+            extract: byte_aligned_shard,
+        },
+        PgArm {
+            name: "concatenated",
+            ddl: &["CREATE TABLE ids (id TEXT PRIMARY KEY, val INTEGER)"],
+            row_kind: RowKind::Text,
+            scan: "SELECT val FROM ids WHERE id LIKE '3:%'",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        PgArm {
+            name: "expression-index",
+            ddl: &[
+                "CREATE TABLE ids (id BYTEA PRIMARY KEY, val INTEGER)",
+                "CREATE INDEX idx_shard_expr ON ids((substr(encode(id,'hex'),14,2)))",
+            ],
+            row_kind: RowKind::Id,
+            scan: "SELECT val FROM ids WHERE substr(encode(id,'hex'),14,2) = '03'",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+    ]
+}
+
+enum PgRow {
+    ShardId(i32, Vec<u8>),
+    Id(Vec<u8>),
+    Text(String),
+}
+
+fn pg_pregen(arm: &PgArm, n: usize) -> Vec<PgRow> {
+    let layout = (arm.layout)();
+    let mut rows = Vec::with_capacity(n);
+    for _ in 0..n {
+        let id = gen_structured_single(&layout);
+        let b = uuid_to_bytes(&id).expect("uuid");
+        let shard = (arm.extract)(&b) as i32;
+        rows.push(match arm.row_kind {
+            RowKind::ShardId => PgRow::ShardId(shard, b.to_vec()),
+            RowKind::Id => PgRow::Id(b.to_vec()),
+            RowKind::Text => PgRow::Text(format!("{shard}:{id}")),
+        });
+    }
+    rows
+}
+
+enum PgSample {
+    Bytes(Vec<u8>),
+    Text(String),
+}
+
+pub fn pg_composite(
+    uri: &str,
+    n: usize,
+    trials: usize,
+    lookups: usize,
+    out: &str,
+) -> Result<(), String> {
+    let mut client = postgres::Client::connect(uri, postgres::NoTls)
+        .map_err(|e| format!("connect {uri}: {e}"))?;
+    let version: String = client
+        .query_one("SHOW server_version", &[])
+        .map_err(|e| e.to_string())?
+        .get(0);
+    let mut report = serde_json::Map::new();
+    for arm in pg_arms() {
+        eprintln!("=== pg {} (N={}, {} trials) ===", arm.name, n, trials);
+        let rows = pg_pregen(&arm, n);
+        let mut inserts = Vec::new();
+        let mut lookups_us = Vec::new();
+        let mut scans_ms = Vec::new();
+        let mut storage = Vec::new();
+        for _ in 0..trials {
+            client
+                .batch_execute("DROP TABLE IF EXISTS ids")
+                .map_err(|e| e.to_string())?;
+            for ddl in arm.ddl {
+                client.batch_execute(ddl).map_err(|e| e.to_string())?;
+            }
+            let start = Instant::now();
+            client.batch_execute("BEGIN").map_err(|e| e.to_string())?;
+            match arm.row_kind {
+                RowKind::ShardId => {
+                    let stmt = client
+                        .prepare("INSERT INTO ids (shard, id, val) VALUES ($1, $2, $3)")
+                        .map_err(|e| e.to_string())?;
+                    for (i, row) in rows.iter().enumerate() {
+                        if let PgRow::ShardId(shard, id) = row {
+                            client
+                                .execute(&stmt, &[shard, id, &(i as i32)])
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
+                }
+                RowKind::Id => {
+                    let stmt = client
+                        .prepare("INSERT INTO ids (id, val) VALUES ($1, $2)")
+                        .map_err(|e| e.to_string())?;
+                    for (i, row) in rows.iter().enumerate() {
+                        if let PgRow::Id(id) = row {
+                            client
+                                .execute(&stmt, &[id, &(i as i32)])
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
+                }
+                RowKind::Text => {
+                    let stmt = client
+                        .prepare("INSERT INTO ids (id, val) VALUES ($1, $2)")
+                        .map_err(|e| e.to_string())?;
+                    for (i, row) in rows.iter().enumerate() {
+                        if let PgRow::Text(id) = row {
+                            client
+                                .execute(&stmt, &[id, &(i as i32)])
+                                .map_err(|e| e.to_string())?;
+                        }
+                    }
+                }
+            }
+            client.batch_execute("COMMIT").map_err(|e| e.to_string())?;
+            inserts.push(n as f64 / start.elapsed().as_secs_f64().max(1e-9));
+            client
+                .batch_execute("ANALYZE ids")
+                .map_err(|e| e.to_string())?;
+
+            let sample: Vec<PgSample> = client
+                .query(
+                    "SELECT id FROM ids ORDER BY random() LIMIT $1",
+                    &[&(lookups as i64)],
+                )
+                .map_err(|e| e.to_string())?
+                .iter()
+                .map(|r| match r.try_get::<_, Vec<u8>>(0) {
+                    Ok(b) => PgSample::Bytes(b),
+                    Err(_) => PgSample::Text(r.get(0)),
+                })
+                .collect();
+            let stmt = client
+                .prepare("SELECT val FROM ids WHERE id = $1")
+                .map_err(|e| e.to_string())?;
+            let lookup_start = Instant::now();
+            for s in &sample {
+                match s {
+                    PgSample::Bytes(b) => {
+                        let _ = client.execute(&stmt, &[b]);
+                    }
+                    PgSample::Text(t) => {
+                        let _ = client.execute(&stmt, &[t]);
+                    }
+                }
+            }
+            lookups_us
+                .push(lookup_start.elapsed().as_secs_f64() * 1e6 / sample.len().max(1) as f64);
+
+            let scan_start = Instant::now();
+            let scanned = client.query(arm.scan, &[]).map_err(|e| e.to_string())?;
+            std::hint::black_box(scanned.len());
+            scans_ms.push(scan_start.elapsed().as_secs_f64() * 1000.0);
+
+            let bytes: i64 = client
+                .query_one("SELECT pg_total_relation_size('ids')", &[])
+                .map_err(|e| e.to_string())?
+                .get(0);
+            storage.push(bytes as f64 / n as f64);
+        }
+        let insert = mean_ci(&inserts);
+        let lookup = mean_ci(&lookups_us);
+        let scan = mean_ci(&scans_ms);
+        let bytes = storage.iter().sum::<f64>() / storage.len() as f64;
+        report.insert(
+            arm.name.to_string(),
+            json!({
+                "bytesPerRow": bytes,
+                "insertRowsPerSec": insert,
+                "pointLookupUs": lookup,
+                "shardRangeScanMs": scan,
+            }),
+        );
+    }
+
+    let get =
+        |arm: &str, metric: &str| -> f64 { report[arm][metric]["mean"].as_f64().unwrap_or(0.0) };
+    let bytes_of = |arm: &str| -> f64 { report[arm]["bytesPerRow"].as_f64().unwrap_or(0.0) };
+    let embedded = get("embedded", "shardRangeScanMs");
+    let composite = get("composite", "shardRangeScanMs");
+    let doc = json!({
+        "experiment": "db-native-pg",
+        "engine": "postgresql",
+        "version": version,
+        "rows": n,
+        "trials": trials,
+        "lookupsPerTrial": lookups,
+        "arms": report,
+        "derived": {
+            "shard_major_scan_ratio_vs_embedded": embedded / composite.max(1e-9),
+            "composite_insert_ratio_vs_embedded": get("composite", "insertRowsPerSec") / get("embedded", "insertRowsPerSec"),
+            "composite_storage_ratio_vs_embedded": bytes_of("composite") / bytes_of("embedded").max(1e-9),
+            "composite_indexed_lookup_ratio_vs_embedded": get("composite-indexed", "pointLookupUs") / get("embedded", "pointLookupUs"),
+            "expression_storage_ratio_vs_embedded": bytes_of("expression-index") / bytes_of("embedded").max(1e-9),
+        },
+        "environment": { "os": std::env::consts::OS, "runtime": "rust postgres" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
+
+pub fn ablation(n: usize, out: &str) -> Result<(), String> {
+    let layout = dbkey_layout();
+    for _ in 0..2048 {
+        std::hint::black_box(gen_structured_single(&layout));
+    }
+    let mut interp = genoid::Interpreter::new(genoid::FillPlan::compile(&layout)?, genoid::OsRng);
+    for _ in 0..2048 {
+        std::hint::black_box(interp.next_at(1_700_000_000_000));
+    }
+
+    let t0 = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(gen_structured_single(&layout));
+    }
+    let two_ops = n as f64 / t0.elapsed().as_secs_f64().max(1e-9);
+
+    let t1 = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(interp.next_at(1_700_000_000_000));
+    }
+    let one_ops = n as f64 / t1.elapsed().as_secs_f64().max(1e-9);
+
+    let mut seen = std::collections::HashSet::new();
+    let mut two_coll = 0usize;
+    for _ in 0..2_000_000 {
+        let b = uuid_to_bytes(&gen_structured_single(&layout)).map_err(|e| e.to_string())?;
+        if !seen.insert(b) {
+            two_coll += 1;
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut one_coll = 0usize;
+    for _ in 0..2_000_000 {
+        let b = interp.next_at(1_700_000_000_000);
+        if !seen.insert(b) {
+            one_coll += 1;
+        }
+    }
+
+    let uniformity = |f: &mut dyn FnMut() -> [u8; 16]| -> Result<f64, String> {
+        let mut ones = [0u32; 50];
+        for _ in 0..50_000 {
+            let s = genoid::to_uuid_string(&f());
+            let bits = crate::uuid_to_random_bits(&s, &layout)?;
+            for (i, ch) in bits.chars().enumerate() {
+                if ch == '1' {
+                    ones[i] += 1;
+                }
+            }
+        }
+        Ok(ones
+            .iter()
+            .map(|o| (*o as f64 / 50_000.0 - 0.5).abs())
+            .fold(0.0, f64::max))
+    };
+
+    let two_dev = uniformity(&mut || uuid_to_bytes(&gen_structured_single(&layout)).unwrap())?;
+    let one_dev = uniformity(&mut || interp.next_at(1_700_000_000_000))?;
+
+    let doc = json!({
+        "experiment": "ablation-single-parent",
+        "description": "Two-parent composition vs single-parent direct fill, Rust dbkey layout",
+        "twoParentOpsPerSec": two_ops.round(),
+        "singleParentOpsPerSec": one_ops.round(),
+        "singleParentRatio": one_ops / two_ops,
+        "twoParentCollisions": two_coll,
+        "singleParentCollisions": one_coll,
+        "twoParentUniformityMaxDev": two_dev,
+        "singleParentUniformityMaxDev": one_dev,
+        "n": n,
+        "collisionN": 2_000_000,
+        "uniformityN": 50_000,
+        "environment": { "os": std::env::consts::OS, "runtime": "rust" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
