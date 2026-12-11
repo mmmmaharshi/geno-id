@@ -11,6 +11,6 @@ c44824ffa40e21c2ce7f2bf706163fb977a10592795e4c057dee10e5e9f35163  ./preprint/svp
 39599b98a98c0de291ed30f0cbab783df2e644f0b149d2630141d608a4d245ab  ./README.md
 46efa33c69d5c52870e88bff032067fe2aec8247415d1d2dec4566773b21fb0d  ./test-vectors/vectors.json
 15b181f59f8824ab23b4b4c9d0ab452bbd8d6fcf25817a709fe96713363aa8a6  ./test-vectors/verify.py
-bdac513d753baa94c45ce00d23dd8d0b72357baa148252accab9b06abfbe9bb6  ./theory-note/theory-note.md
-4f13d2ffeb5d4d73d30a5f6ed5fd46c6026c8b5f8a21a92631bbb53558d19c48  ./theory-note/theory-note.pdf
+cda8da3bb6e31576bc04a4b891b5d61e03657c5c5ca7ecb4624c91ced69d3a38  ./theory-note/theory-note.md
+d67d397fd150e2ad1734e9b036aa3d74208f3c21d591bd37ba5bf4ed3e6d080f  ./theory-note/theory-note.pdf
 2329c6aa757e1fbd154d5ffc727b2f1b168ee983ddaea2652b5e5fe623bea9f9  ./verify.sh
