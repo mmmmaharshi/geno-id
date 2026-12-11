@@ -308,9 +308,9 @@ Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https
 \hline\textbf{Result} & \textbf{Harness} & \textbf{Archive} \\
 \hline
 E1 composition & production check & production rec \\
-Repair, grids, histogram, direct & sweep/grid/hist/bench & sweep, grid, counts, direct \\
-Alloc, workload, microshard & alloc/workload/h2h & alloc, workload, h2h, regionhot \\
-NIST draws, dieharder & export+battery & battery, draws, dieharder, smallcrush \\
+Repair, grids, histogram, direct, cluster & sweep/grid/hist/bench & sweep, grid, counts, direct, cluster \\
+Alloc, workload, microshard, scale & alloc/workload/h2h & alloc, workload, h2h, regionhot, sweep, scale, pg \\
+NIST, PractRand, SmallCrush, dieharder & export+battery & battery, draws, dieharder, smallcrush, rust-batteries \\
 Seed, sample, campaign (frozen sizes) & stats:evidence & statistics-evidence \\
 Throughput and DB & matrix+harnesses & consolidated, per-arm, holm \\
 Cross-language & golden export & golden files \\
