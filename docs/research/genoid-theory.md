@@ -213,12 +213,20 @@ count; Theorem 4 is the probabilistic argument.
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
 
-## 10. Scope and ceiling
+## 10. Availability
 
-This is a theory/security contribution in the GenoID line: exact uniform generation
-under relations and derived fields, with capacity and integrity bounds. It is not a
-Nobel Prize contribution. The highest realistic recognition for this line is a
-strong information-theory/security result (and, with deployment, a Turing-level
-systems contribution). A Nobel would require GenoID to enable a scientific or
-humanitarian outcome, which is a separate decision (option B or C in the research
-plan).
+Reference implementation, conformance tests, and measured artifacts:
+<https://github.com/mmmmaharshi/geno-id> (MIT). The archived release is
+doi:10.5281/zenodo.24507837. The companion Internet-Draft is
+`draft-genoid-structured-uuidv8-00`.
+
+## 11. Scope and limitations
+
+This note covers exact uniform generation under a relation and keyed derived fields,
+the capacity and collision bound, and exact sampling for factor graphs of bounded
+treewidth. It does not cover relations outside the factor-graph model, a general
+treewidth implementation, a machine-checked proof of the sampling theorem, or
+deployment measurements. The empirical results come from a standalone prototype;
+the shipped library implements the relational layout and the exact disjoint and
+overlapping samplers, and conformance tests cover the measured instances. The
+formal model checks a finite path instance, not the general theorem.
