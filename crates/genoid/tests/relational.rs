@@ -164,3 +164,120 @@ fn validation_rejects_bad_relations() {
     );
     assert!(mac_relation.is_err());
 }
+
+fn rel(name: &str, fields: &[&str], allowed: Vec<Vec<u64>>) -> V8Relation {
+    V8Relation {
+        name: name.into(),
+        fields: fields.iter().map(|f| (*f).to_string()).collect(),
+        allowed,
+    }
+}
+
+fn overlapping_layout() -> RelationalLayout {
+    let base = complete_layout(
+        "overlap",
+        vec![
+            f("a", 0, 4, FieldType::Shard, Some((0..4).collect())),
+            f("b", 4, 4, FieldType::Shard, Some((0..4).collect())),
+            f("c", 8, 4, FieldType::Shard, Some((0..4).collect())),
+        ],
+    );
+    let mut ab = Vec::new();
+    let mut bc = Vec::new();
+    for x in 0..4u64 {
+        for y in 0..4u64 {
+            if (x + y) % 3 != 0 {
+                ab.push(vec![x, y]);
+            }
+            if (x + y) % 3 != 1 {
+                bc.push(vec![x, y]);
+            }
+        }
+    }
+    RelationalLayout::new(
+        base,
+        vec![rel("ab", &["a", "b"], ab), rel("bc", &["b", "c"], bc)],
+    )
+    .unwrap()
+}
+
+fn overlapping_solutions(layout: &RelationalLayout) -> Vec<(u64, u64, u64)> {
+    let mut out = Vec::new();
+    for a in 0..4u64 {
+        for b in 0..4u64 {
+            for c in 0..4u64 {
+                let ok = layout.relations.iter().all(|r| {
+                    let tuple: Vec<u64> = r
+                        .fields
+                        .iter()
+                        .map(|name| match name.as_str() {
+                            "a" => a,
+                            "b" => b,
+                            _ => c,
+                        })
+                        .collect();
+                    r.allowed.contains(&tuple)
+                });
+                if ok {
+                    out.push((a, b, c));
+                }
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn overlapping_relations_are_jointly_uniform() {
+    let layout = overlapping_layout();
+    let solutions = overlapping_solutions(&layout);
+    assert_eq!(solutions.len(), 27);
+    let fa = layout.base.fields.iter().find(|f| f.name == "a").unwrap();
+    let fb = layout.base.fields.iter().find(|f| f.name == "b").unwrap();
+    let fc = layout.base.fields.iter().find(|f| f.name == "c").unwrap();
+    let n = 50_000usize;
+    let mut counts = std::collections::HashMap::new();
+    for _ in 0..n {
+        let id = gen_relational_single(&layout);
+        verify_relational(&id, &layout).unwrap();
+        let bytes = uuid_to_bytes(&id).unwrap();
+        let tuple = (
+            read_field_u64(&bytes, fa),
+            read_field_u64(&bytes, fb),
+            read_field_u64(&bytes, fc),
+        );
+        assert!(solutions.contains(&tuple), "generated {tuple:?}");
+        *counts.entry(tuple).or_insert(0usize) += 1;
+    }
+    assert_eq!(counts.len(), solutions.len());
+    let expected = n as f64 / solutions.len() as f64;
+    let chi2: f64 = solutions
+        .iter()
+        .map(|t| {
+            let c = *counts.get(t).unwrap_or(&0) as f64;
+            (c - expected).powi(2) / expected
+        })
+        .sum();
+    assert!(chi2 < 60.0, "chi2 {chi2}");
+}
+
+#[test]
+fn contradictory_relations_are_rejected() {
+    let base = complete_layout(
+        "contradiction",
+        vec![
+            f("a", 0, 4, FieldType::Shard, Some((0..4).collect())),
+            f("b", 4, 4, FieldType::Shard, Some((0..4).collect())),
+            f("c", 8, 4, FieldType::Shard, Some((0..4).collect())),
+        ],
+    );
+    let layout = RelationalLayout::new(
+        base,
+        vec![
+            rel("ab", &["a", "b"], vec![vec![0, 0]]),
+            rel("bc", &["b", "c"], vec![vec![0, 1]]),
+            rel("ac", &["a", "c"], vec![vec![1, 1]]),
+        ],
+    );
+    assert!(layout.is_err());
+}

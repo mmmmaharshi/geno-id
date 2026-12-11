@@ -10,11 +10,12 @@
 use std::collections::HashSet;
 
 use crate::bounded_u64;
+use crate::relational_graph::RelationGraph;
 use crate::rng::OsRng;
 use crate::secure::{seal, verify};
 use crate::structured::{
-    gen_structured_single, gen_structured_single_at, read_field_u64, validate_layout,
-    write_field_value, FieldType, V8Field, V8Layout,
+    read_field_u64, try_gen_structured_single_at, validate_layout, write_field_value, FieldType,
+    V8Field, V8Layout,
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
@@ -65,7 +66,6 @@ impl RelationalLayout {
     pub fn validate(&self) -> Result<(), String> {
         validate_layout(&self.base)?;
         let mut names: HashSet<&str> = HashSet::new();
-        let mut used: HashSet<&str> = HashSet::new();
         for r in &self.relations {
             if r.name.is_empty() {
                 return Err("relation name must be non-empty".into());
@@ -83,9 +83,6 @@ impl RelationalLayout {
             for name in &r.fields {
                 if !local.insert(name.as_str()) {
                     return Err(format!("relation {} repeats field {}", r.name, name));
-                }
-                if !used.insert(name.as_str()) {
-                    return Err(format!("field {} belongs to more than one relation", name));
                 }
                 let f = self
                     .base
@@ -153,42 +150,70 @@ impl RelationalLayout {
                 }
             }
         }
+        if !fields_are_disjoint(&self.relations) {
+            RelationGraph::build(&self.base, &self.relations)?;
+        }
         Ok(())
     }
 }
 
-fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) {
+fn fields_are_disjoint(relations: &[V8Relation]) -> bool {
+    let mut seen = HashSet::new();
+    relations
+        .iter()
+        .all(|r| r.fields.iter().all(|name| seen.insert(name.as_str())))
+}
+
+fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<(), String> {
     let mut rng = OsRng;
-    for r in &layout.relations {
-        let j = bounded_u64(&mut rng, r.allowed.len() as u64) as usize;
-        let tuple = &r.allowed[j];
-        for (value, name) in tuple.iter().zip(&r.fields) {
-            let f = layout
-                .base
-                .fields
-                .iter()
-                .find(|f| &f.name == name)
-                .expect("relation validated");
-            write_field_value(bytes, f, *value);
+    if fields_are_disjoint(&layout.relations) {
+        for r in &layout.relations {
+            let j = bounded_u64(&mut rng, r.allowed.len() as u64) as usize;
+            let tuple = &r.allowed[j];
+            for (value, name) in tuple.iter().zip(&r.fields) {
+                let f = layout
+                    .base
+                    .fields
+                    .iter()
+                    .find(|f| &f.name == name)
+                    .expect("relation validated");
+                write_field_value(bytes, f, *value);
+            }
         }
+        return Ok(());
     }
-    let _ = rng;
+    let graph = RelationGraph::build(&layout.base, &layout.relations)?;
+    graph.sample_into(&layout.base, bytes, &mut rng);
+    Ok(())
 }
 
 /// Generate one identifier with the base repair and the relational pass.
+///
+/// Panics on an invalid layout; use [try_gen_relational_single_at] when the
+/// layout is untrusted.
 pub fn gen_relational_single(layout: &RelationalLayout) -> String {
-    let id = gen_structured_single(&layout.base);
-    let mut bytes = uuid_to_bytes(&id).expect("generated UUID");
-    apply_relations(layout, &mut bytes);
-    to_uuid_string(&bytes)
+    try_gen_relational_single_at(layout, crate::generators::now_ms())
+        .expect("invalid relational layout")
 }
 
 /// Generate one identifier at an explicit clock.
+///
+/// Panics on an invalid layout; use [try_gen_relational_single_at] when the
+/// layout is untrusted.
 pub fn gen_relational_single_at(layout: &RelationalLayout, now_ms: u64) -> String {
-    let id = gen_structured_single_at(&layout.base, now_ms);
-    let mut bytes = uuid_to_bytes(&id).expect("generated UUID");
-    apply_relations(layout, &mut bytes);
-    to_uuid_string(&bytes)
+    try_gen_relational_single_at(layout, now_ms).expect("invalid relational layout")
+}
+
+/// Fallible single-ID generation: an invalid layout is an error, never an abort.
+pub fn try_gen_relational_single_at(
+    layout: &RelationalLayout,
+    now_ms: u64,
+) -> Result<String, String> {
+    layout.validate()?;
+    let id = try_gen_structured_single_at(&layout.base, now_ms)?;
+    let mut bytes = uuid_to_bytes(&id)?;
+    apply_relations(layout, &mut bytes)?;
+    Ok(to_uuid_string(&bytes))
 }
 
 /// Generate one identifier and seal its keyed integrity tag.
@@ -203,7 +228,16 @@ pub fn gen_relational_sealed_at(
     now_ms: u64,
     key: &[u8; 32],
 ) -> Result<String, String> {
-    let id = gen_relational_single_at(layout, now_ms);
+    try_gen_relational_sealed_at(layout, now_ms, key)
+}
+
+/// Fallible sealed generation at an explicit clock.
+pub fn try_gen_relational_sealed_at(
+    layout: &RelationalLayout,
+    now_ms: u64,
+    key: &[u8; 32],
+) -> Result<String, String> {
+    let id = try_gen_relational_single_at(layout, now_ms)?;
     seal(&id, &layout.base, key)
 }
 
@@ -211,31 +245,8 @@ pub fn gen_relational_sealed_at(
 pub fn verify_relational(id: &str, layout: &RelationalLayout) -> Result<(), String> {
     layout.validate()?;
     let b = uuid_to_bytes(id)?;
-    if b[6] >> 4 != 8 {
-        return Err("not a version 8 UUID".into());
-    }
-    if b[8] >> 6 != 2 {
-        return Err("not an RFC 9562 variant".into());
-    }
-    for f in &layout.base.fields {
-        if let Some(c) = &f.constraint {
-            let v = read_field_u64(&b, f);
-            if let Some(allowed) = &c.allowed {
-                if !allowed.contains(&v) {
-                    return Err(format!("field {} is outside its allowed set", f.name));
-                }
-            }
-            if let Some(min) = c.min {
-                if v < min {
-                    return Err(format!("field {} is below its minimum", f.name));
-                }
-            }
-            if let Some(max) = c.max {
-                if v > max {
-                    return Err(format!("field {} is above its maximum", f.name));
-                }
-            }
-        }
+    if !crate::structured::validate_id(id, &layout.base) {
+        return Err("identifier violates the base layout".into());
     }
     for r in &layout.relations {
         let tuple: Vec<u64> = r
