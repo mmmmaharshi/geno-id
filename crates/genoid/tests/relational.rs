@@ -391,8 +391,8 @@ fn brute_force_count(layout: &RelationalLayout, n: usize) -> u128 {
 fn random_factor_graph_counts_match_brute_force() {
     let mut seed = 0x5EED_1234_ABCD_0001u64;
     let mut checked = 0usize;
-    for _ in 0..100 {
-        let n = 5usize;
+    for _ in 0..1000 {
+        let n = 6usize;
         let mut edges: Vec<(usize, usize)> = Vec::new();
         for _ in 0..7 {
             seed = seed
@@ -473,5 +473,5 @@ fn random_factor_graph_counts_match_brute_force() {
         assert_eq!(memo, brute, "memoized count differs from brute force");
         checked += 1;
     }
-    assert!(checked >= 50, "checked only {checked} random graphs");
+    assert!(checked >= 500, "checked only {checked} random graphs");
 }
