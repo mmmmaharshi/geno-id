@@ -78,6 +78,7 @@ After every change to any `.rs` file, run `cargo run -q -p genoid-tool -- gates`
 - **Shell:** on Windows use the dedicated `grep`/`read` tools — never `head`, `tail`, `grep`, or `wc` pipes (they do not exist in this shell).
 - **Background shells are unreliable here:** prefer foreground waits with generous timeouts for gate runs.
 - **After any `paper/*.tex` change,** fully compile with `latexmk -pdf paper.tex` inside `paper/` and confirm zero errors.
+- **After any change to a `#[cfg(...)]`-gated import or item,** check the other platform: `rustup target add x86_64-pc-windows-msvc` once, then `cargo check -p genoid --lib --target x86_64-pc-windows-msvc`. A stray `#[cfg(unix)]` on a shared import compiles here and fails CI on Windows.
 - **After any change** that passes all gates, **ask the user** if they want a release commit. Do not push without explicit confirmation.
 
 ## Push Policy

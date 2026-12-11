@@ -1,7 +1,6 @@
 //! Distributed-safe generation: hybrid logical clock, crash-safe counter
 //! leases, and a leased structured generator.
 
-#[cfg(unix)]
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
