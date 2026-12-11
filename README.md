@@ -38,7 +38,16 @@ const layout = completeLayout("mine", [
 const sid = genStructuredGenoID(layout); // constraint-guided repair, no rejection sampling
 ```
 
-Run `npm run bridge` to run the ESM and CJS smoke tests (formats, constraints, gap-filling, counters, error contract, round-trips).
+Cross-field relations are a separate call. Overlapping relations are sampled exactly from the joint admissible set:
+
+```js
+import { genRelationalGenoID, verifyRelationalGenoID, genRelationalSealed, RELATIONAL_LAYOUT } from "@manohar_maharshi/genoid";
+const rid = genRelationalGenoID(RELATIONAL_LAYOUT);
+verifyRelationalGenoID(rid, RELATIONAL_LAYOUT); // true
+const sealed = genRelationalSealed(RELATIONAL_LAYOUT, new Uint8Array(32).fill(7));
+```
+
+Run `npm run bridge` to run the ESM and CJS smoke tests (formats, constraints, gap-filling, counters, overlapping relations, sealed integrity, error contract, round-trips).
 
 To rebuild the WASM from source:
 
@@ -193,6 +202,29 @@ Generate a batch. Monotonic counters advance once per ID; on exhaustion they sta
 ```rust
 let ids = genoid::gen_structured_many(&layout, 1000);
 ```
+
+### `RelationalLayout`
+
+Add cross-field relations to a layout. Disjoint relations draw each tuple independently; overlapping relations use exact recursive conditioning over the joint factor graph. `validate` rejects unknown fields, duplicate relation names, out-of-width or out-of-constraint tuple values, and contradictory relation sets.
+
+```rust
+use genoid::{complete_layout, gen_relational_single, verify_relational, Constraint, FieldType, RelationalLayout, V8Field, V8Relation};
+
+let base = complete_layout("rel", vec![
+    V8Field { name: "a".into(), start: 0, length: 4, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some((0..4).collect()), ..Default::default() }), value: None },
+    V8Field { name: "b".into(), start: 4, length: 4, ftype: FieldType::Shard,
+        constraint: Some(Constraint { allowed: Some((0..4).collect()), ..Default::default() }), value: None },
+]);
+let layout = RelationalLayout::new(base, vec![V8Relation {
+    name: "ab".into(), fields: vec!["a".into(), "b".into()],
+    allowed: vec![vec![0, 0], vec![0, 1], vec![1, 0], vec![1, 2]],
+}]).unwrap();
+let id = gen_relational_single(&layout);
+verify_relational(&id, &layout).unwrap();
+```
+
+`try_gen_relational_single_at` and `try_gen_relational_sealed_at` return errors instead of panicking; `gen_relational_sealed` writes the keyed integrity tag after the relations are sampled.
 
 ### `StructuredGenerator::next_id()`
 
