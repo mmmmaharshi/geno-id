@@ -22,6 +22,7 @@ structure Factor where
   mono : ∀ a v x, getAt a v = none → eval a = some false → eval (setAt a v x) = some false
   scope_local : ∀ a b, (∀ v, v ∈ scope → getAt a v = getAt b v) → eval a = eval b
   undecided : ∀ a v, v ∈ scope → getAt a v = none → eval a = none
+  decided : ∀ a, (∀ v, v ∈ scope → getAt a v ≠ none) → ∃ b, eval a = some b
 
 /-- A factor is active when its scope still contains a variable to eliminate. -/
 def active (f : Factor) (order : List Nat) : Bool :=
@@ -278,6 +279,30 @@ theorem factorOK_active_true (f : Factor) (order : List Nat) (a : Partial)
     factorOK f a = true := by
   unfold factorOK
   rw [eval_active_none f order a ha h]
+  done
+
+theorem factorOK_true_eval (f : Factor) (a : Partial) (h : factorOK f a = true) :
+    f.eval a = none ∨ f.eval a = some true := by
+  unfold factorOK at h
+  cases he : f.eval a with
+  | none => exact Or.inl rfl
+  | some b =>
+    cases b with
+    | false => simp [he] at h
+    | true => exact Or.inr rfl
+  done
+
+theorem factorsOK_true_all (fs : List Factor) (a : Partial)
+    (h : factorsOK fs a = true) :
+    ∀ f, f ∈ fs → factorOK f a = true := by
+  induction fs with
+  | nil => intro f hf; simp at hf
+  | cons f rest ih =>
+    simp [factorsOK] at h
+    intro g hg
+    rcases List.mem_cons.mp hg with rfl | hg
+    · exact h.1
+    · exact ih h.2 g hg
   done
 
 end Genoid.Conditioning
