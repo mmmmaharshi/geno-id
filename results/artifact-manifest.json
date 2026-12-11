@@ -303,6 +303,15 @@
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_workload_scale": {
+      "section": "Workload scale (Section 5.5)",
+      "claim": "Tenant-heavy ratio stays 4.2-4.8x from 50k to 1M rows (4.84, 4.54, 4.28, 4.21, 4.59)",
+      "artifact": "results/workload-planning-scale.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload-scale --rows=50000,100000,200000,500000,1000000 --trials=3 --lookups=200 --out=results/workload-planning-scale.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     }
   },
   "metrics": [
@@ -399,7 +408,8 @@
       "sec_uniformity_guards",
       "sec_nist",
       "sec_cluster",
-      "sec_workload_sweep"
+      "sec_workload_sweep",
+      "sec_workload_scale"
     ],
     "frozen_measurements": [
       "sec_collision_uniformity",
