@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -65,11 +67,15 @@ fi
 
 tarball=$(find npm -maxdepth 1 -name '*.tgz' -print -quit)
 [ -n "$tarball" ] || fail "npm tarball missing"
-tar -tzf "$tarball" | grep -qx "package/package.json" \
+tar -xOf "$tarball" package/package.json > /dev/null \
   || fail "npm tarball lacks package.json"
-tar -xOf "$tarball" package/wasm/genoid_wasm.d.ts | grep -q "genRelationalGenoID" \
+tar -xOf "$tarball" package/wasm/genoid_wasm.d.ts > "$tmpdir/wasm.d.ts" \
+  || fail "npm tarball lacks wasm typings"
+grep -q "genRelationalGenoID" "$tmpdir/wasm.d.ts" \
   || fail "npm tarball wasm typings lack genRelationalGenoID"
-tar -xOf "$tarball" package/index.d.ts | grep -q "genRelationalGenoID" \
+tar -xOf "$tarball" package/index.d.ts > "$tmpdir/index.d.ts" \
+  || fail "npm tarball lacks wrapper typings"
+grep -q "genRelationalGenoID" "$tmpdir/index.d.ts" \
   || fail "npm tarball wrapper typings lack genRelationalGenoID"
 
 python3 - "$tarball" <<'PY'
