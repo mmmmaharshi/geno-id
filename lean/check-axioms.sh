@@ -9,6 +9,7 @@ trap 'rm -f "$tmp" "$out"' EXIT
 {
   echo "import Genoid"
   echo "open Genoid.Relational"
+  echo "open Genoid.GraphCount"
   grep -rhoE '^theorem [^( ]+' Genoid --include='*.lean' | cut -d' ' -f2 | sed 's/^/#print axioms /'
 } > "$tmp"
 lake env lean "$tmp" > "$out" 2>&1

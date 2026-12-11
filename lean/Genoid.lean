@@ -9,3 +9,4 @@ import Genoid.Uniform
 import Genoid.Bounded
 import Genoid.Alloc
 import Genoid.Relational
+import Genoid.GraphCount
