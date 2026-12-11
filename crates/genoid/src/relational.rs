@@ -62,12 +62,12 @@ impl RelationalLayout {
         Ok(layout)
     }
 
-    /// Exact number of admissible identifiers for the declared relation set.
+    /// Exact number of joint relation tuples for the declared relation set.
     ///
     /// Disjoint relations multiply their tuple counts; overlapping relations use
     /// the exact recursive-conditioning count. The result is the `P` term in the
-    /// capacity formula.
-    pub fn admissible_count(&self) -> Result<u128, String> {
+    /// capacity formula; free-field and residual factors are not included.
+    pub fn relation_count(&self) -> Result<u128, String> {
         self.validate()?;
         if fields_are_disjoint(&self.relations) {
             let mut total = 1u128;

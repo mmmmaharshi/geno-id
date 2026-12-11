@@ -352,13 +352,126 @@ fn shipped_count_matches_measured_graphs() {
     let grid = graph_layout("grid3", 9, &grid_edges, false);
     let k44 = graph_layout("k44", 8, &k44_edges, true);
 
-    assert_eq!(path.admissible_count().unwrap(), 384);
-    assert_eq!(cycle.admissible_count().unwrap(), 258);
-    assert_eq!(grid.admissible_count().unwrap(), 246);
-    assert_eq!(k44.admissible_count().unwrap(), 90);
+    assert_eq!(path.relation_count().unwrap(), 384);
+    assert_eq!(cycle.relation_count().unwrap(), 258);
+    assert_eq!(grid.relation_count().unwrap(), 246);
+    assert_eq!(k44.relation_count().unwrap(), 90);
 
     assert_eq!(path.induced_width().unwrap(), 1);
     assert_eq!(cycle.induced_width().unwrap(), 2);
     assert_eq!(grid.induced_width().unwrap(), 3);
     assert_eq!(k44.induced_width().unwrap(), 4);
+}
+
+fn brute_force_count(layout: &RelationalLayout, n: usize) -> u128 {
+    let mut total = 0u128;
+    for code in 0..3u32.pow(n as u32) {
+        let mut rest = code;
+        let mut values = vec![0u64; n];
+        for i in (0..n).rev() {
+            values[i] = (rest % 3) as u64;
+            rest /= 3;
+        }
+        let ok = layout.relations.iter().all(|r| {
+            let tuple: Vec<u64> = r
+                .fields
+                .iter()
+                .map(|name| values[name[1..].parse::<usize>().unwrap()])
+                .collect();
+            r.allowed.contains(&tuple)
+        });
+        if ok {
+            total += 1;
+        }
+    }
+    total
+}
+
+#[test]
+fn random_factor_graph_counts_match_brute_force() {
+    let mut seed = 0x5EED_1234_ABCD_0001u64;
+    let mut checked = 0usize;
+    for _ in 0..100 {
+        let n = 5usize;
+        let mut edges: Vec<(usize, usize)> = Vec::new();
+        for _ in 0..7 {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let a = (seed as usize) % n;
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let b = (seed as usize) % n;
+            if a != b
+                && !edges
+                    .iter()
+                    .any(|(x, y)| (*x == a && *y == b) || (*x == b && *y == a))
+            {
+                edges.push((a, b));
+            }
+        }
+        if edges.is_empty() {
+            continue;
+        }
+        let base = complete_layout(
+            "random",
+            (0..n)
+                .map(|i| {
+                    f(
+                        &format!("v{i}"),
+                        i * 4,
+                        4,
+                        FieldType::Shard,
+                        Some((0..3).collect()),
+                    )
+                })
+                .collect(),
+        );
+        let mut all_vars: Vec<usize> = edges.iter().flat_map(|(a, b)| [*a, *b]).collect();
+        all_vars.sort_unstable();
+        all_vars.dedup();
+        let mut relations: Vec<V8Relation> = edges
+            .iter()
+            .enumerate()
+            .map(|(i, (a, b))| {
+                let mut allowed = Vec::new();
+                for x in 0..3u64 {
+                    for y in 0..3u64 {
+                        seed = seed
+                            .wrapping_mul(6364136223846793005)
+                            .wrapping_add(1442695040888963407);
+                        if seed & 1 == 0 {
+                            allowed.push(vec![x, y]);
+                        }
+                    }
+                }
+                if allowed.is_empty() {
+                    allowed.push(vec![0, 0]);
+                }
+                let fa = format!("v{a}");
+                let fb = format!("v{b}");
+                rel(&format!("e{i}"), &[&fa, &fb], allowed)
+            })
+            .collect();
+        for v in 0..n {
+            if !all_vars.contains(&v) {
+                let fv = format!("v{v}");
+                relations.push(rel(
+                    &format!("free{v}"),
+                    &[&fv],
+                    (0..3u64).map(|x| vec![x]).collect(),
+                ));
+            }
+        }
+        let layout = match RelationalLayout::new(base, relations) {
+            Ok(layout) => layout,
+            Err(_) => continue,
+        };
+        let memo = layout.relation_count().unwrap();
+        let brute = brute_force_count(&layout, n);
+        assert_eq!(memo, brute, "memoized count differs from brute force");
+        checked += 1;
+    }
+    assert!(checked >= 50, "checked only {checked} random graphs");
 }
