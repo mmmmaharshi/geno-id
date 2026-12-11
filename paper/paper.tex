@@ -171,7 +171,7 @@ The deterministic core is a neutral model with machine-checked proofs: field sel
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
 
-\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-field rejection is also $O(k)$ in expectation; the difference is the unbounded geometric tail, not the exponent. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=50{,}000$/arm, one host), the stateless single call yields 0.57M dbkey/s and the stateful stream 1.50M/s; the gap is per-call setup plus buffer amortization, not a different sampling algorithm. The $64^k$ figure is one representative cell.
+\textbf{Setup.} For $k$ fields with $a_i$ values in $\ell_i$ bits, rejection needs $\prod_i 2^{\ell_i}/a_i$ draws expected. At $a_i=4$, $\ell_i=8$ (density $2^{-6}$, near the $5/256$ shard field) this is $64^k$ ($6.9\times10^{10}$ at $k=6$) with no per-run bound. Repair iterates once with $O(1)$ branches: worst-case $O(k)$, no redraws. Per-field rejection is also $O(k)$ in expectation; the difference is the unbounded geometric tail, not the exponent. Per-layout direct construction is equally $O(k)$ and exactly uniform; repair wins by serving every layout with one shared pass, not by beating it. Measured here ($N=50{,}000$/arm, one host), the stateless single call yields 1.98M dbkey/s and the stateful stream 2.17M/s; the remaining gap is buffer amortization, not a different sampling algorithm. The $64^k$ figure is one representative cell.
 
 \subsection{Uniformity of constraint repair}
 \label{sec:uniformity}
@@ -377,7 +377,7 @@ K. Claessen and J. Hughes, ``QuickCheck: a lightweight tool for random testing o
 \bibitem{16}
 K. Claessen, J. Dureg{\aa}rd, and M. H. Pa{\l}ka, ``Generating constrained random data with uniform distribution,'' J.\ Functional Programming, vol.\ 25, e15, 2015. doi:10.1017/S0956796815000098
 \bibitem{17}
-P. LaFontaine, Z. Cao, A. Head, and J. C. Foster, ``We've Got You Covered: type-guided repair of incomplete input generators,'' Proc.\ OOPSLA, 2025. doi:10.1145/3763158
+P. LaFontaine, Z. Zhou, A. Mishra, S. Jagannathan, and B. Delaware, ``We've Got You Covered: type-guided repair of incomplete input generators,'' Proc.\ ACM Program.\ Lang., OOPSLA, 2025. doi:10.1145/3763158
 \bibitem{18}
 H. Goldstein, B. C. Pierce, et al., ``The search for constrained random generators,'' Proc.\ PLDI, 2026. doi:10.1145/3808329
 \bibitem{19}
