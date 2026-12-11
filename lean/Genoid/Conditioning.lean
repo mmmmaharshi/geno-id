@@ -305,4 +305,26 @@ theorem factorsOK_true_all (fs : List Factor) (a : Partial)
     · exact ih h.2 g hg
   done
 
+theorem active_false_not_mem (f : Factor) (order : List Nat)
+    (h : active f order = false) :
+    ∀ v, v ∈ f.scope → v ∉ order := by
+  intro v hv hmem
+  have htrue : active f order = true := by
+    rw [active]
+    exact List.any_eq_true.mpr ⟨v, hv, List.contains_iff_mem.mpr hmem⟩
+  rw [htrue] at h
+  contradiction
+  done
+
+theorem eval_setAt_not_mem (f : Factor) (a : Partial) (v x : Nat)
+    (h : v ∉ f.scope) :
+    f.eval (setAt a v x) = f.eval a := by
+  apply f.scope_local
+  intro w hw
+  apply getAt_setAt_ne
+  intro hvw
+  apply h
+  simpa [hvw] using hw
+  done
+
 end Genoid.Conditioning
