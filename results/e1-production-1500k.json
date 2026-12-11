@@ -4,7 +4,7 @@
   "collision_test_n": 500000,
   "constraint_violations": 0,
   "description": "Composition correctness and monotonicity on the shipped Rust path",
-  "elapsed_ms": 648.769844,
+  "elapsed_ms": 910.107318,
   "experiment": "E1-production",
   "layout": "dbkey",
   "mismatches": 0,

@@ -72,6 +72,9 @@ fn run_e1() {
         .nth(2)
         .and_then(|s| s.parse().ok())
         .unwrap_or(500_000);
+    let out = std::env::args()
+        .nth(3)
+        .unwrap_or_else(|| "results/e1-production-1500k.json".to_string());
     let started = std::time::Instant::now();
     let e1 = e1_composition(n);
     let layout = dbkey_layout();
@@ -143,11 +146,7 @@ fn run_e1() {
         "elapsed_ms": started.elapsed().as_secs_f64() * 1000.0,
     });
     std::fs::create_dir_all("results").ok();
-    std::fs::write(
-        "results/e1-production-1500k.json",
-        serde_json::to_string_pretty(&doc).unwrap() + "\n",
-    )
-    .unwrap();
+    std::fs::write(out, serde_json::to_string_pretty(&doc).unwrap() + "\n").unwrap();
     println!(
         "E1: fields={} mismatches={} violations={} inversions={} prod_violations={} collisions={} PASS={}",
         e1.fields_checked, e1.mismatches, e1.violations, inversions, prod_violations, collisions, pass
