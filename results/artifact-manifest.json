@@ -351,9 +351,9 @@
     },
     "sec_constraint_graph": {
       "section": "Constraint graph (Section 5.3)",
-      "claim": "Path/cycle samplers match the exact distribution (TV 0.017/0.013); a dense K4,4 needs 72 rejection draws per sample; 384/258 solutions",
-      "artifact": "research/genoid-theory/results/genoid-graph.json",
-      "command": "cd research/genoid-theory && cargo run --release --bin graph",
+      "claim": "Path/cycle exact samplers (TV 0.017/0.013); recursive conditioning on path/cycle/K4,4/grid with widths 1/2/4/3 and TV 0.018/0.015/0.008/0.013; dense K4,4 rejection 72 draws/sample",
+      "artifact": "research/genoid-theory/results/genoid-graph.json, research/genoid-theory/results/genoid-general.json",
+      "command": "cd research/genoid-theory && cargo run --release --bin graph && cargo run --release --bin general",
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible research prototype"
@@ -421,6 +421,16 @@
       "artifact": "research/genoid-theory/results/genoid-graph.json",
       "path": "cycle.solutions",
       "value": 258.0
+    },
+    {
+      "artifact": "research/genoid-theory/results/genoid-general.json",
+      "path": "path.width",
+      "value": 1.0
+    },
+    {
+      "artifact": "research/genoid-theory/results/genoid-general.json",
+      "path": "grid.solutions",
+      "value": 246.0
     }
   ],
   "notes": {
