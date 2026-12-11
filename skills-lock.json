@@ -1,5 +1,26 @@
 {
   "skills": {
+    "academic-paper": {
+      "commit": "82eb8c1a9403144dbaa0232536a4b6360e341564",
+      "computedHash": "6b50f3f337c49e49cd1f63f2c84f1c171afdeff357463422aa7cd80693d57908",
+      "skillPath": "academic-paper/SKILL.md",
+      "source": "Imbad0202/academic-research-skills",
+      "sourceType": "github"
+    },
+    "academic-paper-reviewer": {
+      "commit": "82eb8c1a9403144dbaa0232536a4b6360e341564",
+      "computedHash": "8f0dfee179b33b87e934fd171432e35a825efb7f940f1dff9b1524f85d67312f",
+      "skillPath": "academic-paper-reviewer/SKILL.md",
+      "source": "Imbad0202/academic-research-skills",
+      "sourceType": "github"
+    },
+    "academic-pipeline": {
+      "commit": "82eb8c1a9403144dbaa0232536a4b6360e341564",
+      "computedHash": "8256c33517fee3d398ce439b334575807b26de7d9205a865b53f8afb74eb166c",
+      "skillPath": "academic-pipeline/SKILL.md",
+      "source": "Imbad0202/academic-research-skills",
+      "sourceType": "github"
+    },
     "ask-matt": {
       "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
       "computedHash": "e653ea2535f029528ffbc15f3380a530b860c330dcae274199b4132b2adcd877",
@@ -61,6 +82,13 @@
       "computedHash": "6cd3944a5dd7d45094ab208da938105856aec680d41691edc4c7e4ae3e3c88f6",
       "skillPath": "skills/cyclomatic-complexity/SKILL.md",
       "source": "saurabhkumar8112/cyclomatic-complexity-skill",
+      "sourceType": "github"
+    },
+    "deep-research": {
+      "commit": "82eb8c1a9403144dbaa0232536a4b6360e341564",
+      "computedHash": "26f7b09fba550b6be167d30245f9f2b445a40a6b08fc18c98c3f967f4f9b9df8",
+      "skillPath": "deep-research/SKILL.md",
+      "source": "Imbad0202/academic-research-skills",
       "sourceType": "github"
     },
     "diagnosing-bugs": {
@@ -242,6 +270,13 @@
       "computedHash": "2b1ea5b8cd7d5c122f1503c71326a231791908d4f0aa107f1cec57bb6255e118",
       "skillPath": "skills/in-progress/software-factory/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "sr-screener": {
+      "commit": "82eb8c1a9403144dbaa0232536a4b6360e341564",
+      "computedHash": "95a0a5d8702d2b52c298b03549dedfaeec06c281ab5c7e7d2ff850d146795a64",
+      "skillPath": "sr-screener/SKILL.md",
+      "source": "Imbad0202/academic-research-skills",
       "sourceType": "github"
     },
     "tdd": {
