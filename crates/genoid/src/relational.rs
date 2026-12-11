@@ -62,6 +62,42 @@ impl RelationalLayout {
         Ok(layout)
     }
 
+    /// Exact number of admissible identifiers for the declared relation set.
+    ///
+    /// Disjoint relations multiply their tuple counts; overlapping relations use
+    /// the exact recursive-conditioning count. The result is the `P` term in the
+    /// capacity formula.
+    pub fn admissible_count(&self) -> Result<u128, String> {
+        self.validate()?;
+        if fields_are_disjoint(&self.relations) {
+            let mut total = 1u128;
+            for r in &self.relations {
+                total = total
+                    .checked_mul(r.allowed.len() as u128)
+                    .ok_or_else(|| "relation count exceeds u128".to_string())?;
+            }
+            return Ok(total);
+        }
+        Ok(RelationGraph::build(&self.base, &self.relations)?.total())
+    }
+
+    /// Induced width of the min-fill elimination order.
+    ///
+    /// Disjoint relations use the largest relation arity minus one; overlapping
+    /// relations use the exact min-fill frontier width.
+    pub fn induced_width(&self) -> Result<usize, String> {
+        self.validate()?;
+        if fields_are_disjoint(&self.relations) {
+            return Ok(self
+                .relations
+                .iter()
+                .map(|r| r.fields.len().saturating_sub(1))
+                .max()
+                .unwrap_or(0));
+        }
+        Ok(RelationGraph::build(&self.base, &self.relations)?.width())
+    }
+
     /// Validate the base layout and every relation.
     pub fn validate(&self) -> Result<(), String> {
         validate_layout(&self.base)?;

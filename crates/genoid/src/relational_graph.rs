@@ -26,6 +26,7 @@ pub(crate) struct RelationGraph {
     domains: Vec<Vec<u64>>,
     factors: Vec<Factor>,
     order: Vec<usize>,
+    width: usize,
     frontier: Vec<Vec<usize>>,
 }
 
@@ -138,7 +139,7 @@ fn build_factors(
     Ok(factors)
 }
 
-fn min_fill_order(n: usize, factors: &[Factor]) -> Vec<usize> {
+fn min_fill_order(n: usize, factors: &[Factor]) -> (Vec<usize>, usize) {
     let mut adj = vec![vec![false; n]; n];
     for f in factors {
         for i in 0..f.vars.len() {
@@ -151,6 +152,7 @@ fn min_fill_order(n: usize, factors: &[Factor]) -> Vec<usize> {
     }
     let mut remaining: Vec<usize> = (0..n).collect();
     let mut order = Vec::with_capacity(n);
+    let mut width = 0usize;
     while !remaining.is_empty() {
         let mut best = remaining[0];
         let mut best_key = (usize::MAX, usize::MAX);
@@ -179,6 +181,7 @@ fn min_fill_order(n: usize, factors: &[Factor]) -> Vec<usize> {
             .copied()
             .filter(|u| *u != best && adj[best][*u])
             .collect();
+        width = width.max(neigh.len());
         for i in 0..neigh.len() {
             for j in i + 1..neigh.len() {
                 adj[neigh[i]][neigh[j]] = true;
@@ -188,7 +191,7 @@ fn min_fill_order(n: usize, factors: &[Factor]) -> Vec<usize> {
         remaining.retain(|u| *u != best);
         order.push(best);
     }
-    order
+    (order, width)
 }
 
 fn separators(n: usize, factors: &[Factor], order: &[usize]) -> Vec<Vec<usize>> {
@@ -229,7 +232,7 @@ impl RelationGraph {
         let (names, index) = index_names(base, relations);
         let (fields, domains) = build_domains(base, relations, &names, &index)?;
         let factors = build_factors(base, relations, &index)?;
-        let order = min_fill_order(names.len(), &factors);
+        let (order, width) = min_fill_order(names.len(), &factors);
         let frontier = separators(names.len(), &factors, &order);
         if exact_cost(&domains, &frontier).is_none_or(|c| c > MAX_EXACT_STATES) {
             return Err("overlapping relations exceed the exact-sampling budget".into());
@@ -240,6 +243,7 @@ impl RelationGraph {
             domains,
             factors,
             order,
+            width,
             frontier,
         };
         let mut assignment = vec![None; graph.names.len()];
@@ -295,6 +299,16 @@ impl RelationGraph {
         assignment[var] = None;
         memo.insert((i, key), total);
         total
+    }
+
+    pub(crate) fn total(&self) -> u128 {
+        let mut assignment = vec![None; self.names.len()];
+        let mut memo = HashMap::new();
+        self.count(0, &mut assignment, &mut memo)
+    }
+
+    pub(crate) fn width(&self) -> usize {
+        self.width
     }
 
     pub(crate) fn sample(&self, entropy: &mut impl Entropy) -> Vec<u64> {

@@ -281,3 +281,84 @@ fn contradictory_relations_are_rejected() {
     );
     assert!(layout.is_err());
 }
+
+fn graph_layout(
+    name: &str,
+    n: usize,
+    edges: &[(usize, usize)],
+    inequality: bool,
+) -> RelationalLayout {
+    let fields: Vec<V8Field> = (0..n)
+        .map(|i| {
+            f(
+                &format!("v{i}"),
+                i * 4,
+                4,
+                FieldType::Shard,
+                Some((0..3).collect()),
+            )
+        })
+        .collect();
+    let base = complete_layout(name, fields);
+    let relations = edges
+        .iter()
+        .enumerate()
+        .map(|(i, (a, b))| {
+            let mut allowed = Vec::new();
+            for x in 0..3u64 {
+                for y in 0..3u64 {
+                    let ok = if inequality { x != y } else { (x + y) % 3 != 0 };
+                    if ok {
+                        allowed.push(vec![x, y]);
+                    }
+                }
+            }
+            let fa = format!("v{a}");
+            let fb = format!("v{b}");
+            rel(&format!("e{i}"), &[&fa, &fb], allowed)
+        })
+        .collect();
+    RelationalLayout::new(base, relations).unwrap()
+}
+
+#[test]
+fn shipped_count_matches_measured_graphs() {
+    let path_edges: Vec<(usize, usize)> = (0..7).map(|i| (i, i + 1)).collect();
+    let mut cycle_edges = path_edges.clone();
+    cycle_edges.push((7, 0));
+    let grid_edges = vec![
+        (0, 1),
+        (1, 2),
+        (3, 4),
+        (4, 5),
+        (6, 7),
+        (7, 8),
+        (0, 3),
+        (3, 6),
+        (1, 4),
+        (4, 7),
+        (2, 5),
+        (5, 8),
+    ];
+    let mut k44_edges = Vec::new();
+    for a in 0..4 {
+        for b in 4..8 {
+            k44_edges.push((a, b));
+        }
+    }
+
+    let path = graph_layout("path8", 8, &path_edges, false);
+    let cycle = graph_layout("cycle8", 8, &cycle_edges, false);
+    let grid = graph_layout("grid3", 9, &grid_edges, false);
+    let k44 = graph_layout("k44", 8, &k44_edges, true);
+
+    assert_eq!(path.admissible_count().unwrap(), 384);
+    assert_eq!(cycle.admissible_count().unwrap(), 258);
+    assert_eq!(grid.admissible_count().unwrap(), 246);
+    assert_eq!(k44.admissible_count().unwrap(), 90);
+
+    assert_eq!(path.induced_width().unwrap(), 1);
+    assert_eq!(cycle.induced_width().unwrap(), 2);
+    assert_eq!(grid.induced_width().unwrap(), 3);
+    assert_eq!(k44.induced_width().unwrap(), 4);
+}
