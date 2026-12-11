@@ -339,6 +339,24 @@
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_relational_derived": {
+      "section": "Relational and derived constraints (Section 5.3)",
+      "claim": "200k identifiers: chi2=7.4 df 7, 1000/1000 tampered rejected, 14/1e6 forgeries against a 2^-16 bound; capacity 101 bits",
+      "artifact": "research/genoid-theory/results/genoid-theory.json",
+      "command": "cd research/genoid-theory && cargo run --release --bin genoid-theory",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible research prototype"
+    },
+    "sec_constraint_graph": {
+      "section": "Constraint graph (Section 5.3)",
+      "claim": "Path/cycle samplers match the exact distribution (TV 0.017/0.013); a dense K4,4 needs 72 rejection draws per sample; 384/258 solutions",
+      "artifact": "research/genoid-theory/results/genoid-graph.json",
+      "command": "cd research/genoid-theory && cargo run --release --bin graph",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible research prototype"
     }
   },
   "metrics": [
@@ -388,6 +406,21 @@
       "artifact": "results/nist-sp800-22-results.json",
       "path": "total_tests",
       "value": 123
+    },
+    {
+      "artifact": "research/genoid-theory/results/genoid-theory.json",
+      "path": "capacity_bits",
+      "value": 101.0
+    },
+    {
+      "artifact": "research/genoid-theory/results/genoid-graph.json",
+      "path": "path.solutions",
+      "value": 384.0
+    },
+    {
+      "artifact": "research/genoid-theory/results/genoid-graph.json",
+      "path": "cycle.solutions",
+      "value": 258.0
     }
   ],
   "notes": {
@@ -439,7 +472,9 @@
       "sec_workload_scale",
       "sec_workload_tenant4096",
       "sec_pg_composite",
-      "sec_ablation"
+      "sec_ablation",
+      "sec_relational_derived",
+      "sec_constraint_graph"
     ],
     "frozen_measurements": [
       "sec_collision_uniformity",

@@ -49,7 +49,7 @@
 \maketitle              % typeset the title of the contribution
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework: a layout declares typed, constrained fields, one shared repair pass fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner then sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair is $O(k)$ with a geometric per-field tail whose rejection ratio is at most $1/2$, against a whole-candidate rejection baseline with no per-run bound. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the bytes per identifier, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.3$--$4.8\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.5\times$ on the indexed comparison, a $1.04\times$ win on embedded PostgreSQL), parity with per-layout direct construction while remaining exactly uniform, and a disclosed metadata-leakage analysis.
+Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework: a layout declares typed, constrained fields, one shared repair pass fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner then sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair is $O(k)$ with a geometric per-field tail whose rejection ratio is at most $1/2$, against a whole-candidate rejection baseline with no per-run bound. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the bytes per identifier, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.3$--$4.8\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.5\times$ on the indexed comparison, a $1.04\times$ win on embedded PostgreSQL), parity with per-layout direct construction while remaining exactly uniform, cross-field relations and a keyed derived tag extend the same pass with a $t$-bit, $2^{-t}$ integrity trade-off, and a disclosed metadata-leakage analysis.
 \keywords{sharding, UUID, RFC 9562, workload-driven design}
 \end{abstract}
 
@@ -61,6 +61,7 @@ RFC~9562 v8 reserves 122 bits for application structure but specifies no algorit
 \noindent\textbf{Contributions.}
 \begin{itemize}
     \item Declarative v8 layouts (typed, constrained fields) served by one shared repair pass for allowed-set and range fields.
+    \item Relational and derived constraints: one exact joint draw over an arbitrary relation, and a keyed tag with a $2^{-t}$ forgery bound; the per-field model is the Cartesian, tag-free special case.
     \item $O(k)$ exactly uniform bounded-draw repair (packed joint draws where admissible), at parity with per-layout direct construction, whose dbkey arm is not exactly uniform.
     \item Direct CSPRNG generation; the legacy GA pool is an ablation, and a plain buffer matches it at half the bytes per identifier.
     \item A conformance suite for exact draws, uniformity, monotonicity, clock regression, and layout rejection; NIST/dieharder/SmallCrush checks, a 3$\times$3 browser matrix, limits disclosed.
@@ -167,7 +168,7 @@ The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event so
 \subsection{Machine-checked core}
 \label{sec:proofs}
 
-The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically. The statements assume the entropy source; implementation conformance is checked by exhaustive differential tests over a reduced parameter space and by Kani proofs over the shipped bounded-draw core~\cite{30}. The layout and registry codecs are covered by exhaustive differential tests, not Kani. Full-width bounded-draw equality is proven to $n \le 4096$; the packed-group cap of $2^{32}$ rests on the Lean bijection proof and dense and boundary-value tests. A separate Python implementation regenerates all ten golden streams byte-for-byte from the specification. 
+The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$); pooled and unpooled variants pass NIST identically. The statements assume the entropy source; implementation conformance is checked by exhaustive differential tests over a reduced parameter space and by Kani proofs over the shipped bounded-draw core~\cite{30}. Full-width bounded-draw equality is proven to $n \le 4096$; the packed-group cap of $2^{32}$ rests on the Lean bijection proof and dense and boundary-value tests. A separate Python implementation regenerates all ten golden streams byte-for-byte from the specification. 
 
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
@@ -185,6 +186,8 @@ The generator keeps an already-admissible value (exact by symmetry), else draws 
 
 \textbf{Corollary (no residue condition).} No divisibility condition remains: $m \mid 2^\ell$ is unnecessary because no modulo is taken; the legacy fibre analysis is archived.
 
+\textbf{Relational and derived constraints.} Let $R$ be an arbitrary relation over a group $G$ and $D$ a set of derived fields. One uniform draw over $R$, uniform draws elsewhere, and $d=f(\cdot)$ keep the output uniform on the admissible set by the free-component bijection, whose size is $|R|\prod_{i\notin G}a_i\,2^r$; the per-field and packed-group results are the Cartesian, tag-free case. A $t$-bit keyed tag costs $t$ bits of collision space and gives forgery probability $2^{-t}$ and tamper detection $1-2^{-t}$. A conjunction of such constraints forms a factor graph: bounded treewidth is exactly samplable in $O(n d^{w+2})$; unbounded treewidth is \#P-hard. A 200k-identifier prototype with an 8-tuple relation and a 16-bit HMAC tag passes $\chi^2=7.4$ (df 7), rejects 1000/1000 tampered identifiers, and accepts 14/$10^6$ forgeries against the $2^{-16}$ bound; path and cycle samplers match the exact distribution (total variation $0.017$ and $0.013$), while a dense $K_{4,4}$ needs $72$ rejection draws per sample.
+
 All evaluated layouts are exactly uniform by construction. Database-key shard is uniform over its 5 admissible values; multi-tenant fields likewise. A layout mixing four constrained values with random fill, checked over 200k production identifiers, showed 0 violations.
 
 Validation rejects out-of-width allowed/min/max values, empty allowed sets, \texttt{monotonic} on a non-counter, counters without \texttt{monotonic}, timestamp constraints, and layouts with more than 64 fields. Legacy clamp and modulo paths are gone from the shipped repair.
@@ -192,7 +195,7 @@ Validation rejects out-of-width allowed/min/max values, empty allowed sets, \tex
 \subsection{Bit allocation}
 \label{sec:bit-allocation}
 
-A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$); over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
+A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$); over-budget declarations are refused; a relation of size $|R|$ over fields with product $P$ and a $t$-bit derived tag raise the requirement to $r+\log_2(P/|R|)+t$. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
 \caption{Bit allocation vs exhaustive optimum and declaration order.}
 \label{tab:bit-allocation}
 \centering\scriptsize\setlength{\tabcolsep}{2pt}
@@ -214,11 +217,6 @@ The allocator is optimal on one free segment and near-optimal across reserved bi
 \label{sec:workload-planning}
 
 Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $1074$ vs $4617\,\mu$s per lookup ($4.3\times$; disjoint bounds); the ratio stays $4.2$--$4.8\times$ from 50k to 1M rows. At 4096 tenants the planned order wins $130\times$ ($6.2$ vs $802\,\mu$s), because the hand order splits one prefix seek into 256 range seeks. The win is a prefix scan against a full scan, not a planner effect: embedded PostgreSQL measures $1.04\times$ and the indexed comparison of \S\ref{sec:composite-bench} measures $1.53\times$. Across five mixes from tenant-heavy to region-heavy the planned/hand ratio falls $4.38\times$, $4.28\times$, $1.02\times$, $0.99\times$, $1.00\times$: the planner wins only where tenant dominates and converges to the hand order otherwise. The trace is synthetic and seeded; \S\ref{sec:composite-bench} is the neutral case.
-
-\subsection{Microshard head-to-head}
-\label{sec:microshard}
-
-Fixed-v8 Microshard mirror in Rust: the native full-scan filter prunes faster than the SQL prefix range at 200k rows ($690$ vs $1055\,\mu$s), the mirror inserts $1.37\times$ faster, and point lookups are at parity; GenoID wins collision resistance at a frozen tick (0 vs 32 duplicates at 2M draws, 117 random bits against 36). The ordering reverses against the archived run.
 
 \section{Confidentiality and Authentication}
 \label{sec:security}
@@ -265,7 +263,7 @@ Over $10^8$ superseded-path draws, shard frequencies matched the index-modulo cl
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
-Sanity check only, not certification: SP~800-22 is withdrawn. NIST, $\alpha=0.01$, $10^7$-bit exports: the current draw passes 123/123, and the five archived draws carry $0/3/0/3/1$ failures, the rate $\alpha$ predicts. Under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five draws per layout sit below the 100-stream bar. Dieharder (12.5MB/generator/trial, 5 trials): archived run, modal PASS 152/152 (38/generator), zero WEAK/FAILED. PractRand 0.96~\cite{29}: no anomalies in 95 results at 64~MB. SmallCrush (TestU01)~\cite{28}: 15/15 on the Rust-exported stream. 
+Sanity check only, not certification: SP~800-22 is withdrawn. NIST, $\alpha=0.01$, $10^7$-bit exports: the current draw passes 123/123, and the five archived draws carry $0/3/0/3/1$ failures, the rate $\alpha$ predicts. Under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five draws per layout sit below the 100-stream bar. Dieharder (archived) 152/152 modal PASS; PractRand 0.96~\cite{29} no anomalies in 95 results; SmallCrush (TestU01)~\cite{28} 15/15. 
 
 \subsection{Throughput across the browser matrix}
 \label{sec:throughput}
@@ -286,12 +284,6 @@ Windows & 0.35 & 0.58 & 0.75 \\
 
 The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; native Rust remains the reference.
 
-\noindent\textbf{Ablation.} Two-parent composition is $1.25\times$ faster than single-parent direct fill, with 0 collisions in 2M draws each; uniformity deviation is $0.0058$ vs $0.0056$, both at the 50k-draw floor.
-
-\subsection{Additional deployability checks}
-\label{sec:deployability}
-The concurrent harness asserts 0 cross-worker collisions. In the 20K-row SQLite run the structured key is the slowest inserter, roughly $2.5$--$3\times$ below v7 and v4, at comparable page counts.
-
 \subsection{Cross-language reproducibility}
 \label{sec:cross-lang}
 
@@ -309,7 +301,8 @@ Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https
 \hline
 E1 composition & production check & production rec \\
 Repair, grids, histogram, direct, cluster & sweep/grid/hist/bench & sweep, grid, counts, direct, cluster \\
-Alloc, workload, microshard, scale & alloc/workload/h2h & alloc, workload, h2h, regionhot, sweep, scale, pg \\
+Relational, derived, graph & theory harness & theory prototype \\
+Alloc, workload, scale & alloc/workload & alloc, workload, regionhot, sweep, scale, pg \\
 NIST, PractRand, SmallCrush, dieharder & export+battery & battery, draws, dieharder, smallcrush, rust-batteries \\
 Seed, sample, campaign (frozen sizes) & stats:evidence & statistics-evidence \\
 Throughput and DB & matrix+harnesses & consolidated, per-arm, holm \\
@@ -320,7 +313,7 @@ Cross-language & golden export & golden files \\
 
 \section{Threats to Validity}
 \label{sec:validity}
-\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, microshard, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. 
+\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. The relational/derived and graph results are a standalone research prototype; the shipped repair remains per-field. 
 
 \textbf{Validity.} NIST PASS is necessary, not sufficient, for security. The browser numbers measure the Wasm bridge; native Rust throughput is reported by the separate CI benchmark jobs, not cross-compared. Welch $t$-tests throughout the native harness; Holm over the 99 arm-versus-baseline tests (113 of 126 significant; the 27 pairwise comparisons reuse the same samples and are reported separately).
 
