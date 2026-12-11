@@ -75,6 +75,14 @@ def main():
     assert len(sweep["rows"]) == 5
     assert sweep["rows"][0]["ratio"] > 1.0
 
+    scale = harness(
+        "workload-scale",
+        tmp / "scale.json",
+        ["--rows=1000,2000", "--trials=1", "--lookups=20"],
+    )
+    assert len(scale["rows"]) == 2
+    assert scale["rows"][1]["ratio"] > 1.0
+
     e1_path = tmp / "e1.json"
     run([
         "cargo", "run", "-q", "--release", "-p", "genoid-bench", "--",

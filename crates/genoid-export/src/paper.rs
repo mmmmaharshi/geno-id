@@ -1474,3 +1474,40 @@ pub fn workload_sweep(n: usize, reps: usize, lookups: usize, out: &str) -> Resul
     println!("wrote {out}");
     Ok(())
 }
+
+pub fn workload_scale(
+    sizes: &[usize],
+    reps: usize,
+    lookups: usize,
+    out: &str,
+) -> Result<(), String> {
+    let mut rows = Vec::new();
+    for (i, n) in sizes.iter().enumerate() {
+        let tmp = format!("/tmp/genoid-workload-scale-{i}.json");
+        workload(*n, reps, lookups, (0.8, 0.15, 0.05), None, &tmp)?;
+        let v: Json =
+            serde_json::from_str(&std::fs::read_to_string(&tmp).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&tmp);
+        rows.push(json!({
+            "rows": n,
+            "plannedUs": v["engines"]["sqlite"]["planned"]["lookupUs"],
+            "handUs": v["engines"]["sqlite"]["hand"]["lookupUs"],
+            "ratio": v["engines"]["sqlite"]["ratio"],
+        }));
+    }
+    let doc = json!({
+        "experiment": "workload-planning-scale",
+        "description": "Tenant-heavy planned-vs-hand lookup latency as the table grows, Rust SQLite arm",
+        "rows": rows,
+        "environment": { "os": std::env::consts::OS, "runtime": "rust sqlite" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
