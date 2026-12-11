@@ -19,7 +19,7 @@ further assignments cannot revive it. -/
 structure Factor where
   scope : List Nat
   eval : Partial → Option Bool
-  mono : ∀ a v x, eval a = some false → eval (setAt a v x) = some false
+  mono : ∀ a v x, getAt a v = none → eval a = some false → eval (setAt a v x) = some false
   scope_local : ∀ a b, (∀ v, v ∈ scope → getAt a v = getAt b v) → eval a = eval b
   undecided : ∀ a v, v ∈ scope → getAt a v = none → eval a = none
 
@@ -65,7 +65,7 @@ theorem factorOK_false_iff (f : Factor) (a : Partial) :
   done
 
 theorem factorsOK_false_persists (fs : List Factor) (a : Partial) (v x : Nat)
-    (h : factorsOK fs a = false) :
+    (hv : getAt a v = none) (h : factorsOK fs a = false) :
     factorsOK fs (setAt a v x) = false := by
   induction fs with
   | nil => simp [factorsOK] at h
@@ -73,7 +73,7 @@ theorem factorsOK_false_persists (fs : List Factor) (a : Partial) (v x : Nat)
     simp only [factorsOK] at h ⊢
     cases hf : factorOK f a
     · have heval : f.eval a = some false := (factorOK_false_iff f a).mp hf
-      have heval' : f.eval (setAt a v x) = some false := f.mono a v x heval
+      have heval' : f.eval (setAt a v x) = some false := f.mono a v x hv heval
       have hok : factorOK f (setAt a v x) = false :=
         (factorOK_false_iff f (setAt a v x)).mpr heval'
       simp [hok]
@@ -123,39 +123,6 @@ theorem sum_map_zero (l : List Nat) : (l.map (fun _ => 0)).sum = 0 := by
 /-- Early pruning in recursive conditioning does not change the count. This is
 the correctness step for the sampler's factor checks; the frontier memoization
 The complexity step is the frontier memoization theorem. -/
-theorem countFrom_eq_noPrune (d : Nat) (order : List Nat) (fs : List Factor)
-    (a : Partial) :
-    countFrom d order fs a = countNoPrune d order fs a := by
-  induction order generalizing a with
-  | nil =>
-    simp [countFrom, countNoPrune]
-  | cons v rest ih =>
-    by_cases h : factorsOK fs a
-    · simp only [countFrom, countNoPrune, h]
-      apply sum_map_congr
-      intro x _
-      exact ih (setAt a v x)
-    · have hf : factorsOK fs a = false := by
-        cases hb : factorsOK fs a <;> simp_all
-      have hchild : ∀ x, countNoPrune d rest fs (setAt a v x) = 0 := by
-        intro x
-        have hfx : factorsOK fs (setAt a v x) = false := factorsOK_false_persists fs a v x hf
-        have hc : countFrom d rest fs (setAt a v x) = 0 := by
-          unfold countFrom
-          rw [hfx]
-          simp
-        rw [← ih (setAt a v x)]
-        exact hc
-      have hzero : countFrom d (v :: rest) fs a = 0 := by
-        simp [countFrom, hf]
-      rw [hzero]
-      rw [show countNoPrune d (v :: rest) fs a =
-        (List.map (fun x => countNoPrune d rest fs (setAt a v x)) (List.range d)).sum by rfl]
-      rw [sum_map_congr (List.range d) (fun x => countNoPrune d rest fs (setAt a v x))
-        (fun _ => 0) (fun x _ => hchild x)]
-      rw [sum_map_zero]
-  done
-
 theorem getAt_setAt_same (a : Partial) (v x : Nat) (h : v < a.length) :
     getAt (setAt a v x) v = some x := by
   induction v generalizing a with
@@ -185,6 +152,59 @@ theorem getAt_setAt_ne (a : Partial) (v w x : Nat) (h : v ≠ w) :
       cases a with
       | nil => rfl
       | cons y ys => exact ih ys m (by omega)
+  done
+
+theorem countFrom_eq_noPrune (d : Nat) (order : List Nat) (fs : List Factor)
+    (a : Partial) (hnd : order.Nodup)
+    (hord : ∀ v, v ∈ order → getAt a v = none) :
+    countFrom d order fs a = countNoPrune d order fs a := by
+  induction order generalizing a with
+  | nil =>
+    simp [countFrom, countNoPrune]
+  | cons v rest ih =>
+    have hvrest : v ∉ rest := (List.nodup_cons.mp hnd).1
+    have hnd_rest : rest.Nodup := (List.nodup_cons.mp hnd).2
+    by_cases h : factorsOK fs a
+    · simp only [countFrom, countNoPrune, h]
+      apply sum_map_congr
+      intro x _
+      apply ih (setAt a v x) hnd_rest
+      intro w hw
+      have hwv : v ≠ w := by
+        intro hvw
+        apply hvrest
+        simpa [hvw] using hw
+      rw [getAt_setAt_ne a v w x hwv]
+      exact hord w (by simp [hw])
+    · have hf : factorsOK fs a = false := by
+        cases hb : factorsOK fs a <;> simp_all
+      have hv : getAt a v = none := hord v (by simp)
+      have hchild : ∀ x, countNoPrune d rest fs (setAt a v x) = 0 := by
+        intro x
+        have hfx : factorsOK fs (setAt a v x) = false :=
+          factorsOK_false_persists fs a v x hv hf
+        have hc : countFrom d rest fs (setAt a v x) = 0 := by
+          unfold countFrom
+          rw [hfx]
+          simp
+        have hord_child : ∀ w, w ∈ rest → getAt (setAt a v x) w = none := by
+          intro w hw
+          have hwv : v ≠ w := by
+            intro hvw
+            apply hvrest
+            simpa [hvw] using hw
+          rw [getAt_setAt_ne a v w x hwv]
+          exact hord w (by simp [hw])
+        rw [← ih (setAt a v x) hnd_rest hord_child]
+        exact hc
+      have hzero : countFrom d (v :: rest) fs a = 0 := by
+        simp [countFrom, hf]
+      rw [hzero]
+      rw [show countNoPrune d (v :: rest) fs a =
+        (List.map (fun x => countNoPrune d rest fs (setAt a v x)) (List.range d)).sum by rfl]
+      rw [sum_map_congr (List.range d) (fun x => countNoPrune d rest fs (setAt a v x))
+        (fun _ => 0) (fun x _ => hchild x)]
+      rw [sum_map_zero]
   done
 
 theorem factorOK_congr (f : Factor) (a b : Partial)
