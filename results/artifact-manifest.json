@@ -71,7 +71,7 @@
     },
     "sec_db_localities": {
       "section": "Database locality (Section 3.3)",
-      "claim": "SQLite B-tree benchmark at 20K rows clustered storage: structured insert 68.8K rows/s vs 184.8K UUIDv7 and 169.2K UUIDv4, near-identical page density across arms",
+      "claim": "SQLite B-tree benchmark at 20K rows clustered storage: the structured insert is the slowest arm, below UUIDv7 and UUIDv4, with near-identical page density across arms",
       "artifact": "results/db-sqlite.json",
       "command": "bun run bench-db",
       "verified": true
