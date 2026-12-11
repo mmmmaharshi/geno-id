@@ -301,7 +301,7 @@ Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https
 \hline
 E1 composition & production check & production rec \\
 Repair, grids, histogram, direct, cluster & sweep/grid/hist/bench & sweep, grid, counts, direct, cluster \\
-Relational, derived, graph & theory harness & theory prototype \\
+Relational, derived, graph & conformance + theory harness & library tests, theory prototype \\
 Alloc, workload, scale & alloc/workload & alloc, workload, regionhot, sweep, scale, pg \\
 NIST, PractRand, SmallCrush, dieharder & export+battery & battery, draws, dieharder, smallcrush, rust-batteries \\
 Seed, sample, campaign (frozen sizes) & stats:evidence & statistics-evidence \\
@@ -313,7 +313,7 @@ Cross-language & golden export & golden files \\
 
 \section{Threats to Validity}
 \label{sec:validity}
-\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. The relational/derived and graph results are a standalone research prototype; the shipped repair remains per-field. 
+\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. The relational and graph numbers come from the theory prototype; the library now samples those relations exactly. 
 
 \textbf{Validity.} NIST PASS is necessary, not sufficient, for security. The browser numbers measure the Wasm bridge; native Rust throughput is reported by the separate CI benchmark jobs, not cross-compared. Welch $t$-tests throughout the native harness; Holm over the 99 arm-versus-baseline tests (113 of 126 significant; the 27 pairwise comparisons reuse the same samples and are reported separately).
 
