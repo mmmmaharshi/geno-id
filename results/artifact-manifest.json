@@ -207,12 +207,12 @@
     },
     "sec_workload": {
       "section": "Workload-driven planning (Section 4.3)",
-      "claim": "Seeded trace -> inferred weights -> Smith order -> hot-field lookup latency on the Rust SQLite arm; the PostgreSQL arm is archived",
-      "artifact": "results/workload-planning.json, results/workload-planning-regionhot.json",
-      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500 --out=results/workload-planning.json",
+      "claim": "Seeded trace -> inferred weights -> Smith order; SQLite 4.6x and embedded-PostgreSQL 1.04x",
+      "artifact": "results/workload-planning.json, results/workload-planning-pg.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500 --export-ids=/tmp/wl --out=results/workload-planning.json && node scripts/pg-workload.mjs /tmp/wl results/workload-planning-pg.json",
       "verified": true,
-      "implementation": "rust",
-      "provenance": "reproducible from the Rust workspace"
+      "implementation": "rust+external",
+      "provenance": "Rust ID export and SQLite arm; PGlite arm via scripts/pg-workload.mjs"
     },
     "sec_microshard": {
       "section": "Microshard head-to-head (Section 4.4)",
@@ -234,12 +234,12 @@
     },
     "sec_cluster": {
       "section": "Local multi-shard experiment (Section 3.4)",
-      "claim": "Small local multi-shard scan and versioned resharding: the like-for-like full sweep of five shard files over 100000 rows is 11.89 ms against the frozen single-index 22.72 ms (1.91x), and the 2.38 ms figure is a 20000-row per-shard scan; reshard 51939 rows/s for 20000 rows, dual read 17.39 us versus single-layout 11.41 us (1.52x)",
+      "claim": "100K rows over five SQLite shard files: sweep median 6.03 ms against 8.77 ms single-index (1.45x/1.48x), reshard 59206 rows/s, dual-read overhead 1.55x",
       "artifact": "results/cluster-experiment.json",
-      "command": "bun run bench-cluster",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=cluster --rows=100000 --trials=5 --probes=200 --migrate=20000 --out=results/cluster-experiment.json",
       "verified": true,
-      "implementation": "typescript",
-      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_direct_construction": {
       "section": "Repair vs direct construction (DA-C1)",
@@ -294,38 +294,47 @@
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_workload_sweep": {
+      "section": "Workload sensitivity (Section 5.5)",
+      "claim": "Five-mix sensitivity: planned/hand 4.38x, 4.28x, 1.02x, 0.99x, 1.00x; the planner wins only where tenant dominates",
+      "artifact": "results/workload-planning-sweep.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload-sweep --rows=200000 --trials=5 --lookups=500 --out=results/workload-planning-sweep.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     }
   },
   "metrics": [
     {
       "artifact": "results/cluster-experiment.json",
       "path": "scan.shardMajor.meanMs",
-      "value": 2.38
+      "value": 1.1840000000000002
     },
     {
       "artifact": "results/cluster-experiment.json",
       "path": "scan.shardMajor.fullSweepMeanMs",
-      "value": 11.89
+      "value": 5.92
     },
     {
       "artifact": "results/cluster-experiment.json",
       "path": "reshard.rowsPerSec",
-      "value": 51939
+      "value": 59206
     },
     {
       "artifact": "results/cluster-experiment.json",
       "path": "reshard.dualRead.meanUs",
-      "value": 17.39
+      "value": 0.0315705
     },
     {
       "artifact": "results/cluster-experiment.json",
       "path": "reshard.singleRead.meanUs",
-      "value": 11.41
+      "value": 0.0203475
     },
     {
       "artifact": "results/cluster-experiment.json",
       "path": "derived.dual_read_overhead_ratio",
-      "value": 1.52
+      "value": 1.551566531514928
     },
     {
       "artifact": "results/db-sqlite-composite.json",
@@ -388,7 +397,9 @@
       "sec_bit_allocation",
       "sec_repair_grid",
       "sec_uniformity_guards",
-      "sec_nist"
+      "sec_nist",
+      "sec_cluster",
+      "sec_workload_sweep"
     ],
     "frozen_measurements": [
       "sec_collision_uniformity",
@@ -403,7 +414,6 @@
       "sec_nist_campaign",
       "sec_nist_fast_campaign",
       "sec_native",
-      "sec_cluster",
       "sec_throughput_holm",
       "sec_dieharder_tally",
       "sec_collision_scope"
