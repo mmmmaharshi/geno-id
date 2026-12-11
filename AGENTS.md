@@ -16,7 +16,7 @@ Use the `cyclomatic-complexity` skill on every code change.
 
 ## Project Overview
 
-GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The default `geno` generator is a direct 16-byte OS CSPRNG draw; a plain buffer is the throughput path. The legacy 256-entry GA pool is an ablation only: it consumes 34 bytes per ID, and a plain buffer matches it at half the entropy. The research contribution is the **structured (declarative v8 layout) framework** with exact bounded-draw repair (see `docs/spec/genoid-v8-layout.md`).
+GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The default `geno` generator is a direct 16-byte OS CSPRNG draw; a plain buffer is the throughput path. The legacy 256-entry GA pool is an ablation only: it consumes 34 bytes per ID, and a plain buffer matches it at half the bytes per ID. The research contribution is the **structured (declarative v8 layout) framework** with exact bounded-draw repair (see `docs/spec/genoid-v8-layout.md`).
 
 **Algorithms in `crates/genoid`:** `v4`, `v7`, `hash`, `mr` (real Xorshift128+ baseline), `geno` (direct CSPRNG, RFC 9562 v8), `legacy pool` (GA ablation). Headless browser-parity: `cargo run -q -p genoid-bench -- browser`. Showdown: `cargo run -q -p genoid-bench --release -- showdown`.
 

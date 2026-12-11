@@ -133,7 +133,7 @@ All entry points live in the `genoid` crate (`crates/genoid`).
 ### `gen_genoid() -> String`
 
 Generate a standard v8 UUID with 122 random bits from a direct 16-byte OS CSPRNG draw.
-The legacy `GenoPool` (a 34-byte-per-ID crossover/mutation buffer) remains for the ablation benchmark only; a plain buffered CSPRNG matches it and consumes half the entropy.
+The legacy `GenoPool` (a 34-byte-per-ID crossover/mutation buffer) remains for the ablation benchmark only; a plain buffered CSPRNG matches it and consumes half the bytes per ID.
 
 ```rust
 let id = genoid::gen_genoid();
