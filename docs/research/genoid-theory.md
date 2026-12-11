@@ -211,6 +211,11 @@ assignment, early pruning on a decided false factor does not change the count.
 The frontier-memoization bound is the remaining complexity theorem; the current
 result is the recurrence's correctness, not its treewidth bound.
 
+It also defines the frontier and proves the separator property: every variable
+in the scope of an active factor is either still in the elimination order or in
+the frontier. This is the condition that makes frontier memoization sound. The
+memoized count equality and the `O(n d^{w+1})` width bound remain open.
+
 ## 9. Open problems
 
 1. **General constraint graphs.** A single relation and derived fields are
@@ -226,10 +231,11 @@ result is the recurrence's correctness, not its treewidth bound.
    non-adaptive corruption model. A full game with adaptive queries, key exposure,
    and multi-issuer keys is open.
 4. **Machine-checked proofs.** The relational bijection behind Theorem 1, the
-   integer capacity count, the measured graph counts, and the pruning step of
-   recursive conditioning are machine-checked in Lean. The TLA+ model checks a
-   finite path instance. A frontier-memoized treewidth bound, the probabilistic
-   transfer, and the published per-field theorem remain.
+   integer capacity count, the measured graph counts, the pruning step of
+   recursive conditioning, and the frontier separator property are machine-checked
+   in Lean. The TLA+ model checks a finite path instance. Memoized count equality,
+   the width bound, the probabilistic transfer, and the published per-field
+   theorem remain.
 5. **Adversarial collisions.** The birthday bound is for honestly generated
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
