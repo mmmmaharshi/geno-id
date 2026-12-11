@@ -297,7 +297,9 @@ impl RelationGraph {
             }
         }
         assignment[var] = None;
-        memo.insert((i, key), total);
+        if total > 0 {
+            memo.insert((i, key), total);
+        }
         total
     }
 
