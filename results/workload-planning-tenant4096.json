@@ -1,0 +1,33 @@
+{
+  "cardinality": {
+    "region": 256,
+    "tenant": 4096
+  },
+  "description": "Realistic 4096-tenant cardinality: planned prefix scan vs buried-tenant hand order, Rust SQLite arm",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust sqlite"
+  },
+  "experiment": "workload-planning-tenant4096",
+  "hand": {
+    "insertRowsPerSec": 133761.0,
+    "lookupUs": {
+      "ci95": [
+        767.9576831197626,
+        836.5233802135708
+      ],
+      "mean": 802.2405316666667
+    }
+  },
+  "planned": {
+    "insertRowsPerSec": 134594.0,
+    "lookupUs": {
+      "ci95": [
+        6.081766728912701,
+        6.283829937753966
+      ],
+      "mean": 6.182798333333333
+    }
+  },
+  "ratio": 129.75363070497474
+}
