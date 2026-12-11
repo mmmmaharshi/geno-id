@@ -216,8 +216,9 @@ in the scope of an active factor is either still in the elimination order or in
 the frontier. This is the condition that makes frontier memoization sound.
 `lean/Genoid/Memo.lean` proves the frontier-locality theorem: two consistent
 states that agree on the frontier have equal recursive-conditioning counts. This
-is the core of memoized count equality. The cache wrapper is implemented; its
-equality proof and the `O(n d^{w+1})` width bound remain open.
+is the core of memoized count equality. The cache wrapper is implemented, and
+`countMemo = countFrom` is machine-checked for the empty-cache run; the
+`O(n d^{w+1})` width bound remains open.
 
 ## 9. Open problems
 
@@ -235,10 +236,10 @@ equality proof and the `O(n d^{w+1})` width bound remain open.
    and multi-issuer keys is open.
 4. **Machine-checked proofs.** The relational bijection behind Theorem 1, the
    integer capacity count, the measured graph counts, the pruning step of
-   recursive conditioning, the frontier separator property, and frontier locality
-   of the recursive count are machine-checked in Lean. The TLA+ model checks a
-   finite path instance. The cache wrapper, the width bound, the probabilistic
-   transfer, and the published per-field theorem remain.
+   recursive conditioning, the frontier separator property, frontier locality, and
+   `countMemo = countFrom` are machine-checked in Lean. The TLA+ model checks a
+   finite path instance. The width bound, the probabilistic transfer, and the
+   published per-field theorem remain.
 5. **Adversarial collisions.** The birthday bound is for honestly generated
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
