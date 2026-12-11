@@ -125,7 +125,6 @@ impl DurableStore for FileStore {
                 fs::create_dir_all(parent).map_err(|e| AllocError::Store(e.to_string()))?;
             }
         }
-        let existed = self.path.exists();
         let tmp = temp_path_for(&self.path, std::process::id());
         {
             let mut file = OpenOptions::new()
@@ -140,8 +139,7 @@ impl DurableStore for FileStore {
                 .map_err(|e| AllocError::Store(e.to_string()))?;
         }
         match fs::rename(&tmp, &self.path) {
-            Ok(()) if !existed => sync_parent_dir(&self.path),
-            Ok(()) => Ok(()),
+            Ok(()) => sync_parent_dir(&self.path),
             Err(_) => {
                 let _ = fs::remove_file(&self.path);
                 fs::rename(&tmp, &self.path).map_err(|e| AllocError::Store(e.to_string()))?;
