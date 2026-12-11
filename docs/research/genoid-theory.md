@@ -192,6 +192,12 @@ recurrence for `N=4`, `D=3`, relation `(a+b) mod 3 ≠ 0`. TLC (v1.7.4) checks
 46 distinct, "No error has been found." The model checks the support and the
 count; Theorem 4 is the probabilistic argument.
 
+`lean/Genoid/Relational.lean` machine-checks the free-component bijection for a
+relation, free fields, random bits, and one deterministic derived field: `out`
+and `inv` are mutually inverse, so `out` is bijective. This is the counting step
+behind Theorem 1; the probabilistic transfer and the treewidth sampler remain
+outside Lean.
+
 ## 9. Open problems
 
 1. **General constraint graphs.** A single relation and derived fields are
@@ -206,9 +212,10 @@ count; Theorem 4 is the probabilistic argument.
 3. **Chosen-message integrity.** The `q·2^{-t}` bound assumes a PRF and a
    non-adaptive corruption model. A full game with adaptive queries, key exposure,
    and multi-issuer keys is open.
-4. **Machine-checked proofs.** The counting proofs are pen-and-paper; the TLA+
-   model checks a finite path instance. A Lean formalization of Theorems 1–4 and the
-   published per-field theorem is the next formal milestone.
+4. **Machine-checked proofs.** The relational bijection behind Theorem 1 is
+   machine-checked in Lean. The TLA+ model checks a finite path instance. Lean
+   formalizations of Theorems 2–4, the general sampler, and the published per-field
+   theorem remain.
 5. **Adversarial collisions.** The birthday bound is for honestly generated
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
