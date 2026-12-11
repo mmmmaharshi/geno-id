@@ -15,6 +15,7 @@ cargo run -q --release -p genoid-export -- --paper-harness=composite --rows=1000
 cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500
 cargo run -q --release -p genoid-export -- --paper-harness=workload-sweep --rows=200000 --trials=5 --lookups=500
 cargo run -q --release -p genoid-export -- --paper-harness=workload-scale --rows=50000,100000,200000,500000,1000000 --trials=3 --lookups=200
+cargo run -q --release -p genoid-export -- --paper-harness=workload-tenant4096 --rows=200000 --trials=3 --lookups=200
 cargo run -q --release -p genoid-export -- --paper-harness=microshard --rows=200000 --trials=5 --lookups=500 --burst=2000000
 cargo run -q --release -p genoid-export -- --paper-harness=direct --rows=20000
 cargo run -q --release -p genoid-export -- --paper-harness=cluster --rows=100000 --trials=5 --probes=200 --migrate=20000
