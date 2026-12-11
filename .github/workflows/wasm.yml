@@ -1,0 +1,69 @@
+name: wasm
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/genoid/**"
+      - "crates/genoid-wasm/**"
+      - "npm/genoid/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/wasm.yml"
+  pull_request:
+    paths:
+      - "crates/genoid/**"
+      - "crates/genoid-wasm/**"
+      - "npm/genoid/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridge:
+    name: rebuild wasm + npm smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            target-wasm
+          key: wasm-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: wasm-cargo-
+      - name: install wasm-bindgen 0.2.130
+        run: |
+          curl -fsSL -o /tmp/wasm-bindgen.tar.gz \
+            https://github.com/rustwasm/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/wasm-bindgen.tar.gz" | sha256sum -c -
+          tar xzf /tmp/wasm-bindgen.tar.gz -C /tmp
+          echo "/tmp/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - name: build wasm
+        run: cargo build --release -p genoid-wasm --target wasm32-unknown-unknown --target-dir target-wasm
+      - name: bind wasm
+        run: wasm-bindgen --target web --out-dir npm/genoid/wasm target-wasm/wasm32-unknown-unknown/release/genoid_wasm.wasm
+      - name: relational exports present
+        run: |
+          grep -q "genRelationalGenoID" npm/genoid/wasm/genoid_wasm.d.ts
+          grep -q "verifyRelationalGenoID" npm/genoid/wasm/genoid_wasm.d.ts
+          grep -q "genRelationalSealed" npm/genoid/wasm/genoid_wasm.d.ts
+      - name: npm bridge smoke (ESM + CJS)
+        run: npm run bridge
