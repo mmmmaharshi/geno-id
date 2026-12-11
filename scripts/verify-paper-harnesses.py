@@ -83,6 +83,13 @@ def main():
     assert len(scale["rows"]) == 2
     assert scale["rows"][1]["ratio"] > 1.0
 
+    tenant = harness(
+        "workload-tenant4096",
+        tmp / "tenant.json",
+        ["--rows=3000", "--trials=1", "--lookups=20"],
+    )
+    assert tenant["ratio"] > 1.0
+
     e1_path = tmp / "e1.json"
     run([
         "cargo", "run", "-q", "--release", "-p", "genoid-bench", "--",
@@ -92,7 +99,7 @@ def main():
     assert e1["pass"] is True
     assert e1["total_field_checks"] == 150000
 
-    print("paper harnesses reproduce: composite, workload, microshard, direct, cluster, sweep, e1")
+    print("paper harnesses reproduce: composite, workload, microshard, direct, cluster, sweep, scale, tenant4096, e1")
 
 
 if __name__ == "__main__":

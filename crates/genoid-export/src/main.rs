@@ -58,6 +58,13 @@ fn main() {
                 let out = arg("out", "results/workload-planning-scale.json");
                 genoid_export::paper::workload_scale(&sizes, reps, lookups, &out)
             }
+            "workload-tenant4096" => {
+                let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
+                let reps: usize = arg("trials", "3").parse().unwrap_or(3);
+                let lookups: usize = arg("lookups", "200").parse().unwrap_or(200);
+                let out = arg("out", "results/workload-planning-tenant4096.json");
+                genoid_export::paper::workload_tenant4096(n, reps, lookups, &out)
+            }
             "microshard" => {
                 let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
                 let reps: usize = arg("trials", "5").parse().unwrap_or(5);

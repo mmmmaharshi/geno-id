@@ -1511,3 +1511,157 @@ pub fn workload_scale(
     println!("wrote {out}");
     Ok(())
 }
+
+fn range_bytes(value: u64, start: usize, length: usize) -> Vec<([u8; 16], [u8; 16])> {
+    let prefixes = if start == 0 { 1usize } else { 1usize << start };
+    let suffix_shift = 128 - start - length;
+    let mut out = Vec::with_capacity(prefixes);
+    for p in 0..prefixes {
+        let prefix = if start == 0 {
+            0u128
+        } else {
+            (p as u128) << (128 - start)
+        };
+        let base = prefix | ((value as u128) << suffix_shift);
+        let mask = (1u128 << suffix_shift) - 1;
+        out.push((base.to_be_bytes(), (base | mask).to_be_bytes()));
+    }
+    out
+}
+
+fn count_byte_ranges(conn: &Connection, ranges: &[([u8; 16], [u8; 16])]) -> i64 {
+    let terms: Vec<String> = ranges
+        .iter()
+        .enumerate()
+        .map(|(i, _)| format!("(id >= ?{} AND id <= ?{})", i * 2 + 1, i * 2 + 2))
+        .collect();
+    let sql = format!("SELECT COUNT(*) FROM ids WHERE {}", terms.join(" OR "));
+    let mut stmt = conn.prepare(&sql).expect("prepare count");
+    let params: Vec<Vec<u8>> = ranges
+        .iter()
+        .flat_map(|(lo, hi)| [lo.to_vec(), hi.to_vec()])
+        .collect();
+    stmt.query_row(rusqlite::params_from_iter(params.iter()), |r| {
+        r.get::<_, i64>(0)
+    })
+    .unwrap_or(0)
+}
+
+fn tenant4096_layout(name: &str, tenant_start: usize, region_start: usize) -> V8Layout {
+    complete_layout(
+        name,
+        vec![
+            V8Field {
+                name: "tenant".into(),
+                start: tenant_start,
+                length: 12,
+                ftype: FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some((0..=4095).collect()),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "region".into(),
+                start: region_start,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some((0..=255).collect()),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+pub fn workload_tenant4096(n: usize, reps: usize, lookups: usize, out: &str) -> Result<(), String> {
+    let planned = tenant4096_layout("tenant4096-planned", 0, 12);
+    let hand = tenant4096_layout("tenant4096-hand", 8, 0);
+    let gen_ids = |layout: &V8Layout| -> Vec<[u8; 16]> {
+        (0..n)
+            .map(|_| uuid_to_bytes(&gen_structured_single(layout)).expect("uuid"))
+            .collect()
+    };
+    let planned_ids = gen_ids(&planned);
+    let hand_ids = gen_ids(&hand);
+
+    let run = |ids: &[[u8; 16]], start: usize| -> (f64, Json, Vec<f64>) {
+        let path = std::env::temp_dir().join(format!(
+            "genoid-t4096-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&path);
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+        )
+        .expect("pragma");
+        conn.execute_batch("CREATE TABLE ids (id BLOB(16) PRIMARY KEY) WITHOUT ROWID")
+            .expect("ddl");
+        let start_time = Instant::now();
+        let mut stmt = conn
+            .prepare("INSERT INTO ids (id) VALUES (?)")
+            .expect("prep");
+        for id in ids {
+            stmt.execute(params![id.to_vec()]).expect("insert");
+        }
+        drop(stmt);
+        let insert = ids.len() as f64 / start_time.elapsed().as_secs_f64().max(1e-9);
+
+        let mut counts = vec![0i64; 4096];
+        for id in ids {
+            counts[decode_field(id, start, 12) as usize] += 1;
+        }
+        for v in [0u64, 1, 2048, 4095] {
+            let got = count_byte_ranges(&conn, &range_bytes(v, start, 12));
+            if got != counts[v as usize] {
+                panic!(
+                    "tenant4096 integrity at {v}: {got} != {}",
+                    counts[v as usize]
+                );
+            }
+        }
+
+        let probe: Vec<u64> = (0..lookups).map(|i| (i as u64 * 17) % 4096).collect();
+        let mut times = Vec::with_capacity(reps);
+        for _ in 0..reps {
+            let s = Instant::now();
+            for v in &probe {
+                let _ = count_byte_ranges(&conn, &range_bytes(*v, start, 12));
+            }
+            times.push(s.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+        }
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+        let mean = mean_ci(&times);
+        (insert, mean, times)
+    };
+
+    let (planned_insert, planned_us, _) = run(&planned_ids, 0);
+    let (hand_insert, hand_us, _) = run(&hand_ids, 8);
+    let ratio = hand_us["mean"].as_f64().unwrap() / planned_us["mean"].as_f64().unwrap();
+    let doc = json!({
+        "experiment": "workload-planning-tenant4096",
+        "description": "Realistic 4096-tenant cardinality: planned prefix scan vs buried-tenant hand order, Rust SQLite arm",
+        "cardinality": { "tenant": 4096, "region": 256 },
+        "planned": { "insertRowsPerSec": planned_insert.round(), "lookupUs": planned_us },
+        "hand": { "insertRowsPerSec": hand_insert.round(), "lookupUs": hand_us },
+        "ratio": ratio,
+        "environment": { "os": std::env::consts::OS, "runtime": "rust sqlite" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
