@@ -13,6 +13,7 @@ mod layout_hash;
 mod net;
 mod pool;
 mod registry;
+mod relational;
 mod rng;
 mod secure;
 mod store;
@@ -38,6 +39,11 @@ pub use pool::{
 pub use registry::{
     layout_id, layout_id_hex, layout_signature, plan_migration, verify_layout_signature, FieldMap,
     LayoutRegistry, MigrationPlan, MigrationStatus, PersistentLayoutRegistry,
+};
+pub use relational::{
+    gen_relational_sealed, gen_relational_sealed_at, gen_relational_single,
+    gen_relational_single_at, verify_relational, verify_relational_sealed, RelationalLayout,
+    V8Relation,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
 pub use secure::{hmac_sha256, mask, seal, unmask, verify};

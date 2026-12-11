@@ -1,0 +1,273 @@
+//! Relational constraints over the shipped v8 layout.
+//!
+//! A [`RelationalLayout`] wraps a [`V8Layout`] with one or more
+//! cross-field allowed relations. The per-field repair still runs; the
+//! relational pass then draws one tuple uniformly from each relation and
+//! writes it. The existing keyed [`crate::seal`] and [`crate::verify`] cover the
+//! resulting identifier, so a relation field cannot be changed without
+//! breaking the integrity tag.
+
+use std::collections::HashSet;
+
+use crate::bounded_u64;
+use crate::rng::OsRng;
+use crate::secure::{seal, verify};
+use crate::structured::{
+    gen_structured_single, gen_structured_single_at, read_field_u64, validate_layout,
+    write_field_value, FieldType, V8Field, V8Layout,
+};
+use crate::{to_uuid_string, uuid_to_bytes};
+
+/// One allowed relation across named fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct V8Relation {
+    /// Relation name, unique within the layout.
+    pub name: String,
+    /// Field names; the tuple order follows this list.
+    pub fields: Vec<String>,
+    /// Allowed tuples; each tuple has one value per field, in order.
+    pub allowed: Vec<Vec<u64>>,
+}
+
+/// A layout with cross-field relations over a base [`V8Layout`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelationalLayout {
+    /// The field layout, repaired per field as before.
+    pub base: V8Layout,
+    /// Cross-field allowed relations.
+    pub relations: Vec<V8Relation>,
+}
+
+fn field_max(f: &V8Field) -> u64 {
+    if f.length >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << f.length) - 1
+    }
+}
+
+fn relation_kind_ok(t: FieldType) -> bool {
+    matches!(
+        t,
+        FieldType::Shard | FieldType::Node | FieldType::Process | FieldType::Random
+    )
+}
+
+impl RelationalLayout {
+    /// Build and validate a relational layout.
+    pub fn new(base: V8Layout, relations: Vec<V8Relation>) -> Result<Self, String> {
+        let layout = Self { base, relations };
+        layout.validate()?;
+        Ok(layout)
+    }
+
+    /// Validate the base layout and every relation.
+    pub fn validate(&self) -> Result<(), String> {
+        validate_layout(&self.base)?;
+        let mut names: HashSet<&str> = HashSet::new();
+        let mut used: HashSet<&str> = HashSet::new();
+        for r in &self.relations {
+            if r.name.is_empty() {
+                return Err("relation name must be non-empty".into());
+            }
+            if !names.insert(r.name.as_str()) {
+                return Err(format!("duplicate relation {}", r.name));
+            }
+            if r.fields.is_empty() {
+                return Err(format!("relation {} has no fields", r.name));
+            }
+            if r.allowed.is_empty() {
+                return Err(format!("relation {} has no allowed tuples", r.name));
+            }
+            let mut local: HashSet<&str> = HashSet::new();
+            for name in &r.fields {
+                if !local.insert(name.as_str()) {
+                    return Err(format!("relation {} repeats field {}", r.name, name));
+                }
+                if !used.insert(name.as_str()) {
+                    return Err(format!("field {} belongs to more than one relation", name));
+                }
+                let f = self
+                    .base
+                    .fields
+                    .iter()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| format!("relation {} names unknown field {}", r.name, name))?;
+                if !relation_kind_ok(f.ftype.clone()) {
+                    return Err(format!(
+                        "relation {} field {} has type {} which cannot be relation-constrained",
+                        r.name,
+                        name,
+                        f.ftype.as_str()
+                    ));
+                }
+            }
+            for tuple in &r.allowed {
+                if tuple.len() != r.fields.len() {
+                    return Err(format!(
+                        "relation {} tuple has {} values for {} fields",
+                        r.name,
+                        tuple.len(),
+                        r.fields.len()
+                    ));
+                }
+                for (value, name) in tuple.iter().zip(&r.fields) {
+                    let f = self
+                        .base
+                        .fields
+                        .iter()
+                        .find(|f| &f.name == name)
+                        .expect("field checked above");
+                    if *value > field_max(f) {
+                        return Err(format!(
+                            "relation {} value {} exceeds the {} bits of {}",
+                            r.name, value, f.length, name
+                        ));
+                    }
+                    if let Some(c) = &f.constraint {
+                        if let Some(allowed) = &c.allowed {
+                            if !allowed.contains(value) {
+                                return Err(format!(
+                                    "relation {} value {} is outside {}'s declared set",
+                                    r.name, value, name
+                                ));
+                            }
+                        }
+                        if let Some(min) = c.min {
+                            if *value < min {
+                                return Err(format!(
+                                    "relation {} value {} is below {}'s minimum",
+                                    r.name, value, name
+                                ));
+                            }
+                        }
+                        if let Some(max) = c.max {
+                            if *value > max {
+                                return Err(format!(
+                                    "relation {} value {} is above {}'s maximum",
+                                    r.name, value, name
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) {
+    let mut rng = OsRng;
+    for r in &layout.relations {
+        let j = bounded_u64(&mut rng, r.allowed.len() as u64) as usize;
+        let tuple = &r.allowed[j];
+        for (value, name) in tuple.iter().zip(&r.fields) {
+            let f = layout
+                .base
+                .fields
+                .iter()
+                .find(|f| &f.name == name)
+                .expect("relation validated");
+            write_field_value(bytes, f, *value);
+        }
+    }
+    let _ = rng;
+}
+
+/// Generate one identifier with the base repair and the relational pass.
+pub fn gen_relational_single(layout: &RelationalLayout) -> String {
+    let id = gen_structured_single(&layout.base);
+    let mut bytes = uuid_to_bytes(&id).expect("generated UUID");
+    apply_relations(layout, &mut bytes);
+    to_uuid_string(&bytes)
+}
+
+/// Generate one identifier at an explicit clock.
+pub fn gen_relational_single_at(layout: &RelationalLayout, now_ms: u64) -> String {
+    let id = gen_structured_single_at(&layout.base, now_ms);
+    let mut bytes = uuid_to_bytes(&id).expect("generated UUID");
+    apply_relations(layout, &mut bytes);
+    to_uuid_string(&bytes)
+}
+
+/// Generate one identifier and seal its keyed integrity tag.
+pub fn gen_relational_sealed(layout: &RelationalLayout, key: &[u8; 32]) -> Result<String, String> {
+    let id = gen_relational_single(layout);
+    seal(&id, &layout.base, key)
+}
+
+/// Generate one sealed identifier at an explicit clock.
+pub fn gen_relational_sealed_at(
+    layout: &RelationalLayout,
+    now_ms: u64,
+    key: &[u8; 32],
+) -> Result<String, String> {
+    let id = gen_relational_single_at(layout, now_ms);
+    seal(&id, &layout.base, key)
+}
+
+/// Verify the base field constraints, the relation tuples, and the version.
+pub fn verify_relational(id: &str, layout: &RelationalLayout) -> Result<(), String> {
+    layout.validate()?;
+    let b = uuid_to_bytes(id)?;
+    if b[6] >> 4 != 8 {
+        return Err("not a version 8 UUID".into());
+    }
+    if b[8] >> 6 != 2 {
+        return Err("not an RFC 9562 variant".into());
+    }
+    for f in &layout.base.fields {
+        if let Some(c) = &f.constraint {
+            let v = read_field_u64(&b, f);
+            if let Some(allowed) = &c.allowed {
+                if !allowed.contains(&v) {
+                    return Err(format!("field {} is outside its allowed set", f.name));
+                }
+            }
+            if let Some(min) = c.min {
+                if v < min {
+                    return Err(format!("field {} is below its minimum", f.name));
+                }
+            }
+            if let Some(max) = c.max {
+                if v > max {
+                    return Err(format!("field {} is above its maximum", f.name));
+                }
+            }
+        }
+    }
+    for r in &layout.relations {
+        let tuple: Vec<u64> = r
+            .fields
+            .iter()
+            .map(|name| {
+                let f = layout
+                    .base
+                    .fields
+                    .iter()
+                    .find(|f| &f.name == name)
+                    .expect("relation validated");
+                read_field_u64(&b, f)
+            })
+            .collect();
+        if !r.allowed.contains(&tuple) {
+            return Err(format!("relation {} is not satisfied", r.name));
+        }
+    }
+    Ok(())
+}
+
+/// Verify the relation and the keyed integrity tag.
+pub fn verify_relational_sealed(
+    id: &str,
+    layout: &RelationalLayout,
+    key: &[u8; 32],
+) -> Result<(), String> {
+    verify_relational(id, layout)?;
+    if verify(id, &layout.base, key)? {
+        Ok(())
+    } else {
+        Err("integrity tag does not verify".into())
+    }
+}
