@@ -191,16 +191,16 @@ Validation rejects out-of-width allowed/min/max values, empty allowed sets, \tex
 \subsection{Bit allocation}
 \label{sec:bit-allocation}
 
-A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$); the archived allocation artifact predates the current formula and records $47$; over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
-\caption{Bit allocation vs exhaustive optimum and role-rank order.}
+A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$); over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
+\caption{Bit allocation vs exhaustive optimum and declaration order.}
 \label{tab:bit-allocation}
 \centering\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular}{lcc}
 \hline\textbf{Quantity} & \textbf{Value} & \textbf{Basis} \\
 \hline
-Exhaustive optimum hit & 495/500 & 99.0\% \\
-Suboptimal (cross bit~48) & 5/500 & 0.39--2.40\% \\
-Role-rank worse & 418/500 & gap 23.13/200.95\% med/max \\
+Exhaustive optimum hit & 492/500 & 98.4\% \\
+Suboptimal (cross bit~48) & 8/500 & 0.05--2.87\% \\
+Declaration-order worse & 395/500 & gap 19.18/180.60\% med/max \\
 Cost per bit & $\approx 95$ in $D$ & $\times 2$ collisions \\
 Dbkey struct / residual & 67 / 55 bits & needs 48 (50 filler $+$ 5 shard headroom) \\
 \hline
