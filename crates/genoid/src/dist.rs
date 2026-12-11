@@ -908,7 +908,7 @@ pub struct DistributedGenerator<E: Entropy, A: CounterAllocator> {
     layout: V8Layout,
     compiled: CompiledLayout,
     counters: Vec<V8Field>,
-    counter_positions: Vec<usize>,
+    counter_plan: Vec<crate::structured::CounterField>,
     entropy: E,
     allocator: Option<A>,
     node_id: String,
@@ -950,6 +950,10 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             .iter()
             .map(|&i| layout.fields[i].clone())
             .collect();
+        let counter_plan: Vec<crate::structured::CounterField> = counter_positions
+            .iter()
+            .map(|&i| crate::structured::CounterField::new(i, layout.fields[i].length))
+            .collect();
         let allocator = if counters.is_empty() {
             None
         } else {
@@ -962,7 +966,7 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             layout,
             compiled,
             counters,
-            counter_positions,
+            counter_plan,
             entropy,
             allocator,
             node_id,
@@ -1071,7 +1075,7 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
             &self.compiled,
             tick,
             &counters,
-            &self.counter_positions,
+            &self.counter_plan,
             &mut self.entropy,
         );
         for v in &mut self.next_values {

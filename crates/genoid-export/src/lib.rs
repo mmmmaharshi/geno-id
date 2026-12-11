@@ -145,38 +145,86 @@ pub fn bench_cluster(rows_per_shard: usize, n_shards: usize) -> ClusterResult {
     }
 }
 
+fn bit_table(mask: u8) -> ([u16; 256], u32) {
+    let width = mask.count_ones();
+    let mut table = [0u16; 256];
+    for (v, slot) in table.iter_mut().enumerate() {
+        let mut packed = 0u16;
+        let mut k = 0u32;
+        for bit in 0..8 {
+            if (mask >> bit) & 1 == 1 {
+                packed |= ((((v as u8) >> bit) & 1) as u16) << k;
+                k += 1;
+            }
+        }
+        *slot = packed;
+    }
+    (table, width)
+}
+
+fn flush_bits(
+    acc: &mut u64,
+    acc_n: &mut u32,
+    buf: &mut Vec<u8>,
+    out: &mut impl std::io::Write,
+) -> Result<(), String> {
+    while *acc_n >= 8 {
+        buf.push(*acc as u8);
+        *acc >>= 8;
+        *acc_n -= 8;
+    }
+    if buf.len() >= (1 << 16) {
+        out.write_all(buf).map_err(|e| e.to_string())?;
+        buf.clear();
+    }
+    Ok(())
+}
+
 pub fn pack_stream(
     next_id: &mut impl FnMut() -> String,
     n: usize,
     out: &mut impl std::io::Write,
 ) -> Result<u64, String> {
-    let mut acc: u32 = 0;
+    let distinct = STANDARD_FREE_MASK.iter().copied().filter(|&m| m != 0).fold(
+        Vec::new(),
+        |mut acc: Vec<u8>, m| {
+            if !acc.contains(&m) {
+                acc.push(m);
+            }
+            acc
+        },
+    );
+    let tables: Vec<([u16; 256], u32)> = distinct.iter().map(|&m| bit_table(m)).collect();
+    let slot_of: [Option<usize>; 16] = std::array::from_fn(|i| {
+        let m = STANDARD_FREE_MASK[i];
+        if m == 0 {
+            None
+        } else {
+            distinct.iter().position(|&d| d == m)
+        }
+    });
+
+    let mut acc: u64 = 0;
     let mut acc_n: u32 = 0;
     let mut bits: u64 = 0;
+    let mut buf: Vec<u8> = Vec::with_capacity(1 << 16);
     for _ in 0..n {
         let id = next_id();
         let b = uuid_to_bytes(&id)?;
         for i in 0..16 {
-            let mut m = STANDARD_FREE_MASK[i];
-            let mut v = b[i];
-            while m != 0 {
-                if m & 1 == 1 {
-                    acc |= ((v & 1) as u32) << acc_n;
-                    acc_n += 1;
-                    bits += 1;
-                    if acc_n == 8 {
-                        out.write_all(&[acc as u8]).map_err(|e| e.to_string())?;
-                        acc = 0;
-                        acc_n = 0;
-                    }
-                }
-                v >>= 1;
-                m >>= 1;
-            }
+            let Some(slot) = slot_of[i] else { continue };
+            let (table, width) = &tables[slot];
+            acc |= (table[b[i] as usize] as u64) << acc_n;
+            acc_n += width;
+            bits += *width as u64;
+            flush_bits(&mut acc, &mut acc_n, &mut buf, out)?;
         }
     }
     if acc_n > 0 {
-        out.write_all(&[acc as u8]).map_err(|e| e.to_string())?;
+        buf.push(acc as u8);
+    }
+    if !buf.is_empty() {
+        out.write_all(&buf).map_err(|e| e.to_string())?;
     }
     Ok(bits)
 }
@@ -196,6 +244,62 @@ mod bitstream_tests {
         assert_eq!(out[6], 0x0B);
         assert_eq!(out[7], 0x10);
         assert!(out[8..].iter().all(|&x| x == 0));
+    }
+
+    fn reference_pack(ids: &[String]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut acc: u32 = 0;
+        let mut acc_n: u32 = 0;
+        for id in ids {
+            let b = genoid::uuid_to_bytes(id).unwrap();
+            for i in 0..16 {
+                let mut m = STANDARD_FREE_MASK[i];
+                let mut v = b[i];
+                while m != 0 {
+                    if m & 1 == 1 {
+                        acc |= ((v & 1) as u32) << acc_n;
+                        acc_n += 1;
+                        if acc_n == 8 {
+                            out.push(acc as u8);
+                            acc = 0;
+                            acc_n = 0;
+                        }
+                    }
+                    v >>= 1;
+                    m >>= 1;
+                }
+            }
+        }
+        if acc_n > 0 {
+            out.push(acc as u8);
+        }
+        out
+    }
+
+    #[test]
+    fn pack_stream_matches_per_bit_reference() {
+        let layout = genoid::dbkey_layout();
+        let mut rng = genoid::SeededRng::new(3, 9);
+        let ids = genoid::gen_structured_many_seeded_at(&layout, 500, 1_700_000_000_000, &mut rng);
+        let mut got = Vec::new();
+        let bits = pack_stream(&mut || ids[0].clone(), 1, &mut got).unwrap();
+        assert_eq!(bits, 122);
+        assert_eq!(got, reference_pack(&ids[..1]));
+
+        let mut cur = 0usize;
+        let mut stream = Vec::new();
+        let total = pack_stream(
+            &mut || {
+                let s = ids[cur % ids.len()].clone();
+                cur += 1;
+                s
+            },
+            500,
+            &mut stream,
+        )
+        .unwrap();
+        assert_eq!(total, 500 * 122);
+        assert_eq!(stream, reference_pack(&ids));
     }
 }
 #[cfg(test)]
@@ -360,6 +464,7 @@ pub fn golden_seeded(layout_name: &str, n: usize, seed0: u32, seed1: u32) -> Vec
         "conformance" => genoid::conformance_layout(),
         _ => genoid::dbkey_layout(),
     };
+    let compiled = genoid::CompiledLayout::new(&layout).expect("shipped layouts are valid");
     let mut rng = genoid::SeededRng::new(seed0, seed1);
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
@@ -372,7 +477,7 @@ pub fn golden_seeded(layout_name: &str, n: usize, seed0: u32, seed1: u32) -> Vec
         let mut sb = [0u8; 8];
         rng.fill(&mut sb);
         let sel = u64::from_le_bytes(sb);
-        let mut child = genoid::compose_structured(&layout, &a, &b, sel);
+        let mut child = genoid::compose_structured_compiled(&compiled, &a, &b, sel);
         let mut entropy = genoid::SeededRng::new(sel as u32, (sel >> 32) as u32);
         genoid::repair_constraints_entropy(&layout, &mut child, &mut entropy);
         genoid::force_version_variant(&mut child);
@@ -732,6 +837,7 @@ mod weak_tests {
 pub fn gen_seeded_structured(layout: &genoid::V8Layout, seed: u32) -> impl FnMut() -> String + '_ {
     use genoid_shared::Mulberry32;
     let mut rng = Mulberry32::new(seed);
+    let compiled = genoid::CompiledLayout::new(layout).expect("valid layout");
     move || {
         let mut a = [0u8; 16];
         let mut b = [0u8; 16];
@@ -740,7 +846,7 @@ pub fn gen_seeded_structured(layout: &genoid::V8Layout, seed: u32) -> impl FnMut
             b[i] = (rng.next_f64() * 256.0).floor() as u8;
         }
         let sel = (rng.next_f64() * 4_294_967_296.0).floor() as u64;
-        let mut child = genoid::compose_structured(layout, &a, &b, sel);
+        let mut child = genoid::compose_structured_compiled(&compiled, &a, &b, sel);
         let mut st = (rng.next_f64() * 4_294_967_296.0).floor() as u32;
         let draw = |bound: u32| {
             st = st.wrapping_mul(1664525).wrapping_add(1013904223);

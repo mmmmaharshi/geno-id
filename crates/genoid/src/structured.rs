@@ -551,18 +551,15 @@ pub(crate) enum RepairOp {
 pub(crate) struct LayoutPlan {
     compiled: CompiledLayout,
     counters: Vec<CounterField>,
-    positions: Vec<usize>,
     repairs: Vec<RepairOp>,
 }
 
 impl LayoutPlan {
     fn build(layout: &V8Layout) -> Result<Self, String> {
         let counters = counter_fields(layout);
-        let positions = counters.iter().map(|f| f.field).collect();
         Ok(Self {
             compiled: CompiledLayout::new(layout)?,
             counters,
-            positions,
             repairs: repair_ops(layout),
         })
     }
@@ -786,9 +783,18 @@ fn shift_u128(start: usize, len: usize) -> u32 {
     (128 - (start + len)) as u32
 }
 
-struct CounterField {
-    field: usize,
-    max: u64,
+pub(crate) struct CounterField {
+    pub(crate) field: usize,
+    pub(crate) max: u64,
+}
+
+impl CounterField {
+    pub(crate) fn new(field: usize, length: usize) -> Self {
+        Self {
+            field,
+            max: mask_u64(length),
+        }
+    }
 }
 
 fn counter_fields(layout: &V8Layout) -> Vec<CounterField> {
@@ -847,7 +853,7 @@ fn write_typed_fields(
     bytes: &mut [u8],
     tick: u64,
     counters: &[u64],
-    positions: &[usize],
+    fields: &[CounterField],
 ) {
     let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("needs 16 bytes"));
     for (i, f) in layout.fields.iter().enumerate() {
@@ -855,7 +861,10 @@ fn write_typed_fields(
             FieldType::TimestampMs => Some(tick),
             FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
             FieldType::Fixed => Some(f.value.unwrap_or(0)),
-            FieldType::Counter => positions.iter().position(|&p| p == i).map(|k| counters[k]),
+            FieldType::Counter => fields
+                .iter()
+                .position(|cf| cf.field == i)
+                .map(|k| counters[k]),
             _ => None,
         };
         if let Some(v) = v {
@@ -886,7 +895,7 @@ pub(crate) fn compose_one<E: Entropy + ?Sized>(
     compiled: &CompiledLayout,
     tick: u64,
     counters: &[u64],
-    positions: &[usize],
+    fields: &[CounterField],
     entropy: &mut E,
 ) -> [u8; 16] {
     let mut a = [0u8; 16];
@@ -894,7 +903,7 @@ pub(crate) fn compose_one<E: Entropy + ?Sized>(
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
-        write_typed_fields(layout, parent, tick, counters, positions);
+        write_typed_fields(layout, parent, tick, counters, fields);
         repair_constraints_entropy(layout, parent, entropy);
     }
     let mut child = compose_structured_compiled(compiled, &a, &b, u64::from_le_bytes(sel));
@@ -920,7 +929,7 @@ fn gen_one_planned<E: Entropy + ?Sized>(
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
-        write_typed_fields(layout, parent, tick, &state.counters, &plan.positions);
+        write_typed_fields(layout, parent, tick, &state.counters, &plan.counters);
         plan.repair(parent, entropy);
     }
     let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
@@ -937,7 +946,6 @@ fn gen_many_state<E: Entropy + ?Sized>(
     n: usize,
     entropy: &mut E,
 ) -> Vec<String> {
-    let positions: Vec<usize> = fields.iter().map(|cf| cf.field).collect();
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
         if !state.started {
@@ -949,7 +957,7 @@ fn gen_many_state<E: Entropy + ?Sized>(
             compiled,
             state.tick,
             &state.counters,
-            &positions,
+            fields,
             entropy,
         );
         out.push(to_uuid_string(&child));

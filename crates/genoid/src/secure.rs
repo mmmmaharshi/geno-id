@@ -59,13 +59,13 @@ fn tag_value(tag: &[u8; 32], len: usize) -> u64 {
     v >> (64 - len)
 }
 
-fn field_mask(layout: &V8Layout, field: &V8Field, key: &[u8; 32]) -> u64 {
+fn field_mask(layout_tag: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
     let mut mask = 0u64;
     let mut produced = 0usize;
     let mut block = 0u32;
     while produced < field.length {
         let mut data = Vec::with_capacity(16 + field.name.len() + 4);
-        data.extend_from_slice(&layout_id(layout));
+        data.extend_from_slice(layout_tag);
         data.extend_from_slice(field.name.as_bytes());
         data.extend_from_slice(&block.to_be_bytes());
         let tag = hmac_sha256(key, &data);
@@ -114,12 +114,13 @@ pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, Strin
 pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     validate_layout(layout)?;
     let mut b = uuid_to_bytes(id)?;
+    let lid = layout_id(layout);
     for f in layout
         .fields
         .iter()
         .filter(|f| f.ftype == FieldType::Encrypted)
     {
-        let m = field_mask(layout, f, key);
+        let m = field_mask(&lid, f, key);
         let v = read_field_u64(&b, f);
         write_field_value(&mut b, f, v ^ m);
     }

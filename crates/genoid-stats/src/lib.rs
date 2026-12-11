@@ -401,7 +401,7 @@ mod tests {
 
     #[test]
     fn baselines_run() {
-        let b = gen_bytes(500, || gen_pg_uuid_v8());
+        let b = gen_bytes(500, gen_pg_uuid_v8);
         let r = run_battery("pg", &b, &STANDARD_FREE_MASK);
         assert_eq!(r.n_bits, 500 * 122, "122 free bits per v8 uuid");
         assert!(r.monobit_p.is_finite() && (0.0..=1.0).contains(&r.monobit_p));

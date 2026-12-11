@@ -125,6 +125,7 @@ impl DurableStore for FileStore {
                 fs::create_dir_all(parent).map_err(|e| AllocError::Store(e.to_string()))?;
             }
         }
+        let existed = self.path.exists();
         let tmp = temp_path_for(&self.path, std::process::id());
         {
             let mut file = OpenOptions::new()
@@ -139,7 +140,8 @@ impl DurableStore for FileStore {
                 .map_err(|e| AllocError::Store(e.to_string()))?;
         }
         match fs::rename(&tmp, &self.path) {
-            Ok(()) => sync_parent_dir(&self.path),
+            Ok(()) if !existed => sync_parent_dir(&self.path),
+            Ok(()) => Ok(()),
             Err(_) => {
                 let _ = fs::remove_file(&self.path);
                 fs::rename(&tmp, &self.path).map_err(|e| AllocError::Store(e.to_string()))?;
@@ -163,4 +165,28 @@ fn sync_parent_dir(path: &Path) -> Result<(), AllocError> {
 #[cfg(not(unix))]
 fn sync_parent_dir(_path: &Path) -> Result<(), AllocError> {
     Ok(())
+}
+
+#[cfg(test)]
+mod store_tests {
+    use super::*;
+
+    #[test]
+    fn repeated_saves_replace_contents_and_leave_no_temp() {
+        let dir = std::env::temp_dir().join(format!("genoid-store-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("state.bin");
+        let store = FileStore::new(&path);
+        store.save(b"first").unwrap();
+        store.save(b"second").unwrap();
+        assert_eq!(store.load().unwrap().as_deref(), Some(&b"second"[..]));
+        let mut names: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["state.bin".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
