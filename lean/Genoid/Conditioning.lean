@@ -12,8 +12,19 @@ def setAt : Partial → Nat → Nat → Partial
 /-- A factor becomes decided when its scope is assigned. Once it is false,
 further assignments cannot revive it. -/
 structure Factor where
+  scope : List Nat
   eval : Partial → Option Bool
   mono : ∀ a v x, eval a = some false → eval (setAt a v x) = some false
+
+/-- A factor is active when its scope still contains a variable to eliminate. -/
+def active (f : Factor) (order : List Nat) : Bool :=
+  f.scope.any (fun v => order.contains v)
+
+/-- Variables already assigned that an active factor can still observe. This is
+ the memoization separator. -/
+def frontier (fs : List Factor) (order : List Nat) : List Nat :=
+  (fs.filter (fun f => active f order)).flatMap
+    (fun f => f.scope.filter (fun v => !order.contains v))
 
 def factorOK (f : Factor) (a : Partial) : Bool :=
   match f.eval a with
@@ -62,6 +73,25 @@ theorem factorsOK_false_persists (fs : List Factor) (a : Partial) (v x : Nat)
     · have hr : factorsOK rest a = false := by simp [hf] at h; exact h
       have hir := ih hr
       simp [hir]
+  done
+
+/-- Every variable in an active factor's scope is either still to be
+ eliminated or appears in the frontier. The frontier therefore separates the
+ active factors from the eliminated past. -/
+theorem active_scope_subset_frontier (fs : List Factor) (order : List Nat)
+    (f : Factor) (hf : f ∈ fs) (hactive : active f order = true) :
+    ∀ v, v ∈ f.scope → v ∈ frontier fs order ∨ v ∈ order := by
+  intro v hv
+  by_cases hord : order.contains v
+  · exact Or.inr (List.contains_iff_mem.mp hord)
+  · left
+    apply List.mem_flatMap.mpr
+    refine ⟨f, ?_, ?_⟩
+    · apply List.mem_filter.mpr
+      exact ⟨hf, hactive⟩
+    · apply List.mem_filter.mpr
+      refine ⟨hv, ?_⟩
+      simpa using hord
   done
 
 theorem sum_map_congr (l : List Nat) (f g : Nat → Nat)
