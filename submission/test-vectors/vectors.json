@@ -1,0 +1,140 @@
+{
+  "descriptor": {
+    "descriptor_version": 1,
+    "fields": [
+      {
+        "name": "a",
+        "offset": 0,
+        "width": 4,
+        "type": "uint",
+        "allowed": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "name": "b",
+        "offset": 4,
+        "width": 4,
+        "type": "uint",
+        "allowed": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "name": "ab",
+        "fields": [
+          "a",
+          "b"
+        ],
+        "allowed": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      }
+    ],
+    "derived": [
+      {
+        "name": "tag",
+        "offset": 8,
+        "width": 16,
+        "algorithm": "hmac-sha256-trunc",
+        "key_id": "k1"
+      }
+    ],
+    "random_windows": [
+      [
+        24,
+        47
+      ],
+      [
+        52,
+        63
+      ],
+      [
+        66,
+        127
+      ]
+    ],
+    "reserved_bits": [
+      [
+        48,
+        51
+      ],
+      [
+        64,
+        65
+      ]
+    ]
+  },
+  "key": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+  "vectors": [
+    {
+      "name": "valid",
+      "uuid": "0192a900-0000-8000-8000-000000000000",
+      "expect": true
+    },
+    {
+      "name": "relation-violation",
+      "uuid": "024e0600-0000-8000-8000-000000000000",
+      "expect": false,
+      "reason": "relation"
+    },
+    {
+      "name": "tag-tampered",
+      "uuid": "016da900-0000-8000-8000-000000000000",
+      "expect": false,
+      "reason": "tag"
+    },
+    {
+      "name": "wrong-version",
+      "uuid": "0192a900-0000-4000-8000-000000000000",
+      "expect": false,
+      "reason": "version"
+    },
+    {
+      "name": "wrong-key",
+      "uuid": "0192a900-0000-8000-8000-000000000000",
+      "expect": false,
+      "reason": "tag",
+      "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ]
+}
