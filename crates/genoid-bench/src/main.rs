@@ -18,6 +18,7 @@ fn main() {
     match cmd {
         "ci" => run_ci(),
         "structured" => run_structured(),
+        "e1" => run_e1(),
         "browser" => run_browser(),
         "full" => run_full(),
         "rejection" => run_rejection(),
@@ -28,7 +29,7 @@ fn main() {
         "codegen" => run_codegen(),
         other => {
             eprintln!(
-                "usage: genoid-bench <ci|browser|full|structured|rejection|repair-grid|scaled|showdown|plan|codegen> (got {other})"
+                "usage: genoid-bench <ci|browser|full|structured|e1|rejection|repair-grid|scaled|showdown|plan|codegen> (got {other})"
             );
             std::process::exit(2);
         }
@@ -62,6 +63,96 @@ fn run_structured() {
         e6.v4_ops, e6.base_ops, e6.struct_ops
     );
     if !e1.pass || !e3.pass {
+        std::process::exit(1);
+    }
+}
+
+fn run_e1() {
+    let n: usize = std::env::args()
+        .nth(2)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(500_000);
+    let started = std::time::Instant::now();
+    let e1 = e1_composition(n);
+    let layout = dbkey_layout();
+    let ts_idx = layout
+        .fields
+        .iter()
+        .position(|f| f.name == "timestamp")
+        .unwrap();
+    let ctr_idx = layout
+        .fields
+        .iter()
+        .position(|f| f.name == "counter")
+        .unwrap();
+    let mut gen = StructuredGenerator::new(layout.clone(), SeededRng::new(11, 12)).unwrap();
+    let mut prev: Option<(u64, u64)> = None;
+    let mut inversions = 0usize;
+    let mono_n = 200_000usize;
+    for _ in 0..mono_n {
+        let id = gen.next_at(1_700_000_000_000);
+        let b = uuid_to_bytes(&id).unwrap();
+        let ts = read_field_u64(&b, &layout.fields[ts_idx]);
+        let c = read_field_u64(&b, &layout.fields[ctr_idx]);
+        if let Some((pts, pc)) = prev {
+            if !(ts > pts || (ts == pts && c > pc)) {
+                inversions += 1;
+            }
+        }
+        prev = Some((ts, c));
+    }
+    let mut prod_checks = 0usize;
+    let mut prod_violations = 0usize;
+    for _ in 0..n {
+        let b = uuid_to_bytes(&gen_structured_single(&layout)).unwrap();
+        for f in &layout.fields {
+            if let Some(c) = &f.constraint {
+                if !c.monotonic {
+                    prod_checks += 1;
+                    if !allowed_ok(c, read_field_u64(&b, f)) {
+                        prod_violations += 1;
+                    }
+                }
+            }
+        }
+    }
+    let mut seen = HashSet::with_capacity(n);
+    let mut g = StructuredGenerator::new(layout.clone(), SeededRng::new(21, 22)).unwrap();
+    for _ in 0..n {
+        seen.insert(g.next_at(1_700_000_000_000));
+    }
+    let collisions = n - seen.len();
+    let pass = e1.pass && inversions == 0 && collisions == 0 && prod_violations == 0;
+    let doc = serde_json::json!({
+        "experiment": "E1-production",
+        "description": "Composition correctness and monotonicity on the shipped Rust path",
+        "algorithm": "direct-v8",
+        "layout": "dbkey",
+        "sample_count": n,
+        "structured_field_count": 3,
+        "total_field_checks": e1.fields_checked,
+        "mismatches": e1.mismatches,
+        "constraint_violations": e1.violations,
+        "monotonic_sample_count": mono_n,
+        "monotonicity_violations": inversions,
+        "production_constraint_checks": prod_checks,
+        "production_constraint_violations": prod_violations,
+        "collision_test_n": n,
+        "collision_count": collisions,
+        "pass": pass,
+        "elapsed_ms": started.elapsed().as_secs_f64() * 1000.0,
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        "results/e1-production-1500k.json",
+        serde_json::to_string_pretty(&doc).unwrap() + "\n",
+    )
+    .unwrap();
+    println!(
+        "E1: fields={} mismatches={} violations={} inversions={} prod_violations={} collisions={} PASS={}",
+        e1.fields_checked, e1.mismatches, e1.violations, inversions, prod_violations, collisions, pass
+    );
+    if !pass {
         std::process::exit(1);
     }
 }
