@@ -1,55 +1,38 @@
 {
-  "experiment": "cluster-shard-scan-reshard",
-  "description": "Small local multi-shard experiment: in-process SQLite shard files on one host, not a distributed service and not production-scale evidence",
   "deployment": {
     "kind": "in-process SQLite files on one host",
-    "nodes": 1,
-    "shardCountBefore": 5,
-    "shardCountAfter": 8,
-    "rows": 100000,
-    "trials": 5,
-    "probesPerGeneration": 200,
-    "readSamplesPerArm": 2000,
     "migratedRows": 20000,
-    "perShardRowsBefore": 20000,
-    "host": {
-      "os": "win32 10.0.26300 x64",
-      "cpuModel": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
-      "logicalCores": 4,
-      "runtime": "Bun 1.4.4",
-      "commitSha": "00781cce2b63d0dfe1fc82a824bd062aedbf1540",
-      "generatedAt": "2026-11-17T07:19:23.984Z"
-    },
-    "limits": [
-      "Single host with in-process SQLite files; no network dispatch, replication, consensus, or cross-node clock skew",
-      "Shard-major scan reads one shard file in full; the comparator is one frozen single-index shard scan at the same row count, not a hosted multi-node baseline",
-      "Reshard rewrites the shard and generation fields for a bounded cohort; no online traffic, backpressure, or rollback is modelled",
-      "Small local cluster; these numbers are not production-scale evidence"
-    ]
+    "nodes": 1,
+    "probesPerGeneration": 200,
+    "rows": 100000,
+    "shardCountAfter": 8,
+    "shardCountBefore": 5,
+    "trials": 5
   },
+  "derived": {
+    "dual_read_overhead_ratio": 1.551566531514928,
+    "shard_major_scan_ratio_vs_single_index": 7.403532347972973,
+    "v2_resolved_fraction": 0.5
+  },
+  "description": "In-process SQLite shard files on one host, reproduced in Rust",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust sqlite"
+  },
+  "experiment": "cluster-shard-scan-reshard",
   "layouts": {
     "v1": {
-      "name": "dbkey.v1",
-      "generation": 1,
-      "shardField": {
-        "start": 52,
-        "length": 8
-      },
       "allowedShards": [
         1,
         2,
         3,
         4,
         5
-      ]
+      ],
+      "generation": 1,
+      "name": "dbkey.v1"
     },
     "v2": {
-      "name": "dbkey.v2",
-      "generation": 2,
-      "shardField": {
-        "start": 52,
-        "length": 8
-      },
       "allowedShards": [
         1,
         2,
@@ -59,131 +42,110 @@
         6,
         7,
         8
-      ]
-    },
-    "versionField": {
-      "start": 60,
-      "length": 4
-    },
-    "migrationTargets": [
-      6,
-      7,
-      8
-    ]
-  },
-  "load": {
-    "elapsedMs": 146.28,
-    "rowsPerSec": 683602
-  },
-  "scan": {
-    "ddl": "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID",
-    "shardMajorQuery": "SELECT val FROM ids",
-    "reference": {
-      "path": "results/db-sqlite-composite.json",
-      "arm": "embedded",
-      "rows": 100000,
-      "rawShardRangeScanMs": 22.7214799999987,
-      "shardRangeScanMs": 22.72
-    },
-    "shardMajor": {
-      "perTrialMs": [
-        [
-          2.22,
-          2.37,
-          2.47,
-          3.36,
-          2.6
-        ],
-        [
-          2.5,
-          2.52,
-          2.52,
-          2.62,
-          2.55
-        ],
-        [
-          2.71,
-          2.64,
-          2.58,
-          2.57,
-          2.6
-        ],
-        [
-          3.41,
-          7.12,
-          1.29,
-          1.56,
-          1.64
-        ],
-        [
-          1.14,
-          1.05,
-          1.07,
-          1.17,
-          1.16
-        ]
       ],
-      "meanMs": 2.38,
-      "fullSweepMeanMs": 11.89,
-      "fullSweepPerTrialMs": [
-        13.02,
-        12.71,
-        13.09,
-        15.02,
-        5.59
-      ],
-      "samples": 25
+      "generation": 2,
+      "name": "dbkey.v2"
     }
   },
   "reshard": {
-    "rowsMigrated": 20000,
-    "elapsedMs": 385.07,
-    "rowsPerSec": 51939,
+    "dualRead": {
+      "checksum": 1993,
+      "meanUs": 0.0315705,
+      "readsPerTrial": 400,
+      "samplesUs": [
+        0.0317475,
+        0.03148,
+        0.0314875,
+        0.031565,
+        0.0315725
+      ],
+      "trials": 5,
+      "v1Resolved": 200,
+      "v2Resolved": 200
+    },
+    "elapsedMs": 337.806392,
+    "integrityOk": true,
     "postShardRowCounts": {
-      "1": 16098,
-      "2": 15816,
-      "3": 15882,
-      "4": 16113,
-      "5": 16091,
+      "1": 15951,
+      "2": 16058,
+      "3": 16026,
+      "4": 15993,
+      "5": 15972,
       "6": 6667,
       "7": 6667,
       "8": 6666
     },
-    "integrityOk": true,
-    "dualRead": {
-      "trials": 5,
-      "readsPerTrial": 400,
-      "meanUs": 17.39,
-      "samplesUs": [
-        15.377500000000168,
-        15.538499999999544,
-        19.447999999999865,
-        17.298749999999927,
-        19.275250000000028
-      ],
-      "readStructuredCalls": 4200,
-      "v1Resolved": 200,
-      "v2Resolved": 200,
-      "checksum": 12012
-    },
+    "rowsMigrated": 20000,
+    "rowsPerSec": 59206.0,
     "singleRead": {
-      "trials": 5,
+      "checksum": 1993,
+      "meanUs": 0.0203475,
       "readsPerTrial": 400,
-      "meanUs": 11.41,
       "samplesUs": [
-        11.254749999999945,
-        8.55700000000013,
-        11.310500000000161,
-        10.554750000000013,
-        15.359750000000076
+        0.0203125,
+        0.020385,
+        0.020445,
+        0.0203975,
+        0.0201975
       ],
-      "readStructuredCalls": 2400,
-      "checksum": 12012
+      "trials": 5
     }
   },
-  "derived": {
-    "shard_major_scan_ratio_vs_single_index": 9.55,
-    "dual_read_overhead_ratio": 1.52,
-    "v2_resolved_fraction": 0.5
+  "scan": {
+    "reference": {
+      "arm": "embedded",
+      "path": "results/db-sqlite-composite.json",
+      "rows": 100000,
+      "shardRangeScanMs": 8.765782300000001
+    },
+    "shardMajor": {
+      "fullSweepMeanMs": 5.92,
+      "fullSweepPerTrialMs": [
+        6.029999999999999,
+        6.300000000000001,
+        5.799999999999999,
+        5.32,
+        6.15
+      ],
+      "meanMs": 1.1840000000000002,
+      "perTrialMs": [
+        [
+          1.21,
+          1.22,
+          1.25,
+          1.19,
+          1.16
+        ],
+        [
+          1.16,
+          1.59,
+          1.25,
+          1.15,
+          1.15
+        ],
+        [
+          1.14,
+          1.22,
+          1.15,
+          1.14,
+          1.15
+        ],
+        [
+          1.08,
+          1.13,
+          1.08,
+          1.02,
+          1.01
+        ],
+        [
+          1.13,
+          1.44,
+          1.23,
+          1.12,
+          1.23
+        ]
+      ],
+      "samples": 25
+    }
   }
 }

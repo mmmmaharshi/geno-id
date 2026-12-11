@@ -1,0 +1,100 @@
+{
+  "description": "Planner win as a function of tenant/region skew on the Rust SQLite arm",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust sqlite"
+  },
+  "experiment": "workload-planning-sweep",
+  "rows": [
+    {
+      "handUs": 4957.238741200001,
+      "mix": [
+        0.8,
+        0.15,
+        0.05
+      ],
+      "order": [
+        "tenant",
+        "region"
+      ],
+      "plannedUs": 1131.7128508,
+      "ratio": 4.380297296876821,
+      "weights": {
+        "region": 1530,
+        "tenant": 7987
+      }
+    },
+    {
+      "handUs": 4703.582445599999,
+      "mix": [
+        0.6,
+        0.35,
+        0.05
+      ],
+      "order": [
+        "tenant",
+        "region"
+      ],
+      "plannedUs": 1099.4079508,
+      "ratio": 4.278286728941127,
+      "weights": {
+        "region": 3587,
+        "tenant": 5930
+      }
+    },
+    {
+      "handUs": 4733.2430924,
+      "mix": [
+        0.5,
+        0.45,
+        0.05
+      ],
+      "order": [
+        "region",
+        "tenant"
+      ],
+      "plannedUs": 4654.6456764,
+      "ratio": 1.0168858000080443,
+      "weights": {
+        "region": 4627,
+        "tenant": 4890
+      }
+    },
+    {
+      "handUs": 2208.8411784000004,
+      "mix": [
+        0.2,
+        0.75,
+        0.05
+      ],
+      "order": [
+        "region",
+        "tenant"
+      ],
+      "plannedUs": 2221.5937320000007,
+      "ratio": 0.9942597274126626,
+      "weights": {
+        "region": 7615,
+        "tenant": 1902
+      }
+    },
+    {
+      "handUs": 2156.689394,
+      "mix": [
+        0.1,
+        0.8,
+        0.1
+      ],
+      "order": [
+        "region",
+        "tenant"
+      ],
+      "plannedUs": 2161.4366579999996,
+      "ratio": 0.9978036534254062,
+      "weights": {
+        "region": 8090,
+        "tenant": 949
+      }
+    }
+  ]
+}
