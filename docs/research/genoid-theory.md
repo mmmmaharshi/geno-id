@@ -216,8 +216,8 @@ in the scope of an active factor is either still in the elimination order or in
 the frontier. This is the condition that makes frontier memoization sound.
 `lean/Genoid/Memo.lean` proves the frontier-locality theorem: two consistent
 states that agree on the frontier have equal recursive-conditioning counts. This
-is the core of memoized count equality; the cache wrapper and the `O(n d^{w+1})`
-width bound remain open.
+is the core of memoized count equality. The cache wrapper is implemented; its
+equality proof and the `O(n d^{w+1})` width bound remain open.
 
 ## 9. Open problems
 
