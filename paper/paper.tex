@@ -138,7 +138,7 @@ Do not embed when the identifier never leaves the database, the shard set churns
 
 \subsection{Cost of embedding versus a composite key}
 \label{sec:composite-bench}
-Six arms run over one workload with the same timestamp-sorted identifier, so only shard placement varies. A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key (full scan); the comparison below therefore prices the shard-unknown case, where the composite needs a secondary index. Against that arm embedding costs $1.99\times$ less storage (27.3 vs 54.3 bytes/row), $1.92\times$ fewer inserts, and $1.53\times$ fewer lookups. With the shard known the composite seeks its key directly at $1.07\times$ the storage; unmeasured here. The expression-index alternative costs $1.98\times$ storage for lookup parity and $2.10\times$ fewer inserts. Against shard-major scans the composite wins $5.7\times$ on SQLite and $73.6\times$ on the archived PostgreSQL~18 run. Generated PostgreSQL DDL adds a v8 domain, extractors, expression indexes, and statistics; on a 50k-row cluster the planner selects the shard index, though the extractor is a per-row loop whose write cost is unmeasured.
+Six arms run over one workload with the same timestamp-sorted identifier, so only shard placement varies. A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key (full scan); the comparison below therefore prices the shard-unknown case, where the composite needs a secondary index. Against that arm embedding costs $1.99\times$ less storage (27.3 vs 54.3 bytes/row), $1.92\times$ fewer inserts, and $1.53\times$ fewer lookups. With the shard known the composite seeks its key directly at $1.07\times$ the storage; unmeasured here. The expression-index alternative costs $1.98\times$ storage for lookup parity and $2.10\times$ fewer inserts. Against shard-major scans the composite wins $5.7\times$ on SQLite and $1.5\times$ on native PostgreSQL~18.7, where the planner often prefers a sequential scan at one-fifth selectivity. Generated PostgreSQL DDL adds a v8 domain, extractors, expression indexes, and statistics; on a 50k-row cluster the planner selects the shard index, though the extractor is a per-row loop whose write cost is unmeasured.
 
 \begin{table}[t]
 \caption{Schema comparison (SQLite~\cite{22}, $N=10^5$, single host; lookup by identifier alone; means, 95\% CIs archived).}
@@ -286,7 +286,7 @@ Windows & 0.35 & 0.58 & 0.75 \\
 
 The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; native Rust remains the reference.
 
-\noindent\textbf{Ablation.} Two-parent composition is load-bearing ($1.35\times$ over single-parent, uniformity deviation $0.0058$ vs $0.00602$).
+\noindent\textbf{Ablation.} Two-parent composition is $1.25\times$ faster than single-parent direct fill, with 0 collisions in 2M draws each; uniformity deviation is $0.0058$ vs $0.0056$, both at the 50k-draw floor.
 
 \subsection{Additional deployability checks}
 \label{sec:deployability}
@@ -320,7 +320,7 @@ Cross-language & golden export & golden files \\
 
 \section{Threats to Validity}
 \label{sec:validity}
-\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The PostgreSQL composite sweep, ablation bundle, and dieharder row are frozen from the reference implementation; the SQLite composite, workload, microshard, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. 
+\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The native layout sweep, the structured-evidence bundle, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, microshard, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. 
 
 \textbf{Validity.} NIST PASS is necessary, not sufficient, for security. The browser numbers measure the Wasm bridge; native Rust throughput is reported by the separate CI benchmark jobs, not cross-compared. Welch $t$-tests throughout the native harness; Holm over the 99 arm-versus-baseline tests (113 of 126 significant; the 27 pairwise comparisons reuse the same samples and are reported separately).
 

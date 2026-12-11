@@ -321,6 +321,24 @@
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_pg_composite": {
+      "section": "PostgreSQL composite sweep (Section 4.2)",
+      "claim": "Native PostgreSQL 18.7 six-arm composite sweep at N=10^5: shard scan 1.47x, storage 1.12x, inserts and lookups at parity; the archived 73.6x does not reproduce",
+      "artifact": "results/db-native-pg.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=pg-composite --rows=100000 --trials=3 --lookups=100 --pg-uri=<uri> --out=results/db-native-pg.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace against PostgreSQL 18.7"
+    },
+    "sec_ablation": {
+      "section": "Ablation (Section 7.5)",
+      "claim": "Two-parent composition 1.25x faster than single-parent direct fill; 0 collisions in 2M draws each; uniformity deviation 0.0058 vs 0.0056",
+      "artifact": "results/ablation-single-parent.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=ablation --rows=500000 --out=results/ablation-single-parent.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     }
   },
   "metrics": [
@@ -419,7 +437,9 @@
       "sec_cluster",
       "sec_workload_sweep",
       "sec_workload_scale",
-      "sec_workload_tenant4096"
+      "sec_workload_tenant4096",
+      "sec_pg_composite",
+      "sec_ablation"
     ],
     "frozen_measurements": [
       "sec_collision_uniformity",
