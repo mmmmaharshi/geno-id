@@ -312,6 +312,15 @@
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_workload_tenant4096": {
+      "section": "Workload cardinality (Section 5.5)",
+      "claim": "4096-tenant layout: planned prefix scan 6.2 us vs hand 802 us (130x); the hand order needs 256 range seeks",
+      "artifact": "results/workload-planning-tenant4096.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload-tenant4096 --rows=200000 --trials=3 --lookups=200 --out=results/workload-planning-tenant4096.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     }
   },
   "metrics": [
@@ -409,7 +418,8 @@
       "sec_nist",
       "sec_cluster",
       "sec_workload_sweep",
-      "sec_workload_scale"
+      "sec_workload_scale",
+      "sec_workload_tenant4096"
     ],
     "frozen_measurements": [
       "sec_collision_uniformity",

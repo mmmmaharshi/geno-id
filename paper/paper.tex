@@ -158,7 +158,7 @@ PK $+$ expr idx & 54.1 & 573 & 2.58 & 7.83 \\
 \end{table}
 
 \subsection{Sharded databases}
-The database-key embeds the shard; a router extracts bits 52--59 with a bit-mask, replacing hash plus ring lookup. \label{sec:cluster} On one host (SQLite shard files, 100K identifiers over shards 1--5) the five-shard sweep has a median of $6.03$\,ms (per-trial $5.32$--$6.30$) against $8.77$\,ms ($1.45\times$ at the median, $1.48\times$ at the mean); a versioned reshard migrates at 59{,}206 rows/s at $1.55\times$ dual-read overhead. Both are single-host SQLite runs on the same tree.
+The database-key embeds the shard; a router extracts bits 52--59 with a bit-mask, replacing hash plus ring lookup. \label{sec:cluster} On one host (SQLite shard files, 100K identifiers over shards 1--5) the five-shard sweep has a median of $6.03$\,ms (per-trial $5.32$--$6.30$) against $8.77$\,ms ($1.45\times$ at the median, $1.48\times$ at the mean); a versioned reshard migrates at 59{,}206 rows/s at $1.55\times$ dual-read overhead.
 
 The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event sourcing (16-bit node, 24-bit counter).
 
@@ -183,7 +183,7 @@ Let $A = (a_0, \dots, a_{m-1})$ be the admissible set with $m = |A|$. Each const
 
 The generator keeps an already-admissible value (exact by symmetry), else draws $A[\textsc{BoundedDraw}(m)]$; keep-plus-redraw is exact: $1/D+(D-m)/D\cdot 1/m=1/m$ on a width-$D$ field with $m$ admissible values.
 
-\textbf{Corollary (no residue condition).} No divisibility condition remains: $m \mid 2^\ell$ is unnecessary because no modulo is taken; the legacy fibre analysis is retired to the Appendix.
+\textbf{Corollary (no residue condition).} No divisibility condition remains: $m \mid 2^\ell$ is unnecessary because no modulo is taken; the legacy fibre analysis is archived.
 
 All evaluated layouts are exactly uniform by construction. Database-key shard is uniform over its 5 admissible values; multi-tenant fields likewise. A layout mixing four constrained values with random fill, checked over 200k production identifiers, showed 0 violations.
 
@@ -213,12 +213,12 @@ The allocator is optimal on one free segment and near-optimal across reserved bi
 \subsection{Closing the loop: workload-driven weights}
 \label{sec:workload-planning}
 
-Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $1031$ vs $4700\,\mu$s per lookup ($4.56\times$; disjoint bounds); the ratio stays $4.2$--$4.8\times$ from 50k to 1M rows. The win is a prefix scan against a full scan, not a planner effect: embedded PostgreSQL measures $1.04\times$ and the indexed comparison of \S\ref{sec:composite-bench} measures $1.53\times$. Across five mixes (0.8/0.15, 0.6/0.35, 0.5/0.45, 0.2/0.75, 0.1/0.8) the planned/hand ratio is $4.38\times$, $4.28\times$, $1.02\times$, $0.99\times$, $1.00\times$: the planner wins only where tenant dominates and converges to the hand order otherwise. The trace is synthetic and seeded; \S\ref{sec:composite-bench} is the neutral case.
+Workload inference recovers weights, roles (range to partition, point to lookup), and cardinality from a seeded 10K-query trace; Smith order places the hot field first. On 200K-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins $1031$ vs $4700\,\mu$s per lookup ($4.56\times$; disjoint bounds); the ratio stays $4.2$--$4.8\times$ from 50k to 1M rows. At 4096 tenants the planned order wins $130\times$ ($6.2$ vs $802\,\mu$s), because the hand order splits one prefix seek into 256 range seeks. The win is a prefix scan against a full scan, not a planner effect: embedded PostgreSQL measures $1.04\times$ and the indexed comparison of \S\ref{sec:composite-bench} measures $1.53\times$. Across five mixes from tenant-heavy to region-heavy the planned/hand ratio falls $4.38\times$, $4.28\times$, $1.02\times$, $0.99\times$, $1.00\times$: the planner wins only where tenant dominates and converges to the hand order otherwise. The trace is synthetic and seeded; \S\ref{sec:composite-bench} is the neutral case.
 
 \subsection{Microshard head-to-head}
 \label{sec:microshard}
 
-Fixed-v8 Microshard mirror, re-run in Rust: the native full-scan filter prunes faster than the SQL prefix range at 200k rows ($690$ vs $1055\,\mu$s), the mirror inserts $1.37\times$ faster, and point lookups are at parity ($3.9$ vs $5.0\,\mu$s); GenoID's decisive win is collision resistance at a frozen tick, with 0 duplicate draws against 32 for the mirror at 2M draws (117 random bits against 36). The ordering reverses relative to the archived run, so the comparison is implementation-dependent.
+Fixed-v8 Microshard mirror in Rust: the native full-scan filter prunes faster than the SQL prefix range at 200k rows ($690$ vs $1055\,\mu$s), the mirror inserts $1.37\times$ faster, and point lookups are at parity; GenoID wins collision resistance at a frozen tick (0 vs 32 duplicates at 2M draws, 117 random bits against 36). The ordering reverses against the archived run.
 
 \section{Confidentiality and Authentication}
 \label{sec:security}
@@ -327,9 +327,6 @@ Cross-language & golden export & golden files \\
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
 RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw pass gives exactly uniform repair in expected $O(k)$, checked by a conformance suite and differentially tested against a machine-checked model, with a security analysis and cross-language check. The 3$\times$3 browser matrix passes all nine cells with zero collisions; native Rust remains the throughput reference. The primary result is making shard, tenant, and sequence identity a property of the key.
-
-\section*{Appendix: supplement}
-The superseded modulo/clamp path's endpoint masses (max 0.055 pp) and fibre grid (max 0.2895 pp) are archived; the shipped path is exactly uniform.
 
 
 
