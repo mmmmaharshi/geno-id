@@ -1,235 +1,299 @@
 {
   "manifest_version": "1.0",
-  "commit": "7b804c8",
+  "commit": "23ee0c4 (frozen measurements); HEAD (Rust port and manuscript)",
   "package_version": "2.1.0",
-  "generated_at": "2026-11-29T10:30:23.558Z",
-  "note": "artifact map maintained alongside the manuscript; each entry names the committed file under results/ that backs the claim; entry commands name the original producing harness (see AGENTS.md Scripts Reference for current equivalents)",
+  "generated_at": "2026-12-11T11:53:47Z",
+  "note": "artifact map maintained alongside the manuscript. Each entry names the committed file under results/ that backs the claim, the command that produced it, and the implementation that command runs. Rust entries reproduce from this tree; TypeScript entries reproduce from commit 23ee0c4, the last tree before the Rust port, and are frozen.",
   "artifacts": {
     "sec_composition_correctness": {
       "section": "Composition correctness (Section 5.1)",
-      "claim": "Over 1.5M structured-field checks on the shipped compiled-direct-v8 path: 0 mismatches, 0 constraint violations, 0 monotonicity violations",
+      "claim": "Over 1.5M composition checks and 500k generator constraint checks on the shipped Rust path: 0 mismatches, 0 constraint violations, 0 monotonicity violations",
       "artifact": "results/e1-production-1500k.json",
-      "command": "bun run src/scripts/e1-production.ts",
+      "command": "cargo run -q --release -p genoid-bench -- e1 500000",
       "verified": true,
-      "ruleOfThree95UpperBound": "2e-6 (0/1.5M)"
+      "ruleOfThree95UpperBound": "2e-6 (0/1.5M)",
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_repair_vs_rejection": {
       "section": "Repair versus rejection cost (Section 5.2)",
       "claim": "Measured repairs follow k(1-d), rejection follows d^{-k}",
       "artifact": "results/rejection-sweep.json + results/rejection-sweep.csv",
-      "command": "bun run bench-rejection",
-      "verified": true
+      "command": "cargo run -q -p genoid-bench -- rejection",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_collision_uniformity": {
       "section": "Collision and uniformity (Section 5.3)",
       "claim": "Zero collisions at 2M draws; 10^8 shard histogram matches the index-modulo fibre prediction (max dev 0.012 pp, 2.9 sigma)",
       "artifact": "results/benchmark_results.json + results/shard-histogram-100m.json",
       "command": "bun run histogram-100m && bun run histogram:maxz",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_nist": {
       "section": "NIST SP 800-22 (Section 5.4)",
-      "claim": "41 reported p-values per layout (123 total across three layouts), all p >= 0.01",
+      "claim": "123/123 PASS on the current Rust export; the archived draws carry the expected Type-I rate",
       "artifact": "results/nist-sp800-22-results.json, results/nist-draws/",
-      "command": "bun run src/scripts/export-structured.ts && python src/scripts/nist-full-battery.py",
-      "verified": true
+      "command": "cargo run -q --release -p genoid-export -- --layout-bits=<layout> --bits=10000000 --out=dist/struct-<layout>.bits.txt && python3 src/scripts/nist-full-battery.py",
+      "verified": true,
+      "implementation": "rust+external",
+      "provenance": "Rust layout export, external NIST SP 800-22 battery"
     },
     "sec_dieharder": {
       "section": "dieharder (Section 5.4)",
       "claim": "dieharder curated subset 152/152 PASS",
       "artifact": "results/dieharder-results.md",
       "command": "bun run dieharder",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_smallcrush": {
       "section": "NIST SP 800-22 and dieharder (Section 5.4)",
       "claim": "External SmallCrush set, stock parameters, binary input, one-GiB pooled free-bit stream: 15/15 p-values within [0.001, 0.999], PASS",
       "artifact": "results/smallcrush-20261203.json",
-      "command": "cargo run -q -p genoid-export -- --bits-out=<path> --bits-gib=1, then TestU01 SmallCrush driver on the binary stream",
-      "verified": true
+      "command": "cargo run -q -p genoid-export -- --bits-out=<path> --bits-gib=1, then the TestU01 SmallCrush driver",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_throughput": {
       "section": "Throughput (Section 5.5)",
       "claim": "3 OS x 3 engine browser matrix (CI run 47508036889): GenoID 0.32-1.19M UUID/s, v4 1.02-1.38x, 0 collisions and 10k v8 checks per cell; 9/9 cells PASS",
       "artifact": "results/browser-nine-env.json",
-      "command": "python scripts/browser-matrix.py --engine <engine> --out <cell>.json; CI matrix in .github/workflows/bench.yml",
-      "verified": true
+      "command": "python3 scripts/browser-matrix.py --engine <engine> --out <cell>.json",
+      "verified": true,
+      "implementation": "ci",
+      "provenance": "generated by the browser CI matrix; frozen per-cell records"
     },
     "sec_deployability": {
       "section": "Deployability (Section 5.7)",
       "claim": "Concurrent generation zero cross-worker collisions, browser Playwright test 0 errors/collisions",
       "artifact": "results/benchmark_results.json",
       "command": "bun run playwright",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_cross_lang": {
       "section": "Cross-language reproducibility (Section 5.8)",
       "claim": "Rust reimplementation byte-identical: 3000 UUIDs, zero mismatches",
       "artifact": "golden/*.txt + src/golden-check/",
-      "command": "bun run export-golden && cd src/golden-check && cargo run",
-      "verified": true
+      "command": "cargo test -p genoid-export golden && cargo run -q --manifest-path src/golden-check/Cargo.toml",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_db_localities": {
       "section": "Database locality (Section 3.3)",
       "claim": "SQLite B-tree benchmark at 20K rows clustered storage: the structured insert is the slowest arm, below UUIDv7 and UUIDv4, with near-identical page density across arms",
       "artifact": "results/db-sqlite.json",
-      "command": "bun run bench-db",
-      "verified": true
+      "command": "cargo run -q -p genoid-export -- --rows=20000",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_db_composite": {
       "section": "Cost of embedding versus a composite key (Section 3.2)",
-      "claim": "Schema comparison at N=10^5 with per-trial arrays, query plans, and host metadata",
+      "claim": "Six-arm composite-key comparison at N=10^5, 10 trials, 1000 lookups, reproduced in Rust",
       "artifact": "results/db-sqlite-composite.json",
-      "command": "bun run bench-sqlite-artifact",
-      "verified": true
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=composite --rows=100000 --trials=10 --lookups=100 --out=results/db-sqlite-composite.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_db_composite_repeat_runs": {
       "section": "Internal validity: run exclusion (Threats to Validity)",
       "claim": "Three full repeat runs of the composite-key experiment (N=10^5, 10 trials, 1000 lookups); none meets the >1.3x-on-all-arms exclusion rule, so all are kept; the all-runs headline ratio is 3.8x",
       "artifact": "results/db-sqlite-composite-run1.json, results/db-sqlite-composite-run2.json, results/db-sqlite-composite-run3.json",
       "command": "bun run bench-sqlite-artifact",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_bit_allocation": {
       "section": "Bit allocation (Section 4.4)",
       "claim": "Smith-rule allocator optimality against the exhaustive optimum on randomized instances, and the entropy-locality frontier",
       "artifact": "results/bit-allocation.json",
       "command": "cargo run -q --release -p genoid-bench --bin bit_allocation",
-      "verified": true
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_structured_evidence": {
       "section": "Composition correctness and repair cost (Section 5.1)",
       "claim": "Structured-layout evidence bundle: production plan, per-layout constraint checks, and the repair-cost model",
       "artifact": "results/structured-evidence.json",
       "command": "bun run src/scripts/bench-structured.ts",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_evidence_fixture": {
       "section": "Availability",
       "claim": "Bounded fixture reproduction through the compiled-direct-v8 production path, with a hash-verified manifest",
       "artifact": "results/evidence-fixture/manifest.json + results/evidence-fixture/uuids.txt",
       "command": "bun run evidence:fixture",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_statistics": {
       "section": "NIST SP 800-22 and dieharder (Section 5.4)",
       "claim": "Suite-by-suite evidence status: which statistical suites were measured, which are archived external results, and which could not be run here, with sample sizes, p-values, and multiple-testing treatment",
       "artifact": "results/statistics-evidence.json",
       "command": "bun run stats:evidence",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_seed_plan": {
       "section": "Seed plan (Section 5.4)",
       "claim": "100 frozen u32 seeds (first ten unchanged) plus one labeled unseeded OS arm; a repeat run gives the same verdict",
       "artifact": "results/statistics-evidence.json",
       "command": "bun run stats:evidence",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_sample_plan": {
       "section": "Sample plan (Section 5.4)",
       "claim": "Frozen bits per layout per suite, identical across dbkey, multitenant, and eventsourcing: in-house 10M, NIST 10M, dieharder, practrand, and TestU01 100M",
       "artifact": "results/statistics-evidence.json",
       "command": "bun run stats:evidence",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_nist_campaign": {
       "section": "NIST 30-stream fast campaign (Section 5.4)",
       "claim": "Measured 30-stream by 1M-bit seeded fast campaign per layout at alpha 0.01 on nist80022 (90 streams, 9 frequency-family kept tests; dbkey 9/9, multitenant 9/9, eventsourcing 8/9 with the run_test uniformity miss kept as-measured); required minima pinned side-by-side in the record (n=30: 0.9355 vs n=100: 0.9602); SP 800-22 withdrawn legacy, below the 100-stream bar, sanity check only",
       "artifact": "results/statistics-evidence.json",
       "command": "bun run stats:evidence",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_nist_fast_campaign": {
       "section": "NIST fast-campaign raw rows (Section 5.4)",
       "claim": "Per-layout proportion plus uniformity rows backing sec_nist_campaign: 30 streams of 1M bits per layout (dbkey, multitenant, eventsourcing), 9 kept frequency-family tests",
       "artifact": "results/nist-fast-campaign.json",
       "sha256": "516d7acc8867d8dc8fe5f61e65c1830a0a51ba2523409e49cad0e4e12a0dfaf7",
-      "command": "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python src/scripts/nist-bridge.py --campaign --json (per layout, merged under layouts)",
-      "verified": true
+      "command": "GENOID_SEEDED=1 GENOID_STREAMS=30 GENOID_TARGET_BITS=1000000 bun run src/scripts/export-multi-stream.ts && python3 src/scripts/nist-bridge.py --campaign --json",
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_heavy_suites": {
       "section": "Heavy suites (Section 5.4)",
       "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 measured at 8MB per generator (822/823 normal, 0 failed); TestU01 1.2.3 SmallCrush measured on genoid (9/15 pass, 6 named wrap-region failures identical on the v4 control)",
-      "artifact": "results/statistics-evidence.json, src/scripts/run-testu01.sh, results/dieharder-results.md, results/statistics/practrand.txt, results/statistics/testu01.txt",
-      "command": "cargo test -p genoid-stats evidence",
-      "verified": true
+      "artifact": "results/statistics/rust-batteries.md, results/nist-sp800-22-results.json, results/dieharder-results.md",
+      "command": "cargo run -q --release -p genoid-export -- --layout-bits=<layout> --bits=10000000 --out=dist/struct-<layout>.bits.txt; python3 src/scripts/nist-full-battery.py; PractRand 0.96 on a 64MB export; TestU01 1.2.3 SmallCrush on the binary stream",
+      "verified": true,
+      "implementation": "rust+external",
+      "provenance": "NIST, PractRand and SmallCrush re-run on the Rust export; dieharder archived (GSL unavailable on this host)"
     },
     "sec_repair_grid": {
       "section": "Repair-distribution grid (Section 2.4)",
       "claim": "Every measured endpoint mass and fibre frequency matches its closed form across the (ell, min, max) and (m, ell) grids",
       "artifact": "results/repair-grid.json",
-      "command": "bun run bench-repair-grid",
-      "verified": true
+      "command": "cargo run -q -p genoid-bench -- repair-grid",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_workload": {
       "section": "Workload-driven planning (Section 4.3)",
-      "claim": "Layout effect on the workload hot-field query, confirmed on SQLite and via embedded PGlite",
+      "claim": "Seeded trace -> inferred weights -> Smith order -> hot-field lookup latency on the Rust SQLite arm; the PostgreSQL arm is archived",
       "artifact": "results/workload-planning.json, results/workload-planning-regionhot.json",
-      "command": "bun run bench-workload",
-      "verified": true
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500 --out=results/workload-planning.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_microshard": {
       "section": "Microshard head-to-head (Section 4.4)",
-      "claim": "SQL-prunable shard prefix and counter-ordered bursts versus the fixed microshard layout",
+      "claim": "Rust mirror of the fixed 54-bit-time/32-bit-shard layout against tenant-first GenoID: prune, insert, point lookup, frozen-tick burst",
       "artifact": "results/microshard.json",
-      "command": "bun run bench-microshard",
-      "verified": true
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=microshard --rows=200000 --trials=5 --lookups=500 --burst=2000000 --out=results/microshard.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_native": {
       "section": "Native engines (Section 3.2)",
       "claim": "PostgreSQL 18.7 and MySQL 8.0.46 B-tree locality at N=10^5 rows per build, 7 identifier arms, with query plans, storage, and WAL accounting",
       "artifact": "results/db-native.json",
       "command": "bun run bench-db-native --rows=100000 --reps=5 --probes=100",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_cluster": {
       "section": "Local multi-shard experiment (Section 3.4)",
       "claim": "Small local multi-shard scan and versioned resharding: the like-for-like full sweep of five shard files over 100000 rows is 11.89 ms against the frozen single-index 22.72 ms (1.91x), and the 2.38 ms figure is a 20000-row per-shard scan; reshard 51939 rows/s for 20000 rows, dual read 17.39 us versus single-layout 11.41 us (1.52x)",
       "artifact": "results/cluster-experiment.json",
       "command": "bun run bench-cluster",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_direct_construction": {
       "section": "Repair vs direct construction (DA-C1)",
-      "claim": "per-field exact-uniform direct construction is equally O(k); shared pass parity-or-better with zero invalid",
+      "claim": "Per-field direct construction is at parity with the shared pass and non-uniform on dbkey shard and counter",
       "artifact": "results/direct-construction.json",
-      "command": "bun run src/scripts/bench-direct-construction.ts",
-      "verified": true
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=direct --rows=20000 --out=results/direct-construction.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_throughput_holm": {
       "section": "Throughput multiplicity (Table paired)",
       "claim": "Holm-Bonferroni over all welchP in all-results.json; 113/126 significant at family-wise 0.05; throughput records excluded from the randomness family by the assertRandomnessFamily guard (tested, no throughput artifacts in randomness suites)",
       "artifact": "results/throughput-holm.json",
       "command": "bun run src/scripts/throughput-holm.ts",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_dieharder_tally": {
       "section": "dieharder (Section 5.4)",
       "claim": "modal PASS on all 152 rows (38/generator), 0 WEAK/FAILED modal",
       "artifact": "results/dieharder-tally.json",
       "command": "bun run src/scripts/dieharder-tally.ts",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_collision_scope": {
       "section": "Collision scope (Section 5.3)",
       "claim": "0 collisions at 2M full-UUID; 100M run is histogram scope; payload-only model predicts ~4.4 collisions at 100M on 50 bits",
       "artifact": "results/collision-scope.json",
       "command": "derived from e1-production-1500k.json + shard-histogram-100m.json",
-      "verified": true
+      "verified": true,
+      "implementation": "typescript",
+      "provenance": "frozen measurement from the TypeScript reference harness at 23ee0c4 (last pre-Rust tree)"
     },
     "sec_uniformity_guards": {
       "section": "Uniformity guards (Section 4.3)",
       "claim": "layoutUniformityReport flags range clamps and non-divisible allowed-sets; pooled residue check included",
       "artifact": "crates/genoid-bench/src/lib.rs",
       "command": "cargo test -p genoid-bench uniformity",
-      "verified": true
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     },
     "sec_workload_regionhot": {
       "section": "Workload generality (Section 5.6)",
-      "claim": "second skew mix regionhot at parity 1.02x guards favourable-by-construction reading",
+      "claim": "region-hot mix at parity (1.01x, overlapping CIs) guards a favourable-by-construction reading",
       "artifact": "results/workload-planning-regionhot.json",
-      "command": "WORKLOAD_MIX=0.1,0.8,0.1 WORKLOAD_OUT=results/workload-planning-regionhot.json bun run src/scripts/bench-workload.ts",
-      "verified": true
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=200000 --trials=5 --lookups=500 --mix=0.1,0.8,0.1 --out=results/workload-planning-regionhot.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
     }
   },
   "metrics": [
@@ -266,13 +330,13 @@
     {
       "artifact": "results/db-sqlite-composite.json",
       "path": "arms.embedded.shardRangeScanMs.mean",
-      "value": 22.72,
+      "value": 8.77,
       "precision": 2
     },
     {
       "artifact": "results/db-sqlite-composite.json",
       "path": "arms.composite.shardRangeScanMs.mean",
-      "value": 7.38,
+      "value": 1.32,
       "precision": 2
     },
     {
@@ -285,15 +349,16 @@
     "release_identity": {
       "policy": "the manuscript freezes to one release tag; every cited artifact must exist in that tag's tree",
       "package_version": "2.1.0",
-      "frozen_commit": "tag v2.1.0",
+      "frozen_commit": "23ee0c4 for frozen measurements; a release tag is minted from this tree at publication",
       "stale_dois_not_cited": [
         "10.5281/zenodo.21617109 (v1.21.0)",
         "10.5281/zenodo.21618258 (v1.21.2)"
       ],
-      "note": "both Zenodo records precede the RFC 9562 §6.2 monotonicity fix, the E1 production-path rewrite, and the 10^8 histogram, so citing either would point readers at code that does not contain the reported behavior; the canonical resolver is the GitHub repository plus the frozen tag"
+      "note": "SQLite composite, workload, microshard, direct-construction, E1, rejection and DB-locality harnesses, and the NIST, PractRand and SmallCrush batteries, reproduce from the Rust tree. The PostgreSQL nested-loop arm, cluster reshard, and the dieharder row remain frozen at 23ee0c4, the last tree before the Rust port. Release 2.1.0 is archived at doi:10.5281/zenodo.24507837.",
+      "doi": "10.5281/zenodo.24507837"
     },
     "unsupported_claims": [
-      "pg_uuid_v8 baseline described as RFC v8 in related work — corrected to v4-compatible"
+      "pg_uuid_v8 baseline described as RFC v8 in related work \u2014 corrected to v4-compatible"
     ],
     "future_work": [
       "Cluster-scale / secondary-index cost work on InnoDB/MySQL beyond the committed single-host db-native.json benchmark",
@@ -306,5 +371,43 @@
         "note": "measured at 100,000 rows, 5 reps, 3 distributions, 7 arms, 7 workloads, query plans, storage, and WAL accounting; both engines are manuscript claims in Section 3.2"
       }
     ]
+  },
+  "provenance": {
+    "measurement_commit": "23ee0c4",
+    "rust_reproducible": [
+      "sec_composition_correctness",
+      "sec_repair_vs_rejection",
+      "sec_smallcrush",
+      "sec_cross_lang",
+      "sec_db_localities",
+      "sec_db_composite",
+      "sec_workload",
+      "sec_workload_regionhot",
+      "sec_microshard",
+      "sec_direct_construction",
+      "sec_bit_allocation",
+      "sec_repair_grid",
+      "sec_uniformity_guards",
+      "sec_nist"
+    ],
+    "frozen_measurements": [
+      "sec_collision_uniformity",
+      "sec_dieharder",
+      "sec_deployability",
+      "sec_db_composite_repeat_runs",
+      "sec_structured_evidence",
+      "sec_evidence_fixture",
+      "sec_statistics",
+      "sec_seed_plan",
+      "sec_sample_plan",
+      "sec_nist_campaign",
+      "sec_nist_fast_campaign",
+      "sec_native",
+      "sec_cluster",
+      "sec_throughput_holm",
+      "sec_dieharder_tally",
+      "sec_collision_scope"
+    ],
+    "note": "Frozen measurements are reproducible from the named commit, not from the Rust tree; the manuscript states which side each number comes from."
   }
 }
