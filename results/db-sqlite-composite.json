@@ -1,719 +1,615 @@
 {
-  "experiment": "db-sqlite-composite",
-  "description": "Six-arm SQLite composite-key comparison under WITHOUT ROWID clustered storage; the only variable is where the shard field resides",
-  "engine": "sqlite",
-  "rows": 100000,
-  "trials": 10,
-  "lookupsPerTrial": 1000,
   "arms": {
     "composite": {
-      "insertRowsPerSec": {
-        "mean": 250028.929919321,
-        "ci95": [
-          230504.2106697713,
-          269553.6491688707
-        ]
-      },
-      "pointLookupUs": {
-        "mean": 6751.494679999999,
-        "ci95": [
-          6151.551319725728,
-          7351.43804027427
-        ]
-      },
-      "shardRangeScanMs": {
-        "mean": 7.383379999999579,
-        "ci95": [
-          5.62182463388082,
-          9.144935366118338
-        ]
-      },
-      "keyEncoding": "INTEGER+BLOB(16)",
+      "bytesPerRow": 29.16352,
       "ddl": "CREATE TABLE ids (shard INTEGER, id BLOB(16), val INTEGER, PRIMARY KEY (shard, id)) WITHOUT ROWID",
-      "bytesPerRow": 30.228479999999998,
+      "insertRowsPerSec": {
+        "ci95": [
+          1082578.3451172896,
+          1121027.082602825
+        ],
+        "mean": 1101802.7138600573
+      },
       "integrityOk": true,
-      "freelistCountMax": 0,
+      "pageCount": 712,
+      "pageSize": 4096,
       "perTrial": [
         {
-          "insertRowsPerSec": 215014.92203558923,
-          "pointLookupUs": 6087.4113,
-          "shardRangeScanMs": 5.992699999999786,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1077893.8480221843,
+          "pageCount": 712,
+          "pointLookupUs": 2684.6237200000005,
+          "shardRangeScanMs": 1.3387850000000001
         },
         {
-          "insertRowsPerSec": 241259.06349986768,
-          "pointLookupUs": 8088.968599999999,
-          "shardRangeScanMs": 9.71060000000034,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1067311.0948749376,
+          "pageCount": 712,
+          "pointLookupUs": 2652.50648,
+          "shardRangeScanMs": 1.346575
         },
         {
-          "insertRowsPerSec": 238609.2706382714,
-          "pointLookupUs": 6092.539099999998,
-          "shardRangeScanMs": 5.544600000001083,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1047786.7124529901,
+          "pageCount": 712,
+          "pointLookupUs": 2167.35238,
+          "shardRangeScanMs": 1.354391
         },
         {
-          "insertRowsPerSec": 272782.8212290499,
-          "pointLookupUs": 7065.344400000002,
-          "shardRangeScanMs": 8.926699999999983,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1101968.5190955827,
+          "pageCount": 712,
+          "pointLookupUs": 2582.0837800000004,
+          "shardRangeScanMs": 1.350525
         },
         {
-          "insertRowsPerSec": 230213.44239311526,
-          "pointLookupUs": 8220.4924,
-          "shardRangeScanMs": 5.50159999999596,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1151857.4276950296,
+          "pageCount": 712,
+          "pointLookupUs": 2514.92006,
+          "shardRangeScanMs": 1.276859
         },
         {
-          "insertRowsPerSec": 264958.56710407196,
-          "pointLookupUs": 6177.7523,
-          "shardRangeScanMs": 5.702599999996892,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1112025.8635864975,
+          "pageCount": 712,
+          "pointLookupUs": 2736.2769300000004,
+          "shardRangeScanMs": 1.3817510000000002
         },
         {
-          "insertRowsPerSec": 286834.0037122069,
-          "pointLookupUs": 6135.527200000004,
-          "shardRangeScanMs": 12.231299999999464,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1117660.8520733393,
+          "pageCount": 712,
+          "pointLookupUs": 2450.36783,
+          "shardRangeScanMs": 1.341877
         },
         {
-          "insertRowsPerSec": 207452.69663611162,
-          "pointLookupUs": 6849.5813999999955,
-          "shardRangeScanMs": 5.451499999995576,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1100313.0786821558,
+          "pageCount": 712,
+          "pointLookupUs": 2307.54589,
+          "shardRangeScanMs": 1.2754299999999998
         },
         {
-          "insertRowsPerSec": 276186.94099763443,
-          "pointLookupUs": 5927.834000000003,
-          "shardRangeScanMs": 5.402600000001257,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1134897.3103489843,
+          "pageCount": 712,
+          "pointLookupUs": 2439.88143,
+          "shardRangeScanMs": 1.3068039999999999
         },
         {
-          "insertRowsPerSec": 266977.5709472912,
-          "pointLookupUs": 6869.496099999989,
-          "shardRangeScanMs": 9.369600000005448,
-          "bytesPerRow": 30.22848,
-          "pageCount": 738,
-          "pageSize": 4096
+          "bytesPerRow": 29.16352,
+          "insertRowsPerSec": 1106312.431768872,
+          "pageCount": 712,
+          "pointLookupUs": 2523.3005900000003,
+          "shardRangeScanMs": 1.2682870000000002
         }
-      ]
+      ],
+      "pointLookupUs": {
+        "ci95": [
+          2397.720585379467,
+          2614.051232620533
+        ],
+        "mean": 2505.885909
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          1.2996907854873785,
+          1.3485660145126215
+        ],
+        "mean": 1.3241284
+      }
     },
     "composite-indexed": {
-      "insertRowsPerSec": {
-        "mean": 154998.64981132362,
-        "ci95": [
-          149866.88440149915,
-          160130.41522114808
-        ]
-      },
-      "pointLookupUs": {
-        "mean": 15.099010000002455,
-        "ci95": [
-          13.70791962073361,
-          16.4901003792713
-        ]
-      },
-      "shardRangeScanMs": {
-        "mean": 5.7315599999987175,
-        "ci95": [
-          5.370383853092919,
-          6.092736146904516
-        ]
-      },
-      "keyEncoding": "INTEGER+BLOB(16)",
+      "bytesPerRow": 54.31295999999999,
       "ddl": "CREATE TABLE ids (shard INTEGER, id BLOB(16), val INTEGER, PRIMARY KEY (shard, id)) WITHOUT ROWID; CREATE INDEX idx_id ON ids(id)",
-      "bytesPerRow": 56.44288,
+      "insertRowsPerSec": {
+        "ci95": [
+          604791.5738287313,
+          653061.3231383675
+        ],
+        "mean": 628926.4484835494
+      },
       "integrityOk": true,
-      "freelistCountMax": 0,
+      "pageCount": 1326,
+      "pageSize": 4096,
       "perTrial": [
         {
-          "insertRowsPerSec": 136805.3809386872,
-          "pointLookupUs": 17.5685000000085,
-          "shardRangeScanMs": 5.5257999999885214,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 636472.8001280329,
+          "pageCount": 1326,
+          "pointLookupUs": 3.63591,
+          "shardRangeScanMs": 1.368158
         },
         {
-          "insertRowsPerSec": 159082.84286767122,
-          "pointLookupUs": 14.167700000005425,
-          "shardRangeScanMs": 6.057100000005448,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 647388.7922653924,
+          "pageCount": 1326,
+          "pointLookupUs": 3.35591,
+          "shardRangeScanMs": 1.351864
         },
         {
-          "insertRowsPerSec": 156377.8633373196,
-          "pointLookupUs": 17.146999999997206,
-          "shardRangeScanMs": 5.511999999987893,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 643252.941446145,
+          "pageCount": 1326,
+          "pointLookupUs": 3.3654,
+          "shardRangeScanMs": 1.306726
         },
         {
-          "insertRowsPerSec": 149320.34604691752,
-          "pointLookupUs": 14.595500000010361,
-          "shardRangeScanMs": 5.412800000005518,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 641654.5735633324,
+          "pageCount": 1326,
+          "pointLookupUs": 3.45776,
+          "shardRangeScanMs": 1.335616
         },
         {
-          "insertRowsPerSec": 153892.62942023782,
-          "pointLookupUs": 14.36479999999574,
-          "shardRangeScanMs": 5.383299999986775,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 635542.3284791373,
+          "pageCount": 1326,
+          "pointLookupUs": 3.2525,
+          "shardRangeScanMs": 1.427486
         },
         {
-          "insertRowsPerSec": 159475.13543425858,
-          "pointLookupUs": 14.444799999997485,
-          "shardRangeScanMs": 5.772899999996298,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 646801.5540261114,
+          "pageCount": 1326,
+          "pointLookupUs": 3.2842000000000002,
+          "shardRangeScanMs": 1.3537709999999998
         },
         {
-          "insertRowsPerSec": 159382.5138893912,
-          "pointLookupUs": 16.86250000000291,
-          "shardRangeScanMs": 5.422700000010082,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 638252.7682394802,
+          "pageCount": 1326,
+          "pointLookupUs": 4.97891,
+          "shardRangeScanMs": 2.146504
         },
         {
-          "insertRowsPerSec": 159634.50084686183,
-          "pointLookupUs": 14.322099999990314,
-          "shardRangeScanMs": 7.0495000000082655,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 645151.1676926463,
+          "pageCount": 1326,
+          "pointLookupUs": 3.39447,
+          "shardRangeScanMs": 1.37127
         },
         {
-          "insertRowsPerSec": 158821.01443429035,
-          "pointLookupUs": 16.437300000005052,
-          "shardRangeScanMs": 5.610200000010082,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 635908.165983554,
+          "pageCount": 1326,
+          "pointLookupUs": 5.507619999999999,
+          "shardRangeScanMs": 1.756166
         },
         {
-          "insertRowsPerSec": 157194.2708976009,
-          "pointLookupUs": 11.079900000011548,
-          "shardRangeScanMs": 5.569299999988289,
-          "bytesPerRow": 56.44288,
-          "pageCount": 1378,
-          "pageSize": 4096
+          "bytesPerRow": 54.31296,
+          "insertRowsPerSec": 518839.39301166194,
+          "pageCount": 1326,
+          "pointLookupUs": 5.73922,
+          "shardRangeScanMs": 2.12511
         }
-      ]
-    },
-    "embedded": {
-      "insertRowsPerSec": {
-        "mean": 290749.4132181948,
-        "ci95": [
-          274136.4145703379,
-          307362.41186605167
-        ]
-      },
+      ],
       "pointLookupUs": {
-        "mean": 11.710989999999583,
         "ci95": [
-          10.988279870808439,
-          12.433700129190727
-        ]
+          3.3795243197209595,
+          4.6148556802790415
+        ],
+        "mean": 3.9971900000000007
       },
       "shardRangeScanMs": {
-        "mean": 22.7214799999987,
         "ci95": [
-          21.208202312644485,
-          24.234757687352914
-        ]
-      },
-      "keyEncoding": "BLOB(16)",
-      "ddl": "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID",
-      "bytesPerRow": 28.38528,
-      "integrityOk": true,
-      "freelistCountMax": 0,
-      "perTrial": [
-        {
-          "insertRowsPerSec": 226699.17835150185,
-          "pointLookupUs": 11.139999999999418,
-          "shardRangeScanMs": 28.53639999999723,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 305960.7580850967,
-          "pointLookupUs": 11.198399999993853,
-          "shardRangeScanMs": 22.297999999995227,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 299645.7587839626,
-          "pointLookupUs": 11.322099999990314,
-          "shardRangeScanMs": 22.108699999997043,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 298357.3043536984,
-          "pointLookupUs": 11.588300000003073,
-          "shardRangeScanMs": 21.95789999999397,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 291077.2594726757,
-          "pointLookupUs": 11.301999999996042,
-          "shardRangeScanMs": 22.2329000000027,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 302485.82853892207,
-          "pointLookupUs": 14.516900000002352,
-          "shardRangeScanMs": 22.09209999999439,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 295403.2594204805,
-          "pointLookupUs": 11.479000000006636,
-          "shardRangeScanMs": 23.286099999997532,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 299453.01911529264,
-          "pointLookupUs": 11.622499999997672,
-          "shardRangeScanMs": 21.12630000000354,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 302098.92289648973,
-          "pointLookupUs": 11.797700000010082,
-          "shardRangeScanMs": 21.57719999999972,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 286312.84316382837,
-          "pointLookupUs": 11.142999999996391,
-          "shardRangeScanMs": 21.999200000005658,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        }
-      ]
-    },
-    "embedded56": {
-      "insertRowsPerSec": {
-        "mean": 233714.2843354981,
-        "ci95": [
-          198944.79946942977,
-          268483.7692015664
-        ]
-      },
-      "pointLookupUs": {
-        "mean": 14.189500000000407,
-        "ci95": [
-          12.702072139184786,
-          15.67692786081603
-        ]
-      },
-      "shardRangeScanMs": {
-        "mean": 29.946430000000692,
-        "ci95": [
-          26.13149157510786,
-          33.761368424893526
-        ]
-      },
-      "keyEncoding": "BLOB(16)",
-      "ddl": "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID",
-      "bytesPerRow": 28.38528,
-      "integrityOk": true,
-      "freelistCountMax": 0,
-      "perTrial": [
-        {
-          "insertRowsPerSec": 188280.05603967715,
-          "pointLookupUs": 11.898700000005192,
-          "shardRangeScanMs": 22.359400000001187,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 304730.4217560368,
-          "pointLookupUs": 14.423099999999977,
-          "shardRangeScanMs": 27.35910000000149,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 284258.8802474179,
-          "pointLookupUs": 12.116900000008172,
-          "shardRangeScanMs": 22.4548000000068,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 296747.00003620476,
-          "pointLookupUs": 16.768799999990733,
-          "shardRangeScanMs": 29.68510000000242,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 213104.24910693517,
-          "pointLookupUs": 11.425499999997555,
-          "shardRangeScanMs": 26.510500000003958,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 221379.40622501262,
-          "pointLookupUs": 14.626899999988382,
-          "shardRangeScanMs": 38.204100000002654,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 239313.85845015803,
-          "pointLookupUs": 16.243000000002212,
-          "shardRangeScanMs": 32.3469000000041,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 198882.3211317011,
-          "pointLookupUs": 12.960800000000745,
-          "shardRangeScanMs": 32.13509999999951,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 232935.00670736167,
-          "pointLookupUs": 17.207200000004377,
-          "shardRangeScanMs": 32.11499999999069,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        },
-        {
-          "insertRowsPerSec": 157511.64365447534,
-          "pointLookupUs": 14.224100000006729,
-          "shardRangeScanMs": 36.29429999999411,
-          "bytesPerRow": 28.38528,
-          "pageCount": 693,
-          "pageSize": 4096
-        }
-      ]
+          1.3485119140283068,
+          1.760022285971693
+        ],
+        "mean": 1.5542671
+      }
     },
     "concatenated": {
-      "insertRowsPerSec": {
-        "mean": 233575.15234805393,
-        "ci95": [
-          214983.3871366179,
-          252166.91755948996
-        ]
-      },
-      "pointLookupUs": {
-        "mean": 12.769089999997231,
-        "ci95": [
-          11.172271659113733,
-          14.365908340880729
-        ]
-      },
-      "shardRangeScanMs": {
-        "mean": 21.237059999998017,
-        "ci95": [
-          20.03372204013673,
-          22.440397959859304
-        ]
-      },
-      "keyEncoding": "TEXT",
+      "bytesPerRow": 52.14208000000001,
       "ddl": "CREATE TABLE ids (id TEXT PRIMARY KEY, val INTEGER) WITHOUT ROWID",
-      "bytesPerRow": 52.42880000000001,
+      "insertRowsPerSec": {
+        "ci95": [
+          1059029.201240939,
+          1133185.5150234029
+        ],
+        "mean": 1096107.358132171
+      },
       "integrityOk": true,
-      "freelistCountMax": 0,
+      "pageCount": 1273,
+      "pageSize": 4096,
       "perTrial": [
         {
-          "insertRowsPerSec": 161933.0400402114,
-          "pointLookupUs": 11.468799999987823,
-          "shardRangeScanMs": 19.78519999999844,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1105730.8948664651,
+          "pageCount": 1273,
+          "pointLookupUs": 2.31435,
+          "shardRangeScanMs": 8.008191
         },
         {
-          "insertRowsPerSec": 231471.3546097197,
-          "pointLookupUs": 11.41820000000007,
-          "shardRangeScanMs": 20.751600000003236,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1112800.5896952886,
+          "pageCount": 1273,
+          "pointLookupUs": 2.27316,
+          "shardRangeScanMs": 7.506634
         },
         {
-          "insertRowsPerSec": 241701.01439498938,
-          "pointLookupUs": 12.458099999988917,
-          "shardRangeScanMs": 22.373300000006566,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1118989.0301141322,
+          "pageCount": 1273,
+          "pointLookupUs": 2.29842,
+          "shardRangeScanMs": 7.558848
         },
         {
-          "insertRowsPerSec": 238349.5343484289,
-          "pointLookupUs": 12.12949999999546,
-          "shardRangeScanMs": 19.988899999996647,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1132298.530235745,
+          "pageCount": 1273,
+          "pointLookupUs": 2.34495,
+          "shardRangeScanMs": 8.441867
         },
         {
-          "insertRowsPerSec": 238740.120635383,
-          "pointLookupUs": 12.095199999996112,
-          "shardRangeScanMs": 20.38279999999213,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1095379.0220085853,
+          "pageCount": 1273,
+          "pointLookupUs": 2.30271,
+          "shardRangeScanMs": 7.644838999999999
         },
         {
-          "insertRowsPerSec": 237420.68071833107,
-          "pointLookupUs": 16.932199999995646,
-          "shardRangeScanMs": 23.7954000000027,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1110882.1829794697,
+          "pageCount": 1273,
+          "pointLookupUs": 2.46878,
+          "shardRangeScanMs": 7.620836
         },
         {
-          "insertRowsPerSec": 241252.31180028289,
-          "pointLookupUs": 16.91960000000836,
-          "shardRangeScanMs": 21.948999999993248,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1116478.4572411359,
+          "pageCount": 1273,
+          "pointLookupUs": 2.4929,
+          "shardRangeScanMs": 7.678132
         },
         {
-          "insertRowsPerSec": 242279.1098956277,
-          "pointLookupUs": 11.19550000000163,
-          "shardRangeScanMs": 23.99529999999504,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1116311.8218370797,
+          "pageCount": 1273,
+          "pointLookupUs": 2.34739,
+          "shardRangeScanMs": 7.67056
         },
         {
-          "insertRowsPerSec": 256273.5771691004,
-          "pointLookupUs": 11.146999999997206,
-          "shardRangeScanMs": 19.623500000001513,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 1123978.7571162046,
+          "pageCount": 1273,
+          "pointLookupUs": 2.5235600000000002,
+          "shardRangeScanMs": 7.5565370000000005
         },
         {
-          "insertRowsPerSec": 246330.77986846425,
-          "pointLookupUs": 11.926800000001094,
-          "shardRangeScanMs": 19.725599999990663,
-          "bytesPerRow": 52.4288,
-          "pageCount": 1280,
-          "pageSize": 4096
+          "bytesPerRow": 52.14208,
+          "insertRowsPerSec": 928224.2952276035,
+          "pageCount": 1273,
+          "pointLookupUs": 2.14458,
+          "shardRangeScanMs": 8.048309
         }
-      ]
+      ],
+      "pointLookupUs": {
+        "ci95": [
+          2.2798270138995984,
+          2.4223329861004017
+        ],
+        "mean": 2.35108
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          7.5885425137188545,
+          7.958408086281144
+        ],
+        "mean": 7.773475299999999
+      }
+    },
+    "embedded": {
+      "bytesPerRow": 27.320320000000002,
+      "ddl": "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID",
+      "insertRowsPerSec": {
+        "ci95": [
+          1179443.070779467,
+          1233695.6694684657
+        ],
+        "mean": 1206569.3701239664
+      },
+      "integrityOk": true,
+      "pageCount": 667,
+      "pageSize": 4096,
+      "perTrial": [
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1199383.8285519197,
+          "pageCount": 667,
+          "pointLookupUs": 3.77161,
+          "shardRangeScanMs": 8.370019
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1095824.0970886124,
+          "pageCount": 667,
+          "pointLookupUs": 3.00587,
+          "shardRangeScanMs": 10.12768
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1190873.006374386,
+          "pageCount": 667,
+          "pointLookupUs": 2.01324,
+          "shardRangeScanMs": 8.30883
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1239899.099987001,
+          "pageCount": 667,
+          "pointLookupUs": 2.42382,
+          "shardRangeScanMs": 8.537233
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1244101.2649163231,
+          "pageCount": 667,
+          "pointLookupUs": 3.32168,
+          "shardRangeScanMs": 8.813393
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1230034.2380030148,
+          "pageCount": 667,
+          "pointLookupUs": 2.2670200000000005,
+          "shardRangeScanMs": 8.868147
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1240891.4688401294,
+          "pageCount": 667,
+          "pointLookupUs": 2.0786000000000002,
+          "shardRangeScanMs": 8.326407
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1191790.593621122,
+          "pageCount": 667,
+          "pointLookupUs": 2.6519999999999997,
+          "shardRangeScanMs": 8.593407000000001
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1219163.1279034524,
+          "pageCount": 667,
+          "pointLookupUs": 2.55233,
+          "shardRangeScanMs": 8.479548999999999
+        },
+        {
+          "bytesPerRow": 27.32032,
+          "insertRowsPerSec": 1213732.9759537042,
+          "pageCount": 667,
+          "pointLookupUs": 1.9921799999999998,
+          "shardRangeScanMs": 9.233158
+        }
+      ],
+      "pointLookupUs": {
+        "ci95": [
+          2.2388265432092025,
+          2.9768434567907986
+        ],
+        "mean": 2.6078350000000006
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          8.41955798685543,
+          9.112006613144572
+        ],
+        "mean": 8.765782300000001
+      }
+    },
+    "embedded56": {
+      "bytesPerRow": 27.484159999999996,
+      "ddl": "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID",
+      "insertRowsPerSec": {
+        "ci95": [
+          1219996.3186776857,
+          1241010.9989933223
+        ],
+        "mean": 1230503.658835504
+      },
+      "integrityOk": true,
+      "pageCount": 671,
+      "pageSize": 4096,
+      "perTrial": [
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1202549.7036039669,
+          "pageCount": 671,
+          "pointLookupUs": 2.65189,
+          "shardRangeScanMs": 7.756454000000001
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1213438.0645255155,
+          "pageCount": 671,
+          "pointLookupUs": 2.08465,
+          "shardRangeScanMs": 7.436493
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1236254.1366145134,
+          "pageCount": 671,
+          "pointLookupUs": 2.3968100000000003,
+          "shardRangeScanMs": 8.42245
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1216171.3427806173,
+          "pageCount": 671,
+          "pointLookupUs": 2.78631,
+          "shardRangeScanMs": 7.528259
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1220608.8526341477,
+          "pageCount": 671,
+          "pointLookupUs": 2.00956,
+          "shardRangeScanMs": 7.892765
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1248841.0442898727,
+          "pageCount": 671,
+          "pointLookupUs": 3.65119,
+          "shardRangeScanMs": 8.304321999999999
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1255290.5002690402,
+          "pageCount": 671,
+          "pointLookupUs": 2.24143,
+          "shardRangeScanMs": 7.678671
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1229654.475208186,
+          "pageCount": 671,
+          "pointLookupUs": 2.49926,
+          "shardRangeScanMs": 7.638187
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1241798.0172310402,
+          "pageCount": 671,
+          "pointLookupUs": 1.9804400000000002,
+          "shardRangeScanMs": 7.413755999999999
+        },
+        {
+          "bytesPerRow": 27.48416,
+          "insertRowsPerSec": 1240430.4511981418,
+          "pageCount": 671,
+          "pointLookupUs": 1.9682400000000002,
+          "shardRangeScanMs": 7.487259
+        }
+      ],
+      "pointLookupUs": {
+        "ci95": [
+          2.1055655052247078,
+          2.7483904947752933
+        ],
+        "mean": 2.4269780000000005
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          7.53656334541955,
+          7.9751598545804505
+        ],
+        "mean": 7.7558616
+      }
     },
     "expression-index": {
-      "insertRowsPerSec": {
-        "mean": 140542.79218612768,
-        "ci95": [
-          135815.42977898807,
-          145270.1545932673
-        ]
-      },
-      "pointLookupUs": {
-        "mean": 12.229729999999108,
-        "ci95": [
-          11.672531774673155,
-          12.786928225325061
-        ]
-      },
-      "shardRangeScanMs": {
-        "mean": 30.617450000003736,
-        "ci95": [
-          28.188712435884778,
-          33.04618756412269
-        ]
-      },
-      "keyEncoding": "BLOB(16)",
+      "bytesPerRow": 54.10816,
       "ddl": "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID; CREATE INDEX idx_shard_expr ON ids((substr(hex(id),14,2)))",
-      "bytesPerRow": 54.84544000000001,
+      "insertRowsPerSec": {
+        "ci95": [
+          567549.9478766669,
+          579298.6306328189
+        ],
+        "mean": 573424.2892547429
+      },
       "integrityOk": true,
-      "freelistCountMax": 0,
+      "pageCount": 1321,
+      "pageSize": 4096,
       "perTrial": [
         {
-          "insertRowsPerSec": 124844.0229987651,
-          "pointLookupUs": 11.349600000001374,
-          "shardRangeScanMs": 29.408600000009756,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 577281.1166630352,
+          "pageCount": 1321,
+          "pointLookupUs": 2.6903400000000004,
+          "shardRangeScanMs": 7.764177
         },
         {
-          "insertRowsPerSec": 141208.23413454904,
-          "pointLookupUs": 11.923499999989872,
-          "shardRangeScanMs": 29.825299999996787,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 564919.4277452065,
+          "pageCount": 1321,
+          "pointLookupUs": 2.7476300000000005,
+          "shardRangeScanMs": 7.724103
         },
         {
-          "insertRowsPerSec": 142078.5725763622,
-          "pointLookupUs": 13.606599999999162,
-          "shardRangeScanMs": 32.586000000010245,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 550500.0354219248,
+          "pageCount": 1321,
+          "pointLookupUs": 2.57154,
+          "shardRangeScanMs": 7.732661
         },
         {
-          "insertRowsPerSec": 133636.95649849754,
-          "pointLookupUs": 11.847300000008545,
-          "shardRangeScanMs": 26.63979999998992,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 576706.9061026865,
+          "pageCount": 1321,
+          "pointLookupUs": 2.61139,
+          "shardRangeScanMs": 7.832052000000001
         },
         {
-          "insertRowsPerSec": 143798.42681645087,
-          "pointLookupUs": 12.364900000000489,
-          "shardRangeScanMs": 28.760699999998906,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 571391.1404112361,
+          "pageCount": 1321,
+          "pointLookupUs": 2.52266,
+          "shardRangeScanMs": 7.748632
         },
         {
-          "insertRowsPerSec": 142766.3026982552,
-          "pointLookupUs": 11.673099999999977,
-          "shardRangeScanMs": 29.249700000000303,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 580412.6966438217,
+          "pageCount": 1321,
+          "pointLookupUs": 2.4990599999999996,
+          "shardRangeScanMs": 7.773306
         },
         {
-          "insertRowsPerSec": 147555.60854441283,
-          "pointLookupUs": 11.879900000014459,
-          "shardRangeScanMs": 30.150400000013178,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 577556.5153633584,
+          "pageCount": 1321,
+          "pointLookupUs": 2.69119,
+          "shardRangeScanMs": 8.245672
         },
         {
-          "insertRowsPerSec": 140753.9570159932,
-          "pointLookupUs": 11.641799999997602,
-          "shardRangeScanMs": 30.791700000001583,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 582685.4007636769,
+          "pageCount": 1321,
+          "pointLookupUs": 2.5002899999999997,
+          "shardRangeScanMs": 7.804913
         },
         {
-          "insertRowsPerSec": 145324.3559696869,
-          "pointLookupUs": 12.480199999990873,
-          "shardRangeScanMs": 29.47840000000724,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 578790.0063848641,
+          "pageCount": 1321,
+          "pointLookupUs": 2.42998,
+          "shardRangeScanMs": 7.818858999999999
         },
         {
-          "insertRowsPerSec": 143461.4846083039,
-          "pointLookupUs": 13.530399999988731,
-          "shardRangeScanMs": 39.28390000000945,
-          "bytesPerRow": 54.84544,
-          "pageCount": 1339,
-          "pageSize": 4096
+          "bytesPerRow": 54.10816,
+          "insertRowsPerSec": 573999.647047617,
+          "pageCount": 1321,
+          "pointLookupUs": 2.53056,
+          "shardRangeScanMs": 7.8091610000000005
         }
-      ]
+      ],
+      "pointLookupUs": {
+        "ci95": [
+          2.5158402220448095,
+          2.643087777955191
+        ],
+        "mean": 2.579464
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          7.730989113445137,
+          7.919718086554862
+        ],
+        "mean": 7.8253536
+      }
     }
   },
-  "queryPlans": {
-    "composite_bare_id_lookup": [
-      {
-        "id": 2,
-        "parent": 0,
-        "notused": 215,
-        "detail": "SCAN ids"
-      }
-    ],
-    "composite_indexed_bare_id_lookup": [
-      {
-        "id": 3,
-        "parent": 0,
-        "notused": 62,
-        "detail": "SEARCH ids USING INDEX idx_id (id=?)"
-      }
-    ],
-    "expression_index_shard_scan": [
-      {
-        "id": 3,
-        "parent": 0,
-        "notused": 63,
-        "detail": "SEARCH ids USING INDEX idx_shard_expr (<expr>=?)"
-      }
-    ]
-  },
-  "derived": {
-    "secondary_index_storage_ratio": 1.9884559884559885,
-    "secondary_index_insert_ratio": 0.5331004733447351,
-    "secondary_index_lookup_ratio": 1.289302612332774,
-    "concatenated_storage_ratio": 1.8470418470418473,
-    "concatenated_insert_ratio": 0.8033555416765912,
-    "embedded_off56_lookup_ratio": 1.211639664964355,
-    "composite_insert_ratio_vs_embedded": 0.8599464643861041,
-    "composite_shard_scan_ratio_vs_embedded": 0.32495154364944545,
-    "expression_index_storage_ratio": 1.9321789321789324,
-    "expression_index_insert_ratio": 0.48338117222839044,
-    "expression_index_lookup_ratio": 1.0442951449877034,
-    "expression_index_shard_scan_ratio_vs_embedded": 1.3475112536685765
-  },
+  "description": "Six-arm SQLite composite-key comparison under WITHOUT ROWID clustered storage",
+  "engine": "sqlite",
   "environment": {
-    "os": "win32 10.0.26300 x64",
-    "cpuModel": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
-    "logicalCores": 4,
-    "runtime": "Bun 1.4.4",
-    "commitSha": "2643e61d1b9f47bfa828691746a513490a3af8f4",
-    "generatedAt": "2026-11-13T16:03:48.683Z"
+    "arch": "x86_64",
+    "os": "linux",
+    "runtime": "rust 1.31.1"
   },
-  "elapsedMsTotal": 107030.46
+  "experiment": "db-sqlite-composite",
+  "lookupsPerTrial": 100,
+  "rows": 100000,
+  "trials": 10
 }

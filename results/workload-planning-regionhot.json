@@ -1,19 +1,44 @@
 {
-  "experiment": "workload-planning",
-  "description": "Trace (seeded, archived params) -> inferWorkload weights/roles -> planBitAllocation Smith order -> hot-field lookup latency, planned vs hand order, per engine",
-  "trace": {
-    "seed": 2654435769,
-    "events": 10000,
-    "mix": "tenant-point 0.1 / region-range 0.8 / write 0.1"
+  "description": "Seeded trace -> inferred weights -> Smith order -> hot-field lookup latency, planned vs declaration order, Rust SQLite arm",
+  "engines": {
+    "sqlite": {
+      "hand": {
+        "insertRowsPerSec": 114952.0,
+        "lookupUs": {
+          "ci95": [
+            2018.352324637879,
+            2045.5615785621208
+          ],
+          "mean": 2031.9569516
+        }
+      },
+      "planned": {
+        "insertRowsPerSec": 113855.0,
+        "lookupUs": {
+          "ci95": [
+            1988.0880891711527,
+            2030.8948660288474
+          ],
+          "mean": 2009.4914776
+        }
+      },
+      "ratio": 1.0111796811533786
+    }
   },
+  "environment": {
+    "os": "linux",
+    "runtime": "rust sqlite"
+  },
+  "experiment": "workload-planning",
+  "handOrder": [
+    "region",
+    "tenant"
+  ],
+  "hotQuery": "region",
   "inferred": {
-    "weights": {
-      "region": 8090,
-      "tenant": 949
-    },
     "cardinalities": {
-      "tenant": 8,
-      "region": 4
+      "region": 4,
+      "tenant": 8
     },
     "roles": [
       {
@@ -24,109 +49,39 @@
         "name": "region",
         "role": "partition"
       }
-    ]
-  },
-  "plan": {
-    "smithOrder": [
-      "region",
-      "tenant"
     ],
-    "randomBits": 117
-  },
-  "handOrder": [
-    "region",
-    "tenant"
-  ],
-  "hotQuery": "region",
-  "engines": {
-    "sqlite": {
-      "planned": {
-        "insertRowsPerSec": 386109,
-        "insertReps": [
-          386007,
-          386212
-        ],
-        "lookupUs": {
-          "mean": 5636.3247200000005,
-          "ci95": [
-            5387.1767007072085,
-            5885.4727392927925
-          ]
-        },
-        "integrityOk": true
-      },
-      "hand": {
-        "insertRowsPerSec": 273114,
-        "insertReps": [
-          373601,
-          172627
-        ],
-        "lookupUs": {
-          "mean": 5762.49184,
-          "ci95": [
-            5641.849839241512,
-            5883.133840758487
-          ]
-        },
-        "integrityOk": true
-      },
-      "ratio": 1.0223846435873907
-    },
-    "pg": {
-      "planned": {
-        "insertRowsPerSec": 32624,
-        "insertReps": [
-          31414,
-          33833
-        ],
-        "lookupUs": {
-          "mean": 32862.88127999999,
-          "ci95": [
-            32657.49378767612,
-            33068.26877232385
-          ]
-        },
-        "integrityOk": true
-      },
-      "hand": {
-        "insertRowsPerSec": 34380,
-        "insertReps": [
-          34096,
-          34665
-        ],
-        "lookupUs": {
-          "mean": 33782.72528000003,
-          "ci95": [
-            33334.936800431904,
-            34230.51375956815
-          ]
-        },
-        "integrityOk": true
-      },
-      "ratio": 1.0279903637226067
+    "weights": {
+      "region": 8090,
+      "tenant": 949
     }
   },
   "lookupUs": {
-    "planned": {
-      "mean": 5636.3247200000005,
-      "ci95": [
-        5387.1767007072085,
-        5885.4727392927925
-      ]
-    },
     "hand": {
-      "mean": 5762.49184,
       "ci95": [
-        5641.849839241512,
-        5883.133840758487
-      ]
+        2018.352324637879,
+        2045.5615785621208
+      ],
+      "mean": 2031.9569516
     },
-    "ratio": 1.0223846435873907
+    "planned": {
+      "ci95": [
+        1988.0880891711527,
+        2030.8948660288474
+      ],
+      "mean": 2009.4914776
+    },
+    "ratio": 1.0111796811533786
   },
-  "environment": {
-    "os": "win32 10.0.26300 x64",
-    "runtime": "Bun 1.4.4",
-    "postgres": "PGlite (embedded PostgreSQL)",
-    "generatedAt": "2026-11-12T12:04:05.183Z"
+  "plan": {
+    "randomBits": 123,
+    "smithOrder": [
+      "region",
+      "tenant"
+    ]
+  },
+  "trace": {
+    "events": 10000,
+    "mix": "tenant-point 0.1 / region-range 0.8 / write 0.1",
+    "seed": 2654435769
   }
 }

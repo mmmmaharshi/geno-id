@@ -1,24 +1,27 @@
 {
+  "environment": {
+    "os": "linux",
+    "runtime": "rust"
+  },
   "experiment": "direct-construction",
-  "generatedAt": "2026-11-29T11:04:28.676Z",
   "nPerLayoutPerArm": 20000,
   "rows": [
     {
       "directInvalid": 0,
-      "directOpsPerSec": 350961,
+      "directOpsPerSec": 1698585.0,
       "layout": "dbkey",
       "nonUniformFields": [
         "shard",
         "counter"
       ],
-      "sharedOpsPerSec": 488373
+      "sharedOpsPerSec": 1742258.0
     },
     {
       "directInvalid": 0,
-      "directOpsPerSec": 374726,
+      "directOpsPerSec": 1611779.0,
       "layout": "multitenant",
       "nonUniformFields": [],
-      "sharedOpsPerSec": 1151172
+      "sharedOpsPerSec": 1419021.0
     }
   ]
 }

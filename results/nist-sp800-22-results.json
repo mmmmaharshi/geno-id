@@ -1,5 +1,12 @@
 {
   "alpha": 0.01,
+  "draws": 1,
+  "draw_model": "one fresh CSPRNG export per layout per run; reruns are independent draws",
+  "bit_files": {
+    "dbkey": "/home/maharshi/Desktop/geno-id/dist/struct-dbkey.bits.txt",
+    "multitenant": "/home/maharshi/Desktop/geno-id/dist/struct-multitenant.bits.txt",
+    "eventsourcing": "/home/maharshi/Desktop/geno-id/dist/struct-eventsourcing.bits.txt"
+  },
   "total_tests": 123,
   "passed": 123,
   "failed": 0,
@@ -7,739 +14,739 @@
     {
       "layout": "dbkey",
       "test": "Frequency",
-      "p_value": 0.660258,
+      "p_value": 0.015449,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "BlockFrequency",
-      "p_value": 0.128747,
+      "p_value": 0.954575,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "Runs",
-      "p_value": 0.106398,
+      "p_value": 0.428482,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "LongestRun",
-      "p_value": 0.586093,
+      "p_value": 0.30968,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "MatrixRank",
-      "p_value": 0.189946,
+      "p_value": 0.73911,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "Spectral(DFT)",
-      "p_value": 0.081659,
+      "p_value": 0.800681,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "NonOverlappingTemplate",
-      "p_value": 0.295434,
+      "p_value": 0.219353,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "OverlappingTemplate",
-      "p_value": 0.811785,
+      "p_value": 0.907362,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "Universal",
-      "p_value": 0.198229,
+      "p_value": 0.16207,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "LinearComplexity",
-      "p_value": 0.109121,
+      "p_value": 0.25333,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "Serial",
-      "p_value": 0.059626,
+      "p_value": 0.763797,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "Serial",
-      "p_value": 0.025585,
+      "p_value": 0.963451,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "ApproximateEntropy",
-      "p_value": 0.055622,
+      "p_value": 0.899471,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "CumulativeSums(forward)",
-      "p_value": 0.98725,
+      "p_value": 0.016931,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "CumulativeSums(reverse)",
-      "p_value": 0.751164,
+      "p_value": 0.012003,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.921911,
+      "p_value": 0.845176,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.502122,
+      "p_value": 0.241774,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.461084,
+      "p_value": 0.729066,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.030604,
+      "p_value": 0.680978,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.606261,
+      "p_value": 0.890366,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.401776,
+      "p_value": 0.93318,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.666012,
+      "p_value": 0.853325,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursions",
-      "p_value": 0.523622,
+      "p_value": 0.749982,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.126896,
+      "p_value": 0.817279,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.181241,
+      "p_value": 0.662813,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.340808,
+      "p_value": 0.550856,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.48283,
+      "p_value": 0.865226,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.832016,
+      "p_value": 0.817361,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.632836,
+      "p_value": 0.865703,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.37619,
+      "p_value": 0.771454,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.48735,
+      "p_value": 0.745181,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.631625,
+      "p_value": 0.761807,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.188079,
+      "p_value": 0.750832,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.155825,
+      "p_value": 0.554074,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.769996,
+      "p_value": 0.766521,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.712118,
+      "p_value": 0.991295,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.845642,
+      "p_value": 0.965461,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.788632,
+      "p_value": 0.954884,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.848528,
+      "p_value": 0.816394,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.668912,
+      "p_value": 0.643995,
       "status": "PASS"
     },
     {
       "layout": "dbkey",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.543999,
+      "p_value": 0.713191,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "Frequency",
-      "p_value": 0.597869,
+      "p_value": 0.522555,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "BlockFrequency",
-      "p_value": 0.502418,
+      "p_value": 0.657095,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "Runs",
-      "p_value": 0.222976,
+      "p_value": 0.611197,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "LongestRun",
-      "p_value": 0.042949,
+      "p_value": 0.407872,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "MatrixRank",
-      "p_value": 0.081958,
+      "p_value": 0.540085,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "Spectral(DFT)",
-      "p_value": 0.013311,
+      "p_value": 0.213162,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "NonOverlappingTemplate",
-      "p_value": 0.586993,
+      "p_value": 0.207161,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "OverlappingTemplate",
-      "p_value": 0.720832,
+      "p_value": 0.547069,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "Universal",
-      "p_value": 0.511793,
+      "p_value": 0.042017,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "LinearComplexity",
-      "p_value": 0.4965,
+      "p_value": 0.673973,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "Serial",
-      "p_value": 0.843705,
+      "p_value": 0.86335,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "Serial",
-      "p_value": 0.986284,
+      "p_value": 0.979415,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "ApproximateEntropy",
-      "p_value": 0.16855,
+      "p_value": 0.665998,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "CumulativeSums(forward)",
-      "p_value": 0.542482,
+      "p_value": 0.717052,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "CumulativeSums(reverse)",
-      "p_value": 0.963453,
+      "p_value": 0.433335,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.812302,
+      "p_value": 0.951302,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.738743,
+      "p_value": 0.969963,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.168653,
+      "p_value": 0.948179,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.425931,
+      "p_value": 0.471233,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.690643,
+      "p_value": 0.274215,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.999229,
+      "p_value": 0.33471,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.786428,
+      "p_value": 0.972768,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursions",
-      "p_value": 0.739524,
+      "p_value": 0.780283,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.822679,
+      "p_value": 0.81183,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.889318,
+      "p_value": 0.783985,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.99432,
+      "p_value": 0.726322,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.962966,
+      "p_value": 0.681283,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.631864,
+      "p_value": 0.579428,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.426335,
+      "p_value": 0.606654,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.581661,
+      "p_value": 0.964272,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.543481,
+      "p_value": 0.452196,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.316833,
+      "p_value": 0.389029,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.918229,
+      "p_value": 0.186129,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.432231,
+      "p_value": 0.158246,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.202629,
+      "p_value": 0.203329,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.24833,
+      "p_value": 0.150273,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.387533,
+      "p_value": 0.221724,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.551256,
+      "p_value": 0.377871,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.603304,
+      "p_value": 0.620971,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.474165,
+      "p_value": 0.864472,
       "status": "PASS"
     },
     {
       "layout": "multitenant",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.517373,
+      "p_value": 0.911025,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "Frequency",
-      "p_value": 0.106659,
+      "p_value": 0.518859,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "BlockFrequency",
-      "p_value": 0.020067,
+      "p_value": 0.82327,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "Runs",
-      "p_value": 0.914227,
+      "p_value": 0.762795,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "LongestRun",
-      "p_value": 0.502158,
+      "p_value": 0.840111,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "MatrixRank",
-      "p_value": 0.301102,
+      "p_value": 0.898719,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "Spectral(DFT)",
-      "p_value": 0.2296,
+      "p_value": 0.680288,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "NonOverlappingTemplate",
-      "p_value": 0.451218,
+      "p_value": 0.946218,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "OverlappingTemplate",
-      "p_value": 0.284386,
+      "p_value": 0.324229,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "Universal",
-      "p_value": 0.451542,
+      "p_value": 0.037387,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "LinearComplexity",
-      "p_value": 0.185136,
+      "p_value": 0.786162,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "Serial",
-      "p_value": 0.538375,
+      "p_value": 0.174627,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "Serial",
-      "p_value": 0.024987,
+      "p_value": 0.179817,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "ApproximateEntropy",
-      "p_value": 0.095251,
+      "p_value": 0.989479,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "CumulativeSums(forward)",
-      "p_value": 0.037878,
+      "p_value": 0.258232,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "CumulativeSums(reverse)",
-      "p_value": 0.131498,
+      "p_value": 0.748208,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.702408,
+      "p_value": 0.682342,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.802279,
+      "p_value": 0.186325,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.921792,
+      "p_value": 0.635547,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.820836,
+      "p_value": 0.256007,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.815566,
+      "p_value": 0.837751,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.972117,
+      "p_value": 0.825366,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.77628,
+      "p_value": 0.354927,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursions",
-      "p_value": 0.368789,
+      "p_value": 0.653702,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.199341,
+      "p_value": 0.581958,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.33084,
+      "p_value": 0.487853,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.284172,
+      "p_value": 0.662233,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.274647,
+      "p_value": 0.955446,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.365047,
+      "p_value": 0.769227,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.493525,
+      "p_value": 0.40067,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.564857,
+      "p_value": 0.52073,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.639849,
+      "p_value": 0.748254,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.567269,
+      "p_value": 0.710941,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.848767,
+      "p_value": 0.676739,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.679708,
+      "p_value": 1.0,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.249615,
+      "p_value": 0.52073,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.37728,
+      "p_value": 0.371883,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.556553,
+      "p_value": 0.487142,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.287476,
+      "p_value": 0.566877,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.128374,
+      "p_value": 0.28625,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.191971,
+      "p_value": 0.217962,
       "status": "PASS"
     },
     {
       "layout": "eventsourcing",
       "test": "RandomExcursionsVariant",
-      "p_value": 0.262051,
+      "p_value": 0.224974,
       "status": "PASS"
     }
   ]
