@@ -36,7 +36,7 @@ informative:
     target: "https://github.com/mmmmaharshi/geno-id"
 ---
 
-# Abstract
+--- abstract
 
 RFC 9562 version 8 reserves 122 bits for application-defined structure but
 defines no layout language, no constraint semantics, and no integrity field.
@@ -47,10 +47,7 @@ field. Generation is exactly uniform over the admissible set with bounded
 draws; verification checks the constraints and the derived field offline. The
 UUID remains an RFC 9562 v8 UUID and is opaque to legacy systems.
 
-# Status of This Memo
-
-This is an individual Internet-Draft submitted for discussion. It is not an
-IETF consensus document. Distribution is unlimited.
+--- middle
 
 # Introduction
 
@@ -261,15 +258,3 @@ flip byte 0 to 0x00: tag check fails
 The vector is a valid instance (a=0, b=1 is in the relation); it is not a
 generator output, because the random windows are zero. A verifier checks the
 constraints and the tag, not the entropy of the random windows.
-
-# References
-
-Normative references are listed in the header. Informative reference {{GENOID}}
-is the open reference implementation.
-
-# Author
-
-Padala Manohar Maharshi  
-Vignan's Institute of Information Technology, Vishakhapatnam, India  
-ORCID: 0009-0006-5807-4151  
-Email: pmmaharshi@vignaniit.edu.in
