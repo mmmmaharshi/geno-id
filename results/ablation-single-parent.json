@@ -1,0 +1,18 @@
+{
+  "collisionN": 2000000,
+  "description": "Two-parent composition vs single-parent direct fill, Rust dbkey layout",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust"
+  },
+  "experiment": "ablation-single-parent",
+  "n": 500000,
+  "singleParentCollisions": 0,
+  "singleParentOpsPerSec": 1957218.0,
+  "singleParentRatio": 0.798350763224361,
+  "singleParentUniformityMaxDev": 0.005560000000000009,
+  "twoParentCollisions": 0,
+  "twoParentOpsPerSec": 2451577.0,
+  "twoParentUniformityMaxDev": 0.005839999999999956,
+  "uniformityN": 50000
+}

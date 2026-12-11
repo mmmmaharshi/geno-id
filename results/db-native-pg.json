@@ -1,0 +1,165 @@
+{
+  "arms": {
+    "composite": {
+      "bytesPerRow": 118.70207999999998,
+      "insertRowsPerSec": {
+        "ci95": [
+          41921.14496756102,
+          42765.29660783433
+        ],
+        "mean": 42343.220787697675
+      },
+      "pointLookupUs": {
+        "ci95": [
+          24.561752330892325,
+          39.992534335774344
+        ],
+        "mean": 32.277143333333335
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          2.9309755537562814,
+          7.3247384462437175
+        ],
+        "mean": 5.127857
+      }
+    },
+    "composite-indexed": {
+      "bytesPerRow": 174.40768,
+      "insertRowsPerSec": {
+        "ci95": [
+          39176.83692298045,
+          40151.066351808244
+        ],
+        "mean": 39663.95163739435
+      },
+      "pointLookupUs": {
+        "ci95": [
+          20.17146369870781,
+          43.810682967958854
+        ],
+        "mean": 31.991073333333333
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          2.5682820741840207,
+          7.8010845924826455
+        ],
+        "mean": 5.184683333333333
+      }
+    },
+    "concatenated": {
+      "bytesPerRow": 156.22144,
+      "insertRowsPerSec": {
+        "ci95": [
+          37395.461991168035,
+          37670.21404775932
+        ],
+        "mean": 37532.83801946368
+      },
+      "pointLookupUs": {
+        "ci95": [
+          23.475019010145488,
+          35.82225432318784
+        ],
+        "mean": 29.648636666666665
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          5.422941357721294,
+          8.991257308945372
+        ],
+        "mean": 7.207099333333333
+      }
+    },
+    "embedded": {
+      "bytesPerRow": 105.75872,
+      "insertRowsPerSec": {
+        "ci95": [
+          42207.042060980784,
+          42844.128679328285
+        ],
+        "mean": 42525.585370154535
+      },
+      "pointLookupUs": {
+        "ci95": [
+          14.91862041703812,
+          44.88501291629521
+        ],
+        "mean": 29.901816666666665
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          6.089533320804188,
+          8.959024012529145
+        ],
+        "mean": 7.524278666666667
+      }
+    },
+    "embedded56": {
+      "bytesPerRow": 106.65983999999999,
+      "insertRowsPerSec": {
+        "ci95": [
+          42075.1454281323,
+          43110.98896661748
+        ],
+        "mean": 42593.06719737489
+      },
+      "pointLookupUs": {
+        "ci95": [
+          27.114770384354554,
+          38.890922948978776
+        ],
+        "mean": 33.00284666666666
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          3.768023609252086,
+          8.92853505741458
+        ],
+        "mean": 6.348279333333333
+      }
+    },
+    "expression-index": {
+      "bytesPerRow": 113.54112000000002,
+      "insertRowsPerSec": {
+        "ci95": [
+          35997.06218324748,
+          37784.44714763958
+        ],
+        "mean": 36890.75466544353
+      },
+      "pointLookupUs": {
+        "ci95": [
+          18.840450656638772,
+          40.02562267669456
+        ],
+        "mean": 29.433036666666666
+      },
+      "shardRangeScanMs": {
+        "ci95": [
+          2.4226507441913614,
+          5.363531255808638
+        ],
+        "mean": 3.893091
+      }
+    }
+  },
+  "derived": {
+    "composite_indexed_lookup_ratio_vs_embedded": 1.069870559704009,
+    "composite_insert_ratio_vs_embedded": 0.9957116502719596,
+    "composite_storage_ratio_vs_embedded": 1.1223857474825716,
+    "expression_storage_ratio_vs_embedded": 1.0735863671572428,
+    "shard_major_scan_ratio_vs_embedded": 1.4673339499651934
+  },
+  "engine": "postgresql",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust postgres"
+  },
+  "experiment": "db-native-pg",
+  "lookupsPerTrial": 100,
+  "rows": 100000,
+  "trials": 3,
+  "version": "18.7"
+}
