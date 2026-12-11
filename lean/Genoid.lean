@@ -12,4 +12,5 @@ import Genoid.Relational
 import Genoid.GraphCount
 import Genoid.Memo
 import Genoid.Cache
+import Genoid.MemoRun
 import Genoid.Conditioning
