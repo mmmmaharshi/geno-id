@@ -242,4 +242,22 @@ theorem frontier_rest_subset (fs : List Factor) (order : List Nat) (w v : Nat) :
   done
 
 
+theorem eval_active_none (f : Factor) (order : List Nat) (a : Partial)
+    (ha : active f order = true)
+    (h : ∀ v, v ∈ order → getAt a v = none) :
+    f.eval a = none := by
+  rw [active] at ha
+  rw [List.any_eq_true] at ha
+  obtain ⟨v, hv, hc⟩ := ha
+  exact f.undecided a v hv (h v (List.contains_iff_mem.mp hc))
+  done
+
+theorem factorOK_active_true (f : Factor) (order : List Nat) (a : Partial)
+    (ha : active f order = true)
+    (h : ∀ v, v ∈ order → getAt a v = none) :
+    factorOK f a = true := by
+  unfold factorOK
+  rw [eval_active_none f order a ha h]
+  done
+
 end Genoid.Conditioning
