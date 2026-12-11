@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Summary
+
+**Patch: Pareto hot-path pass. Same bytes out, less work in.**
+
+### Highlights
+
+- Seeded golden export compiles the layout once; the per-ID validate and mask derivation are gone (1.7x).
+- Bit-stream export uses a per-mask byte lookup plus buffered writes instead of per-bit iteration and per-bit writes (1.5-1.9x).
+- Masked sealing derives the layout fingerprint once per call, not once per encrypted field (1.2x).
+- Durable saves skip the directory fsync when the state file already exists; creation still syncs (1.1x).
+- New equivalence tests pin composition bytes, generator streams, packed bitstreams, and repeated saves.
+
 ## [2.1.0] - 2026-12-03
 
 ### Summary

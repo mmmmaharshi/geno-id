@@ -122,7 +122,7 @@ The error message tells you what to fix.
 
 ## Performance
 
-Structured generation costs throughput against native v4.
+Structured generation costs throughput against a direct v8 draw: about 2.0M IDs/s against 13-16M on the same host, which is the price of composing typed, constrained fields rather than emitting random bits. The legacy GA pool sits in between at roughly 9-13M.
 
 Run `cargo run -q -p genoid-bench -- ci` to see the full table across 3 operating systems.
 
