@@ -205,6 +205,12 @@ the `3x3` grid, and the `K_{4,4}` colour count. It proves the measured numerals
 These are instance proofs and a counting recurrence, not a formal refinement of
 the Rust sampler.
 
+`lean/Genoid/Conditioning.lean` proves the general recursive-conditioning
+recurrence: for an arbitrary factor list, elimination order, and partial
+assignment, early pruning on a decided false factor does not change the count.
+The frontier-memoization bound is the remaining complexity theorem; the current
+result is the recurrence's correctness, not its treewidth bound.
+
 ## 9. Open problems
 
 1. **General constraint graphs.** A single relation and derived fields are
@@ -220,9 +226,10 @@ the Rust sampler.
    non-adaptive corruption model. A full game with adaptive queries, key exposure,
    and multi-issuer keys is open.
 4. **Machine-checked proofs.** The relational bijection behind Theorem 1, the
-   integer capacity count, and the measured graph counts are machine-checked in
-   Lean. The TLA+ model checks a finite path instance. A general treewidth proof,
-   the probabilistic transfer, and the published per-field theorem remain.
+   integer capacity count, the measured graph counts, and the pruning step of
+   recursive conditioning are machine-checked in Lean. The TLA+ model checks a
+   finite path instance. A frontier-memoized treewidth bound, the probabilistic
+   transfer, and the published per-field theorem remain.
 5. **Adversarial collisions.** The birthday bound is for honestly generated
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
