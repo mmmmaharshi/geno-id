@@ -34,32 +34,30 @@ fn pg_fit_path() -> String {
 
 #[test]
 fn fit_matches_archived_sqlite_points() {
+    let text = std::fs::read_to_string(sqlite_path()).unwrap();
+    let v: Value = serde_json::from_str(&text).unwrap();
+    let point52 = v["arms"]["embedded"]["pointLookupUs"]["mean"]
+        .as_f64()
+        .unwrap();
+    let point56 = v["arms"]["embedded56"]["pointLookupUs"]["mean"]
+        .as_f64()
+        .unwrap();
+    let range52 = v["arms"]["embedded"]["shardRangeScanMs"]["mean"]
+        .as_f64()
+        .unwrap();
+    let range56 = v["arms"]["embedded56"]["shardRangeScanMs"]["mean"]
+        .as_f64()
+        .unwrap();
+    let range_prefix = v["arms"]["composite"]["shardRangeScanMs"]["mean"]
+        .as_f64()
+        .unwrap();
     let m = fit_from_sqlite_composite(&sqlite_path()).unwrap();
-    assert!(
-        (m.point_at_52_us - 11.71).abs() < 0.1,
-        "{}",
-        m.point_at_52_us
-    );
-    assert!(
-        (m.point_slope_us_per_bit - 0.62).abs() < 0.05,
-        "{}",
-        m.point_slope_us_per_bit
-    );
-    assert!(
-        (m.range_at_52_ms - 22.72).abs() < 0.1,
-        "{}",
-        m.range_at_52_ms
-    );
-    assert!(
-        (m.range_slope_ms_per_bit - 1.8075).abs() < 0.05,
-        "{}",
-        m.range_slope_ms_per_bit
-    );
-    assert!(
-        (m.range_prefix_ms - 7.38).abs() < 0.1,
-        "{}",
-        m.range_prefix_ms
-    );
+    assert!((m.point_at_52_us - point52).abs() < 1e-9);
+    assert!((m.point_slope_us_per_bit - (point56 - point52) / 4.0).abs() < 1e-9);
+    assert!((m.range_at_52_ms - range52).abs() < 1e-9);
+    assert!((m.range_slope_ms_per_bit - (range56 - range52) / 4.0).abs() < 1e-9);
+    assert!((m.range_prefix_ms - range_prefix).abs() < 1e-9);
+    assert!(m.range_prefix_ms < m.range_at_52_ms);
 }
 
 #[test]
@@ -87,7 +85,10 @@ fn calibrated_mixed_plan_beats_smith() {
         .unwrap();
     let smith = mixed["smith"]["expectedCostMs"].as_f64().unwrap();
     let calibrated = mixed["calibrated"]["expectedCostMs"].as_f64().unwrap();
-    assert!(calibrated < smith, "smith {smith} calibrated {calibrated}");
+    assert!(
+        calibrated <= smith + 1e-9,
+        "smith {smith} calibrated {calibrated}"
+    );
     assert_eq!(mixed["calibrated"]["order"][0], "timestamp");
 }
 

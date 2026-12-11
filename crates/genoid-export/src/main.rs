@@ -9,6 +9,53 @@ fn arg(name: &str, def: &str) -> String {
 }
 
 fn main() {
+    let paper = arg("paper-harness", "");
+    if !paper.is_empty() {
+        let run = match paper.as_str() {
+            "composite" => {
+                let n: usize = arg("rows", "100000").parse().unwrap_or(100_000);
+                let trials: usize = arg("trials", "10").parse().unwrap_or(10);
+                let lookups: usize = arg("lookups", "100").parse().unwrap_or(100);
+                let out = arg("out", "results/db-sqlite-composite.json");
+                genoid_export::paper::composite(n, trials, lookups, &out)
+            }
+            "workload" => {
+                let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
+                let reps: usize = arg("trials", "5").parse().unwrap_or(5);
+                let lookups: usize = arg("lookups", "500").parse().unwrap_or(500);
+                let mix: Vec<f64> = arg("mix", "0.8,0.15,0.05")
+                    .split(',')
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
+                let mix = if mix.len() == 3 {
+                    (mix[0], mix[1], mix[2])
+                } else {
+                    (0.8, 0.15, 0.05)
+                };
+                let out = arg("out", "results/workload-planning.json");
+                genoid_export::paper::workload(n, reps, lookups, mix, &out)
+            }
+            "microshard" => {
+                let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
+                let reps: usize = arg("trials", "5").parse().unwrap_or(5);
+                let lookups: usize = arg("lookups", "500").parse().unwrap_or(500);
+                let burst: usize = arg("burst", "2000000").parse().unwrap_or(2_000_000);
+                let out = arg("out", "results/microshard.json");
+                genoid_export::paper::microshard(n, reps, lookups, burst, &out)
+            }
+            "direct" => {
+                let n: usize = arg("rows", "20000").parse().unwrap_or(20_000);
+                let out = arg("out", "results/direct-construction.json");
+                genoid_export::paper::direct_construction(n, &out)
+            }
+            other => Err(format!("unknown paper harness: {other}")),
+        };
+        if let Err(e) = run {
+            eprintln!("paper harness failed: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let native_out = arg("pg-native-out", "");
     if !native_out.is_empty() {
         std::fs::create_dir_all("results").ok();
@@ -100,6 +147,30 @@ fn main() {
             std::fs::write(&out, sql).expect("pg-out");
             println!("wrote {out}");
         }
+        return;
+    }
+    let layout_bits = arg("layout-bits", "");
+    if !layout_bits.is_empty() {
+        let layout = match layout_bits.as_str() {
+            "multitenant" => genoid::multitenant_layout(),
+            "eventsourcing" => genoid::eventsourcing_layout(),
+            _ => genoid::dbkey_layout(),
+        };
+        let want: usize = arg("bits", "10000000").parse().unwrap_or(10_000_000);
+        let out = arg("out", "dist/struct-dbkey.bits.txt");
+        let mut s = String::with_capacity(want);
+        while s.len() < want {
+            let id = genoid::gen_structured_single(&layout);
+            s.push_str(
+                &genoid_export::uuid_to_random_bits(&id, &layout)
+                    .map_err(|e| e.to_string())
+                    .unwrap(),
+            );
+        }
+        s.truncate(want);
+        std::fs::create_dir_all(std::path::Path::new(&out).parent().unwrap()).ok();
+        std::fs::write(&out, s).expect("layout bits out");
+        println!("wrote {out} ({want} bits)");
         return;
     }
     let bits_out = arg("bits-out", "");

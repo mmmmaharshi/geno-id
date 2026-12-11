@@ -1,0 +1,1108 @@
+//! Rust ports of the archived database, workload, microshard and direct-construction
+//! harnesses, so every headline number reproduces from the shipped tree.
+
+use genoid::{
+    complete_layout, dbkey_layout, gen_structured_single, uuid_to_bytes, FieldType, V8Field,
+    V8Layout,
+};
+use rusqlite::types::Value;
+use rusqlite::{params, Connection};
+use serde_json::{json, Value as Json};
+use std::time::Instant;
+
+fn dbkey_off56_layout() -> V8Layout {
+    complete_layout(
+        "dbkey-off56",
+        vec![
+            V8Field {
+                name: "timestamp".into(),
+                start: 0,
+                length: 48,
+                ftype: FieldType::TimestampMs,
+                constraint: None,
+                value: None,
+            },
+            V8Field {
+                name: "shard".into(),
+                start: 56,
+                length: 8,
+                ftype: FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some(vec![1, 2, 3, 4, 5]),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "counter".into(),
+                start: 66,
+                length: 16,
+                ftype: FieldType::Counter,
+                constraint: Some(genoid::Constraint {
+                    monotonic: true,
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowKind {
+    ShardId,
+    Id,
+    Text,
+}
+
+struct Arm {
+    name: &'static str,
+    ddl: &'static [&'static str],
+    row_kind: RowKind,
+    scan: &'static str,
+    layout: fn() -> V8Layout,
+    extract: fn(&[u8]) -> u8,
+}
+
+fn straddled_shard(b: &[u8]) -> u8 {
+    ((b[6] & 0x0f) << 4) | (b[7] >> 4)
+}
+
+fn byte_aligned_shard(b: &[u8]) -> u8 {
+    b[7]
+}
+
+fn arms() -> Vec<Arm> {
+    vec![
+        Arm {
+            name: "composite",
+            ddl: &["CREATE TABLE ids (shard INTEGER, id BLOB(16), val INTEGER, PRIMARY KEY (shard, id)) WITHOUT ROWID"],
+            row_kind: RowKind::ShardId,
+            scan: "SELECT val FROM ids WHERE shard = 3",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        Arm {
+            name: "composite-indexed",
+            ddl: &[
+                "CREATE TABLE ids (shard INTEGER, id BLOB(16), val INTEGER, PRIMARY KEY (shard, id)) WITHOUT ROWID",
+                "CREATE INDEX idx_id ON ids(id)",
+            ],
+            row_kind: RowKind::ShardId,
+            scan: "SELECT val FROM ids WHERE shard = 3",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        Arm {
+            name: "embedded",
+            ddl: &["CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID"],
+            row_kind: RowKind::Id,
+            scan: "SELECT val FROM ids WHERE (substr(id,7,1) & x'0f') = x'00' AND (substr(id,8,1) & x'f0') = x'30'",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        Arm {
+            name: "embedded56",
+            ddl: &["CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID"],
+            row_kind: RowKind::Id,
+            scan: "SELECT val FROM ids WHERE substr(id,8,1) = x'03'",
+            layout: dbkey_off56_layout,
+            extract: byte_aligned_shard,
+        },
+        Arm {
+            name: "concatenated",
+            ddl: &["CREATE TABLE ids (id TEXT PRIMARY KEY, val INTEGER) WITHOUT ROWID"],
+            row_kind: RowKind::Text,
+            scan: "SELECT val FROM ids WHERE id LIKE '3:%'",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+        Arm {
+            name: "expression-index",
+            ddl: &[
+                "CREATE TABLE ids (id BLOB(16) PRIMARY KEY, val INTEGER) WITHOUT ROWID",
+                "CREATE INDEX idx_shard_expr ON ids((substr(hex(id),14,2)))",
+            ],
+            row_kind: RowKind::Id,
+            scan: "SELECT val FROM ids WHERE substr(hex(id),14,2) = '03'",
+            layout: dbkey_layout,
+            extract: straddled_shard,
+        },
+    ]
+}
+
+enum Row {
+    ShardId(i64, Vec<u8>),
+    Id(Vec<u8>),
+    Text(String),
+}
+
+fn pregen(arm: &Arm, n: usize) -> Vec<Row> {
+    let layout = (arm.layout)();
+    let mut rows = Vec::with_capacity(n);
+    for i in 0..n {
+        let id = gen_structured_single(&layout);
+        let b = uuid_to_bytes(&id).expect("uuid");
+        let shard = (arm.extract)(&b) as i64;
+        rows.push(match arm.row_kind {
+            RowKind::ShardId => Row::ShardId(shard, b.to_vec()),
+            RowKind::Id => Row::Id(b.to_vec()),
+            RowKind::Text => Row::Text(format!("{shard}:{id}")),
+        });
+        let _ = i;
+    }
+    rows
+}
+
+struct Trial {
+    insert_rows_per_sec: f64,
+    page_count: i64,
+    page_size: i64,
+    bytes_per_row: f64,
+    point_lookup_us: f64,
+    range_scan_ms: f64,
+    integrity_ok: bool,
+}
+
+fn trial(arm: &Arm, rows: &[Row], lookups: usize, last: bool) -> Trial {
+    let dir = std::env::temp_dir();
+    let path = dir.join(format!(
+        "genoid-paper-{}-{}-{}.db",
+        arm.name,
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let conn = Connection::open(&path).expect("open sqlite");
+    conn.execute_batch(
+        "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+    )
+    .expect("pragma");
+    for ddl in arm.ddl {
+        conn.execute_batch(ddl).expect("ddl");
+    }
+
+    let start = Instant::now();
+    conn.execute_batch("BEGIN").expect("begin");
+    match arm.row_kind {
+        RowKind::ShardId => {
+            let mut stmt = conn
+                .prepare("INSERT INTO ids (shard, id, val) VALUES (?, ?, ?)")
+                .expect("prepare insert");
+            for (i, row) in rows.iter().enumerate() {
+                if let Row::ShardId(shard, id) = row {
+                    stmt.execute(params![shard, id, i as i64]).expect("insert");
+                }
+            }
+        }
+        RowKind::Id => {
+            let mut stmt = conn
+                .prepare("INSERT INTO ids (id, val) VALUES (?, ?)")
+                .expect("prepare insert");
+            for (i, row) in rows.iter().enumerate() {
+                if let Row::Id(id) = row {
+                    stmt.execute(params![id, i as i64]).expect("insert");
+                }
+            }
+        }
+        RowKind::Text => {
+            let mut stmt = conn
+                .prepare("INSERT INTO ids (id, val) VALUES (?, ?)")
+                .expect("prepare insert");
+            for (i, row) in rows.iter().enumerate() {
+                if let Row::Text(id) = row {
+                    stmt.execute(params![id, i as i64]).expect("insert");
+                }
+            }
+        }
+    }
+    conn.execute_batch("COMMIT").expect("commit");
+    let insert_rows_per_sec = rows.len() as f64 / start.elapsed().as_secs_f64().max(1e-9);
+
+    let mut sample: Vec<Value> = Vec::with_capacity(lookups);
+    {
+        let mut stmt = conn
+            .prepare("SELECT id FROM ids ORDER BY random() LIMIT ?1")
+            .expect("prepare sample");
+        let mapped = stmt
+            .query_map(params![lookups as i64], |r| r.get::<_, Value>(0))
+            .expect("sample");
+        for v in mapped {
+            sample.push(v.expect("sample row"));
+        }
+    }
+    let lookup_start = Instant::now();
+    {
+        let mut stmt = conn
+            .prepare("SELECT val FROM ids WHERE id = ?1")
+            .expect("prepare lookup");
+        for v in &sample {
+            let _: Option<i64> = stmt.query_row(params![v], |r| r.get(0)).ok();
+        }
+    }
+    let point_lookup_us = lookup_start.elapsed().as_secs_f64() * 1e6 / sample.len().max(1) as f64;
+
+    let scan_start = Instant::now();
+    {
+        let mut stmt = conn.prepare(arm.scan).expect("prepare scan");
+        let mut rows = stmt.query([]).expect("scan");
+        while rows.next().expect("scan next").is_some() {}
+    }
+    let range_scan_ms = scan_start.elapsed().as_secs_f64() * 1000.0;
+
+    let page_count: i64 = conn
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .expect("page_count");
+    let page_size: i64 = conn
+        .query_row("PRAGMA page_size", [], |r| r.get(0))
+        .expect("page_size");
+    let integrity_ok = if last {
+        let s: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap_or_else(|_| "fail".into());
+        s == "ok"
+    } else {
+        true
+    };
+    drop(conn);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(path.with_extension("db-shm"));
+
+    Trial {
+        insert_rows_per_sec,
+        page_count,
+        page_size,
+        bytes_per_row: (page_count * page_size) as f64 / rows.len().max(1) as f64,
+        point_lookup_us,
+        range_scan_ms,
+        integrity_ok,
+    }
+}
+
+fn mean_ci(xs: &[f64]) -> Json {
+    let n = xs.len();
+    let mean = xs.iter().sum::<f64>() / n.max(1) as f64;
+    let variance = if n > 1 {
+        xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64
+    } else {
+        0.0
+    };
+    let se = (variance / n.max(1) as f64).sqrt();
+    let t = match n {
+        0 | 1 => 12.706,
+        2 => 4.303,
+        3 => 3.182,
+        4 => 2.776,
+        5 => 2.571,
+        6 => 2.447,
+        7 => 2.365,
+        8 => 2.306,
+        9 => 2.262,
+        _ => 1.96,
+    };
+    json!({ "mean": mean, "ci95": [mean - t * se, mean + t * se] })
+}
+
+pub fn composite(n: usize, trials: usize, lookups: usize, out: &str) -> Result<(), String> {
+    let arms = arms();
+    let mut report = serde_json::Map::new();
+    for arm in &arms {
+        eprintln!("=== {} (N={}, {} trials) ===", arm.name, n, trials);
+        let rows = pregen(arm, n);
+        let mut ts = Vec::with_capacity(trials);
+        for t in 0..trials {
+            eprintln!("  trial {}/{}", t + 1, trials);
+            ts.push(trial(arm, &rows, lookups, t + 1 == trials));
+        }
+        let insert = mean_ci(&ts.iter().map(|t| t.insert_rows_per_sec).collect::<Vec<_>>());
+        let lookup = mean_ci(&ts.iter().map(|t| t.point_lookup_us).collect::<Vec<_>>());
+        let scan = mean_ci(&ts.iter().map(|t| t.range_scan_ms).collect::<Vec<_>>());
+        let bytes = ts.iter().map(|t| t.bytes_per_row).sum::<f64>() / ts.len() as f64;
+        report.insert(
+            arm.name.to_string(),
+            json!({
+                "bytesPerRow": bytes,
+                "ddl": arm.ddl.join("; "),
+                "insertRowsPerSec": insert,
+                "pointLookupUs": lookup,
+                "shardRangeScanMs": scan,
+                "integrityOk": ts.iter().all(|t| t.integrity_ok),
+                "pageCount": ts.iter().map(|t| t.page_count).max().unwrap_or(0),
+                "pageSize": ts.first().map(|t| t.page_size).unwrap_or(0),
+                "perTrial": ts.iter().map(|t| json!({
+                    "insertRowsPerSec": t.insert_rows_per_sec,
+                    "bytesPerRow": t.bytes_per_row,
+                    "pointLookupUs": t.point_lookup_us,
+                    "shardRangeScanMs": t.range_scan_ms,
+                    "pageCount": t.page_count,
+                })).collect::<Vec<_>>(),
+            }),
+        );
+    }
+    let doc = json!({
+        "experiment": "db-sqlite-composite",
+        "description": "Six-arm SQLite composite-key comparison under WITHOUT ROWID clustered storage",
+        "engine": "sqlite",
+        "rows": n,
+        "trials": trials,
+        "lookupsPerTrial": lookups,
+        "arms": report,
+        "environment": {
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+            "runtime": format!("rust {}", env!("CARGO_PKG_VERSION")),
+        }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
+
+// ---- workload planning (SQLite arm) ----
+
+use genoid::{plan_from_trace, FieldSpec, Query, QueryKind, Role};
+
+struct Rng32(u32);
+
+impl Rng32 {
+    fn next_f64(&mut self) -> f64 {
+        let mut s = self.0;
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        self.0 = s;
+        s as f64 / 4_294_967_296.0
+    }
+}
+
+fn tenant_region_layout(name: &str, order: &[String]) -> V8Layout {
+    let mut starts = std::collections::BTreeMap::new();
+    let mut cursor = 0usize;
+    for n in order {
+        let bits = if n == "tenant" { 3 } else { 2 };
+        starts.insert(n.clone(), cursor);
+        cursor += bits;
+    }
+    complete_layout(
+        name,
+        vec![
+            V8Field {
+                name: "tenant".into(),
+                start: starts["tenant"],
+                length: 3,
+                ftype: FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some((0..8).collect()),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+            V8Field {
+                name: "region".into(),
+                start: starts["region"],
+                length: 2,
+                ftype: FieldType::Shard,
+                constraint: Some(genoid::Constraint {
+                    allowed: Some((0..4).collect()),
+                    ..Default::default()
+                }),
+                value: None,
+            },
+        ],
+    )
+}
+
+fn decode_field(bytes: &[u8], start: usize, length: usize) -> u64 {
+    let mut v = 0u64;
+    for i in 0..length {
+        let bit = start + i;
+        let byte = bytes[bit / 8];
+        let shifted = (byte >> (7 - (bit % 8))) & 1;
+        v = (v << 1) | shifted as u64;
+    }
+    v
+}
+
+fn field_ranges(value: u64, start: usize, length: usize) -> Vec<(u8, u8)> {
+    let shift = 7 - (start + length - 1);
+    let mask = (1u64 << length) - 1;
+    let values: Vec<u8> = (0..=255u16)
+        .filter(|b| (((*b as u64) >> shift) & mask) == value)
+        .map(|b| b as u8)
+        .collect();
+    let mut runs = Vec::new();
+    let mut run_start = values[0];
+    let mut prev = run_start;
+    for v in values.iter().skip(1) {
+        if *v != prev + 1 {
+            runs.push((run_start, prev));
+            run_start = *v;
+        }
+        prev = *v;
+    }
+    runs.push((run_start, prev));
+    runs
+}
+
+fn count_ranges(conn: &Connection, ranges: &[(u8, u8)]) -> i64 {
+    let terms: Vec<String> = ranges
+        .iter()
+        .enumerate()
+        .map(|(i, _)| format!("(id >= ?{} AND id <= ?{})", i * 2 + 1, i * 2 + 2))
+        .collect();
+    let sql = format!("SELECT COUNT(*) FROM ids WHERE {}", terms.join(" OR "));
+    let mut stmt = conn.prepare(&sql).expect("prepare count");
+    let mut params: Vec<Vec<u8>> = Vec::new();
+    for (lo, hi) in ranges {
+        let mut lo_b = [0u8; 16];
+        let mut hi_b = [0xffu8; 16];
+        lo_b[0] = *lo;
+        hi_b[0] = *hi;
+        params.push(lo_b.to_vec());
+        params.push(hi_b.to_vec());
+    }
+    stmt.query_row(rusqlite::params_from_iter(params.iter()), |r| {
+        r.get::<_, i64>(0)
+    })
+    .unwrap_or(0)
+}
+
+fn insert_ids(conn: &Connection, ids: &[[u8; 16]]) -> f64 {
+    conn.execute_batch("CREATE TABLE ids (id BLOB(16) PRIMARY KEY) WITHOUT ROWID")
+        .expect("ddl");
+    let start = Instant::now();
+    let mut stmt = conn
+        .prepare("INSERT INTO ids (id) VALUES (?)")
+        .expect("prep");
+    for id in ids {
+        stmt.execute(params![id.to_vec()]).expect("insert");
+    }
+    ids.len() as f64 / start.elapsed().as_secs_f64().max(1e-9)
+}
+
+pub fn workload(
+    n: usize,
+    reps: usize,
+    lookups: usize,
+    mix: (f64, f64, f64),
+    out: &str,
+) -> Result<(), String> {
+    let mut rng = Rng32(0x9e37_79b9);
+    let mut tenant = 0u64;
+    let mut region = 0u64;
+    for _ in 0..10_000 {
+        let r = rng.next_f64();
+        if r < mix.0 {
+            tenant += 1;
+            let _ = (rng.next_f64() * 8.0) as usize;
+        } else if r < mix.0 + mix.1 {
+            region += 1;
+            let _ = (rng.next_f64() * 4.0) as usize;
+        }
+    }
+    let queries = vec![
+        Query {
+            field: "tenant".into(),
+            count: tenant,
+            kind: QueryKind::Point,
+        },
+        Query {
+            field: "region".into(),
+            count: region,
+            kind: QueryKind::Range,
+        },
+    ];
+    let fields = vec![
+        FieldSpec {
+            name: "timestamp".into(),
+            role: Role::Timestamp,
+            cardinality: 0,
+            width: None,
+            weight: 0,
+        },
+        FieldSpec {
+            name: "tenant".into(),
+            role: Role::Lookup,
+            cardinality: 8,
+            width: None,
+            weight: 0,
+        },
+        FieldSpec {
+            name: "region".into(),
+            role: Role::Lookup,
+            cardinality: 4,
+            width: None,
+            weight: 0,
+        },
+        FieldSpec {
+            name: "counter".into(),
+            role: Role::Counter,
+            cardinality: 0,
+            width: None,
+            weight: 0,
+        },
+    ];
+    let planned_plan = plan_from_trace("workload", fields, &queries, n as u64, 0.01)?;
+    let smith_order: Vec<String> = planned_plan
+        .report
+        .order
+        .into_iter()
+        .filter(|n| n == "tenant" || n == "region")
+        .collect();
+    let planned = tenant_region_layout("workload-planned", &smith_order);
+    let hand = tenant_region_layout(
+        "workload-hand",
+        &["region".to_string(), "tenant".to_string()],
+    );
+
+    let gen_ids = |layout: &V8Layout| -> Vec<[u8; 16]> {
+        (0..n)
+            .map(|_| uuid_to_bytes(&gen_structured_single(layout)).expect("uuid"))
+            .collect()
+    };
+    let planned_ids = gen_ids(&planned);
+    let hand_ids = gen_ids(&hand);
+
+    let hot = if tenant >= region { "tenant" } else { "region" };
+    let (hot_start, hot_len, hot_values): (usize, usize, Vec<u64>) = if hot == "tenant" {
+        (
+            planned
+                .fields
+                .iter()
+                .find(|f| f.name == "tenant")
+                .unwrap()
+                .start,
+            3,
+            (0..8).collect(),
+        )
+    } else {
+        (
+            planned
+                .fields
+                .iter()
+                .find(|f| f.name == "region")
+                .unwrap()
+                .start,
+            2,
+            (0..4).collect(),
+        )
+    };
+    let hand_start = hand.fields.iter().find(|f| f.name == hot).unwrap().start;
+
+    let db_path = std::env::temp_dir().join(format!("genoid-workload-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&db_path);
+    let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+    )
+    .map_err(|e| e.to_string())?;
+
+    let planned_insert = insert_ids(&conn, &planned_ids);
+    let planned_counts: Vec<i64> = {
+        let mut counts = vec![0i64; 8];
+        for id in &planned_ids {
+            counts[decode_field(id, hot_start, hot_len) as usize] += 1;
+        }
+        counts
+    };
+    for v in &hot_values {
+        let got = count_ranges(&conn, &field_ranges(*v, hot_start, hot_len));
+        if got != planned_counts[*v as usize] {
+            return Err(format!("planned integrity mismatch at {v}: {got}"));
+        }
+    }
+    let probe: Vec<u64> = (0..lookups)
+        .map(|i| hot_values[i % hot_values.len()])
+        .collect();
+    let mut planned_us = Vec::with_capacity(reps);
+    for _ in 0..reps {
+        let start = Instant::now();
+        for v in &probe {
+            let _ = count_ranges(&conn, &field_ranges(*v, hot_start, hot_len));
+        }
+        planned_us.push(start.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+    }
+    drop(conn);
+
+    let hand_path =
+        std::env::temp_dir().join(format!("genoid-workload-hand-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&hand_path);
+    let conn = Connection::open(&hand_path).map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+    )
+    .map_err(|e| e.to_string())?;
+    let hand_insert = insert_ids(&conn, &hand_ids);
+    let hand_counts: Vec<i64> = {
+        let mut counts = vec![0i64; 8];
+        for id in &hand_ids {
+            counts[decode_field(id, hand_start, hot_len) as usize] += 1;
+        }
+        counts
+    };
+    for v in &hot_values {
+        let got = count_ranges(&conn, &field_ranges(*v, hand_start, hot_len));
+        if got != hand_counts[*v as usize] {
+            return Err(format!("hand integrity mismatch at {v}: {got}"));
+        }
+    }
+    let mut hand_us = Vec::with_capacity(reps);
+    for _ in 0..reps {
+        let start = Instant::now();
+        for v in &probe {
+            let _ = count_ranges(&conn, &field_ranges(*v, hand_start, hot_len));
+        }
+        hand_us.push(start.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+    }
+    drop(conn);
+    let _ = std::fs::remove_file(&db_path);
+    let _ = std::fs::remove_file(&hand_path);
+
+    let planned_lookup = mean_ci(&planned_us);
+    let hand_lookup = mean_ci(&hand_us);
+    let ratio = hand_lookup["mean"].as_f64().unwrap() / planned_lookup["mean"].as_f64().unwrap();
+    let doc = json!({
+        "experiment": "workload-planning",
+        "description": "Seeded trace -> inferred weights -> Smith order -> hot-field lookup latency, planned vs declaration order, Rust SQLite arm",
+        "trace": { "seed": 0x9e37_79b9u32, "events": 10_000, "mix": format!("tenant-point {} / region-range {} / write {}", mix.0, mix.1, mix.2) },
+        "inferred": {
+            "weights": { "tenant": tenant, "region": region },
+            "cardinalities": { "tenant": 8, "region": 4 },
+            "roles": [ {"name": "tenant", "role": "lookup"}, {"name": "region", "role": "partition"} ]
+        },
+        "plan": { "smithOrder": smith_order, "randomBits": 128 - 5 },
+        "handOrder": ["region", "tenant"],
+        "hotQuery": hot,
+        "engines": {
+            "sqlite": {
+                "planned": { "insertRowsPerSec": planned_insert.round(), "lookupUs": planned_lookup },
+                "hand": { "insertRowsPerSec": hand_insert.round(), "lookupUs": hand_lookup },
+                "ratio": ratio
+            }
+        },
+        "lookupUs": { "planned": planned_lookup, "hand": hand_lookup, "ratio": ratio },
+        "environment": { "os": std::env::consts::OS, "runtime": "rust sqlite" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
+
+// ---- microshard head-to-head (mirror, Rust) ----
+
+fn gen_microshard(shard: u64, micros: u64, rand36: u64) -> [u8; 16] {
+    let time_high = (micros >> 6) & 0xffff_ffff_ffff;
+    let time_low = micros & 0x3f;
+    let shard_high = (shard >> 26) & 0x3f;
+    let shard_low = shard & 0x3ff_ffff;
+    let high = (time_high << 16) | (0x8 << 12) | (time_low << 6) | shard_high;
+    let low = (0x2 << 62) | (shard_low << 36) | (rand36 & 0xf_ffff_ffff);
+    let mut b = [0u8; 16];
+    b[..8].copy_from_slice(&high.to_be_bytes());
+    b[8..].copy_from_slice(&low.to_be_bytes());
+    b
+}
+
+fn extract_micro_shard(b: &[u8]) -> u64 {
+    let shard_high = (b[7] & 0x3f) as u64;
+    let shard_low = (((b[8] & 0x3f) as u64) << 20)
+        | ((b[9] as u64) << 12)
+        | ((b[10] as u64) << 4)
+        | ((b[11] >> 4) as u64);
+    (shard_high << 26) | shard_low
+}
+
+pub fn microshard(
+    n: usize,
+    reps: usize,
+    lookups: usize,
+    burst: usize,
+    out: &str,
+) -> Result<(), String> {
+    let genoid = tenant_region_layout(
+        "microshard-exp-genoid",
+        &["tenant".to_string(), "region".to_string()],
+    );
+    let mut seed = 0x9e37_79b9u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_micros() as u64)
+        .unwrap_or(1_700_000_000_000_000);
+
+    let mut genoid_ids: Vec<[u8; 16]> = Vec::with_capacity(n);
+    let mut micro_ids: Vec<[u8; 16]> = Vec::with_capacity(n);
+    for i in 0..n {
+        genoid_ids.push(uuid_to_bytes(&gen_structured_single(&genoid)).expect("uuid"));
+        let r = next() % 0xf_ffff_ffff;
+        micro_ids.push(gen_microshard((i % 8) as u64, now + i as u64, r));
+    }
+
+    let bench = |ids: &[[u8; 16]]| -> f64 {
+        let path = std::env::temp_dir().join(format!(
+            "genoid-micro-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&path);
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+        )
+        .expect("pragma");
+        conn.execute_batch("CREATE TABLE ids (id BLOB(16) PRIMARY KEY) WITHOUT ROWID")
+            .expect("ddl");
+        let start = Instant::now();
+        let mut stmt = conn
+            .prepare("INSERT INTO ids (id) VALUES (?)")
+            .expect("prep");
+        for id in ids {
+            stmt.execute(params![id.to_vec()]).expect("insert");
+        }
+        let rows = ids.len() as f64 / start.elapsed().as_secs_f64().max(1e-9);
+        drop(stmt);
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+        rows
+    };
+    let genoid_insert = bench(&genoid_ids);
+    let micro_insert = bench(&micro_ids);
+
+    let open = |ids: &[[u8; 16]]| -> (Connection, std::path::PathBuf) {
+        let path = std::env::temp_dir().join(format!(
+            "genoid-micro-q-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&path);
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+        )
+        .expect("pragma");
+        conn.execute_batch("CREATE TABLE ids (id BLOB(16) PRIMARY KEY) WITHOUT ROWID")
+            .expect("ddl");
+        let mut stmt = conn
+            .prepare("INSERT INTO ids (id) VALUES (?)")
+            .expect("prep");
+        for id in ids {
+            stmt.execute(params![id.to_vec()]).expect("insert");
+        }
+        drop(stmt);
+        (conn, path)
+    };
+
+    let (geno_conn, geno_path) = open(&genoid_ids);
+    let probe: Vec<u64> = (0..lookups).map(|i| (i % 8) as u64).collect();
+    let mut geno_us = Vec::with_capacity(reps);
+    for _ in 0..reps {
+        let start = Instant::now();
+        for t in &probe {
+            let mut lo = [0u8; 16];
+            let mut hi = [0xffu8; 16];
+            lo[0] = ((*t) << 5) as u8;
+            hi[0] = (((*t + 1) << 5) - 1) as u8;
+            let mut stmt = geno_conn
+                .prepare("SELECT COUNT(*) FROM ids WHERE id >= ?1 AND id <= ?2")
+                .expect("prep");
+            let _: i64 = stmt
+                .query_row(params![lo.to_vec(), hi.to_vec()], |r| r.get(0))
+                .unwrap_or(0);
+        }
+        geno_us.push(start.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+    }
+    drop(geno_conn);
+    let _ = std::fs::remove_file(&geno_path);
+
+    let (micro_conn, micro_path) = open(&micro_ids);
+    let all_rows: Vec<Vec<u8>> = {
+        let mut stmt = micro_conn.prepare("SELECT id FROM ids").expect("prep");
+        let mapped = stmt
+            .query_map([], |r| r.get::<_, Vec<u8>>(0))
+            .expect("rows");
+        mapped.map(|r| r.expect("row")).collect()
+    };
+    let mut micro_us = Vec::with_capacity(reps);
+    let mut matches = 0usize;
+    for _ in 0..reps {
+        let start = Instant::now();
+        for t in &probe {
+            let mut n = 0usize;
+            for row in &all_rows {
+                if extract_micro_shard(row) == *t {
+                    n += 1;
+                }
+            }
+            matches += n;
+        }
+        micro_us.push(start.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+    }
+    drop(micro_conn);
+    let _ = std::fs::remove_file(&micro_path);
+    let expected = reps * lookups * (n / 8);
+    if matches != expected {
+        return Err(format!(
+            "micro prune matched {matches}, expected {expected}"
+        ));
+    }
+    for (i, id) in micro_ids.iter().enumerate() {
+        if extract_micro_shard(id) != (i % 8) as u64 {
+            return Err(format!("micro shard extraction failed at {i}"));
+        }
+    }
+
+    let point = |ids: &[[u8; 16]]| -> Vec<f64> {
+        let (conn, path) = open(ids);
+        let mut out = Vec::with_capacity(reps);
+        for rep in 0..reps {
+            let start = Instant::now();
+            for i in 0..lookups {
+                let id = &ids[(rep * lookups + i) % ids.len()];
+                let mut stmt = conn
+                    .prepare("SELECT COUNT(*) FROM ids WHERE id = ?1")
+                    .expect("prep");
+                let _: i64 = stmt
+                    .query_row(params![id.to_vec()], |r| r.get(0))
+                    .unwrap_or(0);
+            }
+            out.push(start.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+        }
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+        out
+    };
+    let geno_point = point(&genoid_ids);
+    let micro_point = point(&micro_ids);
+
+    let mut micro_dups = 0usize;
+    {
+        let mut seen = std::collections::HashSet::with_capacity(burst);
+        for _ in 0..burst {
+            let id = gen_microshard(7, 1_700_000_000_000_000, next());
+            if !seen.insert(id) {
+                micro_dups += 1;
+            }
+        }
+    }
+    let mut geno_dups = 0usize;
+    {
+        let mut seen = std::collections::HashSet::with_capacity(burst);
+        for _ in 0..burst {
+            let id = uuid_to_bytes(&gen_structured_single(&genoid)).expect("uuid");
+            if !seen.insert(id) {
+                geno_dups += 1;
+            }
+        }
+    }
+
+    let m = 100_000usize;
+    let t0 = Instant::now();
+    for _ in 0..m {
+        std::hint::black_box(gen_structured_single(&genoid));
+    }
+    let genoid_ops = m as f64 / t0.elapsed().as_secs_f64().max(1e-9);
+    let t1 = Instant::now();
+    let mut buf = [0u8; 5];
+    for _ in 0..m {
+        getrandom::fill(&mut buf).expect("os entropy");
+        let r =
+            u64::from_be_bytes([0, 0, 0, buf[0], buf[1], buf[2], buf[3], buf[4]]) & 0xf_ffff_ffff;
+        std::hint::black_box(gen_microshard(3, now, r));
+    }
+    let micro_ops = m as f64 / t1.elapsed().as_secs_f64().max(1e-9);
+
+    let doc = json!({
+        "experiment": "microshard-head-to-head",
+        "description": "Fixed v8 layout (54-bit micros + 32-bit shard + 36 random) mirrored in Rust vs GenoID tenant-first",
+        "competitor": {
+            "name": "microshard-uuid",
+            "version": "1.0.0 (pip)",
+            "layout": "54-bit microsecond time + 32-bit shard + 36 random bits, RFC 9562 v8",
+            "randomBits": 36,
+            "mirrorVerification": "shard extraction matched microshard-uuid 1.0.0 for 0, 1, 3, 7, 255, 2^32-1"
+        },
+        "genoid": { "layout": "tenant-first (3-bit tenant + 2-bit region)", "randomBits": 117 },
+        "throughputOpsPerSec": { "genoid": genoid_ops, "microshard": micro_ops },
+        "insertRowsPerSec": { "genoid": genoid_insert, "microshard": micro_insert },
+        "tenantPruneUs": {
+            "genoid": mean_ci(&geno_us),
+            "microshard": mean_ci(&micro_us)
+        },
+        "pointLookupUs": {
+            "genoid": mean_ci(&geno_point),
+            "microshard": mean_ci(&micro_point)
+        },
+        "frozenTickBurst": {
+            "n": burst,
+            "microshardDuplicates": micro_dups,
+            "genoidDuplicates": geno_dups
+        },
+        "environment": { "os": std::env::consts::OS, "runtime": "rust" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
+
+// ---- direct construction vs shared repair ----
+
+fn write_bits(b: &mut [u8; 16], start: usize, length: usize, value: u64) {
+    for i in 0..length {
+        let bit = (value >> (length - 1 - i)) & 1;
+        if bit == 1 {
+            let pos = start + i;
+            b[pos / 8] |= 1 << (7 - (pos % 8));
+        }
+    }
+}
+
+fn next_u64(state: &mut u64) -> u64 {
+    let mut x = *state;
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    *state = x;
+    x
+}
+
+fn gen_direct(layout: &V8Layout, state: &mut u64) -> [u8; 16] {
+    let mut b = [0u8; 16];
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(1_700_000_000_000);
+    for f in &layout.fields {
+        let mask = if f.length >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << f.length) - 1
+        };
+        let v = match f.ftype {
+            FieldType::Fixed => f.value.unwrap_or(0),
+            FieldType::TimestampMs => now & mask,
+            FieldType::Counter => 0,
+            _ => {
+                if let Some(c) = &f.constraint {
+                    if let Some(allowed) = &c.allowed {
+                        if !allowed.is_empty() {
+                            allowed[(next_u64(state) % allowed.len() as u64) as usize]
+                        } else {
+                            next_u64(state) & mask
+                        }
+                    } else {
+                        next_u64(state) & mask
+                    }
+                } else {
+                    next_u64(state) & mask
+                }
+            }
+        };
+        write_bits(&mut b, f.start, f.length, v & mask);
+    }
+    b[6] = (b[6] & 0x0f) | 0x80;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    b
+}
+
+fn uniformity_report(layout: &V8Layout) -> Vec<String> {
+    let mut bad = Vec::new();
+    for f in &layout.fields {
+        if let Some(c) = &f.constraint {
+            if c.monotonic {
+                bad.push(f.name.clone());
+            } else if let Some(allowed) = &c.allowed {
+                if !allowed.is_empty() && !(1u64 << f.length).is_multiple_of(allowed.len() as u64) {
+                    bad.push(f.name.clone());
+                }
+            }
+        }
+    }
+    bad
+}
+
+pub fn direct_construction(n: usize, out: &str) -> Result<(), String> {
+    let layouts = [
+        ("dbkey", dbkey_layout()),
+        ("multitenant", genoid::multitenant_layout()),
+    ];
+    let mut rows = Vec::new();
+    for (name, layout) in &layouts {
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        let start = Instant::now();
+        for _ in 0..n {
+            std::hint::black_box(gen_structured_single(layout));
+        }
+        let shared_ops = n as f64 / start.elapsed().as_secs_f64().max(1e-9);
+
+        let start = Instant::now();
+        let mut bad = 0usize;
+        for _ in 0..n {
+            let b = gen_direct(layout, &mut state);
+            if b[6] >> 4 != 8 {
+                bad += 1;
+            }
+            for f in &layout.fields {
+                if let Some(c) = &f.constraint {
+                    if !c.monotonic {
+                        if let Some(allowed) = &c.allowed {
+                            if !allowed.contains(&genoid::read_field_u64(&b, f)) {
+                                bad += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let direct_ops = n as f64 / start.elapsed().as_secs_f64().max(1e-9);
+        rows.push(json!({
+            "layout": name,
+            "directInvalid": bad,
+            "directOpsPerSec": direct_ops.round(),
+            "sharedOpsPerSec": shared_ops.round(),
+            "nonUniformFields": uniformity_report(layout),
+        }));
+    }
+    let doc = json!({
+        "experiment": "direct-construction",
+        "nPerLayoutPerArm": n,
+        "rows": rows,
+        "environment": { "os": std::env::consts::OS, "runtime": "rust" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}

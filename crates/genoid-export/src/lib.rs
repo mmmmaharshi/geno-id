@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 pub mod cost;
+pub mod paper;
 pub mod pg;
 
 pub fn uuid_to_free_bits(uuid: &str) -> Result<String, String> {
