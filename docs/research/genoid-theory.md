@@ -1,8 +1,11 @@
-# Structured Identifiers with Relational Constraints and Derived Fields
+---
+title: "Structured Identifiers with Relational Constraints and Derived Fields"
+subtitle: "Exact uniformity, capacity, adversarial integrity, and constraint graphs"
+author: "Padala Manohar Maharshi"
+date: "2026-12-11"
+---
 
-## Exact uniformity, capacity, and adversarial integrity
-
-Status: theory note + measured prototype (GenoID research, branch `research/genoid-theory`)
+Status: theory note + measured prototype + TLA+ model (GenoID research)
 
 ## Abstract
 
@@ -15,9 +18,11 @@ capacity and collision bound, and the integrity bound for keyed derived fields. 
 published per-field and packed-group constructions are the special case where the
 relation is Cartesian and the derived set is empty. A prototype measures 200,000
 identifiers: 200,000/200,000 checksums verify, the eight allowed tuples pass a
-chi-square test with df 7 (2.83), 1,000/1,000 tampered identifiers are rejected, and
-a forger without the key succeeds 16 times in 1,000,000 attempts against a 2^-16
-bound.
+chi-square test with df 7 (7.39), 1,000/1,000 tampered identifiers are rejected, and
+a forger without the key succeeds 14 times in 1,000,000 attempts against a 2^-16
+bound. A constraint-graph extension is exactly samplable at bounded treewidth and
+#P-hard at unbounded treewidth; a TLA+ model checks the sampler's support and the
+dynamic-programming count.
 
 ## 1. Definitions
 
@@ -121,7 +126,28 @@ The non-Cartesian relation and the derived field are genuinely new: the publishe
 algorithm has no joint draw over an arbitrary relation and no notion of a computed
 field.
 
-## 6. Prototype
+## 6. Constraint graphs
+
+A layout's constraints form a factor graph: fields are vertices, each relation is a
+factor. The published per-field layout has treewidth 0; a packed group and a chain
+of binary relations have treewidth 1; a cycle has treewidth 2. The exact sampler is
+variable elimination: compute the completion counts `Count(i, v)` and draw each
+field conditionally, `Pr(v | prefix) ∝ Count(i, v)`.
+
+**Theorem 4 (bounded treewidth).** For a factor graph of treewidth `w`, domain size
+`d`, and `n` fields, the counts and one exact sample take `O(n d^{w+2})` time and
+`O(n d^{w+1})` space; the conditional draw is uniform over the admissible set.
+
+**Theorem 5 (hardness).** For unbounded treewidth, exact counting and sampling are
+#P-hard: proper 3-coloring of a 3-regular graph is #P-complete, and a layout can
+encode it as a 3-field relation. No polynomial exact sampler exists unless FP = #P.
+
+Measured (`genoid-theory/results/genoid-graph.json`): path `n=8` with 384 solutions,
+total variation 0.0165; cycle with 258 solutions, 0.0132; dense `K_{4,4}` with 90
+solutions needs 72.1 rejection draws per sample. The exact path/cycle sampler uses
+8 conditional draws per identifier.
+
+## 7. Prototype
 
 Layout (128 bits):
 
@@ -141,10 +167,10 @@ Measured (`genoid-theory/results/genoid-theory.json`, 200,000 identifiers):
 
 ```
 verified            200000 / 200000
-tuple chi-square    2.832 (df 7; p ≈ 0.90)
+tuple chi-square    7.391 (df 7; p ≈ 0.39)
 collisions          0
 tampered rejected   1000 / 1000
-forger accepts      16 / 1,000,000  (bound 2^-16 = 15.26 expected)
+forger accepts      14 / 1,000,000  (bound 2^-16 = 15.26 expected)
 capacity            101 bits  (no relation: 102; no check: 117)
 50% collision       1.59e15
 generation          0.73 us / id
@@ -157,12 +183,22 @@ a 32-bit check leaves 85 bits of capacity and a 2^-32 forgery bound. The relatio
 constraint costs 1 bit in this example (3 bits for 8 tuples instead of 4 for the
 full 4×4 product).
 
-## 7. Open problems
+## 8. Formal model
+
+`formal/ConstraintGraph.tla` models the sampler's support and the dynamic-programming
+recurrence for `N=4`, `D=3`, relation `(a+b) mod 3 ≠ 0`. TLC (v1.7.4) checks
+`TypeOK`, `Valid` (every completed sample satisfies the relation) and
+`CountMatches` (the DP count equals the enumerated count): 70 states generated,
+46 distinct, "No error has been found." The model checks the support and the
+count; Theorem 4 is the probabilistic argument.
+
+## 9. Open problems
 
 1. **General constraint graphs.** A single relation and derived fields are
-   decomposable. A conjunction of overlapping relations, sums, ranges over several
-   fields, or graph constraints (e.g., pairwise uniqueness) needs a general exact
-   sampler with a bounded tail, or a proof that none exists in `O(k)`.
+   decomposable. Bounded-treewidth sampling is implemented for path and cycle; a
+   general treewidth implementation, and a machine-checked proof of Theorem 4,
+   remain. Overlapping relations, sums, and ranges over several fields are outside
+   the current construction.
 2. **Capacity-optimal allocation with derived fields.** The published planner
    optimizes weighted completion time. With derived fields and relational
    constraints, a capacity-optimal planner must choose `t`, the relation encoding,
@@ -170,14 +206,14 @@ full 4×4 product).
 3. **Chosen-message integrity.** The `q·2^{-t}` bound assumes a PRF and a
    non-adaptive corruption model. A full game with adaptive queries, key exposure,
    and multi-issuer keys is open.
-4. **Machine-checked proofs.** The counting proofs are pen-and-paper; a Lean
-   formalization of Theorems 1–3 and the published per-field theorem is the next
-   formal milestone.
+4. **Machine-checked proofs.** The counting proofs are pen-and-paper; the TLA+
+   model checks a finite path instance. A Lean formalization of Theorems 1–4 and the
+   published per-field theorem is the next formal milestone.
 5. **Adversarial collisions.** The birthday bound is for honestly generated
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
 
-## 8. Scope and ceiling
+## 10. Scope and ceiling
 
 This is a theory/security contribution in the GenoID line: exact uniform generation
 under relations and derived fields, with capacity and integrity bounds. It is not a

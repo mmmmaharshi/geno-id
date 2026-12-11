@@ -52,3 +52,4 @@ agent/
 # Python conformance
 __pycache__/
 genoid-theory/target/
+formal/states/

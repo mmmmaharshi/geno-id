@@ -1,0 +1,45 @@
+{
+  "cycle": {
+    "capacity_bits": 8.011227255423254,
+    "elapsed_us": 73499,
+    "kind": "cycle",
+    "marginal_max_error": 0.0028616666666667068,
+    "name": "cycle8",
+    "samples": 200000,
+    "solutions": 258,
+    "tv": 0.01316193798449614
+  },
+  "dense": {
+    "capacity_bits": 6.491853096329675,
+    "elapsed_us": 3380268,
+    "kind": "reject",
+    "marginal_max_error": 0.002626666666666666,
+    "name": "k44",
+    "samples": 200000,
+    "solutions": 90,
+    "tv": 0.010050555555555549
+  },
+  "dense_rejection": {
+    "acceptance": 0.013717421124828532,
+    "draws_for_10000": 721176,
+    "draws_per_sample": 72.1176,
+    "solutions": 90,
+    "space": 6561
+  },
+  "experiment": "genoid-constraint-graph",
+  "path": {
+    "capacity_bits": 8.584962500721156,
+    "elapsed_us": 68889,
+    "kind": "path",
+    "marginal_max_error": 0.0019516666666666849,
+    "name": "path8",
+    "samples": 200000,
+    "solutions": 384,
+    "tv": 0.01653000000000002
+  },
+  "treewidth": {
+    "cycle": 2,
+    "k44": 4,
+    "path": 1
+  }
+}
