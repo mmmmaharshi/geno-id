@@ -1,0 +1,44 @@
+{
+  "capacity_bits": 101.0,
+  "capacity_no_checksum_bits": 117.0,
+  "capacity_no_relation_bits": 102.0,
+  "collision_50pct": 1592262918131443.2,
+  "collisions": 0,
+  "experiment": "genoid-theory-relational-derived",
+  "forge_bound": 0.0000152587890625,
+  "forger_accepts": 16,
+  "forger_trials": 1000000,
+  "gen_us": 146711,
+  "n": 200000,
+  "tamper_detected": 1000,
+  "tamper_trials": 1000,
+  "tuple_chi2_df7": 2.8323199999999997,
+  "tuple_counts": [
+    [
+      24988,
+      24878,
+      0,
+      0
+    ],
+    [
+      25008,
+      0,
+      25076,
+      0
+    ],
+    [
+      0,
+      24883,
+      0,
+      25157
+    ],
+    [
+      0,
+      0,
+      25081,
+      24929
+    ]
+  ],
+  "verified": 200000,
+  "verify_us": 41241
+}
