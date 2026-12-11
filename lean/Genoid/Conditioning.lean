@@ -9,12 +9,19 @@ def setAt : Partial → Nat → Nat → Partial
   | _ :: xs, 0, x => some x :: xs
   | y :: xs, n + 1, x => y :: setAt xs n x
 
+def getAt : Partial → Nat → Option Nat
+  | [], _ => none
+  | x :: _, 0 => x
+  | _ :: xs, n + 1 => getAt xs n
+
 /-- A factor becomes decided when its scope is assigned. Once it is false,
 further assignments cannot revive it. -/
 structure Factor where
   scope : List Nat
   eval : Partial → Option Bool
   mono : ∀ a v x, eval a = some false → eval (setAt a v x) = some false
+  scope_local : ∀ a b, (∀ v, v ∈ scope → getAt a v = getAt b v) → eval a = eval b
+  undecided : ∀ a v, v ∈ scope → getAt a v = none → eval a = none
 
 /-- A factor is active when its scope still contains a variable to eliminate. -/
 def active (f : Factor) (order : List Nat) : Bool :=
@@ -148,5 +155,91 @@ theorem countFrom_eq_noPrune (d : Nat) (order : List Nat) (fs : List Factor)
         (fun _ => 0) (fun x _ => hchild x)]
       rw [sum_map_zero]
   done
+
+theorem getAt_setAt_same (a : Partial) (v x : Nat) (h : v < a.length) :
+    getAt (setAt a v x) v = some x := by
+  induction v generalizing a with
+  | zero =>
+    cases a with
+    | nil => simp at h
+    | cons y ys => rfl
+  | succ n ih =>
+    cases a with
+    | nil => simp at h
+    | cons y ys =>
+      apply ih ys
+      simpa using h
+  done
+
+theorem getAt_setAt_ne (a : Partial) (v w x : Nat) (h : v ≠ w) :
+    getAt (setAt a v x) w = getAt a w := by
+  induction v generalizing a w with
+  | zero =>
+    cases w with
+    | zero => contradiction
+    | succ m => cases a <;> rfl
+  | succ n ih =>
+    cases w with
+    | zero => cases a <;> rfl
+    | succ m =>
+      cases a with
+      | nil => rfl
+      | cons y ys => exact ih ys m (by omega)
+  done
+
+theorem factorOK_congr (f : Factor) (a b : Partial)
+    (h : ∀ v, v ∈ f.scope → getAt a v = getAt b v) :
+    factorOK f a = factorOK f b := by
+  unfold factorOK
+  rw [f.scope_local a b h]
+  done
+
+theorem mem_frontier_iff (fs : List Factor) (order : List Nat) (v : Nat) :
+    v ∈ frontier fs order ↔
+      ∃ f ∈ fs, active f order = true ∧ v ∈ f.scope ∧ (!order.contains v) = true := by
+  unfold frontier
+  rw [List.mem_flatMap]
+  constructor
+  · rintro ⟨f, hf, hv⟩
+    rw [List.mem_filter] at hf hv
+    exact ⟨f, hf.1, hf.2, hv.1, hv.2⟩
+  · rintro ⟨f, hf, ha, hv, hn⟩
+    refine ⟨f, ?_, ?_⟩
+    · rw [List.mem_filter]
+      exact ⟨hf, ha⟩
+    · rw [List.mem_filter]
+      exact ⟨hv, hn⟩
+  done
+
+theorem frontier_rest_subset (fs : List Factor) (order : List Nat) (w v : Nat) :
+    v ∈ frontier fs order → v = w ∨ v ∈ frontier fs (w :: order) := by
+  intro hv
+  by_cases hvw : v = w
+  · exact Or.inl hvw
+  · right
+    rw [mem_frontier_iff] at hv ⊢
+    obtain ⟨f, hf, ha, hscope, hnot⟩ := hv
+    refine ⟨f, hf, ?_, hscope, ?_⟩
+    · rw [active] at ha ⊢
+      rw [List.any_eq_true] at ha ⊢
+      obtain ⟨u, hu, hcu⟩ := ha
+      exact ⟨u, hu, List.contains_iff_mem.mpr (List.mem_cons.mpr (Or.inr (List.contains_iff_mem.mp hcu)))⟩
+    · have hnot_rest : order.contains v = false := by
+        cases h : order.contains v <;> simp_all
+      have hmem_rest : v ∉ order := by
+        intro hm
+        have hc := List.contains_iff_mem.mpr hm
+        rw [hnot_rest] at hc
+        contradiction
+      have hmem_cons : ¬ v ∈ w :: order := by
+        intro hm
+        rcases List.mem_cons.mp hm with hvw' | h
+        · exact hvw hvw'
+        · exact hmem_rest h
+      have hfalse : (w :: order).contains v = false := by
+        cases h : (w :: order).contains v <;> simp_all
+      simpa using hfalse
+  done
+
 
 end Genoid.Conditioning
