@@ -198,6 +198,13 @@ and `inv` are mutually inverse, so `out` is bijective. This is the counting step
 behind Theorem 1; the probabilistic transfer and the treewidth sampler remain
 outside Lean.
 
+`lean/Genoid/GraphCount.lean` proves the integer capacity count
+`P * F * 2^r`, the path transfer recurrence, cycle closure, row elimination for
+the `3x3` grid, and the `K_{4,4}` colour count. It proves the measured numerals
+`384`, `258`, `246`, and `90`; a CI check compares them with the Rust artifact.
+These are instance proofs and a counting recurrence, not a formal refinement of
+the Rust sampler.
+
 ## 9. Open problems
 
 1. **General constraint graphs.** A single relation and derived fields are
@@ -212,10 +219,10 @@ outside Lean.
 3. **Chosen-message integrity.** The `q·2^{-t}` bound assumes a PRF and a
    non-adaptive corruption model. A full game with adaptive queries, key exposure,
    and multi-issuer keys is open.
-4. **Machine-checked proofs.** The relational bijection behind Theorem 1 is
-   machine-checked in Lean. The TLA+ model checks a finite path instance. Lean
-   formalizations of Theorems 2–4, the general sampler, and the published per-field
-   theorem remain.
+4. **Machine-checked proofs.** The relational bijection behind Theorem 1, the
+   integer capacity count, and the measured graph counts are machine-checked in
+   Lean. The TLA+ model checks a finite path instance. A general treewidth proof,
+   the probabilistic transfer, and the published per-field theorem remain.
 5. **Adversarial collisions.** The birthday bound is for honestly generated
    identifiers. An adversary who can submit identifiers can copy an existing one;
    freshness/nullifier mechanisms, not a derived field, are the defense.
