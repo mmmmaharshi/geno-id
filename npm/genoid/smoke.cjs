@@ -16,6 +16,17 @@ assert.equal(g.validate(g.genGenoID()), true);
 assert.equal(g.validate("nope"), false);
 assert.equal(g.version(g.genV4Native()), 4);
 
+// relational surface (CJS parity with the ESM smoke)
+assert.equal(typeof g.genRelationalGenoID, "function");
+assert.equal(typeof g.genRelationalSealed, "function");
+const rel = g.genRelationalGenoID(g.RELATIONAL_LAYOUT);
+assert.match(rel, V8);
+assert.equal(g.verifyRelationalGenoID(rel, g.RELATIONAL_LAYOUT), true);
+assert.equal(g.validateRelationalLayout(g.RELATIONAL_LAYOUT), true);
+const relKey = new Uint8Array(32).fill(13);
+const relSealed = g.genRelationalSealed(g.RELATIONAL_LAYOUT, relKey);
+assert.equal(g.verifyRelationalSealed(relSealed, g.RELATIONAL_LAYOUT, relKey), true);
+
 // secure + distributed surface (CJS parity with the ESM smoke)
 assert.equal(typeof g.seal, "function");
 assert.equal(typeof g.DistributedGenerator, "function");
@@ -52,10 +63,10 @@ assert.equal(g.NIL, "00000000-0000-0000-0000-000000000000");
 
 (async () => {
   const esm = await import("./index.js");
-  for (const k of ["DBKEY_LAYOUT", "MULTITENANT_LAYOUT", "EVENTSOURCING_LAYOUT", "CONFORMANCE_LAYOUT"]) {
+  for (const k of ["DBKEY_LAYOUT", "MULTITENANT_LAYOUT", "EVENTSOURCING_LAYOUT", "CONFORMANCE_LAYOUT", "RELATIONAL_LAYOUT"]) {
     assert.deepEqual(g[k], esm[k], `layout drift: ${k}`);
   }
-  const fns = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","readStructured","completeLayout","validateLayout","getStructuredGenerationMode","validate","version"];
+  const fns = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","completeLayout","validateLayout","getStructuredGenerationMode","validate","version"];
   for (const f of fns) assert.equal(typeof g[f], "function", `cjs missing ${f}`);
   // parity: CJS builder matches ESM builder output
   const esm2 = await import("./index.js");

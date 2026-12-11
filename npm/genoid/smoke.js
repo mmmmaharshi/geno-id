@@ -11,6 +11,11 @@ import {
   uuidToBytes,
   genStructuredGenoID,
   genStructuredMany,
+  genRelationalGenoID,
+  genRelationalSealed,
+  verifyRelationalGenoID,
+  verifyRelationalSealed,
+  validateRelationalLayout,
   readStructured,
   readStructuredBigInt,
   completeLayout,
@@ -24,6 +29,7 @@ import {
   DBKEY_LAYOUT,
   MULTITENANT_LAYOUT,
   CONFORMANCE_LAYOUT,
+  RELATIONAL_LAYOUT,
   seal,
   verify,
   mask,
@@ -115,9 +121,40 @@ assert.equal(validateLayout(DBKEY_LAYOUT), true);
 assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
 assert.equal(validateLayout("garbage"), false);
 
+// relational layouts: overlapping relations, exact generation, sealed integrity
+const abPairs = new Set(["0,0", "0,1", "1,0", "1,2", "2,1", "2,3", "3,2", "3,3"]);
+const bcPairs = new Set(["0,1", "0,2", "1,0", "1,1", "2,0", "2,2", "3,1", "3,3"]);
+for (let i = 0; i < 200; i++) {
+  const r = genRelationalGenoID(RELATIONAL_LAYOUT);
+  assert.match(r, V8, "relational v8");
+  assert.equal(verifyRelationalGenoID(r, RELATIONAL_LAYOUT), true, "relational verifies");
+  const f = readStructured(r, RELATIONAL_LAYOUT);
+  assert.ok(abPairs.has(`${f.a},${f.b}`), `relation ab violated: ${f.a},${f.b}`);
+  assert.ok(bcPairs.has(`${f.b},${f.c}`), `relation bc violated: ${f.b},${f.c}`);
+}
+assert.match(genRelationalGenoID(JSON.stringify(RELATIONAL_LAYOUT)), V8, "relational JSON string");
+assert.match(genRelationalGenoID({ layout: RELATIONAL_LAYOUT }), V8, "relational wrapper");
+assert.equal(validateRelationalLayout(RELATIONAL_LAYOUT), true);
+assert.equal(validateRelationalLayout({
+  name: "contradiction",
+  fields: RELATIONAL_LAYOUT.fields,
+  relations: [
+    { name: "ab", fields: ["a", "b"], allowed: [[0, 0]] },
+    { name: "bc", fields: ["b", "c"], allowed: [[0, 1]] },
+    { name: "ac", fields: ["a", "c"], allowed: [[1, 1]] },
+  ],
+}), false, "contradictory relations rejected");
+const relKey = new Uint8Array(32).fill(11);
+const relSealed = genRelationalSealed(RELATIONAL_LAYOUT, relKey);
+assert.equal(verifyRelationalSealed(relSealed, RELATIONAL_LAYOUT, relKey), true, "relational seal verifies");
+assert.equal(verifyRelationalGenoID(relSealed, RELATIONAL_LAYOUT), true, "sealed relations hold");
+const relBad = uuidToBytes(relSealed);
+relBad[0] ^= 1;
+assert.equal(verifyRelationalSealed(toUuidString(relBad), RELATIONAL_LAYOUT, relKey), false, "relational tamper rejected");
+
 // export parity: node ESM, browser ESM, and CJS expose the same surface
-const EXPECTED_FNS = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","readStructured","readStructuredBigInt","completeLayout","validateLayout","getStructuredGenerationMode","validate","version","init","layout"];
-const EXPECTED_CONSTS = ["NIL","MAX","DBKEY_LAYOUT","MULTITENANT_LAYOUT","EVENTSOURCING_LAYOUT","CONFORMANCE_LAYOUT"];
+const EXPECTED_FNS = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","readStructuredBigInt","completeLayout","validateLayout","getStructuredGenerationMode","validate","version","init","layout"];
+const EXPECTED_CONSTS = ["NIL","MAX","DBKEY_LAYOUT","MULTITENANT_LAYOUT","EVENTSOURCING_LAYOUT","CONFORMANCE_LAYOUT","RELATIONAL_LAYOUT"];
 const esmNs = await import("./index.js");
 for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(esmNs[f] !== undefined, `esm exports ${f}`);
 const browserSrc = readFileSync(new URL("./index.browser.js", import.meta.url), "utf8");

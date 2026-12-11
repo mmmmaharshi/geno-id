@@ -201,6 +201,55 @@ export function genMathRandom() {
 }
 
 /**
+ * One relational v8 UUID: cross-field relations are sampled exactly.
+ * @param {any} layout
+ * @returns {string}
+ */
+export function genRelationalGenoID(layout) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.genRelationalGenoID(layout);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * One relational v8 UUID with its keyed integrity tag sealed.
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {string}
+ */
+export function genRelationalSealed(layout, key) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.genRelationalSealed(layout, key);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * One structured UUID from a layout object (or `{ layout }`, or JSON).
  * @param {any} layout
  * @returns {string}
@@ -480,6 +529,16 @@ export function validateLayout(layout) {
 }
 
 /**
+ * True when the layout and every relation validate.
+ * @param {any} layout
+ * @returns {boolean}
+ */
+export function validateRelationalLayout(layout) {
+    const ret = wasm.validateRelationalLayout(layout);
+    return ret !== 0;
+}
+
+/**
  * Check the keyed integrity tag.
  * @param {string} id
  * @param {any} layout
@@ -490,6 +549,39 @@ export function verify(id, layout, key) {
     const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.verify(ptr0, len0, layout, key);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
+ * True when every relation and base field constraint holds.
+ * @param {string} id
+ * @param {any} layout
+ * @returns {boolean}
+ */
+export function verifyRelationalGenoID(id, layout) {
+    const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.verifyRelationalGenoID(ptr0, len0, layout);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
+ * True when every relation holds and the keyed integrity tag verifies.
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {boolean}
+ */
+export function verifyRelationalSealed(id, layout, key) {
+    const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.verifyRelationalSealed(ptr0, len0, layout, key);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

@@ -10,6 +10,11 @@ import wasmInit, {
   uuidToBytes as wasmUuidToBytes,
   genStructuredGenoID as wasmGenStructuredGenoID,
   genStructuredMany as wasmGenStructuredMany,
+  genRelationalGenoID as wasmGenRelationalGenoID,
+  genRelationalSealed as wasmGenRelationalSealed,
+  verifyRelationalGenoID as wasmVerifyRelationalGenoID,
+  verifyRelationalSealed as wasmVerifyRelationalSealed,
+  validateRelationalLayout as wasmValidateRelationalLayout,
   readStructured as wasmReadStructured,
   readStructuredBigInt as wasmReadStructuredBigInt,
   completeLayout as wasmCompleteLayout,
@@ -107,10 +112,36 @@ export const validateLayout = (layout) => {
   }
 };
 
+export const genRelationalGenoID = (layout) => call(wasmGenRelationalGenoID, layout);
+
+export const verifyRelationalGenoID = (id, layout) => {
+  try {
+    return wasmVerifyRelationalGenoID(id, layout) === true;
+  } catch {
+    return false;
+  }
+};
+
+export const validateRelationalLayout = (layout) => {
+  try {
+    return wasmValidateRelationalLayout(layout) === true;
+  } catch {
+    return false;
+  }
+};
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[0-9a-f]{32}$/i;
 
 
 const keyBytes = (key) => (key instanceof Uint8Array ? key : Uint8Array.from(key));
+export const genRelationalSealed = (layout, key) => call(wasmGenRelationalSealed, layout, keyBytes(key));
+export const verifyRelationalSealed = (id, layout, key) => {
+  try {
+    return wasmVerifyRelationalSealed(id, layout, keyBytes(key)) === true;
+  } catch {
+    return false;
+  }
+};
 export const seal = (id, layout, key) => call(wasmSeal, id, layout, keyBytes(key));
 export const verify = (id, layout, key) => call(wasmVerify, id, layout, keyBytes(key));
 export const mask = (id, layout, key) => call(wasmMask, id, layout, keyBytes(key));
@@ -185,5 +216,19 @@ export const CONFORMANCE_LAYOUT = {
     { name: "window", start: 0, length: 16, type: "shard", constraint: { min: 100, max: 4999 } },
     { name: "kind", start: 16, length: 4, type: "fixed", value: 9 },
     { name: "wide", start: 66, length: 40, type: "random" },
+  ],
+};
+
+export const RELATIONAL_LAYOUT = {
+  name: "relational",
+  fields: [
+    { name: "a", start: 0, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
+    { name: "b", start: 4, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
+    { name: "c", start: 8, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
+    { name: "tag", start: 66, length: 32, type: "mac" },
+  ],
+  relations: [
+    { name: "ab", fields: ["a", "b"], allowed: [[0, 0], [0, 1], [1, 0], [1, 2], [2, 1], [2, 3], [3, 2], [3, 3]] },
+    { name: "bc", fields: ["b", "c"], allowed: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 0], [2, 2], [3, 1], [3, 3]] },
   ],
 };

@@ -36,6 +36,16 @@ export function genHashUUID(): string;
 export function genMathRandom(): string;
 
 /**
+ * One relational v8 UUID: cross-field relations are sampled exactly.
+ */
+export function genRelationalGenoID(layout: any): string;
+
+/**
+ * One relational v8 UUID with its keyed integrity tag sealed.
+ */
+export function genRelationalSealed(layout: any, key: Uint8Array): string;
+
+/**
  * One structured UUID from a layout object (or `{ layout }`, or JSON).
  */
 export function genStructuredGenoID(layout: any): string;
@@ -106,9 +116,24 @@ export function uuidToBytes(uuid: string): Uint8Array;
 export function validateLayout(layout: any): boolean;
 
 /**
+ * True when the layout and every relation validate.
+ */
+export function validateRelationalLayout(layout: any): boolean;
+
+/**
  * Check the keyed integrity tag.
  */
 export function verify(id: string, layout: any, key: Uint8Array): boolean;
+
+/**
+ * True when every relation and base field constraint holds.
+ */
+export function verifyRelationalGenoID(id: string, layout: any): boolean;
+
+/**
+ * True when every relation holds and the keyed integrity tag verifies.
+ */
+export function verifyRelationalSealed(id: string, layout: any, key: Uint8Array): boolean;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -125,6 +150,8 @@ export interface InitOutput {
     readonly genGenoID: () => [number, number];
     readonly genHashUUID: () => [number, number];
     readonly genMathRandom: () => [number, number];
+    readonly genRelationalGenoID: (a: any) => [number, number, number, number];
+    readonly genRelationalSealed: (a: any, b: any) => [number, number, number, number];
     readonly genStructuredGenoID: (a: any) => [number, number, number, number];
     readonly genStructuredMany: (a: any, b: number) => [number, number, number];
     readonly genV4Native: () => [number, number];
@@ -139,7 +166,10 @@ export interface InitOutput {
     readonly unmask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly uuidToBytes: (a: number, b: number) => [number, number, number];
     readonly validateLayout: (a: any) => number;
+    readonly validateRelationalLayout: (a: any) => number;
     readonly verify: (a: number, b: number, c: any, d: any) => [number, number, number];
+    readonly verifyRelationalGenoID: (a: number, b: number, c: any) => [number, number, number];
+    readonly verifyRelationalSealed: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

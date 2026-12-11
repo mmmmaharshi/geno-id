@@ -33,6 +33,20 @@ struct JsLayout {
     fields: Vec<JsField>,
 }
 
+#[derive(Debug, Deserialize)]
+struct JsRelation {
+    name: String,
+    fields: Vec<String>,
+    allowed: Vec<Vec<u64>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct JsRelationalLayout {
+    name: String,
+    fields: Vec<JsField>,
+    relations: Vec<JsRelation>,
+}
+
 #[derive(Debug, Serialize)]
 struct JsOutConstraint {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -147,6 +161,48 @@ fn parse_layout_json(s: &str) -> Result<genoid::V8Layout, JsValue> {
     layout_from_json(json)
 }
 
+fn relational_from_json(json: serde_json::Value) -> Result<genoid::RelationalLayout, JsValue> {
+    let json = match json.get("layout") {
+        Some(_) => json["layout"].clone(),
+        None => json,
+    };
+    let js: JsRelationalLayout = serde_json::from_value(json)
+        .map_err(|e| JsValue::from_str(&format!("invalid relational layout: {e}")))?;
+    let fields: Vec<genoid::V8Field> = js
+        .fields
+        .into_iter()
+        .map(to_layout)
+        .collect::<Result<Vec<_>, _>>()?;
+    let relations: Vec<genoid::V8Relation> = js
+        .relations
+        .into_iter()
+        .map(|r| genoid::V8Relation {
+            name: r.name,
+            fields: r.fields,
+            allowed: r.allowed,
+        })
+        .collect();
+    genoid::RelationalLayout::new(
+        genoid::V8Layout {
+            name: js.name,
+            fields,
+        },
+        relations,
+    )
+    .map_err(|e| JsValue::from_str(&e))
+}
+
+fn parse_relational_value(v: &JsValue) -> Result<genoid::RelationalLayout, JsValue> {
+    if let Some(s) = v.as_string() {
+        let json: serde_json::Value = serde_json::from_str(&s)
+            .map_err(|e| JsValue::from_str(&format!("invalid layout JSON: {e}")))?;
+        return relational_from_json(json);
+    }
+    let json: serde_json::Value = serde_wasm_bindgen::from_value(v.clone())
+        .map_err(|e| JsValue::from_str(&format!("invalid relational layout: {e}")))?;
+    relational_from_json(json)
+}
+
 fn now_ms() -> u64 {
     js_sys::Date::now() as u64
 }
@@ -222,6 +278,46 @@ pub fn gen_structured_many(layout: JsValue, n: u32) -> Result<JsValue, JsValue> 
     genoid::validate_layout(&l).map_err(|e| JsValue::from_str(&e))?;
     let ids = genoid::gen_structured_many_at(&l, n as usize, now_ms());
     serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// One relational v8 UUID: cross-field relations are sampled exactly.
+#[wasm_bindgen(js_name = genRelationalGenoID)]
+pub fn gen_relational_genoid(layout: JsValue) -> Result<String, JsValue> {
+    let l = parse_relational_value(&layout)?;
+    genoid::try_gen_relational_single_at(&l, now_ms()).map_err(|e| JsValue::from_str(&e))
+}
+
+/// One relational v8 UUID with its keyed integrity tag sealed.
+#[wasm_bindgen(js_name = genRelationalSealed)]
+pub fn gen_relational_sealed(layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
+    let l = parse_relational_value(&layout)?;
+    let k = key32(key)?;
+    genoid::try_gen_relational_sealed_at(&l, now_ms(), &k).map_err(|e| JsValue::from_str(&e))
+}
+
+/// True when every relation and base field constraint holds.
+#[wasm_bindgen(js_name = verifyRelationalGenoID)]
+pub fn verify_relational_genoid(id: String, layout: JsValue) -> Result<bool, JsValue> {
+    let l = parse_relational_value(&layout)?;
+    Ok(genoid::verify_relational(&id, &l).is_ok())
+}
+
+/// True when every relation holds and the keyed integrity tag verifies.
+#[wasm_bindgen(js_name = verifyRelationalSealed)]
+pub fn verify_relational_sealed(
+    id: String,
+    layout: JsValue,
+    key: js_sys::Uint8Array,
+) -> Result<bool, JsValue> {
+    let l = parse_relational_value(&layout)?;
+    let k = key32(key)?;
+    Ok(genoid::verify_relational_sealed(&id, &l, &k).is_ok())
+}
+
+/// True when the layout and every relation validate.
+#[wasm_bindgen(js_name = validateRelationalLayout)]
+pub fn validate_relational_layout_js(layout: JsValue) -> bool {
+    parse_relational_value(&layout).is_ok()
 }
 
 /// Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).

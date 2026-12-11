@@ -8,11 +8,18 @@ export function uuidToBytes(uuid: string): Uint8Array;
 export interface V8FieldConstraint { allowed?: number[]; min?: number; max?: number; monotonic?: boolean }
 export interface V8Field { name: string; start: number; length: number; type: string; constraint?: V8FieldConstraint; value?: number }
 export interface V8Layout { name: string; fields: V8Field[] }
+export interface V8Relation { name: string; fields: string[]; allowed: number[][] }
+export interface V8RelationalLayout extends V8Layout { relations: V8Relation[] }
 export function genStructuredGenoID(layout: V8Layout | { layout: V8Layout } | string): string;
 export function genStructuredMany(layout: V8Layout | { layout: V8Layout } | string, n: number): string[];
 export function readStructured(id: string, layout: V8Layout | { layout: V8Layout } | string): Record<string, number>;
 export function completeLayout(name: string, fields: V8Field[] | string): V8Layout;
 export function validateLayout(layout: V8Layout | { layout: V8Layout } | string): boolean;
+export function genRelationalGenoID(layout: V8RelationalLayout | { layout: V8RelationalLayout } | string): string;
+export function genRelationalSealed(layout: V8RelationalLayout | { layout: V8RelationalLayout } | string, key: Uint8Array | number[]): string;
+export function verifyRelationalGenoID(id: string, layout: V8RelationalLayout | { layout: V8RelationalLayout } | string): boolean;
+export function verifyRelationalSealed(id: string, layout: V8RelationalLayout | { layout: V8RelationalLayout } | string, key: Uint8Array | number[]): boolean;
+export function validateRelationalLayout(layout: unknown): boolean;
 export function validate(uuid: unknown): boolean;
 export function version(uuid: string): number;
 export const NIL: string;
@@ -67,3 +74,4 @@ export const DBKEY_LAYOUT: V8Layout;
 export const MULTITENANT_LAYOUT: V8Layout;
 export const EVENTSOURCING_LAYOUT: V8Layout;
 export const CONFORMANCE_LAYOUT: V8Layout;
+export const RELATIONAL_LAYOUT: V8RelationalLayout;
