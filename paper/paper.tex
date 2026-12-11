@@ -191,7 +191,7 @@ Validation rejects out-of-width allowed/min/max values, empty allowed sets, \tex
 \subsection{Bit allocation}
 \label{sec:bit-allocation}
 
-A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$); the archived allocator value is $47$, one bit optimistic; over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
+A field with $c$ values needs $\lceil \log_2 c \rceil$ bits; $n$ identifiers need residual $r=\lceil \log_2 ( n(n-1) / (2\ln (1/(1-\tau))) ) \rceil$ ($48$ bits for $2$M at $\tau=10^{-2}$); the archived allocation artifact predates the current formula and records $47$; over-budget declarations are refused. Weighted depth $D=\sum_i w_i(o_i+\ell_i)$ is the single-machine weighted-completion-time objective, so Smith order ($w_i/\ell_i$ descending~\cite{24}) is exact on one segment and near-optimal across reserved bits. \begin{table}[t]
 \caption{Bit allocation vs exhaustive optimum and role-rank order.}
 \label{tab:bit-allocation}
 \centering\scriptsize\setlength{\tabcolsep}{2pt}
