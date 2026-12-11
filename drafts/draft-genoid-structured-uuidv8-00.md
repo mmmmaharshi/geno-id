@@ -20,8 +20,6 @@ author:
     name: Padala Manohar Maharshi
     org: Vignan's Institute of Information Technology
     email: pmmaharshi@vignaniit.edu.in
-    street: Vishakhapatnam
-    country: India
 normative:
   RFC2119:
   RFC8174:
@@ -56,7 +54,7 @@ IETF consensus document. Distribution is unlimited.
 
 # Introduction
 
-UUIDv8 is the escape hatch of RFC 9562 [RFC9562]: 122 bits are free, and the
+UUIDv8 is the escape hatch of RFC 9562 {{RFC9562}}: 122 bits are free, and the
 RFC provides no creation algorithm for them. In practice every deployment
 invents a private layout. The result is a set of incompatible, undocumented
 formats, and an identifier that carries application data cannot be checked for
@@ -80,7 +78,7 @@ the descriptor treats the identifier as an opaque v8 UUID.
 
 The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT,
 RECOMMENDED, NOT RECOMMENDED, MAY, and OPTIONAL are to be interpreted as
-described in BCP 14 [RFC2119] [RFC8174].
+described in BCP 14 {{RFC2119}} {{RFC8174}}.
 
 Bit offsets are counted from the most significant bit of the 128-bit UUID
 (rfc9562 canonical order, bit 0 is the most significant bit of byte 0).
@@ -113,6 +111,32 @@ Each field object has:
 A relation object has `name`, `fields` (two or more field names), and
 `allowed` (an array of tuples). A derived field has `name`, `offset`,
 `width`, `algorithm`, and `key_id`.
+
+Example descriptor (the reference layout used in the test vector):
+
+```json
+{
+  "descriptor_version": 1,
+  "layout_id": "<sha256 of the canonical descriptor>",
+  "fields": [
+    {"name": "a", "offset": 0, "width": 4, "type": "uint", "allowed": [0,1,2,3]},
+    {"name": "b", "offset": 4, "width": 4, "type": "uint", "allowed": [0,1,2,3]}
+  ],
+  "relations": [
+    {"name": "ab", "fields": ["a","b"],
+     "allowed": [[0,0],[0,1],[1,0],[1,2],[2,1],[2,3],[3,2],[3,3]]}
+  ],
+  "derived": [
+    {"name": "tag", "offset": 8, "width": 16,
+     "algorithm": "hmac-sha256-trunc", "key_id": "k1"}
+  ],
+  "random_windows": [[24,47],[52,63],[66,127]],
+  "reserved_bits": [[48,51],[64,65]]
+}
+```
+
+The relation has 8 of the 16 possible pairs, so it costs one bit against the
+Cartesian product. The tag costs 16 bits. The capacity is 3 + 98 = 101 bits.
 
 Validation MUST reject overlapping fields, fields intersecting reserved bits,
 empty allowed sets, values outside the field width, a monotonic field that is
@@ -162,8 +186,8 @@ treat the UUID as opaque.
 # Capacity and Integrity
 
 The derived field of width `t` bits costs `t` bits of collision space and
-gives a `2^-t` forgery bound under a keyed MAC (HMAC [RFC2104] with SHA-256
-[RFC6234], truncated). A relation of size `|R|` over fields whose product is
+gives a `2^-t` forgery bound under a keyed MAC (HMAC {{RFC2104}} with SHA-256
+{{RFC6234}}, truncated). A relation of size `|R|` over fields whose product is
 `P` costs `log2(P/|R|)` bits. The residual formula is
 
     r = 122 - sum(width of fields) - sum(t of derived fields),
@@ -219,14 +243,28 @@ variant, or wire encoding.
 # Test Vectors
 
 The reference implementation, golden vectors, and a 200,000-identifier
-conformance run are in [GENOID]. A layout with an 8-tuple relation, a 16-bit
+conformance run are in {{GENOID}}. A layout with an 8-tuple relation, a 16-bit
 keyed tag, and 98 random bits has a capacity of 101 bits; the run verifies
 200,000/200,000 identifiers, rejects 1,000/1,000 tampered identifiers, and
 accepts 16/1,000,000 forgeries against a `2^-16` bound.
 
+One fixed vector for the descriptor above, with key
+`00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff`:
+
+```
+UUID  0192a900-0000-8000-8000-000000000000
+fields a=0, b=1, tag=0x92a9
+verify: true
+flip byte 0 to 0x00: tag check fails
+```
+
+The vector is a valid instance (a=0, b=1 is in the relation); it is not a
+generator output, because the random windows are zero. A verifier checks the
+constraints and the tag, not the entropy of the random windows.
+
 # References
 
-Normative references are listed in the header. Informative reference [GENOID]
+Normative references are listed in the header. Informative reference {{GENOID}}
 is the open reference implementation.
 
 # Author
