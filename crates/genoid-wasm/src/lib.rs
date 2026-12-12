@@ -320,7 +320,7 @@ pub fn validate_relational_layout_js(layout: JsValue) -> bool {
     parse_relational_value(&layout).is_ok()
 }
 
-/// Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).
+/// Declared field values of a UUID as a plain object of numbers.
 #[wasm_bindgen(js_name = readStructured)]
 pub fn read_structured(uuid: String, layout: JsValue) -> Result<JsValue, JsValue> {
     let l = parse_layout_value(&layout)?;

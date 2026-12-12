@@ -11,11 +11,13 @@ def main():
     root, out = sys.argv[1], sys.argv[2]
     rows = []
     seen = set()
+    errors = []
     for path in glob.glob(os.path.join(root, "**", "*.json"), recursive=True):
         try:
             with open(path, encoding="utf-8-sig") as f:
                 data = json.load(f)
-        except Exception:
+        except Exception as e:
+            errors.append(f"{path}: {e}")
             continue
         for entry in data.get("results", []):
             key = (entry.get("platform"), entry.get("engine"))
@@ -35,6 +37,10 @@ def main():
     with open(out, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     print(f"wrote {out}: {len(rows)} cells")
+    if errors:
+        for err in errors:
+            print(f"bad artifact: {err}", file=sys.stderr)
+        return 1
     return 0
 
 

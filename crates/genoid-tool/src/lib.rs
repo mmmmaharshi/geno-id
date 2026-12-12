@@ -461,7 +461,6 @@ pub struct CiResult {
     pub collisions: Vec<CollisionEntry>,
 }
 
-/// Display name of a host platform.
 fn plat(p: &str) -> &'static str {
     match p {
         "darwin" | "macos" => "macOS",

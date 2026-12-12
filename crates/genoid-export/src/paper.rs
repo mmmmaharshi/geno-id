@@ -11,41 +11,13 @@ use serde_json::{json, Value as Json};
 use std::time::Instant;
 
 fn dbkey_off56_layout() -> V8Layout {
-    complete_layout(
-        "dbkey-off56",
-        vec![
-            V8Field {
-                name: "timestamp".into(),
-                start: 0,
-                length: 48,
-                ftype: FieldType::TimestampMs,
-                constraint: None,
-                value: None,
-            },
-            V8Field {
-                name: "shard".into(),
-                start: 56,
-                length: 8,
-                ftype: FieldType::Shard,
-                constraint: Some(genoid::Constraint {
-                    allowed: Some(vec![1, 2, 3, 4, 5]),
-                    ..Default::default()
-                }),
-                value: None,
-            },
-            V8Field {
-                name: "counter".into(),
-                start: 66,
-                length: 16,
-                ftype: FieldType::Counter,
-                constraint: Some(genoid::Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-        ],
-    )
+    genoid::dbkey_layout_from(genoid::DbkeySpec {
+        name: "dbkey-off56".into(),
+        timestamp: (0, 48),
+        shard: (56, 8),
+        shard_allowed: vec![1, 2, 3, 4, 5],
+        counter: Some((66, 16)),
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -283,27 +255,8 @@ fn trial(arm: &Arm, rows: &[Row], lookups: usize, last: bool) -> Trial {
 }
 
 fn mean_ci(xs: &[f64]) -> Json {
-    let n = xs.len();
-    let mean = xs.iter().sum::<f64>() / n.max(1) as f64;
-    let variance = if n > 1 {
-        xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64
-    } else {
-        0.0
-    };
-    let se = (variance / n.max(1) as f64).sqrt();
-    let t = match n {
-        0 | 1 => 12.706,
-        2 => 4.303,
-        3 => 3.182,
-        4 => 2.776,
-        5 => 2.571,
-        6 => 2.447,
-        7 => 2.365,
-        8 => 2.306,
-        9 => 2.262,
-        _ => 1.96,
-    };
-    json!({ "mean": mean, "ci95": [mean - t * se, mean + t * se] })
+    let (mean, lo, hi) = genoid_stats::mean_ci(xs);
+    json!({ "mean": mean, "ci95": [lo, hi] })
 }
 
 pub fn composite(n: usize, trials: usize, lookups: usize, out: &str) -> Result<(), String> {
@@ -1137,49 +1090,23 @@ pub fn direct_construction(n: usize, out: &str) -> Result<(), String> {
 use std::collections::BTreeMap;
 
 fn versioned_layout(name: &str, generation: u64, allowed: Vec<u64>) -> V8Layout {
-    complete_layout(
-        name,
-        vec![
-            V8Field {
-                name: "timestamp".into(),
-                start: 0,
-                length: 48,
-                ftype: FieldType::TimestampMs,
-                constraint: None,
-                value: None,
-            },
-            V8Field {
-                name: "shard".into(),
-                start: 52,
-                length: 8,
-                ftype: FieldType::Shard,
-                constraint: Some(genoid::Constraint {
-                    allowed: Some(allowed),
-                    ..Default::default()
-                }),
-                value: None,
-            },
-            V8Field {
-                name: "gen".into(),
-                start: 60,
-                length: 4,
-                ftype: FieldType::Fixed,
-                constraint: None,
-                value: Some(generation),
-            },
-            V8Field {
-                name: "counter".into(),
-                start: 66,
-                length: 16,
-                ftype: FieldType::Counter,
-                constraint: Some(genoid::Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-        ],
-    )
+    let spec = genoid::DbkeySpec {
+        name: name.into(),
+        timestamp: (0, 48),
+        shard: (52, 8),
+        shard_allowed: allowed,
+        counter: Some((66, 16)),
+    };
+    let mut fields = genoid::dbkey_fields(&spec);
+    fields.push(V8Field {
+        name: "gen".into(),
+        start: 60,
+        length: 4,
+        ftype: FieldType::Fixed,
+        constraint: None,
+        value: Some(generation),
+    });
+    complete_layout(name, fields)
 }
 
 fn field_value(bytes: &[u8], layout: &V8Layout, name: &str) -> u64 {

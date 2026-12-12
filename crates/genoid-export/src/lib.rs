@@ -78,7 +78,6 @@ pub fn bench_locality(arm: &str, keys: Vec<[u8; 16]>) -> LocalityResult {
     }
     let insert_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let t1 = Instant::now();
-    // range scan: first 10% of keyspace
     let mut n = 0;
     if let Some((first, _)) = map.iter().next() {
         let first = *first;
@@ -556,41 +555,13 @@ pub struct ArmRun {
 /// shard_first table (48-bit timestamp, shard values 0..=4); the two share a name
 /// only because both put the shard first.
 pub fn shard_first_layout() -> genoid::V8Layout {
-    genoid::complete_layout(
-        "shardfirst",
-        vec![
-            genoid::V8Field {
-                name: "shard".into(),
-                start: 0,
-                length: 8,
-                ftype: genoid::FieldType::Shard,
-                constraint: Some(genoid::Constraint {
-                    allowed: Some(vec![1, 2, 3, 4, 5]),
-                    ..Default::default()
-                }),
-                value: None,
-            },
-            genoid::V8Field {
-                name: "timestamp".into(),
-                start: 8,
-                length: 40,
-                ftype: genoid::FieldType::TimestampMs,
-                constraint: None,
-                value: None,
-            },
-            genoid::V8Field {
-                name: "counter".into(),
-                start: 66,
-                length: 16,
-                ftype: genoid::FieldType::Counter,
-                constraint: Some(genoid::Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-        ],
-    )
+    genoid::dbkey_layout_from(genoid::DbkeySpec {
+        name: "shardfirst".into(),
+        timestamp: (8, 40),
+        shard: (0, 8),
+        shard_allowed: vec![1, 2, 3, 4, 5],
+        counter: Some((66, 16)),
+    })
 }
 
 fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {

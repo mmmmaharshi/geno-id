@@ -189,8 +189,12 @@ pub fn stamp_version_variant(bytes: &mut [u8], version: u8) {
     if bytes.len() < 9 {
         return;
     }
-    bytes[6] = (bytes[6] % 16) + (version << 4);
-    bytes[8] = (bytes[8] % 64) + 0x80;
+    bytes[crate::uuid::VERSION_BYTE] = (bytes[crate::uuid::VERSION_BYTE]
+        % (1 << crate::uuid::VERSION_LEN))
+        + (version << crate::uuid::VERSION_LEN);
+    bytes[crate::uuid::VARIANT_BYTE] = (bytes[crate::uuid::VARIANT_BYTE]
+        % (1 << (8 - crate::uuid::VARIANT_LEN)))
+        + (crate::uuid::VARIANT_10 << (8 - crate::uuid::VARIANT_LEN));
 }
 
 /// Stamp version nibble 8 and the RFC 4122 variant bits onto bytes 6 and 8.
@@ -325,12 +329,9 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
         }
         covered |= bits;
     }
-    // version (48..52) and variant (64..66) bits are forced at composition;
-    // a declared field covering them would read back corrupted.
-    const FORCED_BITS: [usize; 6] = [48, 49, 50, 51, 64, 65];
     for f in &layout.fields {
         let bits = field_bits(f.start, f.length);
-        for &i in &FORCED_BITS {
+        for &i in &crate::uuid::FORCED_BITS {
             if bits & (1u128 << (127 - i)) != 0 {
                 return Err(format!(
                     "field {} covers forced version/variant bit {}",
@@ -342,8 +343,6 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
     Ok(())
 }
 
-const NIBBLE_BITS: [usize; 8] = [48, 49, 50, 51, 64, 65, 66, 67];
-
 /// Fill every bit outside declared fields and the version/variant nibble with generated `rand_*` fields.
 pub fn complete_layout(name: &str, mut fields: Vec<V8Field>) -> V8Layout {
     let mut covered = [false; 128];
@@ -352,7 +351,7 @@ pub fn complete_layout(name: &str, mut fields: Vec<V8Field>) -> V8Layout {
             covered[f.start + i] = true;
         }
     }
-    for &i in &NIBBLE_BITS {
+    for &i in &crate::uuid::NIBBLE_BITS {
         covered[i] = true;
     }
     let mut used: HashSet<String> = fields.iter().map(|f| f.name.clone()).collect();
@@ -555,7 +554,7 @@ pub(crate) struct LayoutPlan {
 }
 
 impl LayoutPlan {
-    fn build(layout: &V8Layout) -> Result<Self, String> {
+    pub(crate) fn build(layout: &V8Layout) -> Result<Self, String> {
         let counters = counter_fields(layout);
         Ok(Self {
             compiled: CompiledLayout::new(layout)?,
@@ -758,7 +757,7 @@ pub fn try_gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> Result<St
     let plan = plan_for(layout)?;
     let mut entropy = OsRng;
     let child = with_scratch_state(now_ms, plan.counters.len(), |state| {
-        gen_one_planned(&plan, layout, now_ms, state, &mut entropy)
+        gen_one_planned(&plan, layout, state, &mut entropy)
     });
     Ok(to_uuid_string(&child))
 }
@@ -786,15 +785,6 @@ fn shift_u128(start: usize, len: usize) -> u32 {
 pub(crate) struct CounterField {
     pub(crate) field: usize,
     pub(crate) max: u64,
-}
-
-impl CounterField {
-    pub(crate) fn new(field: usize, length: usize) -> Self {
-        Self {
-            field,
-            max: mask_u64(length),
-        }
-    }
 }
 
 fn counter_fields(layout: &V8Layout) -> Vec<CounterField> {
@@ -892,10 +882,9 @@ pub(crate) fn counter_positions(layout: &V8Layout) -> Vec<usize> {
 /// One composed ID: draw two parents, write typed fields, repair, compose, repair, stamp.
 pub(crate) fn compose_one<E: Entropy + ?Sized>(
     layout: &V8Layout,
-    compiled: &CompiledLayout,
+    plan: &LayoutPlan,
     tick: u64,
     counters: &[u64],
-    fields: &[CounterField],
     entropy: &mut E,
 ) -> [u8; 16] {
     let mut a = [0u8; 16];
@@ -903,11 +892,11 @@ pub(crate) fn compose_one<E: Entropy + ?Sized>(
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
-        write_typed_fields(layout, parent, tick, counters, fields);
-        repair_constraints_entropy(layout, parent, entropy);
+        write_typed_fields(layout, parent, tick, counters, &plan.counters);
+        plan.repair(parent, entropy);
     }
-    let mut child = compose_structured_compiled(compiled, &a, &b, u64::from_le_bytes(sel));
-    repair_constraints_entropy(layout, &mut child, entropy);
+    let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
+    plan.repair(&mut child, entropy);
     force_version_variant(&mut child);
     child
 }
@@ -916,7 +905,6 @@ pub(crate) fn compose_one<E: Entropy + ?Sized>(
 fn gen_one_planned<E: Entropy + ?Sized>(
     plan: &LayoutPlan,
     layout: &V8Layout,
-    tick: u64,
     state: &mut GenState,
     entropy: &mut E,
 ) -> [u8; 16] {
@@ -929,7 +917,7 @@ fn gen_one_planned<E: Entropy + ?Sized>(
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
-        write_typed_fields(layout, parent, tick, &state.counters, &plan.counters);
+        write_typed_fields(layout, parent, state.tick, &state.counters, &plan.counters);
         plan.repair(parent, entropy);
     }
     let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
@@ -940,26 +928,14 @@ fn gen_one_planned<E: Entropy + ?Sized>(
 
 fn gen_many_state<E: Entropy + ?Sized>(
     layout: &V8Layout,
-    compiled: &CompiledLayout,
-    fields: &[CounterField],
+    plan: &LayoutPlan,
     state: &mut GenState,
     n: usize,
     entropy: &mut E,
 ) -> Vec<String> {
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
-        if !state.started {
-            init_counters(state, fields, entropy);
-        }
-        advance_counters(state, fields);
-        let child = compose_one(
-            layout,
-            compiled,
-            state.tick,
-            &state.counters,
-            fields,
-            entropy,
-        );
+        let child = gen_one_planned(plan, layout, state, entropy);
         out.push(to_uuid_string(&child));
     }
     out
@@ -982,14 +958,13 @@ pub fn gen_structured_many_seeded_at<E: Entropy + ?Sized>(
     now: u64,
     entropy: &mut E,
 ) -> Vec<String> {
-    let compiled = CompiledLayout::new(layout).expect("invalid layout");
-    let fields = counter_fields(layout);
+    let plan = plan_for(layout).expect("invalid layout");
     let mut state = GenState {
         tick: now,
-        counters: vec![0; fields.len()],
+        counters: vec![0; plan.counters.len()],
         started: false,
     };
-    gen_many_state(layout, &compiled, &fields, &mut state, n, entropy)
+    gen_many_state(layout, &plan, &mut state, n, entropy)
 }
 
 /// Stateful structured generator.
@@ -999,8 +974,7 @@ pub fn gen_structured_many_seeded_at<E: Entropy + ?Sized>(
 /// are one-shot helpers.
 pub struct StructuredGenerator<E: Entropy> {
     layout: V8Layout,
-    compiled: CompiledLayout,
-    fields: Vec<CounterField>,
+    plan: LayoutPlan,
     state: GenState,
     entropy: E,
 }
@@ -1008,17 +982,15 @@ pub struct StructuredGenerator<E: Entropy> {
 impl<E: Entropy> StructuredGenerator<E> {
     /// Build a generator from a validated layout and an entropy source.
     pub fn new(layout: V8Layout, entropy: E) -> Result<Self, String> {
-        let compiled = CompiledLayout::new(&layout)?;
-        let fields = counter_fields(&layout);
+        let plan = LayoutPlan::build(&layout)?;
         let state = GenState {
             tick: 0,
-            counters: vec![0; fields.len()],
+            counters: vec![0; plan.counters.len()],
             started: false,
         };
         Ok(Self {
             layout,
-            compiled,
-            fields,
+            plan,
             state,
             entropy,
         })
@@ -1036,8 +1008,7 @@ impl<E: Entropy> StructuredGenerator<E> {
         }
         gen_many_state(
             &self.layout,
-            &self.compiled,
-            &self.fields,
+            &self.plan,
             &mut self.state,
             1,
             &mut self.entropy,
@@ -1052,43 +1023,79 @@ impl<E: Entropy> StructuredGenerator<E> {
     }
 }
 
+/// Parameters for a database-key layout: timestamp, shard, and optional counter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbkeySpec {
+    /// Layout name.
+    pub name: String,
+    /// Timestamp start and width.
+    pub timestamp: (usize, usize),
+    /// Shard start and width.
+    pub shard: (usize, usize),
+    /// Shard values.
+    pub shard_allowed: Vec<u64>,
+    /// Counter start and width; `None` omits the counter.
+    pub counter: Option<(usize, usize)>,
+}
+
+impl Default for DbkeySpec {
+    fn default() -> Self {
+        Self {
+            name: "dbkey".into(),
+            timestamp: (0, 48),
+            shard: (52, 8),
+            shard_allowed: vec![1, 2, 3, 4, 5],
+            counter: Some((66, 16)),
+        }
+    }
+}
+
+/// Raw dbkey fields, before gap filling.
+pub fn dbkey_fields(spec: &DbkeySpec) -> Vec<V8Field> {
+    let mut fields = vec![
+        V8Field {
+            name: "timestamp".into(),
+            start: spec.timestamp.0,
+            length: spec.timestamp.1,
+            ftype: FieldType::TimestampMs,
+            constraint: None,
+            value: None,
+        },
+        V8Field {
+            name: "shard".into(),
+            start: spec.shard.0,
+            length: spec.shard.1,
+            ftype: FieldType::Shard,
+            constraint: Some(Constraint {
+                allowed: Some(spec.shard_allowed.clone()),
+                ..Default::default()
+            }),
+            value: None,
+        },
+    ];
+    if let Some((start, length)) = spec.counter {
+        fields.push(V8Field {
+            name: "counter".into(),
+            start,
+            length,
+            ftype: FieldType::Counter,
+            constraint: Some(Constraint {
+                monotonic: true,
+                ..Default::default()
+            }),
+            value: None,
+        });
+    }
+    fields
+}
+
+/// Build a complete dbkey layout from explicit geometry.
+pub fn dbkey_layout_from(spec: DbkeySpec) -> V8Layout {
+    complete_layout(&spec.name, dbkey_fields(&spec))
+}
 /// Shipped dbkey layout: 48-bit timestamp, 8-bit shard (1-5), 16-bit monotonic counter.
 pub fn dbkey_layout() -> V8Layout {
-    complete_layout(
-        "dbkey",
-        vec![
-            V8Field {
-                name: "timestamp".into(),
-                start: 0,
-                length: 48,
-                ftype: FieldType::TimestampMs,
-                constraint: None,
-                value: None,
-            },
-            V8Field {
-                name: "shard".into(),
-                start: 52,
-                length: 8,
-                ftype: FieldType::Shard,
-                constraint: Some(Constraint {
-                    allowed: Some(vec![1, 2, 3, 4, 5]),
-                    ..Default::default()
-                }),
-                value: None,
-            },
-            V8Field {
-                name: "counter".into(),
-                start: 66,
-                length: 16,
-                ftype: FieldType::Counter,
-                constraint: Some(Constraint {
-                    monotonic: true,
-                    ..Default::default()
-                }),
-                value: None,
-            },
-        ],
-    )
+    dbkey_layout_from(DbkeySpec::default())
 }
 
 /// Shipped multitenant layout: 12-bit tenant (1-8), 8-bit region (1-4).
@@ -1201,7 +1208,7 @@ pub fn validate_id(uuid: &str, layout: &V8Layout) -> bool {
     let Ok(b) = uuid_to_bytes(uuid) else {
         return false;
     };
-    if b[6] >> 4 != 0x8 || b[8] >> 6 != 0b10 {
+    if !crate::uuid::is_v8(&b) {
         return false;
     }
     for f in &layout.fields {

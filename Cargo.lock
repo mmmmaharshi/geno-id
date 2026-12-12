@@ -270,6 +270,7 @@ version = "1.31.1"
 dependencies = [
  "genoid",
  "genoid-shared",
+ "genoid-stats",
  "getrandom 0.3.4",
  "serde",
  "serde_json",
@@ -281,6 +282,7 @@ version = "1.31.1"
 dependencies = [
  "genoid",
  "genoid-shared",
+ "genoid-stats",
  "getrandom 0.3.4",
  "postgres",
  "rusqlite",

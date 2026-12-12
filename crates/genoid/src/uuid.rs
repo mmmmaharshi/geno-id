@@ -10,11 +10,39 @@ pub fn hex_val(c: u8) -> u8 {
     }
 }
 
-/// Bytes of a v8 UUID that carry application bits: all of them except the
-/// version nibble (byte 6 high nibble) and the variant bits (byte 8 high two).
-pub const STANDARD_FREE_MASK: [u8; 16] = [
-    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-];
+/// Byte carrying the version nibble.
+pub(crate) const VERSION_BYTE: usize = 6;
+/// Byte carrying the variant bits.
+pub(crate) const VARIANT_BYTE: usize = 8;
+/// Version nibble width.
+pub(crate) const VERSION_LEN: usize = 4;
+/// Variant prefix width.
+pub(crate) const VARIANT_LEN: usize = 2;
+/// RFC 9562 version 8 nibble.
+pub(crate) const VERSION_8: u8 = 8;
+/// RFC 9562 variant prefix (10xx).
+pub(crate) const VARIANT_10: u8 = 0b10;
+/// Bits forced by the version nibble and variant prefix.
+pub(crate) const FORCED_BITS: [usize; 6] = [48, 49, 50, 51, 64, 65];
+/// Bits reserved by the full version/variant nibbles.
+pub(crate) const NIBBLE_BITS: [usize; 8] = [48, 49, 50, 51, 64, 65, 66, 67];
+
+const fn standard_free_mask() -> [u8; 16] {
+    let mut mask = [0xff; 16];
+    mask[VERSION_BYTE] &= 0x0f;
+    mask[VARIANT_BYTE] &= 0x3f;
+    mask
+}
+
+/// Bytes of a v8 UUID that carry application bits.
+pub const STANDARD_FREE_MASK: [u8; 16] = standard_free_mask();
+
+/// True when the buffer is an RFC 9562 version 8 UUID with the 10xx variant.
+pub(crate) fn is_v8(bytes: &[u8]) -> bool {
+    bytes.len() >= 9
+        && bytes[VERSION_BYTE] >> VERSION_LEN == VERSION_8
+        && bytes[VARIANT_BYTE] >> (8 - VARIANT_LEN) == VARIANT_10
+}
 
 /// Format 16 bytes as lowercase hyphenated UUID text.
 ///

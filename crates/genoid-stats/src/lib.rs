@@ -8,6 +8,51 @@ const V7_FREE_MASK: [u8; 16] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0xff, 0x3f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 ];
 
+/// Two-sided 95% t critical value for `df` degrees of freedom.
+pub fn t_crit95(df: usize) -> f64 {
+    const T: [f64; 30] = [
+        12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16,
+        2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056,
+        2.052, 2.048, 2.045, 1.96,
+    ];
+    if df == 0 {
+        return 0.0;
+    }
+    if df >= 30 {
+        return 1.96;
+    }
+    T[df - 1]
+}
+
+/// Mean and two-sided 95% confidence interval.
+pub fn mean_ci(xs: &[f64]) -> (f64, f64, f64) {
+    let n = xs.len();
+    let mean = xs.iter().sum::<f64>() / n.max(1) as f64;
+    let variance = if n > 1 {
+        xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64
+    } else {
+        0.0
+    };
+    let se = (variance / n.max(1) as f64).sqrt();
+    let t = t_crit95(n.saturating_sub(1));
+    (mean, mean - t * se, mean + t * se)
+}
+
+/// Pearson chi-square against a uniform expectation.
+pub fn chi_square_counts(counts: &[u32], expected: f64) -> f64 {
+    counts
+        .iter()
+        .map(|&c| {
+            let d = c as f64 - expected;
+            d * d / expected
+        })
+        .sum()
+}
+
+/// Survival probability of a chi-square statistic.
+pub fn chi_square_p(chi2: f64, df: usize) -> f64 {
+    chi_p(chi2, df)
+}
 /// NIST monobit statistic as a two-sided p-value.
 fn monobit_p_value(ones: u64, total: u64) -> f64 {
     let s = (ones as f64 - total as f64 * 0.5).abs() / (total as f64 * 0.25).sqrt();
@@ -436,7 +481,6 @@ pub fn fast_battery(bits: &[u8]) -> FastBattery {
     let ones: usize = bits.iter().map(|&b| b as usize).sum();
     let pi = ones as f64 / n;
     let monobit_p = monobit_p_value(ones as u64, bits.len() as u64);
-    // block frequency m=128
     let m = 128usize;
     let nb = (n as usize) / m;
     let mut chi = 0.0;

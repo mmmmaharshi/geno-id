@@ -271,29 +271,14 @@ pub struct PositionSweep {
     pub fixtures: Vec<(String, String)>,
 }
 
-fn sweep_shard(start: usize) -> V8Field {
-    V8Field {
-        name: "shard".into(),
-        start,
-        length: 8,
-        ftype: FieldType::Shard,
-        constraint: Some(Constraint {
-            allowed: Some(vec![0, 1, 2, 3, 4]),
-            ..Default::default()
-        }),
-        value: None,
-    }
-}
-
-fn sweep_timestamp(start: usize) -> V8Field {
-    V8Field {
-        name: "timestamp".into(),
-        start,
-        length: 48,
-        ftype: FieldType::TimestampMs,
-        constraint: None,
-        value: None,
-    }
+fn sweep_layout(name: &str, timestamp_start: usize, shard_start: usize) -> V8Layout {
+    genoid::dbkey_layout_from(genoid::DbkeySpec {
+        name: name.into(),
+        timestamp: (timestamp_start, 48),
+        shard: (shard_start, 8),
+        shard_allowed: vec![0, 1, 2, 3, 4],
+        counter: None,
+    })
 }
 
 /// Build the three layouts and seeded CSVs used by scripts/pg-position-sweep.ps1.
@@ -305,18 +290,9 @@ fn sweep_timestamp(start: usize) -> V8Field {
 pub fn pg_position_sweep(rows: usize) -> Result<PositionSweep, String> {
     let rows = rows.max(1);
     let layouts = vec![
-        (
-            "shard_first",
-            genoid::complete_layout("shard_first", vec![sweep_shard(0), sweep_timestamp(66)]),
-        ),
-        (
-            "shard_52",
-            genoid::complete_layout("shard_52", vec![sweep_timestamp(0), sweep_shard(52)]),
-        ),
-        (
-            "shard_56",
-            genoid::complete_layout("shard_56", vec![sweep_timestamp(0), sweep_shard(56)]),
-        ),
+        ("shard_first", sweep_layout("shard_first", 66, 0)),
+        ("shard_52", sweep_layout("shard_52", 0, 52)),
+        ("shard_56", sweep_layout("shard_56", 0, 56)),
     ];
     let mut schema = pg_extension_sql();
     schema.push_str(

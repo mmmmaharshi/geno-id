@@ -10,7 +10,7 @@ use crate::rng::Entropy;
 #[cfg(any(test, kani))]
 pub(crate) use crate::store::temp_path_for;
 pub use crate::store::{AllocError, DurableStore, FileStore, MemoryStore};
-use crate::structured::{validate_layout, CompiledLayout, FieldType, V8Field, V8Layout};
+use crate::structured::{validate_layout, FieldType, LayoutPlan, V8Field, V8Layout};
 use crate::to_uuid_string;
 
 const STATE_MAGIC: &[u8; 16] = b"GENOID-ALLOC-1\0\0";
@@ -906,9 +906,8 @@ impl<S: DurableStore> CounterAllocator for InMemoryCounterAllocator<S> {
 /// aligned to a single tick before anything is emitted.
 pub struct DistributedGenerator<E: Entropy, A: CounterAllocator> {
     layout: V8Layout,
-    compiled: CompiledLayout,
+    plan: LayoutPlan,
     counters: Vec<V8Field>,
-    counter_plan: Vec<crate::structured::CounterField>,
     entropy: E,
     allocator: Option<A>,
     node_id: String,
@@ -944,15 +943,11 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
         if node_id.len() > u16::MAX as usize {
             return Err("node id is too long".into());
         }
-        let compiled = CompiledLayout::new(&layout)?;
+        let plan = LayoutPlan::build(&layout)?;
         let counter_positions = crate::structured::counter_positions(&layout);
         let counters: Vec<V8Field> = counter_positions
             .iter()
             .map(|&i| layout.fields[i].clone())
-            .collect();
-        let counter_plan: Vec<crate::structured::CounterField> = counter_positions
-            .iter()
-            .map(|&i| crate::structured::CounterField::new(i, layout.fields[i].length))
             .collect();
         let allocator = if counters.is_empty() {
             None
@@ -964,9 +959,8 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
         let n = counters.len();
         Ok(Self {
             layout,
-            compiled,
+            plan,
             counters,
-            counter_plan,
             entropy,
             allocator,
             node_id,
@@ -1072,10 +1066,9 @@ impl<E: Entropy, A: CounterAllocator> DistributedGenerator<E, A> {
         let counters: Vec<u64> = values.iter().map(|v| *v as u64).collect();
         let child = crate::structured::compose_one(
             &self.layout,
-            &self.compiled,
+            &self.plan,
             tick,
             &counters,
-            &self.counter_plan,
             &mut self.entropy,
         );
         for v in &mut self.next_values {

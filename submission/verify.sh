@@ -32,6 +32,9 @@ for f in \
   need "$f"
 done
 
+cmp -s ../paper/paper.tex preprint/paper.tex \
+  || fail "preprint source is not the gated paper"
+
 python3 test-vectors/verify.py
 
 python3 - <<'PY'

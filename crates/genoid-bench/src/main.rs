@@ -362,13 +362,7 @@ code { background: #141b2e; padding: 1px 5px; border-radius: 4px; }
 "#;
 
 fn showdown_chi(counts: &[u32], expected: f64) -> f64 {
-    counts
-        .iter()
-        .map(|&c| {
-            let d = c as f64 - expected;
-            d * d / expected
-        })
-        .sum()
+    genoid_stats::chi_square_counts(counts, expected)
 }
 
 fn showdown_bar(name: &str, ops: f64, max: f64) -> String {

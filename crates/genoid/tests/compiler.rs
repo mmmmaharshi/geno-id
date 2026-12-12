@@ -78,7 +78,6 @@ fn tenant_heavy_plan_is_tenant_first_and_skips_forced_bits() {
 
 #[test]
 fn smith_order_uses_weight_per_bit() {
-    // a: 12/4 = 3, b: 10/2 = 5, so b first.
     let workload = Workload {
         fields: vec![
             spec("a", Role::Lookup, 16, 12),

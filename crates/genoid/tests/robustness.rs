@@ -174,7 +174,6 @@ fn invalid_layout_has_a_fallible_path() {
         let r = try_gen_structured_single_at(&layout, 1_700_000_000_000);
         assert!(r.is_err(), "invalid layout must be an error");
     }) as usize;
-    let mut d = String::new();
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let r = catch_unwind(AssertUnwindSafe(|| gen_structured_single(&layout)));
@@ -183,8 +182,6 @@ fn invalid_layout_has_a_fallible_path() {
         r.is_err(),
         "the infallible form keeps its documented contract"
     );
-    d.push('y');
-    assert_eq!(d.len(), 1);
     assert_eq!(bad, 0);
 }
 
@@ -193,12 +190,9 @@ fn documented_panics_are_the_only_ones() {
     let short = [0u8; 15];
     assert!(try_to_uuid_string(&short).is_err());
     assert_eq!(try_to_uuid_string(&[0u8; 16]).unwrap().len(), 36);
-    let mut d = String::new();
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let r = catch_unwind(AssertUnwindSafe(|| to_uuid_string(&short)));
     std::panic::set_hook(prev);
     assert!(r.is_err(), "to_uuid_string keeps its documented contract");
-    d.push('x');
-    assert_eq!(d.len(), 1);
 }

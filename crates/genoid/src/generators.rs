@@ -107,14 +107,12 @@ mod tests {
         let b = gen_v7_at(ts);
         let ba = uuid_to_bytes(&a).unwrap();
         let bb = uuid_to_bytes(&b).unwrap();
-        // same 48-bit timestamp prefix on both calls
         assert_eq!(ba[0..6], bb[0..6]);
         let mut t = 0u64;
         for &x in &ba[0..6] {
             t = (t << 8) | x as u64;
         }
         assert_eq!(t, ts & 0xFFFFFFFFFFFF);
-        // random suffix differs, version nibble is 7
         assert_eq!(ba[6] >> 4, 0x7);
         assert_ne!(a, b);
     }
