@@ -120,6 +120,8 @@ assert.equal(MAX, "ffffffff-ffff-ffff-ffff-ffffffffffff");
 assert.equal(validateLayout(DBKEY_LAYOUT), true);
 assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
 assert.equal(validateLayout("garbage"), false);
+assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 0, length: 8, type: "shard", constraint: { allowed: [300] } }] }), false, "out-of-width allowed rejected");
+assert.equal(validateLayout({ name: "x", fields: [{ name: "c", start: 0, length: 8, type: "counter" }] }), false, "counter without monotonic rejected");
 
 // relational layouts: overlapping relations, exact generation, sealed integrity
 const abPairs = new Set(["0,0", "0,1", "1,0", "1,2", "2,1", "2,3", "3,2", "3,3"]);
@@ -162,28 +164,6 @@ for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(browserSrc.incl
 const { createRequire } = await import("node:module");
 const cjs = createRequire(import.meta.url)("./index.cjs");
 for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(cjs[f] !== undefined, `cjs exports ${f}`);
-
-for (const [i, fn] of errCases.entries()) {
-  let e = null;
-  try { fn(); } catch (err) { e = err; }
-  assert.ok(e instanceof Error, "case " + i + " must throw Error");
-}
-// validate / version / sentinels
-assert.equal(validate(genGenoID()), true);
-assert.equal(validate("not-a-uuid"), false);
-assert.equal(validate(12345), false);
-assert.equal(validate("0102030405060708090a0b0c0d0e0f10"), true);
-assert.equal(version(genV4Native()), 4);
-assert.equal(version(genV7()), 7);
-assert.equal(version(genHashUUID()), 5);
-assert.throws(() => version("nope"), /invalid UUID/);
-assert.equal(NIL, "00000000-0000-0000-0000-000000000000");
-assert.equal(MAX, "ffffffff-ffff-ffff-ffff-ffffffffffff");
-assert.equal(validateLayout(DBKEY_LAYOUT), true);
-assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, length: 16, type: "shard" }] }), false);
-assert.equal(validateLayout("garbage"), false);
-assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 0, length: 8, type: "shard", constraint: { allowed: [300] } }] }), false, "out-of-width allowed rejected");
-assert.equal(validateLayout({ name: "x", fields: [{ name: "c", start: 0, length: 8, type: "counter" }] }), false, "counter without monotonic rejected");
 
 // BigInt reads: exact integers, same fields as readStructured
 const bigSample = genStructuredGenoID(CONFORMANCE_LAYOUT);
@@ -290,7 +270,7 @@ assert.ok(distA.hybridNow().physical_ms >= 1700000000000);
 // init() resolves (engine already up in Node)
 assert.equal(await init(), true);
 
-// loosen proofs: truncation coerces with a warning, cap is gone from JS
+// engine cap still rejects oversized batches
 let capErr = null;
 try { genStructuredMany(DBKEY_LAYOUT, 1_000_001); } catch (e) { capErr = e; }
 assert.ok(capErr instanceof Error && /too large/.test(capErr.message), "engine safety cap reports cleanly");console.log("wasm bridge smoke: all assertions passed");

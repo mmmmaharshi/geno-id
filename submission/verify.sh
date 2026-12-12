@@ -55,7 +55,7 @@ grep -Fq '\begin{document}' preprint/paper.tex \
 if command -v pdfinfo >/dev/null 2>&1; then
   paper_pages=$(pdfinfo preprint/paper.pdf | awk '/^Pages:/ {print $2}')
   note_pages=$(pdfinfo theory-note/theory-note.pdf | awk '/^Pages:/ {print $2}')
-  [ "${paper_pages:-0}" -ge 4 ] && [ "${paper_pages:-0}" -le 8 ] \
+  [ "${paper_pages:-0}" -ge 4 ] && [ "${paper_pages:-0}" -le 6 ] \
     || fail "paper PDF page count out of range: ${paper_pages:-missing}"
   [ "${note_pages:-0}" -ge 4 ] && [ "${note_pages:-0}" -le 12 ] \
     || fail "theory-note page count out of range: ${note_pages:-missing}"
