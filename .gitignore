@@ -52,3 +52,5 @@ agent/
 # Python conformance
 __pycache__/
 research/genoid-theory/target/
+
+lean-width/.lake/
