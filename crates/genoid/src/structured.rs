@@ -48,6 +48,39 @@ impl FieldType {
         FieldType::Encrypted,
     ];
 
+    /// Stable byte tag used by layout hashing and registry encoding.
+    pub(crate) fn tag(&self) -> u8 {
+        match self {
+            Self::TimestampMs => 1,
+            Self::TimestampUs => 2,
+            Self::Counter => 3,
+            Self::Shard => 4,
+            Self::Node => 5,
+            Self::Process => 6,
+            Self::Fixed => 7,
+            Self::Random => 8,
+            Self::Mac => 9,
+            Self::Encrypted => 10,
+        }
+    }
+
+    /// Inverse of the byte tag.
+    pub(crate) fn from_tag(tag: u8) -> Result<Self, String> {
+        Ok(match tag {
+            1 => Self::TimestampMs,
+            2 => Self::TimestampUs,
+            3 => Self::Counter,
+            4 => Self::Shard,
+            5 => Self::Node,
+            6 => Self::Process,
+            7 => Self::Fixed,
+            8 => Self::Random,
+            9 => Self::Mac,
+            10 => Self::Encrypted,
+            _ => return Err(format!("unknown field type tag {tag}")),
+        })
+    }
+
     /// Stable wire name used by layouts, traces, and the JSON bridge.
     pub fn as_str(&self) -> &'static str {
         match self {

@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-use crate::structured::{Constraint, FieldType, V8Layout};
+use crate::structured::{Constraint, V8Layout};
 
 fn put_u32(h: &mut Sha256, v: u32) {
     h.update(v.to_be_bytes());
@@ -15,21 +15,6 @@ fn put_u64(h: &mut Sha256, v: u64) {
 fn put_str(h: &mut Sha256, s: &str) {
     put_u32(h, s.len() as u32);
     h.update(s.as_bytes());
-}
-
-pub(crate) fn type_tag(t: &FieldType) -> u8 {
-    match t {
-        FieldType::TimestampMs => 1,
-        FieldType::TimestampUs => 2,
-        FieldType::Counter => 3,
-        FieldType::Shard => 4,
-        FieldType::Node => 5,
-        FieldType::Process => 6,
-        FieldType::Fixed => 7,
-        FieldType::Random => 8,
-        FieldType::Mac => 9,
-        FieldType::Encrypted => 10,
-    }
 }
 
 fn put_constraint(h: &mut Sha256, c: Option<&Constraint>) {
@@ -79,7 +64,7 @@ pub fn layout_id(layout: &V8Layout) -> [u8; 16] {
         put_str(&mut h, &f.name);
         put_u32(&mut h, f.start as u32);
         put_u32(&mut h, f.length as u32);
-        h.update([type_tag(&f.ftype)]);
+        h.update([f.ftype.tag()]);
         put_constraint(&mut h, f.constraint.as_ref());
         match f.value {
             None => h.update([0u8]),

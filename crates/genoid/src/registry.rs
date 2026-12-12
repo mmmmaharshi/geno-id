@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use crate::layout_hash::type_tag;
 pub use crate::layout_hash::{layout_id, layout_id_hex};
 use crate::secure::hmac_sha256;
 use crate::store::DurableStore;
@@ -269,22 +268,6 @@ fn w_constraint(out: &mut Vec<u8>, c: Option<&Constraint>) {
     out.push(c.monotonic as u8);
 }
 
-fn type_from_tag(tag: u8) -> Result<FieldType, String> {
-    Ok(match tag {
-        1 => FieldType::TimestampMs,
-        2 => FieldType::TimestampUs,
-        3 => FieldType::Counter,
-        4 => FieldType::Shard,
-        5 => FieldType::Node,
-        6 => FieldType::Process,
-        7 => FieldType::Fixed,
-        8 => FieldType::Random,
-        9 => FieldType::Mac,
-        10 => FieldType::Encrypted,
-        _ => return Err(format!("unknown field type tag {tag}")),
-    })
-}
-
 pub(crate) fn encode_layout(layout: &V8Layout) -> Vec<u8> {
     let mut out = Vec::with_capacity(256);
     w_str(&mut out, &layout.name);
@@ -293,7 +276,7 @@ pub(crate) fn encode_layout(layout: &V8Layout) -> Vec<u8> {
         w_str(&mut out, &f.name);
         w_u32(&mut out, f.start as u32);
         w_u32(&mut out, f.length as u32);
-        out.push(type_tag(&f.ftype));
+        out.push(f.ftype.tag());
         w_constraint(&mut out, f.constraint.as_ref());
         match f.value {
             None => out.push(0),
@@ -406,7 +389,7 @@ pub(crate) fn decode_layout(bytes: &[u8]) -> Result<V8Layout, String> {
         let field_name = c.string()?;
         let start = c.u32()? as usize;
         let length = c.u32()? as usize;
-        let ftype = type_from_tag(c.u8()?)?;
+        let ftype = FieldType::from_tag(c.u8()?)?;
         let constraint = decode_constraint(&mut c)?;
         let value = match c.u8()? {
             0 => None,
