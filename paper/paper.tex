@@ -48,11 +48,11 @@ ORCID: 0000-0002-3907-4501}}
 \maketitle
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework: a layout declares typed, constrained fields, one shared repair pass fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner then sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair is $O(k)$ with a geometric per-field tail whose rejection ratio is at most $1/2$, against a whole-candidate rejection baseline with no per-run bound. Cross-field relations and a keyed derived tag extend the same pass with a $t$-bit, $2^{-t}$ integrity trade-off. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the bytes per identifier, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.2$--$5.1\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.5\times$ on the indexed comparison, a $1.04\times$ win on embedded PostgreSQL), parity with per-layout direct construction while remaining exactly uniform, and a disclosed metadata-leakage analysis.
+Distributed systems need identifiers that carry application structure such as shard, tenant, and monotonic sequence, but the 2024 version-eight identifier standard leaves its free bits undefined and existing generators fix widths and positions by hand. This paper presents GenoID, a declarative framework in which a layout declares typed, constrained fields, one shared pass fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair runs in time linear in the number of constrained fields, with a geometric per-field tail whose rejection ratio is at most one half, against whole-candidate rejection with no per-run bound. Cross-field relations and a keyed derived tag extend the same pass with a controllable integrity trade-off. The default path draws sixteen random bytes directly from the operating-system generator; a plain buffer matches the legacy pool while consuming half the bytes per identifier, so the pool is not load-bearing. Evaluation includes a conformance suite, a machine-checked core model, statistical randomness checks, cross-language byte identity, a three-system by three-engine browser matrix, a prefix-scan win on a synthetic tenant-heavy trace, and parity with per-layout direct construction while remaining exactly uniform.
 \end{abstract}
 
 \begin{IEEEkeywords}
-sharding, UUID, RFC 9562, workload-driven design
+identifier generation, relational constraints, sharding, structured identifiers, workload-driven design
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -284,7 +284,7 @@ Over $10^8$ superseded-path draws, shard frequencies matched the index-modulo cl
 
 \subsection{NIST SP 800-22 and dieharder}
 \label{sec:nist}
-Sanity check only, not certification: SP~800-22 is withdrawn. NIST, $\alpha=0.01$, $10^7$-bit exports: the current draw passes 123/123, and the five archived draws carry $0/3/0/3/1$ failures, the rate $\alpha$ predicts. Under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five draws per layout sit below the 100-stream bar. Dieharder (archived) 152/152 modal PASS; PractRand 0.96~\cite{29} no anomalies in 95 results; SmallCrush (TestU01)~\cite{28} 15/15. 
+Sanity check only, not certification: the withdrawn SP~800-22 suite~\cite{1,2} is reported for continuity. NIST, $\alpha=0.01$, $10^7$-bit exports: the current draw passes 123/123, and the five archived draws carry $0/3/0/3/1$ failures, the rate $\alpha$ predicts. Under the null, $P(\text{all }123\text{ pass})=0.99^{123}\approx29\%$, so this is a sanity check, not evidence of quality; five draws per layout sit below the 100-stream bar. Dieharder~\cite{3} (archived) 152/152 modal PASS; PractRand 0.96~\cite{29} no anomalies in 95 results; SmallCrush (TestU01)~\cite{28} 15/15. 
 
 \subsection{Throughput across the browser matrix}
 \label{sec:throughput}
@@ -331,17 +331,6 @@ RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and por
 
 
 \begin{thebibliography}{00}
-
-\setlength{\itemsep}{0pt}
-\setlength{\parsep}{0pt}
-\bibitem{1}
-L. E. Bassham, A. L. Rukhin, J. Soto, J. R. Nechvatal, et al., ``A Statistical Test Suite for Random and Pseudorandom Number Generators for Cryptographic Applications,'' NIST SP~800-22 Rev.~1a, Apr.~2010 (withdrawn).
-\bibitem{2}
-NIST Crypto Publication Review Board, ``Decision to Revise NIST SP~800-22
-Rev.~1a,'' Apr.~2022.
-\url{https://www.nist.gov/news-events/news/2022/04/decision-revise-nist-sp-800-22-rev-1a}
-\bibitem{3}
-R. G. Brown, ``Dieharder: A Random Number Test Suite,'' Duke University, 2007. \url{https://webhome.phy.duke.edu/~rgb/General/dieharder.php}
 \bibitem{4}
 K. Davis, B. Peabody, and P. Leach, ``Universally Unique IDentifiers (UUIDs),'' RFC 9562, Internet Engineering Task Force (IETF), May 2024.
 \bibitem{5}
@@ -358,12 +347,10 @@ J. Nilsson, ``The cost of GUIDs as primary keys,'' InformIT, 2002.
 N. Karimian Kakolaki, ``A comparative analysis of identifier schemes: UUIDv4, UUIDv7, and ULID for distributed systems,'' arXiv:2509.08969, Sep.~2025.
 \bibitem{11}
 ineron, ``pg\_uuid\_v8: PostgreSQL extension for steganographic UUIDs,'' May 2026. \url{https://github.com/ineron/pg_uuid_v8}
-\bibitem{12}
-pscheid92, ``uuid: Go implementation of RFC 9562 with V8 and pooled/batch APIs.'' \url{https://pkg.go.dev/github.com/pscheid92/uuid}
-\bibitem{13}
-PostgreSQL Global Development Group, ``UUID functions,'' PostgreSQL~18 Documentation. \url{https://www.postgresql.org/docs/current/functions-uuid.html}
 \bibitem{14}
 dilipvamsi, ``microshard-uuid: RFC 9562 v8 with zero-lookup routing.'' \url{https://github.com/dilipvamsi/microshard-uuid}
+\bibitem{26}
+D. S. K{\i}l{\i}{\c{c}}, ``Source-Known Identifiers: a three-tier identity system for distributed applications,'' arXiv:2604.00151 [cs.DC], v3, Sep.~2026.
 \bibitem{15}
 K. Claessen and J. Hughes, ``QuickCheck: a lightweight tool for random testing of Haskell programs,'' Proc.\ ICFP, 2000. doi:10.1145/1988042.1988046
 \bibitem{16}
@@ -372,32 +359,42 @@ K. Claessen, J. Dureg{\aa}rd, and M. H. Pa{\l}ka, ``Generating constrained rando
 P. LaFontaine, Z. Zhou, A. Mishra, S. Jagannathan, and B. Delaware, ``We've Got You Covered: type-guided repair of incomplete input generators,'' Proc.\ ACM Program.\ Lang., OOPSLA, 2025. doi:10.1145/3763158
 \bibitem{18}
 H. Goldstein, B. C. Pierce, et al., ``The search for constrained random generators,'' Proc.\ PLDI, 2026. doi:10.1145/3808329
+\bibitem{25}
+Google, ``Protocol Buffers documentation: overview.'' \url{https://protobuf.dev/overview/}
 \bibitem{19}
 Cockroach Labs, ``Hash-sharded indexes.'' \url{https://www.cockroachlabs.com/docs/stable/hash-sharded-indexes}
 \bibitem{20}
 PingCAP, ``AUTO\_RANDOM.'' \url{https://docs.pingcap.com/tidb/stable/auto-random/}
 \bibitem{21}
 Microsoft, ``NEWSEQUENTIALID.'' \url{https://learn.microsoft.com/en-us/sql-server/t-sql/functions/newsequentialid-transact-sql}
+\bibitem{12}
+pscheid92, ``uuid: Go implementation of RFC 9562 with V8 and pooled/batch APIs.'' \url{https://pkg.go.dev/github.com/pscheid92/uuid}
+\bibitem{13}
+PostgreSQL Global Development Group, ``UUID functions,'' PostgreSQL~18 Documentation. \url{https://www.postgresql.org/docs/current/functions-uuid.html}
 \bibitem{22}
 SQLite Consortium, ``SQLite.'' \url{https://sqlite.org/}
 
 % 23 merged into native-results note
-\bibitem{24}
-W. E. Smith, ``Various optimizers for single-stage production,'' Naval Research Logistics Quarterly, vol.\ 3, nos.\ 1--2, pp.\ 59--66, 1956.
-\bibitem{25}
-Google, ``Protocol Buffers documentation: overview.'' \url{https://protobuf.dev/overview/}
-\bibitem{26}
-D. S. K{\i}l{\i}{\c{c}}, ``Source-Known Identifiers: a three-tier identity system for distributed applications,'' arXiv:2604.00151 [cs.DC], v3, Sep.~2026.
-\bibitem{27}
-D. Lemire, ``Fast random integer generation in an interval,'' ACM Trans.\ Model.\ Comput.\ Simul., vol.~29, no.~1, pp.~1--11, 2019. doi:10.1145/3230636
-\bibitem{28}
-P. L'Ecuyer and R. Simard, ``TestU01: a C library for empirical testing of random number generators,'' ACM Trans.\ Math.\ Softw., vol.~33, no.~4, 2007. doi:10.1145/1268776.1268777
-\bibitem{29}
-C. Doty-Humphrey, ``PractRand: Practically Random,'' 2018. \url{https://pracrand.sourceforge.net/}
 \bibitem{30}
 Kani Rust Verifier, ``Kani: a bit-precise model checker for Rust.'' \url{https://github.com/model-checking/kani}
 
 % 27--30 added for the bounded-draw, suite, and checker citations
+\bibitem{27}
+D. Lemire, ``Fast random integer generation in an interval,'' ACM Trans.\ Model.\ Comput.\ Simul., vol.~29, no.~1, pp.~1--11, 2019. doi:10.1145/3230636
+\bibitem{24}
+W. E. Smith, ``Various optimizers for single-stage production,'' Naval Research Logistics Quarterly, vol.\ 3, nos.\ 1--2, pp.\ 59--66, 1956.
+\bibitem{1}
+L. E. Bassham, A. L. Rukhin, J. Soto, J. R. Nechvatal, et al., ``A Statistical Test Suite for Random and Pseudorandom Number Generators for Cryptographic Applications,'' NIST SP~800-22 Rev.~1a, Apr.~2010 (withdrawn).
+\bibitem{2}
+NIST Crypto Publication Review Board, ``Decision to Revise NIST SP~800-22
+Rev.~1a,'' Apr.~2022.
+\url{https://www.nist.gov/news-events/news/2022/04/decision-revise-nist-sp-800-22-rev-1a}
+\bibitem{3}
+R. G. Brown, ``Dieharder: A Random Number Test Suite,'' Duke University, 2007. \url{https://webhome.phy.duke.edu/~rgb/General/dieharder.php}
+\bibitem{29}
+C. Doty-Humphrey, ``PractRand: Practically Random,'' 2018. \url{https://pracrand.sourceforge.net/}
+\bibitem{28}
+P. L'Ecuyer and R. Simard, ``TestU01: a C library for empirical testing of random number generators,'' ACM Trans.\ Math.\ Softw., vol.~33, no.~4, 2007. doi:10.1145/1268776.1268777
 \end{thebibliography}
 
 \end{document}
