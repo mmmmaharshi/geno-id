@@ -10,10 +10,10 @@ const V7_FREE_MASK: [u8; 16] = [
 
 /// Two-sided 95% t critical value for `df` degrees of freedom.
 pub fn t_crit95(df: usize) -> f64 {
-    const T: [f64; 30] = [
+    const T: [f64; 29] = [
         12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16,
         2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056,
-        2.052, 2.048, 2.045, 1.96,
+        2.052, 2.048, 2.045,
     ];
     if df == 0 {
         return 0.0;
@@ -22,20 +22,6 @@ pub fn t_crit95(df: usize) -> f64 {
         return 1.96;
     }
     T[df - 1]
-}
-
-/// Mean and two-sided 95% confidence interval.
-pub fn mean_ci(xs: &[f64]) -> (f64, f64, f64) {
-    let n = xs.len();
-    let mean = xs.iter().sum::<f64>() / n.max(1) as f64;
-    let variance = if n > 1 {
-        xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64
-    } else {
-        0.0
-    };
-    let se = (variance / n.max(1) as f64).sqrt();
-    let t = t_crit95(n.saturating_sub(1));
-    (mean, mean - t * se, mean + t * se)
 }
 
 /// Pearson chi-square against a uniform expectation.

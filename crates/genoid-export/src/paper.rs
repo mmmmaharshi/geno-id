@@ -255,8 +255,27 @@ fn trial(arm: &Arm, rows: &[Row], lookups: usize, last: bool) -> Trial {
 }
 
 fn mean_ci(xs: &[f64]) -> Json {
-    let (mean, lo, hi) = genoid_stats::mean_ci(xs);
-    json!({ "mean": mean, "ci95": [lo, hi] })
+    let n = xs.len();
+    let mean = xs.iter().sum::<f64>() / n.max(1) as f64;
+    let variance = if n > 1 {
+        xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64
+    } else {
+        0.0
+    };
+    let se = (variance / n.max(1) as f64).sqrt();
+    let t = match n {
+        0 | 1 => 12.706,
+        2 => 4.303,
+        3 => 3.182,
+        4 => 2.776,
+        5 => 2.571,
+        6 => 2.447,
+        7 => 2.365,
+        8 => 2.306,
+        9 => 2.262,
+        _ => 1.96,
+    };
+    json!({ "mean": mean, "ci95": [mean - t * se, mean + t * se] })
 }
 
 pub fn composite(n: usize, trials: usize, lookups: usize, out: &str) -> Result<(), String> {
