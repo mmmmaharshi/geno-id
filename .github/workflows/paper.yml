@@ -68,5 +68,7 @@ jobs:
           python3 scripts/check-ieee-paper.py
       - name: Verify submission bundle
         run: |
-          cp paper/paper.pdf submission/preprint/paper.pdf
           bash submission/verify.sh
+          fresh=$(pdfinfo paper/paper.pdf | awk '/^Pages:/ {print $2}')
+          shipped=$(pdfinfo submission/preprint/paper.pdf | awk '/^Pages:/ {print $2}')
+          test "$fresh" = "$shipped"
