@@ -463,7 +463,7 @@ Run the validation suite:
 ```bash
 cargo run -q -p genoid-bench -- ci        # benchmark + collisions
 cargo run -q -p genoid-export              # database index locality
-cargo run -q -p genoid-bench -- browser    # headless browser-parity bench
+cargo run -q -p genoid-bench -- browser    # Rust headless benchmark (browser matrix runs in CI)
 ```
 
 ## Full documentation

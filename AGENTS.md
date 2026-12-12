@@ -43,7 +43,7 @@ Run `cargo run -q -p genoid-tool -- gates` (nine gates, tested order in `gate_cm
 
 ## Testing Instructions
 
-- Run all tests: `cargo test --workspace` (~1min, includes browser-parity headless run)
+- Run all tests: `cargo test --workspace` (~1min; the browser-parity matrix runs in CI)
 - Run a subset: `cargo test -p genoid` (or `-p genoid-bench`, `-p genoid-stats`, `-p genoid-export`, `-p genoid-tool`, `-p genoid-shared`, `-p genoid-wasm`)
 - Coverage expectation: **0 fail** before continuing.
 

@@ -11,8 +11,9 @@ Goal: untangle the GenoID workspace without changing intended behavior.
   was removed; multitenant random space is back to 102 bits.
 - **Parameterized database-key layout.** Shipped, shard-first, off-56, versioned,
   and PostgreSQL sweep dbkey variants derive from `DbkeySpec`.
-- **One statistics source.** t-critical, mean/CI, and chi-square live in
-  `genoid-stats`; bench and export use them.
+- **One statistics source.** t-critical and chi-square live in `genoid-stats`;
+  bench uses them. The archived export harness keeps its mean/CI helper local so
+  the frozen result files stay reproducible.
 - **One clock and entropy source.** Baselines use the generators' clock and the
   shared entropy fill.
 - **One field-type tag map.** Layout hashing and registry encoding use
