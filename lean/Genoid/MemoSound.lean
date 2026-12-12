@@ -2,7 +2,7 @@ import Genoid.Fold
 
 namespace Genoid.Conditioning
 
-theorem countMemo_sound (fuel : Nat) (d : Nat) (order : List Nat)
+theorem countMemoRaw_sound (fuel : Nat) (d : Nat) (order : List Nat)
     (fs : List Factor) (a : Partial) (cache : Cache)
     (hfuel : fuel = order.length)
     (hnd : order.Nodup)
@@ -11,14 +11,14 @@ theorem countMemo_sound (fuel : Nat) (d : Nat) (order : List Nat)
     (hbound : ∀ w, w ∈ order → w < a.length)
     (hcons : factorsOK fs a = true)
     (hcache : CacheSound d fs cache) :
-    ∃ c', countMemo fuel d order fs a cache = (countFrom d order fs a, c') ∧
+    ∃ c', countMemoRaw fuel d order fs a cache = (countFrom d order fs a, c') ∧
       CacheSound d fs c' := by
   induction fuel generalizing order a cache with
   | zero =>
     have hnil : order = [] := List.eq_nil_of_length_eq_zero (by omega)
     subst hnil
     refine ⟨cache, ?_, hcache⟩
-    simp [countMemo, countFrom, hcons]
+    simp [countMemoRaw, countFrom, hcons]
   | succ n ih =>
     cases order with
     | nil => simp at hfuel
@@ -32,7 +32,7 @@ theorem countMemo_sound (fuel : Nat) (d : Nat) (order : List Nat)
         intro w hw; exact hbound w (by simp [hw])
       have hlen : n = rest.length := by simpa using hfuel
       let f : Nat → Cache → Nat × Cache :=
-        fun x c => countMemo n d rest fs (setAt a v x) c
+        fun x c => countMemoRaw n d rest fs (setAt a v x) c
       let g : Nat → Nat := fun x => countFrom d rest fs (setAt a v x)
       have hfold : ∀ x, x ∈ List.range d → ∀ c, CacheSound d fs c →
           ∃ c', f x c = (g x, c') ∧ CacheSound d fs c' := by
@@ -69,10 +69,10 @@ theorem countMemo_sound (fuel : Nat) (d : Nat) (order : List Nat)
             rw [hfalse]
             simp
           refine ⟨c, ?_, hc⟩
-          change countMemo n d rest fs (setAt a v x) c =
+          change countMemoRaw n d rest fs (setAt a v x) c =
             (countFrom d rest fs (setAt a v x), c)
           rw [hzero]
-          cases n <;> simp [countMemo, hfalse]
+          cases n <;> simp [countMemoRaw, hfalse]
       obtain ⟨c', hfold_run, hc'⟩ :=
         foldMemo_sound d fs f g (List.range d) (0, cache) hcache hfold
       cases hget : cacheGet (v :: rest, frontierKey fs (v :: rest) a) cache with
@@ -81,7 +81,7 @@ theorem countMemo_sound (fuel : Nat) (d : Nat) (order : List Nat)
           cacheGet_sound d fs cache hcache (v :: rest) a cached hord hass hbound hcons hget
         refine ⟨cache, ?_, hcache⟩
         rw [← hcached]
-        simp [countMemo, hcons, hget]
+        simp [countMemoRaw, hcons, hget]
       | none =>
         have hsum : countFrom d (v :: rest) fs a =
             ((List.range d).map g).sum := by
@@ -93,7 +93,7 @@ theorem countMemo_sound (fuel : Nat) (d : Nat) (order : List Nat)
         refine ⟨cachePut key total c', ?_, ?_⟩
         · rw [hsum]
           simp only [f, g] at hfold_run
-          simp [countMemo, hcons, hget, hfold_run, key, total, Nat.zero_add, g]
+          simp [countMemoRaw, hcons, hget, hfold_run, key, total, Nat.zero_add, g]
         · apply cachePut_sound d fs c' (v :: rest) (frontierKey fs (v :: rest) a) total a
           · rfl
           · rw [hsum]
@@ -111,15 +111,15 @@ theorem cacheSound_nil (d : Nat) (fs : List Factor) : CacheSound d fs [] := by
   simp [cacheGet] at hget
   done
 
-theorem countMemo_eq (d : Nat) (order : List Nat) (fs : List Factor) (a : Partial)
+theorem countMemoRaw_eq (d : Nat) (order : List Nat) (fs : List Factor) (a : Partial)
     (hnd : order.Nodup)
     (hord : OrderedNone order a)
     (hass : AssignedOutside order a)
     (hbound : ∀ w, w ∈ order → w < a.length)
     (hcons : factorsOK fs a = true) :
-    (countMemo order.length d order fs a []).1 = countFrom d order fs a := by
+    (countMemoRaw order.length d order fs a []).1 = countFrom d order fs a := by
   obtain ⟨c', hrun, _⟩ :=
-    countMemo_sound order.length d order fs a [] rfl hnd hord hass hbound hcons (cacheSound_nil d fs)
+    countMemoRaw_sound order.length d order fs a [] rfl hnd hord hass hbound hcons (cacheSound_nil d fs)
   rw [hrun]
   done
 

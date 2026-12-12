@@ -10,7 +10,7 @@ def foldMemo (d : Nat) (f : Nat → Cache → Nat × Cache)
     let (v, c) := f x acc.2
     foldMemo d f rest (acc.1 + v, c)
 
-def countMemo (fuel : Nat) (d : Nat) (order : List Nat) (fs : List Factor)
+def countMemoRaw (fuel : Nat) (d : Nat) (order : List Nat) (fs : List Factor)
     (a : Partial) (cache : Cache) : Nat × Cache :=
   match fuel with
   | 0 => (if factorsOK fs a then 1 else 0, cache)
@@ -24,7 +24,7 @@ def countMemo (fuel : Nat) (d : Nat) (order : List Nat) (fs : List Factor)
         | [] => (1, cache)
         | v :: rest =>
           let (total, c) := foldMemo d
-            (fun x c => countMemo n d rest fs (setAt a v x) c)
+            (fun x c => countMemoRaw n d rest fs (setAt a v x) c)
             (List.range d) (0, cache)
           (total, cachePut key total c)
     else (0, cache)
