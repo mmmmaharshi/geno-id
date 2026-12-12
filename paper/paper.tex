@@ -75,7 +75,26 @@ RFC~9562 v8 reserves 122 bits for application structure but specifies no algorit
 UUIDs originated as RFC~4122 (versions~1--5), obsoleted by RFC~9562 (2024), which adds versions~6, 7, and~8~\cite{4}. UUIDv1/v6 embedded timestamp plus node, the earliest standardized structure-in-key precedent, insufficient for arbitrary fields. UUIDv4 carries 122 CSPRNG bits but lacks order; UUIDv7 prepends a 48-bit timestamp for index locality~\cite[\S5.7]{4}; UUIDv8 is explicitly experimental, with the RFC providing no creation algorithm for its 122 bits~\cite[\S5.8]{4}. 
 \subsection{Prior art and lineage}
 RFC~9562 surveyed sixteen prior implementations~\cite{4}: ULID~\cite{5}, KSUID~\cite{6}, Snowflake~\cite{7}, TypeID~\cite{8}, COMBGUID-style sequential GUIDs, and MongoDB ObjectId, the canonical embedded-structure precedent. Time-ordered identifiers improve database behavior~\cite{9}, confirmed by academic comparisons of UUIDv4/v7/ULID~\cite{10}. All are fixed, hand-coded layouts; we found no source offering a declarative language with per-field repair. Closest: the steganographic prior art~\cite{11} (one encrypted timestamp, no multi-field abstraction), Microshard~\cite{14} (fixed v8, no admissibility vocabulary or repair policy), and Source-Known Identifiers~\cite{26} (three fixed tiers vs arbitrary declared fields with a uniformity bound). GenoID concedes the fixed-layout case entirely.
-Constrained-generation lineage~\cite{15,16,17,18} solves arbitrary predicates; GenoID projects one fixed-width field into one admissible set with an exactly uniform bounded draw. Schema languages~\cite{25} validate after the fact, while the repair pass is the generator. For locality without embedding, hash-sharded indexes~\cite{19}, randomized keys~\cite{20}, sequential GUIDs~\cite{21}, and expression indexes apply ($1.93\times$ storage at lookup parity). Pooled draws~\cite{12} and native time-ordered functions~\cite{13} motivate the 256-entry pool.
+Constrained-generation lineage~\cite{15,16,17,18} solves arbitrary predicates; GenoID projects one fixed-width field into one admissible set with an exactly uniform bounded draw. Schema languages~\cite{25} validate after the fact, while the repair pass is the generator.
+Table~\ref{tab:novelty} separates the contribution: fixed-layout systems embed structure but do not provide declarative fields or exact joint repair, while constrained generators provide predicates without an identifier layout or keyed tag.
+\begin{table*}[t]
+\caption{Feature comparison. ``Layout'' means a declarative multi-field v8 layout; ``Field'' exact per-field admissible draws; ``Relation'' exact cross-field joint draws; ``Tag'' a keyed derived integrity field; ``Proof'' machine-checked uniformity and counting.}
+\label{tab:novelty}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\hline
+\textbf{Scheme} & \textbf{Layout} & \textbf{Field} & \textbf{Relation} & \textbf{Tag} & \textbf{Proof} \\
+\hline
+RFC 9562 v4~\cite{4} & -- & -- & -- & -- & -- \\
+RFC 9562 v7~\cite{4} & fixed & -- & -- & -- & -- \\
+RFC 9562 v8 prior art~\cite{11,14} & fixed & -- & -- & -- & -- \\
+ULID, KSUID, Snowflake, TypeID, ObjectId~\cite{5,6,7,8} & fixed & -- & -- & -- & -- \\
+Source-Known IDs~\cite{26} & fixed & -- & -- & -- & -- \\
+Constrained generators~\cite{15,16,17,18} & -- & arbitrary & possible & -- & -- \\
+GenoID & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\hline
+\end{tabular}
+\end{table*} For locality without embedding, hash-sharded indexes~\cite{19}, randomized keys~\cite{20}, sequential GUIDs~\cite{21}, and expression indexes apply ($1.93\times$ storage at lookup parity). Pooled draws~\cite{12} and native time-ordered functions~\cite{13} motivate the 256-entry pool.
 
 \section{Is there a GenoID Architecture?}
 \label{sec:design}
