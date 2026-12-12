@@ -616,7 +616,7 @@ pub fn gate_cmds() -> Vec<Vec<String>> {
         ]),
         gate(&["cargo", "run", "-q", "-p", "genoid-export"]),
         gate(&["cargo", "run", "-q", "-p", "genoid-bench", "--", "ci"]),
-        gate(&["npm", "run", "bridge"]),
+        gate(&["node", "npm/genoid/bridge-smoke.mjs"]),
     ]
 }
 
@@ -691,14 +691,14 @@ mod ci_tests {
         assert_eq!(flat.len(), 9, "the gate chain has nine steps");
         assert!(flat
             .iter()
-            .all(|c| matches!(c.first(), Some(&"cargo") | Some(&"npm"))));
+            .all(|c| matches!(c.first(), Some(&"cargo") | Some(&"node"))));
         assert_eq!(flat[0], vec!["cargo", "fmt", "--all", "--", "--check"]);
         assert_eq!(
             flat[1],
             vec!["cargo", "clippy", "--workspace", "--", "-D", "warnings"]
         );
         assert_eq!(flat[2], vec!["cargo", "test", "--workspace"]);
-        assert_eq!(flat[8], vec!["npm", "run", "bridge"]);
+        assert_eq!(flat[8], vec!["node", "npm/genoid/bridge-smoke.mjs"]);
     }
 }
 
