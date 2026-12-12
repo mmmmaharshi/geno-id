@@ -21,6 +21,7 @@ dist/
 *.lof
 *.lot
 paper.pdf
+!submission/preprint/paper.pdf
 
 # generated live-panel exports (spec lives in TEMP per AGENTS.md)
 out/
