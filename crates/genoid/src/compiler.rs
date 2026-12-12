@@ -649,11 +649,12 @@ pub fn required_residual(n_ids: u64, tau: f64) -> usize {
 }
 
 fn skip_forced(mut cursor: usize, width: usize) -> usize {
-    if cursor < 52 && cursor + width > 48 {
-        cursor = 52;
+    use crate::uuid::{VARIANT_END, VARIANT_START, VERSION_END, VERSION_START};
+    if cursor < VERSION_END && cursor + width > VERSION_START {
+        cursor = VERSION_END;
     }
-    if cursor < 66 && cursor + width > 64 {
-        cursor = 66;
+    if cursor < VARIANT_END && cursor + width > VARIANT_START {
+        cursor = VARIANT_END;
     }
     cursor
 }

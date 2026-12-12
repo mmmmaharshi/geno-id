@@ -22,6 +22,14 @@ pub(crate) const VARIANT_LEN: usize = 2;
 pub(crate) const VERSION_8: u8 = 8;
 /// RFC 9562 variant prefix (10xx).
 pub(crate) const VARIANT_10: u8 = 0b10;
+/// First bit of the version nibble.
+pub(crate) const VERSION_START: usize = VERSION_BYTE * 8;
+/// One past the last bit of the version nibble.
+pub(crate) const VERSION_END: usize = VERSION_START + VERSION_LEN;
+/// First bit of the variant prefix.
+pub(crate) const VARIANT_START: usize = VARIANT_BYTE * 8;
+/// One past the last bit of the variant prefix.
+pub(crate) const VARIANT_END: usize = VARIANT_START + VARIANT_LEN;
 /// Bits forced by the version nibble and variant prefix.
 pub(crate) const FORCED_BITS: [usize; 6] = [48, 49, 50, 51, 64, 65];
 
