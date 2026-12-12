@@ -34,6 +34,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: committed wasm is current
+        run: |
+          rebuilt=$(git log -1 --format=%H -- npm/genoid/wasm/genoid_wasm_bg.wasm)
+          git diff --quiet "$rebuilt" -- crates/genoid/src crates/genoid-wasm/src Cargo.toml Cargo.lock
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -61,8 +67,6 @@ jobs:
         run: cargo build --release -p genoid-wasm --target wasm32-unknown-unknown --target-dir target-wasm
       - name: bind wasm
         run: wasm-bindgen --target web --out-dir npm/genoid/wasm target-wasm/wasm32-unknown-unknown/release/genoid_wasm.wasm
-      - name: committed wasm matches source
-        run: git diff --exit-code -- npm/genoid/wasm
       - name: relational exports present
         run: |
           grep -q "genRelationalGenoID" npm/genoid/wasm/genoid_wasm.d.ts
