@@ -80,4 +80,22 @@ theorem cacheGet_sound (d : Nat) (fs : List Factor) (cache : Cache)
   exact hkey
   done
 
+
+theorem cachePutBounded_sound (cap : Nat) (d : Nat) (fs : List Factor) (cache : Cache)
+    (order : List Nat) (key : List (Nat × Option Nat)) (value : Nat) (a : Partial)
+    (hkey : frontierKey fs order a = key)
+    (hval : value = countFrom d order fs a)
+    (hnd : order.Nodup)
+    (hord : OrderedNone order a)
+    (hass : AssignedOutside order a)
+    (hbound : ∀ w, w ∈ order → w < a.length)
+    (hcons : factorsOK fs a = true)
+    (hc : CacheSound d fs cache) :
+    CacheSound d fs (cachePutBounded cap (order, key) value cache) := by
+  unfold cachePutBounded
+  split
+  · exact cachePut_sound d fs cache order key value a hkey hval hnd hord hass hbound hcons hc
+  · exact hc
+  done
+
 end Genoid.Conditioning
