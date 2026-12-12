@@ -54,3 +54,5 @@ __pycache__/
 research/genoid-theory/target/
 
 lean-width/.lake/
+genoid-theory/target/
+formal/states/
