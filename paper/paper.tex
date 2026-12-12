@@ -186,7 +186,7 @@ The generator keeps an already-admissible value (exact by symmetry), else draws 
 
 \textbf{Corollary (no residue condition).} No divisibility condition remains: $m \mid 2^\ell$ is unnecessary because no modulo is taken; the legacy fibre analysis is archived.
 
-\textbf{Relational and derived constraints.} Let $R$ be an arbitrary relation over a group $G$ and $D$ a set of derived fields. One uniform draw over $R$, uniform draws elsewhere, and $d=f(\cdot)$ keep the output uniform on the admissible set by the free-component bijection, whose size is $|R|\prod_{i\notin G}a_i\,2^r$; the per-field and packed-group results are the Cartesian, tag-free case. A $t$-bit keyed tag costs $t$ bits of collision space and gives forgery probability $2^{-t}$ and tamper detection $1-2^{-t}$. A conjunction of such constraints forms a factor graph: bounded treewidth $w$ is exactly samplable in $O(n d^{w+2})$; unbounded treewidth is \#P-hard. A 200k-identifier prototype with an 8-tuple relation and a 16-bit HMAC tag passes $\chi^2=7.4$ (df 7), rejects 1000/1000 tampered identifiers, and accepts 14/$10^6$ forgeries against the $2^{-16}$ bound; a recursive-conditioning sampler matches the exact distribution on a path, a cycle, a dense $K_{4,4}$, and a $3\times3$ grid (total variation $0.018$, $0.015$, $0.008$, $0.013$; induced widths $1,2,4,3$), while a rejection baseline on the $K_{4,4}$ needs $72$ draws per sample.
+\textbf{Relational and derived constraints.} Let $R$ be an arbitrary relation over a group $G$ and $D$ a set of derived fields. One uniform draw over $R$, uniform draws elsewhere, and $d=f(\cdot)$ keep the output uniform on the admissible set by the free-component bijection, whose size is $|R|\prod_{i\notin G}a_i\,2^r$; the per-field and packed-group results are the Cartesian, tag-free case. A $t$-bit keyed tag costs $t$ bits of collision space and gives forgery probability $2^{-t}$ and tamper detection $1-2^{-t}$. A conjunction of such constraints forms a factor graph: bounded treewidth $w$ is exactly samplable in $O(n d^{w+2})$; unbounded treewidth is \#P-hard. A 200k-identifier prototype with an 8-tuple relation and a 16-bit HMAC tag passes $\chi^2=7.4$ (df 7), rejects 1000/1000 tampered identifiers, and accepts 14/$10^6$ forgeries against the $2^{-16}$ bound; a recursive-conditioning sampler matches the exact distribution on a path, a cycle, a dense $K_{4,4}$, and a $3\times3$ grid (total variation $0.018$, $0.015$, $0.008$, $0.013$; induced widths $1,2,4,3$),  The shipped cache is exact and bounded by $n d^{w+1}$ entries.
 
 All evaluated layouts are exactly uniform by construction. Database-key shard is uniform over its 5 admissible values; multi-tenant fields likewise. A layout mixing four constrained values with random fill, checked over 200k production identifiers, showed 0 violations.
 
@@ -313,7 +313,7 @@ Cross-language & golden export & golden files \\
 
 \section{Threats to Validity}
 \label{sec:validity}
-\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. The relational and graph numbers come from the theory prototype; the library now samples those relations exactly. 
+\textbf{External validity.} Byte-identical reimplementation (10{,}000 UUIDs across ten streams in Python; 3{,}000 across three layouts in a separate harness). Shared runners, so relative comparisons only. One-host cluster; no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. Relational and graph numbers come from the theory prototype; the library samples them exactly. No third-party replication. 
 
 \textbf{Validity.} NIST PASS is necessary, not sufficient, for security. The browser numbers measure the Wasm bridge; native Rust throughput is reported by the separate CI benchmark jobs, not cross-compared. Welch $t$-tests throughout the native harness; Holm over the 99 arm-versus-baseline tests (113 of 126 significant; the 27 pairwise comparisons reuse the same samples and are reported separately).
 
@@ -325,6 +325,8 @@ RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and por
 
 {\scriptsize\raggedright
 \begin{thebibliography}{00}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
 \bibitem{1}
 L. E. Bassham, A. L. Rukhin, J. Soto, J. R. Nechvatal, et al., ``A Statistical Test Suite for Random and Pseudorandom Number Generators for Cryptographic Applications,'' NIST SP~800-22 Rev.~1a, Apr.~2010 (withdrawn).
 \bibitem{2}
