@@ -313,24 +313,7 @@ The composition core was reimplemented in a second language: 10000 fixed-seed UU
 \subsection*{Availability}
 Code, harnesses, artifacts, golden vectors, and cross-language check: \url{https://github.com/mmmmaharshi/geno-id} (MIT); release archive at doi:10.5281/zenodo.24507837.
 
-\begin{table*}[t]
-\caption{Artifact map: result $\to$ harness and archive.}
-\label{tab:artifact-map}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{p{0.24\linewidth}p{0.22\linewidth}p{0.46\linewidth}}
-\hline\textbf{Result} & \textbf{Harness} & \textbf{Archive} \\
-\hline
-E1 composition & production check & production rec \\
-Repair, grids, histogram, direct, cluster & sweep/grid/hist/bench & sweep, grid, counts, direct, cluster \\
-Relational, derived, graph & conformance + theory harness & library tests, theory prototype \\
-Alloc, workload, scale & alloc/workload & alloc, workload, regionhot, sweep, scale, pg \\
-NIST, PractRand, SmallCrush, dieharder & export+battery & battery, draws, dieharder, smallcrush, rust-batteries \\
-Seed, sample, campaign (frozen sizes) & stats:evidence & statistics-evidence \\
-Throughput and DB & matrix+harnesses & consolidated, per-arm, holm \\
-Cross-language & golden export & golden files \\
-\hline
-\end{tabular}
-\end{table*}
+\noindent\textbf{Artifact map.} Composition uses the production check; repair, grids, histogram, direct construction, and cluster use the sweep/grid/histogram/bench harnesses; relational, derived, and graph results use conformance and theory harnesses; allocation, workload, and scale use the allocation/workload harnesses; NIST, PractRand, SmallCrush, and dieharder use the export and battery harnesses; seed, sample, and campaign use the statistics evidence harness; throughput and database results use the matrix and harness suite; cross-language parity uses the golden export.
 
 \section{Threats to Validity}
 \label{sec:validity}
