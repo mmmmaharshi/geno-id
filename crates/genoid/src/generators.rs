@@ -14,11 +14,15 @@ pub fn gen_v4_native() -> String {
     to_uuid_string(&b)
 }
 
-pub(crate) fn now_ms() -> u64 {
+pub(crate) fn now_us() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
+        .map(|d| d.as_micros() as u64)
         .unwrap_or(0)
+}
+
+pub(crate) fn now_ms() -> u64 {
+    now_us() / 1000
 }
 
 /// Time-ordered v7 UUID: 48-bit millisecond timestamp plus 74 random bits.

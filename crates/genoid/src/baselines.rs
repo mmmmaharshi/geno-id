@@ -1,10 +1,12 @@
 //! Comparison baselines: pg_uuid_v8 and ULID-v8.
 
+use crate::generators::{now_ms, now_us};
+use crate::rng::fill_random;
 use crate::to_uuid_string;
 
 fn random_bytes(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
-    getrandom::fill(&mut b).expect("OS RNG unavailable");
+    fill_random(&mut b);
     b
 }
 
@@ -18,22 +20,6 @@ fn xor_timestamp(value: u64) -> u64 {
         result = (result << 8) | (byte ^ k) as u64;
     }
     result & 0xFFFFFFFFFFFF
-}
-
-fn now_us() -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_micros() as u64)
-        .unwrap_or(0)
-}
-
-fn now_ms() -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 /// pg_uuid_v8-compatible timestamp-hiding v8 UUID: XOR-masked 48-bit microsecond timestamp, version nibble 4.
