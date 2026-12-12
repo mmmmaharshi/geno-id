@@ -207,6 +207,14 @@
       "pass": true
     },
     {
+      "case": "counter with allowed rejected",
+      "pass": true
+    },
+    {
+      "case": "fixed with constraint rejected",
+      "pass": true
+    },
+    {
       "case": "fixed without value rejected",
       "pass": true
     },
