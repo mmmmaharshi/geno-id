@@ -139,6 +139,10 @@ def validate_layout(layout):
             return f"field {name}: monotonic only on counter"
         if ftype == "counter" and not c.get("monotonic"):
             return f"field {name}: counter must declare monotonic"
+        if ftype == "counter" and any(k in c for k in ("allowed", "min", "max")):
+            return f"field {name}: counter supports only monotonic"
+        if ftype == "fixed" and f.get("constraint") is not None:
+            return f"field {name}: fixed fields declare no constraint"
         if ftype == "fixed":
             v = f.get("value")
             if not isinstance(v, int) or not (0 <= v <= limit):
@@ -428,6 +432,20 @@ def check_invalid_layouts():
             validate_layout(F(type="timestamp-ms", length=48, constraint={"min": 1}))
             is not None,
         ),
+        (
+            "counter with allowed rejected",
+            validate_layout(
+                F(type="counter", length=16, constraint={"monotonic": True, "allowed": [1]})
+            )
+            is not None,
+        ),
+        (
+            "fixed with constraint rejected",
+            validate_layout(
+                F(type="fixed", value=1, constraint={"allowed": [1]})
+            )
+            is not None,
+        ),
         ("fixed without value rejected", validate_layout(F(type="fixed")) is not None),
         (
             "fixed value too wide rejected",
@@ -693,7 +711,7 @@ EXPECTED_LAYOUT_IDS = {
 }
 
 
-COMPLETION_BITS = [48, 49, 50, 51, 64, 65, 66, 67]
+COMPLETION_BITS = [48, 49, 50, 51, 64, 65]
 
 
 def complete_layout(layout, completion_bits=None):

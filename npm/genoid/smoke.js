@@ -122,6 +122,8 @@ assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 120, lengt
 assert.equal(validateLayout("garbage"), false);
 assert.equal(validateLayout({ name: "x", fields: [{ name: "s", start: 0, length: 8, type: "shard", constraint: { allowed: [300] } }] }), false, "out-of-width allowed rejected");
 assert.equal(validateLayout({ name: "x", fields: [{ name: "c", start: 0, length: 8, type: "counter" }] }), false, "counter without monotonic rejected");
+assert.equal(validateLayout({ name: "x", fields: [{ name: "f", start: 0, length: 8, type: "fixed", value: 1, constraint: { allowed: [1] } }] }), false, "fixed with constraint rejected");
+assert.equal(validateLayout({ name: "x", fields: [{ name: "c", start: 0, length: 8, type: "counter", constraint: { monotonic: true, allowed: [1, 2] } }] }), false, "counter with allowed rejected");
 
 // relational layouts: overlapping relations, exact generation, sealed integrity
 const abPairs = new Set(["0,0", "0,1", "1,0", "1,2", "2,1", "2,3", "3,2", "3,3"]);

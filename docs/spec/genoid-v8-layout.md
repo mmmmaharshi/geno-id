@@ -60,6 +60,8 @@ A layout is valid only if all of the following hold:
 11. Timestamp fields carry no constraint.
 12. A `fixed` field has a `value` that fits in `length` bits.
 13. Constraints on fields wider than 64 bits are rejected.
+14. A `fixed` field declares no `constraint`.
+15. A `counter` field carries only `monotonic`; `allowed`, `min`, and `max` are rejected.
 
 ## 4. Exact bounded draw
 
@@ -115,8 +117,7 @@ stamped, and the value is formatted as a lowercase hyphenated UUID.
 
 For each field in declaration order:
 
-- `fixed`: write the declared value. This happens even when the field has no
-  constraint.
+- `fixed`: write the declared value.
 - `monotonic`: skip. The generator owns the value (section 7).
 - A field with no constraint: skip.
 - A field whose current value satisfies the constraint: keep it. Keeping is
