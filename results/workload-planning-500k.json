@@ -1,0 +1,87 @@
+{
+  "description": "Seeded trace -> inferred weights -> Smith order -> hot-field lookup latency, planned vs declaration order, Rust SQLite arm",
+  "engines": {
+    "sqlite": {
+      "hand": {
+        "insertRowsPerSec": 135333.0,
+        "lookupUs": {
+          "ci95": [
+            8511.248974232023,
+            11325.915125367976
+          ],
+          "mean": 9918.5820498
+        }
+      },
+      "planned": {
+        "insertRowsPerSec": 139802.0,
+        "lookupUs": {
+          "ci95": [
+            1901.0041329187063,
+            1959.8939170812935
+          ],
+          "mean": 1930.449025
+        }
+      },
+      "ratio": 5.137966308019969
+    }
+  },
+  "environment": {
+    "os": "linux",
+    "runtime": "rust sqlite"
+  },
+  "experiment": "workload-planning",
+  "handOrder": [
+    "region",
+    "tenant"
+  ],
+  "hotQuery": "tenant",
+  "inferred": {
+    "cardinalities": {
+      "region": 4,
+      "tenant": 8
+    },
+    "roles": [
+      {
+        "name": "tenant",
+        "role": "lookup"
+      },
+      {
+        "name": "region",
+        "role": "partition"
+      }
+    ],
+    "weights": {
+      "region": 1530,
+      "tenant": 7987
+    }
+  },
+  "lookupUs": {
+    "hand": {
+      "ci95": [
+        8511.248974232023,
+        11325.915125367976
+      ],
+      "mean": 9918.5820498
+    },
+    "planned": {
+      "ci95": [
+        1901.0041329187063,
+        1959.8939170812935
+      ],
+      "mean": 1930.449025
+    },
+    "ratio": 5.137966308019969
+  },
+  "plan": {
+    "randomBits": 123,
+    "smithOrder": [
+      "tenant",
+      "region"
+    ]
+  },
+  "trace": {
+    "events": 10000,
+    "mix": "tenant-point 0.8 / region-range 0.15 / write 0.05",
+    "seed": 2654435769
+  }
+}

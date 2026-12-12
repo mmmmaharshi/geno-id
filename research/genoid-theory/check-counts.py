@@ -52,6 +52,17 @@ def main() -> int:
         status = "PASS" if good else "FAIL"
         print(f"{status} {name}: measured={measured} lean={proved} expected={expected}")
     print("constraint-graph counts: Lean and Rust agree" if ok else "count mismatch")
+
+    d = 3
+    for name in EXPECTED:
+        row = data[name]
+        keys = int(row["memo_keys"])
+        bound = int(row["n"]) * d ** (int(row["width"]) + 1)
+        good = keys <= bound
+        ok = ok and good
+        status = "PASS" if good else "FAIL"
+        print(f"{status} {name}: memo_keys={keys} bound={bound}")
+    print("memo-key width bound: measured instances fit" if ok else "memo-key bound violated")
     return 0 if ok else 1
 
 
