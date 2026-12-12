@@ -10,7 +10,7 @@ fn shipped_layout_ids_match_spec_section10_vectors() {
     );
     assert_eq!(
         layout_id_hex(&multitenant_layout()),
-        "5589cc36b14c9601060359e29e56c6f9"
+        "ed2c1e28724a5db33f65c731d352aeaf"
     );
     assert_eq!(
         layout_id_hex(&eventsourcing_layout()),

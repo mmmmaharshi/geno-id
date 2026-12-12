@@ -5,7 +5,7 @@
 //! optional fixture. It needs no compiled shared library, so it loads on any
 //! PostgreSQL 13+ server.
 
-use genoid::{validate_layout, Constraint, FieldType, V8Field, V8Layout};
+use genoid::{validate_layout, FieldType, V8Field, V8Layout};
 
 fn ident(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 1);
@@ -52,12 +52,6 @@ fn field_ddl(layout: &V8Layout, field: &V8Field) -> String {
         "CREATE OR REPLACE FUNCTION {fn_name}(u uuid)\n         RETURNS numeric LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$\n         SELECT genoid.bits(u, {}, {});\n$$;\n",
         field.start, field.length
     );
-    if let Some(c) = &field.constraint {
-        let check = constraint_check(&fn_name, c);
-        if !check.is_empty() {
-            s.push_str(&check);
-        }
-    }
     if field.ftype == FieldType::Fixed {
         s.push_str(&format!(
             "-- fixed {} = {}\n",
@@ -66,30 +60,6 @@ fn field_ddl(layout: &V8Layout, field: &V8Field) -> String {
         ));
     }
     s
-}
-
-fn constraint_check(fn_name: &str, c: &Constraint) -> String {
-    let mut parts = Vec::new();
-    if let Some(a) = &c.allowed {
-        if !a.is_empty() {
-            let vals = a.iter().map(|v| literal(*v)).collect::<Vec<_>>().join(", ");
-            parts.push(format!("{fn_name}(id) IN ({vals})"));
-        }
-    }
-    if let Some(mn) = c.min {
-        if c.allowed.is_none() {
-            parts.push(format!("{fn_name}(id) >= {mn}"));
-        }
-    }
-    if let Some(mx) = c.max {
-        if c.allowed.is_none() {
-            parts.push(format!("{fn_name}(id) <= {mx}"));
-        }
-    }
-    if parts.is_empty() {
-        return String::new();
-    }
-    format!("-- check {fn_name}: {}\n", parts.join(" AND "))
 }
 
 fn check_clause(layout: &V8Layout, field: &V8Field) -> Option<String> {

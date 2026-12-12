@@ -24,8 +24,6 @@ pub(crate) const VERSION_8: u8 = 8;
 pub(crate) const VARIANT_10: u8 = 0b10;
 /// Bits forced by the version nibble and variant prefix.
 pub(crate) const FORCED_BITS: [usize; 6] = [48, 49, 50, 51, 64, 65];
-/// Bits reserved by the full version/variant nibbles.
-pub(crate) const NIBBLE_BITS: [usize; 8] = [48, 49, 50, 51, 64, 65, 66, 67];
 
 const fn standard_free_mask() -> [u8; 16] {
     let mut mask = [0xff; 16];

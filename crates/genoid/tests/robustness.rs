@@ -196,3 +196,41 @@ fn documented_panics_are_the_only_ones() {
     std::panic::set_hook(prev);
     assert!(r.is_err(), "to_uuid_string keeps its documented contract");
 }
+
+#[test]
+fn fixed_and_counter_reject_ignored_constraints() {
+    let fixed = V8Field {
+        name: "f".into(),
+        start: 0,
+        length: 8,
+        ftype: FieldType::Fixed,
+        constraint: Some(Constraint {
+            allowed: Some(vec![1, 2]),
+            ..Default::default()
+        }),
+        value: Some(1),
+    };
+    assert!(validate_layout(&V8Layout {
+        name: "fixed-constraint".into(),
+        fields: vec![fixed],
+    })
+    .is_err());
+
+    let counter = V8Field {
+        name: "c".into(),
+        start: 0,
+        length: 16,
+        ftype: FieldType::Counter,
+        constraint: Some(Constraint {
+            monotonic: true,
+            allowed: Some(vec![1, 2]),
+            ..Default::default()
+        }),
+        value: None,
+    };
+    assert!(validate_layout(&V8Layout {
+        name: "counter-constraint".into(),
+        fields: vec![counter],
+    })
+    .is_err());
+}

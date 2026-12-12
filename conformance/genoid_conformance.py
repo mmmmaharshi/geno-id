@@ -687,7 +687,7 @@ SHIPPED_LAYOUTS = {
 # Layout IDs computed by the Rust implementation (crates/genoid registry).
 EXPECTED_LAYOUT_IDS = {
     "dbkey": "970f3634a3a2d7d20e73dea97229e16c",
-    "multitenant": "5589cc36b14c9601060359e29e56c6f9",
+    "multitenant": "ed2c1e28724a5db33f65c731d352aeaf",
     "eventsourcing": "72f2bb4b350e40c653d831f79d1b6c8e",
     "conformance": "f46fdf6c84663208275a6da3f07d71a3",
 }

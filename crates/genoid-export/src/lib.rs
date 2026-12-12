@@ -359,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn cluster_pruned_faster_or_equal() {
+    fn cluster_scan_is_finite() {
         let r = bench_cluster(500, 4);
         assert_eq!(r.rows, 2000);
         assert_eq!(r.shards, 4);
@@ -564,7 +564,13 @@ pub fn shard_first_layout() -> genoid::V8Layout {
     })
 }
 
-fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
+fn arm_key(
+    name: &str,
+    pool: &mut genoid::GenoPool,
+    seq: &mut u64,
+    dbkey: &genoid::V8Layout,
+    shardfirst: &genoid::V8Layout,
+) -> [u8; 16] {
     match name {
         "bigint_seq" => {
             *seq += 1;
@@ -580,10 +586,10 @@ fn arm_key(name: &str, pool: &mut genoid::GenoPool, seq: &mut u64) -> [u8; 16] {
         "pg_uuid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_pg_uuid_v8()).unwrap(),
         "ulid_v8" => genoid::uuid_to_bytes(&genoid::baselines::gen_ulid_v8()).unwrap(),
         "genoid_structured" => {
-            genoid::uuid_to_bytes(&genoid::gen_structured_single(&genoid::dbkey_layout())).unwrap()
+            genoid::uuid_to_bytes(&genoid::gen_structured_single(dbkey)).unwrap()
         }
         "genoid_shardfirst" => {
-            genoid::uuid_to_bytes(&genoid::gen_structured_single(&shard_first_layout())).unwrap()
+            genoid::uuid_to_bytes(&genoid::gen_structured_single(shardfirst)).unwrap()
         }
         "uuid_v4" => genoid::uuid_to_bytes(&genoid::gen_v4_native()).unwrap(),
         "genoid_v8" => {
@@ -642,6 +648,8 @@ pub fn run_arm_sqlite(
     conn.execute_batch(&pragma_setup(cache_mb)).unwrap();
     conn.execute_batch(&ddl(mode)).unwrap();
     let payload = vec![0xABu8; blob_bytes];
+    let dbkey = genoid::dbkey_layout();
+    let shardfirst = shard_first_layout();
     let mut pool = genoid::GenoPool::new(64);
     let mut seq = 0u64;
     let t0 = std::time::Instant::now();
@@ -651,7 +659,7 @@ pub fn run_arm_sqlite(
             .prepare("INSERT OR IGNORE INTO t (id, tenant, ts, payload) VALUES (?, ?, ?, ?)")
             .unwrap();
         for i in 0..rows {
-            let id = arm_key(arm, &mut pool, &mut seq);
+            let id = arm_key(arm, &mut pool, &mut seq, &dbkey, &shardfirst);
             let tenant = (i % 5 + 1) as i64;
             if let Err(e) = stmt.execute(params![id.to_vec(), tenant, i as i64, payload]) {
                 let _ = conn.execute_batch("ROLLBACK");

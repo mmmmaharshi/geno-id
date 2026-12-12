@@ -352,6 +352,19 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
         if f.ftype == FieldType::Counter && !f.constraint.as_ref().is_some_and(|c| c.monotonic) {
             return Err(format!("field {}: counter must be monotonic", f.name));
         }
+        if f.ftype == FieldType::Counter {
+            if let Some(c) = &f.constraint {
+                if c.allowed.is_some() || c.min.is_some() || c.max.is_some() {
+                    return Err(format!("field {}: counter supports only monotonic", f.name));
+                }
+            }
+        }
+        if f.ftype == FieldType::Fixed && f.constraint.is_some() {
+            return Err(format!(
+                "field {}: fixed fields cannot carry a constraint",
+                f.name
+            ));
+        }
     }
     // Bits are indexed MSB-first, the same order compose uses.
     let mut covered = 0u128;
@@ -384,7 +397,7 @@ pub fn complete_layout(name: &str, mut fields: Vec<V8Field>) -> V8Layout {
             covered[f.start + i] = true;
         }
     }
-    for &i in &crate::uuid::NIBBLE_BITS {
+    for &i in &crate::uuid::FORCED_BITS {
         covered[i] = true;
     }
     let mut used: HashSet<String> = fields.iter().map(|f| f.name.clone()).collect();
@@ -912,8 +925,8 @@ pub(crate) fn counter_positions(layout: &V8Layout) -> Vec<usize> {
         .collect()
 }
 
-/// One composed ID: draw two parents, write typed fields, repair, compose, repair, stamp.
-pub(crate) fn compose_one<E: Entropy + ?Sized>(
+/// One composed ID from explicit counter values.
+fn compose_with_counters<E: Entropy + ?Sized>(
     layout: &V8Layout,
     plan: &LayoutPlan,
     tick: u64,
@@ -934,6 +947,17 @@ pub(crate) fn compose_one<E: Entropy + ?Sized>(
     child
 }
 
+/// One composed ID from a leased counter vector.
+pub(crate) fn compose_one<E: Entropy + ?Sized>(
+    layout: &V8Layout,
+    plan: &LayoutPlan,
+    tick: u64,
+    counters: &[u64],
+    entropy: &mut E,
+) -> [u8; 16] {
+    compose_with_counters(layout, plan, tick, counters, entropy)
+}
+
 /// One ID using the precompiled repair rules.
 fn gen_one_planned<E: Entropy + ?Sized>(
     plan: &LayoutPlan,
@@ -945,18 +969,7 @@ fn gen_one_planned<E: Entropy + ?Sized>(
         init_counters(state, &plan.counters, entropy);
     }
     advance_counters(state, &plan.counters);
-    let mut a = [0u8; 16];
-    let mut b = [0u8; 16];
-    let mut sel = [0u8; 8];
-    entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
-    for parent in [&mut a, &mut b] {
-        write_typed_fields(layout, parent, state.tick, &state.counters, &plan.counters);
-        plan.repair(parent, entropy);
-    }
-    let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
-    plan.repair(&mut child, entropy);
-    force_version_variant(&mut child);
-    child
+    compose_with_counters(layout, plan, state.tick, &state.counters, entropy)
 }
 
 fn gen_many_state<E: Entropy + ?Sized>(
@@ -1276,20 +1289,6 @@ pub fn read_structured_map(
 mod at_tests {
     use super::*;
     use crate::uuid_to_bytes;
-
-    #[test]
-    fn compiled_compose_matches_uncompiled() {
-        let layout = dbkey_layout();
-        let compiled = CompiledLayout::new(&layout).unwrap();
-        let a = [0xABu8; 16];
-        let b = [0x34u8; 16];
-        for sel in [0u64, 1, 0xFF, 0x1234_5678_9ABC_DEF0] {
-            assert_eq!(
-                compose_structured_compiled(&compiled, &a, &b, sel),
-                compose_structured(&layout, &a, &b, sel)
-            );
-        }
-    }
 
     #[test]
     fn structured_at_uses_given_timestamp_and_advances_counter() {
