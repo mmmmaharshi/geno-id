@@ -66,3 +66,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y poppler-utils
           python3 scripts/check-ieee-paper.py
+      - name: Verify submission bundle
+        run: |
+          cp paper/paper.pdf submission/preprint/paper.pdf
+          bash submission/verify.sh

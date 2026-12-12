@@ -1291,6 +1291,21 @@ mod at_tests {
     use crate::uuid_to_bytes;
 
     #[test]
+    fn general_and_plan_repair_match() {
+        for layout in [dbkey_layout(), conformance_layout()] {
+            let plan = LayoutPlan::build(&layout).unwrap();
+            let base = [0xABu8; 16];
+            let mut general = base;
+            let mut planned = base;
+            let mut e1 = crate::rng::SeededRng::new(11, 22);
+            let mut e2 = crate::rng::SeededRng::new(11, 22);
+            let r1 = repair_constraints_entropy(&layout, &mut general, &mut e1);
+            let r2 = plan.repair(&mut planned, &mut e2);
+            assert_eq!(general, planned, "layout {}", layout.name);
+            assert_eq!(r1, r2, "layout {}", layout.name);
+        }
+    }
+    #[test]
     fn structured_at_uses_given_timestamp_and_advances_counter() {
         let layout = dbkey_layout();
         let now = 1_700_000_000_000u64;

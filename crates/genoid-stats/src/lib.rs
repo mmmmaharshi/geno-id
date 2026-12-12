@@ -49,10 +49,6 @@ pub fn chi_square_counts(counts: &[u32], expected: f64) -> f64 {
         .sum()
 }
 
-/// Survival probability of a chi-square statistic.
-pub fn chi_square_p(chi2: f64, df: usize) -> f64 {
-    chi_p(chi2, df)
-}
 /// NIST monobit statistic as a two-sided p-value.
 fn monobit_p_value(ones: u64, total: u64) -> f64 {
     let s = (ones as f64 - total as f64 * 0.5).abs() / (total as f64 * 0.25).sqrt();
