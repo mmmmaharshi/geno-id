@@ -1117,6 +1117,11 @@ fn versioned_layout(name: &str, generation: u64, allowed: Vec<u64>) -> V8Layout 
         counter: Some((66, 16)),
     };
     let mut fields = genoid::dbkey_fields(&spec);
+    let counter = if fields.last().is_some_and(|f| f.ftype == FieldType::Counter) {
+        fields.pop()
+    } else {
+        None
+    };
     fields.push(V8Field {
         name: "gen".into(),
         start: 60,
@@ -1125,6 +1130,9 @@ fn versioned_layout(name: &str, generation: u64, allowed: Vec<u64>) -> V8Layout 
         constraint: None,
         value: Some(generation),
     });
+    if let Some(counter) = counter {
+        fields.push(counter);
+    }
     complete_layout(name, fields)
 }
 
