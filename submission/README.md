@@ -7,9 +7,9 @@ claim acceptance, publication, citation, or adoption.
 
 | Path | What it is |
 |---|---|
-| `preprint/paper.pdf` | IEEEtran conference paper, 5 pages |
+| `preprint/paper.pdf` | IEEEtran conference paper, 6 pages |
 | `preprint/paper.tex` + `IEEEtran.cls` | Paper source for arXiv or a venue |
-| `theory-note/theory-note.pdf` | Supplementary theory note, 6 pages |
+| `theory-note/theory-note.pdf` | Supplementary theory note, 7 pages |
 | `theory-note/theory-note.md` | Theory-note source |
 | `draft/draft-genoid-structured-uuidv8-00.txt` | Internet-Draft text for Datatracker |
 | `draft/...md` + `...xml` | Internet-Draft source and rendered XML |
@@ -78,7 +78,7 @@ as accepted or peer reviewed before it is.
 
 ## Provenance
 
-- The main paper passed `check-paper` and the evidence gate: 50 artifacts,
+- The main paper passed `check-paper` and the evidence gate: 50 artifact paths,
   14 metric claims.
 - The Wasm bridge rebuilds from source; ESM and CJS smoke suites pass.
 - The test vectors are independently verifiable with only Python's standard

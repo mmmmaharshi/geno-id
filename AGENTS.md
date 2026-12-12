@@ -18,7 +18,7 @@ Use the `cyclomatic-complexity` skill on every code change.
 
 GenoID is a Rust RFC 9562 v8 UUID library + CLIs + headless browser-parity benchmark. The default `geno` generator is a direct 16-byte OS CSPRNG draw; a plain buffer is the throughput path. The legacy 256-entry GA pool is an ablation only: it consumes 34 bytes per ID, and a plain buffer matches it at half the bytes per ID. The research contribution is the **structured (declarative v8 layout) framework** with exact bounded-draw repair (see `docs/spec/genoid-v8-layout.md`).
 
-**Algorithms in `crates/genoid`:** `v4`, `v7`, `hash`, `mr` (real Xorshift128+ baseline), `geno` (direct CSPRNG, RFC 9562 v8), `legacy pool` (GA ablation). Headless browser-parity: `cargo run -q -p genoid-bench -- browser`. Showdown: `cargo run -q -p genoid-bench --release -- showdown`.
+**Algorithms in `crates/genoid`:** `v4`, `v7`, `hash`, `mr` (real Xorshift128+ baseline), `geno` (direct CSPRNG, RFC 9562 v8), `legacy pool` (GA ablation). Rust headless benchmark: `cargo run -q -p genoid-bench -- browser`; the real browser matrix runs in CI. Showdown: `cargo run -q -p genoid-bench --release -- showdown`.
 
 **Key tech:** Rust workspace (7 crates), Cargo (build/test/lint), changesets.
 
@@ -73,7 +73,7 @@ do not describe it otherwise.
 
 ## Quality Gates (Agent workflow)
 
-After every change to any `.rs` file, run `cargo run -q -p genoid-tool -- gates` (fmt → clippy → test → check:paper → evidence:verify → rejection → export → ci → browser). **Stop and fix on any failure — do not continue.**
+After every change to any `.rs` file, run `cargo run -q -p genoid-tool -- gates` (fmt → clippy → test → check:paper → evidence:verify → rejection → export → ci → wasm bridge). **Stop and fix on any failure — do not continue.**
 
 - **Shell:** on Windows use the dedicated `grep`/`read` tools — never `head`, `tail`, `grep`, or `wc` pipes (they do not exist in this shell).
 - **Background shells are unreliable here:** prefer foreground waits with generous timeouts for gate runs.

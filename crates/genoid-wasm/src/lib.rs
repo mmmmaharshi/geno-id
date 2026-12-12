@@ -207,7 +207,7 @@ fn now_ms() -> u64 {
     js_sys::Date::now() as u64
 }
 
-/// Standard v8 UUID, 122 pooled-CSPRNG bits.
+/// Standard v8 UUID, 122 CSPRNG bits.
 #[wasm_bindgen(js_name = genGenoID)]
 pub fn gen_genoid() -> String {
     genoid::gen_genoid()

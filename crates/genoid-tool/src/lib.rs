@@ -616,7 +616,7 @@ pub fn gate_cmds() -> Vec<Vec<String>> {
         ]),
         gate(&["cargo", "run", "-q", "-p", "genoid-export"]),
         gate(&["cargo", "run", "-q", "-p", "genoid-bench", "--", "ci"]),
-        gate(&["cargo", "run", "-q", "-p", "genoid-bench", "--", "browser"]),
+        gate(&["npm", "run", "bridge"]),
     ]
 }
 
@@ -689,17 +689,16 @@ mod ci_tests {
             .map(|c| c.iter().map(|s| s.as_str()).collect())
             .collect();
         assert_eq!(flat.len(), 9, "the gate chain has nine steps");
-        assert!(flat.iter().all(|c| c.first() == Some(&"cargo")));
+        assert!(flat
+            .iter()
+            .all(|c| matches!(c.first(), Some(&"cargo") | Some(&"npm"))));
         assert_eq!(flat[0], vec!["cargo", "fmt", "--all", "--", "--check"]);
         assert_eq!(
             flat[1],
             vec!["cargo", "clippy", "--workspace", "--", "-D", "warnings"]
         );
         assert_eq!(flat[2], vec!["cargo", "test", "--workspace"]);
-        assert_eq!(
-            flat[8],
-            vec!["cargo", "run", "-q", "-p", "genoid-bench", "--", "browser"]
-        );
+        assert_eq!(flat[8], vec!["npm", "run", "bridge"]);
     }
 }
 

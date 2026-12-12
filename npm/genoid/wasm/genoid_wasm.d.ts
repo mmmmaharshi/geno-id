@@ -21,7 +21,7 @@ export class DistributedGenerator {
 export function completeLayout(name: string, fields: any): any;
 
 /**
- * Standard v8 UUID, 122 pooled-CSPRNG bits.
+ * Standard v8 UUID, 122 CSPRNG bits.
  */
 export function genGenoID(): string;
 
@@ -81,7 +81,7 @@ export function hmacSha256(data: Uint8Array, key: Uint8Array): Uint8Array;
 export function mask(id: string, layout: any, key: Uint8Array): string;
 
 /**
- * Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).
+ * Declared field values of a UUID as a plain object of numbers.
  */
 export function readStructured(uuid: string, layout: any): any;
 

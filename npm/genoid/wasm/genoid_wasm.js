@@ -150,7 +150,7 @@ export function completeLayout(name, fields) {
 }
 
 /**
- * Standard v8 UUID, 122 pooled-CSPRNG bits.
+ * Standard v8 UUID, 122 CSPRNG bits.
  * @returns {string}
  */
 export function genGenoID() {
@@ -381,7 +381,7 @@ export function mask(id, layout, key) {
 }
 
 /**
- * Declared field values of a UUID as a plain object of numbers (TS parity; all fields fit in 53 bits).
+ * Declared field values of a UUID as a plain object of numbers.
  * @param {string} uuid
  * @param {any} layout
  * @returns {any}
