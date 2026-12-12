@@ -14,7 +14,6 @@ export function genStructuredGenoID(layout: V8Layout | { layout: V8Layout } | st
 export function genStructuredMany(layout: V8Layout | { layout: V8Layout } | string, n: number): string[];
 export function readStructured(id: string, layout: V8Layout | { layout: V8Layout } | string): Record<string, number>;
 export function completeLayout(name: string, fields: V8Field[] | string): V8Layout;
-export function validateLayout(layout: V8Layout | { layout: V8Layout } | string): boolean;
 export function genRelationalGenoID(layout: V8RelationalLayout | { layout: V8RelationalLayout } | string): string;
 export function genRelationalSealed(layout: V8RelationalLayout | { layout: V8RelationalLayout } | string, key: Uint8Array | number[]): string;
 export function verifyRelationalGenoID(id: string, layout: V8RelationalLayout | { layout: V8RelationalLayout } | string): boolean;
