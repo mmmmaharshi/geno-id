@@ -28,4 +28,36 @@ theorem cacheGet_put_other (key other : CacheKey) (value : Nat) (cache : Cache)
   simp [cacheGet, cachePut, h]
   done
 
+
+def CacheBound (cap : Nat) (cache : Cache) : Prop :=
+  cache.length ≤ cap
+
+theorem cachePut_bound (cap : Nat) (key : CacheKey) (value : Nat) (cache : Cache)
+    (h : cache.length < cap) :
+    CacheBound cap (cachePut key value cache) := by
+  unfold CacheBound
+  simp [cachePut]
+  omega
+  done
+
+def cachePutBounded (cap : Nat) (key : CacheKey) (value : Nat)
+    (cache : Cache) : Cache :=
+  if cache.length < cap then cachePut key value cache else cache
+
+theorem cachePutBounded_bound (cap : Nat) (key : CacheKey) (value : Nat)
+    (cache : Cache) (h : CacheBound cap cache) :
+    CacheBound cap (cachePutBounded cap key value cache) := by
+  unfold cachePutBounded
+  split
+  · apply cachePut_bound
+    assumption
+  · assumption
+  done
+
+theorem cacheGet_bound (cap : Nat) (_key : CacheKey) (cache : Cache)
+    (h : CacheBound cap cache) :
+    CacheBound cap cache := by
+  exact h
+  done
+
 end Genoid.Conditioning
