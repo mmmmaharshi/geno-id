@@ -61,3 +61,8 @@ jobs:
           working_directory: paper
           root_file: paper.tex
           docker_image: danteev/texlive@sha256:0d9a3e04eb3a6918c64c502c2129e9ffbf5ec0c55ea74f0eff277bc564ae5c41
+      - name: Check IEEE paper rules
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          python3 scripts/check-ieee-paper.py

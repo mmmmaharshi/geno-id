@@ -114,7 +114,7 @@ enforces this (rule `code-leak`), together with the dash rules.
 
 ## Key Constraints
 
-- Research paper must be at most 6 pages in IEEEtran conference format: after any `paper/*.tex` change, confirm the `latexmk` PDF is at most 6 pages before committing.
+- Research paper must be at most 6 pages in IEEEtran conference format: after any `paper/*.tex` change, confirm the `latexmk` PDF is at most 6 pages and run `python3 scripts/check-ieee-paper.py` before committing.
 
 ## Agent skills
 
