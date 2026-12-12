@@ -1,5 +1,5 @@
-\documentclass{svproc}
-
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
 \usepackage{url}
 \usepackage{bm}
 \usepackage{amssymb}
@@ -28,30 +28,32 @@
   numbers=none,
   breaklines=true,
 }
-
 \def\UrlFont{\rmfamily}
-\makeatletter \renewcommand\@biblabel[1]{[#1]} \makeatother
-
 \begin{document}
-\mainmatter
 
 \title{GenoID: Declarative RFC 9562 v8 Layouts with Exact Bounded-Draw Repair}
 
-\titlerunning{GenoID: Declarative v8 Layouts with Exact Repair}
+\author{\IEEEauthorblockN{Padala Manohar Maharshi}
+\IEEEauthorblockA{Vignan's Institute of Information Technology\\
+Visakhapatnam, India\\
+pmmaharshi@vignaniit.edu.in\\
+ORCID: 0009-0006-5807-4151}
+\and
+\IEEEauthorblockN{Ouku Jasmine}
+\IEEEauthorblockA{Bharath Institute of Engineering and Technology\\
+Ranga Reddy, Telangana, India\\
+oukujasmine@gmail.com\\
+ORCID: 0000-0002-3907-4501}}
 
-\author{Padala Manohar Maharshi\inst{1}$^{*}$ \and Ouku Jasmine\inst{2}}
-
-\authorrunning{Manohar and Jasmine}
-
-\tocauthor{Padala Manohar Maharshi and Ouku Jasmine}
-\institute{Vignan's Institute Of Information Technology, Vishakhapatnam, India \email{pmmaharshi@vignaniit.edu.in} \textnormal{(ORCID: 0009-0006-5807-4151)} \and Bharath Institute of Engineering and Technology, Ranga Reddy, Telangana, India \email{oukujasmine@gmail.com} \textnormal{(ORCID: 0000-0002-3907-4501)}}
-
-\maketitle              % typeset the title of the contribution
+\maketitle
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework: a layout declares typed, constrained fields, one shared repair pass fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner then sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair is $O(k)$ with a geometric per-field tail whose rejection ratio is at most $1/2$, against a whole-candidate rejection baseline with no per-run bound. Cross-field relations and a keyed derived tag extend the same pass with a $t$-bit, $2^{-t}$ integrity trade-off. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the bytes per identifier, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.3$--$4.8\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.5\times$ on the indexed comparison, a $1.04\times$ win on embedded PostgreSQL), parity with per-layout direct construction while remaining exactly uniform, and a disclosed metadata-leakage analysis.
-\keywords{sharding, UUID, RFC 9562, workload-driven design}
+Distributed systems need identifiers that carry application structure (shard, tenant, monotonic counter), but RFC 9562 reserves 122 version-8 bits without defining how to fill them, and existing generators fix widths and positions by hand. GenoID is a declarative framework: a layout declares typed, constrained fields, one shared repair pass fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner then sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair is $O(k)$ with a geometric per-field tail whose rejection ratio is at most $1/2$, against a whole-candidate rejection baseline with no per-run bound. Cross-field relations and a keyed derived tag extend the same pass with a $t$-bit, $2^{-t}$ integrity trade-off. The default v8 path is a direct 16-byte CSPRNG draw; a plain buffer matches the legacy GA pool while consuming half the bytes per identifier, so the GA layer is not load-bearing. Evaluation: a conformance suite and a machine-checked core model, NIST/dieharder/SmallCrush checks, cross-language byte-identity, a three-OS by three-engine browser matrix, a $4.2$--$5.1\times$ prefix-scan win on a synthetic tenant-heavy trace ($1.5\times$ on the indexed comparison, a $1.04\times$ win on embedded PostgreSQL), parity with per-layout direct construction while remaining exactly uniform, and a disclosed metadata-leakage analysis.
 \end{abstract}
+
+\begin{IEEEkeywords}
+sharding, UUID, RFC 9562, workload-driven design
+\end{IEEEkeywords}
 
 \section{Introduction}
 
@@ -324,7 +326,10 @@ RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and por
 
 
 {\scriptsize\raggedright
+
+
 \begin{thebibliography}{00}
+
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
 \bibitem{1}
@@ -392,7 +397,5 @@ Kani Rust Verifier, ``Kani: a bit-precise model checker for Rust.'' \url{https:/
 
 % 27--30 added for the bounded-draw, suite, and checker citations
 \end{thebibliography}
-}
-
 
 \end{document}

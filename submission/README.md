@@ -7,8 +7,8 @@ claim acceptance, publication, citation, or adoption.
 
 | Path | What it is |
 |---|---|
-| `preprint/paper.pdf` | Main research paper, 11 pages |
-| `preprint/paper.tex` + `svproc.cls` | Paper source for arXiv or a venue |
+| `preprint/paper.pdf` | IEEEtran conference paper, 5 pages |
+| `preprint/paper.tex` + `IEEEtran.cls` | Paper source for arXiv or a venue |
 | `theory-note/theory-note.pdf` | Supplementary theory note, 6 pages |
 | `theory-note/theory-note.md` | Theory-note source |
 | `draft/draft-genoid-structured-uuidv8-00.txt` | Internet-Draft text for Datatracker |
@@ -53,7 +53,7 @@ These steps need your accounts. The agent cannot submit or publish for you.
 1. Use an arXiv account with endorsement for `cs.CR` or `cs.DB`, or use another
    preprint server or venue.
 2. Upload `preprint/paper.pdf`; upload `preprint/paper.tex` and
-   `preprint/svproc.cls` if source is requested.
+   `preprint/IEEEtran.cls` if source is requested.
 3. Upload `theory-note/theory-note.pdf` as a supplementary note, or submit it
    separately.
 4. Record the arXiv or venue identifier in the repository README and
