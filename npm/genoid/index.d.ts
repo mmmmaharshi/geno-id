@@ -24,7 +24,7 @@ export function version(uuid: string): number;
 export const NIL: string;
 export const MAX: string;
 export function readStructuredBigInt(id: string, layout: V8Layout | { layout: V8Layout } | string): Record<string, bigint>;
-export function validateLayout(layout: unknown): boolean;
+export function validateLayout(layout: V8Layout | { layout: V8Layout } | string): boolean;
 export function init(): Promise<true>;
 export interface LayoutBuilder {
   readonly fields: V8Field[];
