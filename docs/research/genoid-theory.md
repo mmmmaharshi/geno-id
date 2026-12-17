@@ -256,9 +256,9 @@ doi:10.5281/zenodo.24507837. The companion Internet-Draft is
 
 This note covers exact uniform generation under a relation and keyed derived fields,
 the capacity and collision bound, and exact sampling for factor graphs of bounded
-treewidth. It does not cover relations outside the factor-graph model, a general
-treewidth implementation, a machine-checked proof of the sampling theorem, or
-deployment measurements. The empirical results come from a standalone prototype;
+treewidth. It does not cover relations outside the factor-graph model, a
+machine-checked proof of the general treewidth theorem, or deployment
+measurements. The empirical results come from a standalone prototype;
 the shipped library implements the relational layout and the exact disjoint and
 overlapping samplers, and conformance tests cover the measured instances. The
 formal model checks a finite path instance, not the general theorem.
