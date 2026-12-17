@@ -16,6 +16,7 @@ on:
   pull_request:
     paths:
       - "paper/**"
+      - "submission/**"
       - "results/**"
       - "crates/genoid-tool/**"
       - "crates/genoid-export/**"
