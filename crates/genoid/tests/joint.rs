@@ -5,10 +5,12 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use genoid::{
-    bounded_u64, dbkey_layout, eventsourcing_layout, multitenant_layout, read_field_u64,
-    uuid_to_bytes, Constraint, Entropy, FieldType, JointGenerator, SeededRng, StructuredGenerator,
-    V8Field, V8Layout,
+    dbkey_layout, eventsourcing_layout, multitenant_layout, read_field_u64, uuid_to_bytes,
+    Constraint, Entropy, FieldType, JointGenerator, SeededRng, StructuredGenerator, V8Field,
+    V8Layout,
 };
+
+type StreamEncoder = fn(u64) -> Vec<u8>;
 
 struct CountingEntropy<E> {
     inner: E,
@@ -53,21 +55,16 @@ impl Entropy for ScriptedBytes {
     }
 }
 
-fn word_for(n: u64, j: u64) -> u64 {
-    assert!(n > 1 && j < n);
-    let lo = ((j as u128) << 64).div_ceil(n as u128);
-    let hi = (((j as u128) + 1) << 64).div_ceil(n as u128);
-    let threshold = n.wrapping_neg() % n;
-    for x in lo..hi {
-        let m = x * (n as u128);
-        if ((m >> 64) as u64) == j && (m as u64) >= threshold {
-            let word = x as u64;
-            let mut probe = ScriptedBytes::new(word.to_le_bytes().to_vec());
-            assert_eq!(bounded_u64(&mut probe, n), j);
-            return word;
-        }
-    }
-    panic!("no word for n={n} j={j}");
+fn exact_index_stream(index: u64, prefix_bits: u32) -> Vec<u8> {
+    ((index >> 1) | ((index & 1) << prefix_bits))
+        .to_le_bytes()
+        .to_vec()
+}
+
+fn wide_index_stream(index: u64) -> Vec<u8> {
+    let mut bytes = [0u8; 16];
+    bytes[8..].copy_from_slice(&index.to_le_bytes());
+    bytes.to_vec()
 }
 
 fn fixed_field(name: &str, start: usize, length: usize) -> V8Field {
@@ -130,14 +127,13 @@ fn joint_combined_index_decode_is_a_bijection() {
         .clone();
     let mut seen = HashSet::new();
     for k in 0..240u64 {
-        let word = word_for(240, k);
-        let mut gen = JointGenerator::new(
-            layout.clone(),
-            ScriptedBytes::new(word.to_le_bytes().to_vec()),
-        )
-        .unwrap();
+        let mut gen =
+            JointGenerator::new(layout.clone(), ScriptedBytes::new(exact_index_stream(k, 7)))
+                .unwrap();
         let id = gen.next_at(0);
         let bytes = uuid_to_bytes(&id).unwrap();
+        assert_eq!(bytes[6] >> 4, 0x8, "version nibble at k={k}");
+        assert_eq!(bytes[8] >> 6, 0b10, "variant bits at k={k}");
         let a = read_field_u64(&bytes, &f_a);
         let b = read_field_u64(&bytes, &f_b);
         let filler = (bytes[7] & 0x0f) as u64;
@@ -148,59 +144,55 @@ fn joint_combined_index_decode_is_a_bijection() {
 
 #[test]
 fn shipped_constrained_products_decode_bijectively() {
-    let cases = [
-        ("dbkey", dbkey_layout(), vec!["shard"], 5u128, 50u32),
+    let cases: [(&str, V8Layout, Vec<&str>, u64, StreamEncoder); 2] = [
+        ("dbkey", dbkey_layout(), vec!["shard"], 5, |k| {
+            exact_index_stream(k, 52)
+        }),
         (
             "multitenant",
             multitenant_layout(),
             vec!["tenant", "region"],
-            32u128,
-            102u32,
+            32,
+            wide_index_stream,
         ),
     ];
-    for (name, layout, names, product, filler_bits) in cases {
+    for (name, layout, names, product, encode) in cases {
         let fields: Vec<V8Field> = names
             .iter()
             .map(|n| layout.fields.iter().find(|f| &f.name == n).unwrap().clone())
             .collect();
-        let domain = product << filler_bits;
         let mut seen = HashSet::new();
         for k in 0..product {
-            let bytes = if domain <= u64::MAX as u128 {
-                word_for(domain as u64, k as u64).to_le_bytes().to_vec()
-            } else {
-                let mut b = [0u8; 16];
-                b[..8].copy_from_slice(&(k as u64).to_le_bytes());
-                b.to_vec()
-            };
             let has_counter = layout.fields.iter().any(|f| f.ftype == FieldType::Counter);
             let mut queue = if has_counter {
                 vec![0u8; 8]
             } else {
                 Vec::new()
             };
-            queue.extend_from_slice(&bytes);
+            queue.extend_from_slice(&encode(k));
             let mut gen = JointGenerator::new(layout.clone(), ScriptedBytes::new(queue)).unwrap();
             let id = gen.next_at(0);
             let raw = uuid_to_bytes(&id).unwrap();
+            assert_eq!(raw[6] >> 4, 0x8, "{name}: version nibble at k={k}");
+            assert_eq!(raw[8] >> 6, 0b10, "{name}: variant bits at k={k}");
             let vals: Vec<u128> = fields
                 .iter()
                 .map(|f| genoid::get_field_value(&raw, f))
                 .collect();
             assert!(seen.insert(vals), "{name}: duplicate at k={k}");
         }
-        assert_eq!(seen.len() as u128, product, "{name}: product size");
+        assert_eq!(seen.len() as u64, product, "{name}: product size");
     }
 }
 
 #[test]
 fn joint_sampler_accounts_for_fewer_bytes() {
     let cases = [
-        ("dbkey", dbkey_layout()),
-        ("multitenant", multitenant_layout()),
-        ("eventsourcing", eventsourcing_layout()),
+        ("dbkey", dbkey_layout(), 6.5, 6.9),
+        ("multitenant", multitenant_layout(), 13.3, 13.45),
+        ("eventsourcing", eventsourcing_layout(), 12.2, 12.35),
     ];
-    for (name, layout) in cases {
+    for (name, layout, lo, hi) in cases {
         let n = 2_000usize;
         let joint_count = Rc::new(Cell::new(0u64));
         let mut joint = JointGenerator::new(
@@ -228,17 +220,48 @@ fn joint_sampler_accounts_for_fewer_bytes() {
             avg < two_avg,
             "{name}: joint {avg:.2} B/id, two-parent {two_avg:.2} B/id"
         );
-        if name != "dbkey" {
-            assert!(avg <= 16.1, "{name}: joint {avg:.2} B/id above 16");
-        } else {
-            assert!(
-                (7.9..9.0).contains(&avg),
-                "{name}: joint {avg:.2} B/id outside 8-byte draw band"
-            );
+        assert!(
+            (lo..=hi).contains(&avg),
+            "{name}: joint {avg:.3} B/id outside {lo}..{hi} bit-level band"
+        );
+        println!("{name}: joint {avg:.3} B/id, two-parent {two_avg:.2} B/id");
+    }
+}
+
+#[test]
+fn joint_bit_draw_beats_word_rounding_and_stays_near_entropy() {
+    let cases = [
+        ("dbkey", dbkey_layout(), 50.0 + 5.0f64.log2(), 8.0),
+        ("multitenant", multitenant_layout(), 107.0, 16.0),
+        ("eventsourcing", eventsourcing_layout(), 98.0, 16.0),
+    ];
+    let n = 2_000usize;
+    for (name, layout, optimal_bits, word_bytes) in cases {
+        let count = Rc::new(Cell::new(0u64));
+        let mut gen = JointGenerator::new(
+            layout,
+            CountingEntropy::new(SeededRng::new(0x1234, 0x5678), Rc::clone(&count)),
+        )
+        .unwrap();
+        for _ in 0..n {
+            let _ = gen.next_at(1_700_000_000_000);
         }
+        let avg = count.get() as f64 / n as f64;
+        let optimal = optimal_bits / 8.0;
+        assert!(
+            avg < word_bytes,
+            "{name}: bit draw {avg:.3} B/id did not beat word draw {word_bytes:.3} B/id"
+        );
+        assert!(
+            avg >= optimal,
+            "{name}: {avg:.3} B/id below entropy floor {optimal:.3}"
+        );
+        assert!(
+            avg <= optimal + 0.25,
+            "{name}: {avg:.3} B/id above bit-optimal expectation {optimal:.3}"
+        );
         println!(
-            "{name}: joint {avg:.2} B/id, two-parent {:.2} B/id",
-            two_bytes as f64 / n as f64
+            "{name}: bit draw {avg:.3} B/id, entropy floor {optimal:.3} B/id, word draw {word_bytes:.1} B/id"
         );
     }
 }

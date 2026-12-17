@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::bits::{mask_u128, mask_u64};
+use crate::bitstream::{uniform_below, BitReservoir};
 use crate::bounded::{bounded_u128, bounded_u64};
 use crate::generators::now_ms;
 use crate::rng::{Entropy, OsRng};
@@ -1264,12 +1265,13 @@ impl JointPlan {
         tick: u64,
         counters: &[u64],
         entropy: &mut E,
+        reservoir: &mut BitReservoir,
     ) -> [u8; 16] {
         let w = self.write_state_fields(layout, tick, counters);
         let k = if self.domain == 1 {
             0
         } else {
-            bounded_u128(entropy, self.domain)
+            uniform_below(entropy, reservoir, self.domain)
         };
         let w = self.write_constrained(w, k % self.product);
         let w = self.write_filler(w, k / self.product);
@@ -1287,12 +1289,14 @@ impl JointPlan {
 /// uniform over the admissible set conditional on the fixed clock and counter
 /// state. A valid v8 layout has at most 122 variable bits, so the combined domain
 /// always fits in 128 bits. The dbkey layout
-/// consumes 8 bytes per identifier, multitenant and eventsourcing 16 bytes,
-/// instead of the 40 or more bytes of the two-parent path.
+/// consumes about 6.7 bytes per identifier, multitenant about 13.4, and
+/// eventsourcing about 12.3, instead of the 40 or more bytes of the
+/// two-parent path.
 pub struct JointGenerator<E: Entropy> {
     layout: V8Layout,
     plan: JointPlan,
     state: GenState,
+    reservoir: BitReservoir,
     entropy: E,
 }
 
@@ -1309,6 +1313,7 @@ impl<E: Entropy> JointGenerator<E> {
             layout,
             plan,
             state,
+            reservoir: BitReservoir::new(),
             entropy,
         })
     }
@@ -1347,6 +1352,7 @@ impl<E: Entropy> JointGenerator<E> {
             self.state.tick,
             &self.state.counters,
             &mut self.entropy,
+            &mut self.reservoir,
         );
         to_uuid_string(&out)
     }
