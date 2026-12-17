@@ -1,6 +1,6 @@
 # Dream big: GenoID on the PIC10F200
 
-**Next action:** run `sh embedded/pic10f200/run.sh` from the worktree root. It assembles the PIC10F200 firmware, runs the instruction-level simulator, and checks the layout, entropy, and statistical properties.
+**Next action:** run `sh embedded/pic10f200/run.sh` from the repo root. It assembles the PIC10F200 firmware, runs the instruction-level simulator, and checks the layout, entropy, and statistical properties.
 
 Integrated on `main` (commit `a15bd4d`, merged from branch `dream/pic10f200`).
 
@@ -37,7 +37,7 @@ Microchip PIC10F200 datasheet and product page (DS40001239F, 2014-09-12; accesse
 - **Rosten 8bit_rng**: 32-bit state xorshift in PIC12F675 assembly (4 bytes state, PRNG only, no DECLARATIVE layout, constraints, or UUID codec). Source: https://github.com/edrosten/8bit_rng, accessed 2026-12-18.
 - **GenoID main tree**: full Rust library with 232 Lean theorems and exact FDR/joint sampling, plus arbitrary layout validation and relations; it is a host/server library, not a 16-byte-RAM target.
 
-**Local baseline by run:** no PIC10F200 firmware existed before this work; the local baseline is the native GenoID Rust library and the AVR UUIDv7 comparator above. The proof artifact was created and tested only in the worktree.
+**Local baseline by run:** no PIC10F200 firmware existed before this work; the local baseline is the native GenoID Rust library and the AVR UUIDv7 comparator above. The proof artifact was created in branch `dream/pic10f200` and merged into `main`.
 
 ### Reference class forecast
 
@@ -58,7 +58,7 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 - **Incremental baseline:** buffering a 16-byte UUID uses all 16 GPR bytes and leaves no state or loop variables; the full Rust core plus validator/relations/SHA cannot fit.
 - **Absolute bar:** fit the exact device limits AND satisfy every declared layout constraint AND keep expected random bits in `[H, H+2)` AND pass a bit-exact simulator check. No lax "approximately fits" claim.
 - **Lever:** prove each invariant and sweep the cases: assemble size, RAM usage, exact layout constraints, FDR entropy bound, 200k distribution.
-- **Stretch target:** a host compiler emitting only the needed decode code per layout under 384 B. Pulled back to one complete hardware profile in this worktree; the emitted output is a valid GenoID declarative layout (`layout.json`).
+- **Stretch target:** a host compiler emitting only the needed decode code per layout under 384 B. Pulled back to one complete hardware profile on `main`; the emitted output is a valid GenoID declarative layout (`layout.json`).
 - **Method named:** Fast Dice Roller / Knuth-Yao entropy-optimal sampling over a shared bit reservoir, with JSF8 byte generation and a streaming bit-serial output protocol.
 
 ## 4. Invariants and hard limits
@@ -69,7 +69,7 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 4. Expected random-bit cost is `102 + E(5) = 105.6` bits, with `H = 104.3219` and gap 1.278 < 2.
 5. Boot seed protocol must accept a 32-bit seed from GP2/GP3, reject the all-zero state, and work with different host clock timings.
 6. Honest security scope: PIC10F200 has no CSPRNG, ADC, comparator, or nonvolatile state. The prototype uses a fixed JSF8 seed for reproducibility; production must supply and protect a seed and may not claim GenoID's CSPRNG axiom on this device.
-6. Work only in the worktree; never push or publish without confirmation.
+6. Work in the repository branch; never push or publish without confirmation.
 
 ## 5. Attack: three competing paths (no shared context)
 
@@ -104,7 +104,7 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 | Criterion | Result | Evidence |
 |---|---|---|
 | `gpasm` clean | 0 errors | `genoid_pic10f200.asm`, command below |
-| Program memory | 183/256 words, 274.5/384 B; 0x00FF untouched | `genoid_pic10f200.lst` memory map |
+| Program memory | 183/256 words, 274.5/384 B; 0x00FF untouched | `analysis.json` / `sim-result.json` |
 | GPR memory | 15/16 bytes | `sim-result.json` `gpr_bytes_used: 15` |
 | Boot seeding | 5 seeds distinct, timing-independent, zero fallback | `seed-result.json` |
 | Independent simulator | gpsim RAM 0x10..0x1F equals own simulator | `gpsim-result.json` |
@@ -126,7 +126,7 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 ### Run log proof
 
 ```sh
-# in worktree root
+# in repo root
 GPASM=/tmp/gputils-root/usr/bin/gpasm \
 GPUTILS_INCLUDE=/tmp/gputils-common/usr/share/gputils/header \
 sh embedded/pic10f200/run.sh
