@@ -223,10 +223,11 @@ is the core of memoized count equality. The cache wrapper is implemented, and
 ## 9. Open problems
 
 1. **General constraint graphs.** A single relation and derived fields are
-   decomposable. Bounded-treewidth sampling is implemented for path and cycle; a
-   general treewidth implementation, and a machine-checked proof of Theorem 4,
-   remain. Overlapping relations, sums, and ranges over several fields are outside
-   the current construction.
+   decomposable. The theory prototype implements path and cycle sampling; the
+   shipped library uses exact recursive conditioning with min-fill order and
+   frontier memoization for overlapping relations over field-constraint domains.
+   A machine-checked proof of Theorem 4 remains, and general relations that are
+   not encoded as allowed tuples remain outside the construction.
 2. **Capacity-optimal allocation with derived fields.** The published planner
    optimizes weighted completion time. With derived fields and relational
    constraints, a capacity-optimal planner must choose `t`, the relation encoding,
