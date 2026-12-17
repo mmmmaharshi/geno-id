@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEX = ROOT / "paper" / "paper.tex"
 PDF = ROOT / "paper" / "paper.pdf"
 LOG = ROOT / "paper" / "paper.log"
-MAX_PAGES = 6
+MAX_PAGES = 16
 
 ABBREVIATIONS = [
     "RFC", "UUID", "CSPRNG", "GA", "NIST", "Wasm", "OS", "API", "DB",
@@ -40,11 +40,13 @@ def main() -> int:
     src = TEX.read_text()
     good = True
 
-    if "\\documentclass[conference]{IEEEtran}" not in src:
-        fail("not IEEEtran conference class")
-        good = False
-    else:
+    if "\\documentclass[journal]{IEEEtran}" in src:
+        ok("IEEEtran journal class")
+    elif "\\documentclass[conference]{IEEEtran}" in src:
         ok("IEEEtran conference class")
+    else:
+        fail("not an IEEEtran class")
+        good = False
 
     a0 = src.find("\\begin{abstract}")
     a1 = src.find("\\end{abstract}", a0)
