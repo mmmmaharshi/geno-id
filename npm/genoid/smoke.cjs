@@ -9,6 +9,9 @@ assert.match(g.genV4Native(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a
 const batch = g.genStructuredMany(g.DBKEY_LAYOUT, 50);
 assert.equal(batch.length, 50);
 assert.match(batch[0], V8);
+const jbatch = g.genJointMany(g.DBKEY_LAYOUT, 50);
+assert.equal(jbatch.length, 50);
+assert.match(g.genJointGenoID(g.DBKEY_LAYOUT), V8, "cjs joint v8");
 let threw = null;
 try { g.uuidToBytes("nope"); } catch (e) { threw = e; }
 assert.ok(threw instanceof Error, "cjs errors are Error instances");
@@ -66,7 +69,7 @@ assert.equal(g.NIL, "00000000-0000-0000-0000-000000000000");
   for (const k of ["DBKEY_LAYOUT", "MULTITENANT_LAYOUT", "EVENTSOURCING_LAYOUT", "CONFORMANCE_LAYOUT", "RELATIONAL_LAYOUT"]) {
     assert.deepEqual(g[k], esm[k], `layout drift: ${k}`);
   }
-  const fns = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","completeLayout","validateLayout","getStructuredGenerationMode","validate","version"];
+  const fns = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genJointGenoID","genJointMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","completeLayout","validateLayout","getStructuredGenerationMode","validate","version"];
   for (const f of fns) assert.equal(typeof g[f], "function", `cjs missing ${f}`);
   // parity: CJS builder matches ESM builder output
   const esm2 = await import("./index.js");

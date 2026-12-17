@@ -1,0 +1,90 @@
+{
+  "description": "One joint draw over the constrained fields plus one filler draw vs the 40-byte two-parent path",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust"
+  },
+  "experiment": "joint-sampler",
+  "layouts": {
+    "dbkey": {
+      "bytesRatio": 3.480488,
+      "collisions": 0,
+      "joint": {
+        "bytesPerId": 16.0,
+        "opsPerSec": {
+          "ci95": [
+            6644451.571287111,
+            10285022.763650805
+          ],
+          "mean": 8464737.167468958
+        }
+      },
+      "speedRatio": 2.5922821357619434,
+      "twoParent": {
+        "bytesPerId": 55.687808,
+        "opsPerSec": {
+          "ci95": [
+            3207088.1746531194,
+            3323633.9644946996
+          ],
+          "mean": 3265361.0695739095
+        }
+      },
+      "versionOk": 200000
+    },
+    "eventsourcing": {
+      "bytesRatio": 2.5,
+      "collisions": 0,
+      "joint": {
+        "bytesPerId": 16.0,
+        "opsPerSec": {
+          "ci95": [
+            8228560.120415244,
+            12348107.456968453
+          ],
+          "mean": 10288333.788691849
+        }
+      },
+      "speedRatio": 2.112599768661667,
+      "twoParent": {
+        "bytesPerId": 40.0,
+        "opsPerSec": {
+          "ci95": [
+            4808878.9407871915,
+            4931095.418113275
+          ],
+          "mean": 4869987.1794502335
+        }
+      },
+      "versionOk": 200000
+    },
+    "multitenant": {
+      "bytesRatio": 2.9882223333333333,
+      "collisions": 0,
+      "joint": {
+        "bytesPerId": 24.0,
+        "opsPerSec": {
+          "ci95": [
+            6314595.192821991,
+            8599356.949839227
+          ],
+          "mean": 7456976.071330609
+        }
+      },
+      "speedRatio": 2.702831477623844,
+      "twoParent": {
+        "bytesPerId": 71.717336,
+        "opsPerSec": {
+          "ci95": [
+            2735945.054407702,
+            2781954.328565523
+          ],
+          "mean": 2758949.6914866124
+        }
+      },
+      "versionOk": 200000
+    }
+  },
+  "n": 200000,
+  "trials": 5
+}

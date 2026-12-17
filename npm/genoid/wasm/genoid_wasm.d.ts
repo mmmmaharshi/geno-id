@@ -31,6 +31,16 @@ export function genGenoID(): string;
 export function genHashUUID(): string;
 
 /**
+ * One structured UUID from the entropy-optimal joint sampler.
+ */
+export function genJointGenoID(layout: any): string;
+
+/**
+ * Generate `n` joint-sampled structured UUIDs in one call.
+ */
+export function genJointMany(layout: any, n: number): any;
+
+/**
  * Insecure v4-shaped baseline.
  */
 export function genMathRandom(): string;
@@ -149,6 +159,8 @@ export interface InitOutput {
     readonly distributedgenerator_observe: (a: number, b: any, c: number) => [number, number, number, number];
     readonly genGenoID: () => [number, number];
     readonly genHashUUID: () => [number, number];
+    readonly genJointGenoID: (a: any) => [number, number, number, number];
+    readonly genJointMany: (a: any, b: number) => [number, number, number];
     readonly genMathRandom: () => [number, number];
     readonly genRelationalGenoID: (a: any) => [number, number, number, number];
     readonly genRelationalSealed: (a: any, b: any) => [number, number, number, number];

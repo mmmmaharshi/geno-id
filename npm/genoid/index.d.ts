@@ -12,6 +12,8 @@ export interface V8Relation { name: string; fields: string[]; allowed: number[][
 export interface V8RelationalLayout extends V8Layout { relations: V8Relation[] }
 export function genStructuredGenoID(layout: V8Layout | { layout: V8Layout } | string): string;
 export function genStructuredMany(layout: V8Layout | { layout: V8Layout } | string, n: number): string[];
+export function genJointGenoID(layout: V8Layout | { layout: V8Layout } | string): string;
+export function genJointMany(layout: V8Layout | { layout: V8Layout } | string, n: number): string[];
 export function readStructured(id: string, layout: V8Layout | { layout: V8Layout } | string): Record<string, number>;
 export function completeLayout(name: string, fields: V8Field[] | string): V8Layout;
 export function genRelationalGenoID(layout: V8RelationalLayout | { layout: V8RelationalLayout } | string): string;

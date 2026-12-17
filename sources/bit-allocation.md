@@ -77,7 +77,7 @@ $1-\Pr[\text{no collision}]$ rather than the usual approximation.
 **Proposition (minimum residual width).** The smallest $r$ with
 $P_{\text{coll}}(n,r) \le \tau$ is
 \[
-  r_{\min} \;=\; \left\lceil \log_2 \frac{n(n-1)}{4\ln\frac{1}{1-\tau}} \right\rceil .
+  r_{\min} \;=\; \left\lceil \log_2 \frac{n(n-1)}{2\ln\frac{1}{1-\tau}} \right\rceil .
 \]
 
 *Proof.* $1-e^{-x} \le \tau$ holds iff $x \le \ln\frac{1}{1-\tau}$. Substituting
@@ -89,12 +89,12 @@ Worked values, produced by `minRandomBitsForCollisionBudget`:
 
 | volume $n$ | target $\tau$ | $r_{\min}$ |
 |---|---|---|
-| $10^4$ | $10^{-2}$ | 32 |
-| $2\times10^6$ | $10^{-2}$ | 47 |
-| $2\times10^6$ | $10^{-9}$ | 70 |
+| $10^4$ | $10^{-2}$ | 33 |
+| $2\times10^6$ | $10^{-2}$ | 48 |
+| $2\times10^6$ | $10^{-9}$ | 71 |
 
 For scale: a bare UUIDv4 has $r = 122$ and the shipped `dbkey` layout has
-$r = 55$, against a requirement of 47 for two million identifiers.
+$r = 55$, against a requirement of 48 for two million identifiers.
 
 ## 4. Locality allocation is weighted completion time
 
@@ -189,7 +189,7 @@ caller-declared width at a time. It is now explicit and checkable.
 | shard | 3 | 52 | 13.33 |
 | counter | 16 | 66 | 0.3125 |
 
-`structuredBits = 67`, `randomBits = 55` against a requirement of 47. The
+`structuredBits = 67`, `randomBits = 55` against a requirement of 48. The
 weighted-depth improvement over the role-rank order is **zero**: with the
 timestamp pinned at offset 0 and only two free fields, the two orders coincide.
 This is a validation of the hand-written declaration rather than a weakness of

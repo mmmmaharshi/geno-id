@@ -1255,6 +1255,218 @@ def gen_compiled(layout_name):
     return out
 
 
+class RustSeeded:
+    """Mirror of the shipped Rust SeededRng (SplitMix32, RS multiplier)."""
+
+    def __init__(self, s0, s1):
+        self.s = (s0 * 0x9E3779B9 + s1) & 0xFFFFFFFF
+
+    def next_u32(self):
+        self.s = (self.s + 0x9E3779B9) & 0xFFFFFFFF
+        z = self.s
+        z = ((z ^ (z >> 15)) * 0x85EBCB6B) & 0xFFFFFFFF
+        z = ((z ^ (z >> 13)) * 0xC2B2AE35) & 0xFFFFFFFF
+        z ^= z >> 16
+        return z & 0xFFFFFFFF
+
+    def fill(self, n):
+        out = bytearray()
+        while len(out) < n:
+            out += self.next_u32().to_bytes(4, "little")
+        return bytes(out[:n])
+
+    def next_u64(self):
+        return int.from_bytes(self.fill(8), "little")
+
+    def next_u128(self):
+        return int.from_bytes(self.fill(16), "little")
+
+
+def rust_bounded_u64(src, n):
+    """Lemire multiply-high with the u64 rejection zone (spec section 4.1)."""
+    if n == 1:
+        return 0
+    x = src.next_u64()
+    m = x * n
+    low = m & MASK64
+    if low < n:
+        threshold = ((1 << 64) - n) % n
+        while low < threshold:
+            x = src.next_u64()
+            m = x * n
+            low = m & MASK64
+    return (m >> 64) & MASK64
+
+
+def _repair_shipped(buf, fields, src):
+    for f in fields:
+        if f["type"] == "fixed":
+            write_bits(buf, f["start"], f["length"], f.get("value") or 0)
+            continue
+        c = f.get("constraint")
+        if c is None or c.get("monotonic"):
+            continue
+        raw = read_bits(buf, f["start"], f["length"])
+        allowed = c.get("allowed")
+        if allowed:
+            if raw in allowed:
+                continue
+            v = allowed[rust_bounded_u64(src, len(allowed))]
+        else:
+            lo = c.get("min")
+            hi = c.get("max")
+            space = (1 << f["length"]) - 1
+            lo = 0 if lo is None else lo
+            hi = space if hi is None else hi
+            if lo <= raw <= hi:
+                continue
+            v = lo + rust_bounded_u64(src, hi - lo + 1)
+        write_bits(buf, f["start"], f["length"], v)
+
+
+def gen_shipped(layout_name):
+    """Shipped Rust two-parent path: 40 bytes, repair both parents and child."""
+    layout = complete_layout(SHIPPED_LAYOUTS[layout_name])
+    fields = layout["fields"]
+    src = RustSeeded(SEED0, SEED1)
+    counter_fields = [
+        (i, f)
+        for i, f in enumerate(fields)
+        if f["type"] == "counter" and (f.get("constraint") or {}).get("monotonic")
+    ]
+    counters = None
+    tick = FIXED_TIME_MS
+    out = []
+    for _ in range(STREAM_N):
+        if counters is None:
+            counters = [
+                rust_bounded_u64(src, 1 << (f["length"] - 1))
+                for _, f in counter_fields
+            ]
+        counters = [c + 1 for c in counters]
+        a = bytearray(src.fill(16))
+        b = bytearray(src.fill(16))
+        sel = int.from_bytes(src.fill(8), "little")
+        for buf in (a, b):
+            for k, (_, f) in enumerate(counter_fields):
+                write_bits(buf, f["start"], f["length"], counters[k])
+            for f in fields:
+                if f["type"] == "timestamp-ms":
+                    mask = (1 << f["length"]) - 1
+                    write_bits(buf, f["start"], f["length"], tick & mask)
+            _repair_shipped(buf, fields, src)
+        child = bytearray(16)
+        for fi, f in enumerate(fields):
+            parent = a if ((sel >> fi) & 1) == 1 else b
+            write_bits(
+                child,
+                f["start"],
+                f["length"],
+                read_bits(parent, f["start"], f["length"]),
+            )
+        _repair_shipped(child, fields, src)
+        stamp_version_variant(child)
+        out.append(format_uuid(child))
+    return out
+
+
+def rust_bounded_u128(src, n):
+    """Exact mask-reject for n > u64::MAX; u64 path below."""
+    if n <= MASK64:
+        return rust_bounded_u64(src, n)
+    bits = (n - 1).bit_length()
+    mask = (1 << bits) - 1
+    while True:
+        x = src.next_u128() & mask
+        if x < n:
+            return x
+
+
+def gen_joint(layout_name):
+    """Joint mode: one mixed-radix index plus one filler draw."""
+    layout = complete_layout(SHIPPED_LAYOUTS[layout_name])
+    fields = layout["fields"]
+    src = RustSeeded(SEED0, SEED1)
+    covered = [False] * 128
+    for f in fields:
+        c = f.get("constraint") or {}
+        state = f["type"] in ("fixed", "timestamp-ms", "timestamp-us", "counter")
+        constrained = (
+            c
+            and not c.get("monotonic")
+            and (
+                c.get("allowed") is not None
+                or c.get("min") is not None
+                or c.get("max") is not None
+            )
+        )
+        if state or constrained:
+            for pos in range(f["start"], f["start"] + f["length"]):
+                covered[pos] = True
+    for pos in (48, 49, 50, 51, 64, 65):
+        covered[pos] = True
+    joint = []
+    product = 1
+    for f in fields:
+        if f["type"] in ("fixed", "timestamp-ms", "timestamp-us", "counter"):
+            continue
+        c = f.get("constraint")
+        if c is None or c.get("monotonic"):
+            continue
+        allowed = c.get("allowed")
+        if allowed:
+            n = len(allowed)
+            lo = 0
+        else:
+            lo = c.get("min") or 0
+            hi = c.get("max")
+            if hi is None:
+                hi = (1 << f["length"]) - 1
+            n = hi - lo + 1
+        joint.append((f, n, allowed, lo))
+        product *= n
+    counter_fields = [
+        (i, f)
+        for i, f in enumerate(fields)
+        if f["type"] == "counter" and (f.get("constraint") or {}).get("monotonic")
+    ]
+    counters = None
+    tick = FIXED_TIME_MS
+    out = []
+    for _ in range(STREAM_N):
+        if counters is None:
+            counters = [
+                rust_bounded_u64(src, 1 << (f["length"] - 1))
+                for _, f in counter_fields
+            ]
+        counters = [c + 1 for c in counters]
+        buf = bytearray(16)
+        for k, (_, f) in enumerate(counter_fields):
+            write_bits(buf, f["start"], f["length"], counters[k])
+        for f in fields:
+            if f["type"] == "timestamp-ms":
+                write_bits(buf, f["start"], f["length"], tick & ((1 << f["length"]) - 1))
+            elif f["type"] == "fixed":
+                write_bits(buf, f["start"], f["length"], f.get("value") or 0)
+        j = 0 if product == 1 else rust_bounded_u128(src, product)
+        for f, n, allowed, lo in joint:
+            idx = j % n
+            j //= n
+            v = allowed[idx] if allowed else lo + idx
+            write_bits(buf, f["start"], f["length"], v)
+        r = sum(1 for c in covered if not c)
+        filler = 0 if r == 0 else rust_bounded_u128(src, 1 << r)
+        k = 0
+        for pos in range(128):
+            if not covered[pos]:
+                bit = (filler >> (r - 1 - k)) & 1
+                if bit:
+                    buf[pos >> 3] |= 1 << (7 - (pos & 7))
+                k += 1
+        stamp_version_variant(buf)
+        out.append(format_uuid(buf))
+    return out
+
 def check_golden_regeneration():
     plan = []
     for name in ("dbkey", "multitenant", "eventsourcing", "conformance"):
@@ -1262,6 +1474,8 @@ def check_golden_regeneration():
     for name in ("dbkey", "multitenant", "eventsourcing"):
         plan.append((f"{name}-two-parent.txt", gen_two_parent(name)))
         plan.append((f"compiled-{name}.txt", gen_compiled(name)))
+        plan.append((f"shipped-{name}.txt", gen_shipped(name)))
+        plan.append((f"shipped-joint-{name}.txt", gen_joint(name)))
     cases = []
     details = {}
     for fname, generated in sorted(plan):

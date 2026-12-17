@@ -4,10 +4,10 @@ c044c4d3eb36f1e0a86dbc09676468e02c6e64c911b1f3e1e647f07087fded25  ./draft/draft-
 3eb675a2d36e107bf6979e584dddf02114177170bbbc1ba8f03b70f4217add15  ./formal/ConstraintGraph.cfg
 9d97dd3a8583a988dd7ef03f8654ab2e87fa06732557e17068d1f7f71731df03  ./formal/ConstraintGraph.tla
 eafd48fb8d724921601416965433b686e9e0cec8005f124c6bfbee1c7b7dde06  ./formal/tlc-output.txt
-bf394080db8c08f723640eb8491b47df65027eb33be2ae53dfe9a9b01014c7dc  ./npm/manohar_maharshi-genoid-1.31.1.tgz
+08b684bfbb5b6fe97770b35aa8764b7393be0ade09248cbb93a981763656e94d  ./npm/manohar_maharshi-genoid-1.31.1.tgz
 da751920a317ed318b7b5cd7fa585a6cc7d28502d457856382e9be24b10a3bd7  ./preprint/IEEEtran.cls
-7f0afe172f0b9c7bb366ea71e3d8f54fbf023832fe4ca77150e351ad24df84d1  ./preprint/paper.pdf
-a8ecf2a2e377b4a001f066cbd232c585cd3a5d135f443daa16ad4d2bf49e0069  ./preprint/paper.tex
+d463aa8f8dfe75aa0566cfc9d123faeaef2b029cb9171eef7732df5b44cf38ae  ./preprint/paper.pdf
+e8e29621842d143e9e53060e48556ca276a8ab922ec25b36d1d0f7cc896a8f44  ./preprint/paper.tex
 46efa33c69d5c52870e88bff032067fe2aec8247415d1d2dec4566773b21fb0d  ./test-vectors/vectors.json
 15b181f59f8824ab23b4b4c9d0ab452bbd8d6fcf25817a709fe96713363aa8a6  ./test-vectors/verify.py
 7299a8471777284c93717c11f30abc068812eb262c443d9c390c58033d4f2229  ./theory-note/theory-note.md

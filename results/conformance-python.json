@@ -95,6 +95,30 @@
     {
       "case": "regenerate[multitenant-two-parent.txt]",
       "pass": true
+    },
+    {
+      "case": "regenerate[shipped-dbkey.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[shipped-eventsourcing.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[shipped-joint-dbkey.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[shipped-joint-eventsourcing.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[shipped-joint-multitenant.txt]",
+      "pass": true
+    },
+    {
+      "case": "regenerate[shipped-multitenant.txt]",
+      "pass": true
     }
   ],
   "golden_regeneration_details": {
@@ -144,6 +168,36 @@
       "first_diff": null
     },
     "multitenant-two-parent.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "shipped-dbkey.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "shipped-eventsourcing.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "shipped-joint-dbkey.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "shipped-joint-eventsourcing.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "shipped-joint-multitenant.txt": {
+      "match": true,
+      "mismatches": 0,
+      "first_diff": null
+    },
+    "shipped-multitenant.txt": {
       "match": true,
       "mismatches": 0,
       "first_diff": null
@@ -323,6 +377,42 @@
         "dbkey_validated": null
       },
       "multitenant-two-parent.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "shipped-dbkey.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": 1000
+      },
+      "shipped-eventsourcing.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "shipped-joint-dbkey.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": 1000
+      },
+      "shipped-joint-eventsourcing.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "shipped-joint-multitenant.txt": {
+        "lines": 1000,
+        "v8_format": 1000,
+        "unique": 1000,
+        "dbkey_validated": null
+      },
+      "shipped-multitenant.txt": {
         "lines": 1000,
         "v8_format": 1000,
         "unique": 1000,

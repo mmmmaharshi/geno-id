@@ -1,5 +1,13 @@
 # GenoID — Formal Proofs
 
+> **Historical note (2026-12).** This document describes the superseded
+> TypeScript modulo repair (`allowed[v % len]`). The shipped Rust path draws
+> each repaired value with an exact bounded draw, so repair is expected `O(k)`
+> with a geometric per-field tail rather than an unconditional single pass, and
+> the uniformity proof is the keep-plus-redraw identity in `paper/paper.tex`
+> Section V-C and `docs/spec/genoid-v8-layout.md` Sections 4 and 6. The
+> entropy-preservation and data-processing arguments below remain valid.
+
 This document formalizes two claims that the README and CHANGELOG state
 empirically: the **O(k) repair complexity bound** (vs. 64^k for rejection
 sampling) and an **entropy-preservation argument** for field-boundary

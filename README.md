@@ -16,6 +16,8 @@ cargo run -q --release -p genoid-export -- --paper-harness=workload --rows=20000
 cargo run -q --release -p genoid-export -- --paper-harness=workload-sweep --rows=200000 --trials=5 --lookups=500
 cargo run -q --release -p genoid-export -- --paper-harness=workload-scale --rows=50000,100000,200000,500000,1000000 --trials=3 --lookups=200
 cargo run -q --release -p genoid-export -- --paper-harness=workload-tenant4096 --rows=200000 --trials=3 --lookups=200
+cargo run -q --release -p genoid-export -- --paper-harness=workload-zipf --rows=200000 --trials=5 --lookups=500 --exponent=1.0
+cargo run -q --release -p genoid-export -- --paper-harness=joint --rows=200000 --trials=5
 cargo run -q --release -p genoid-export -- --paper-harness=ablation --rows=500000
 cargo run -q --release -p genoid-export -- --paper-harness=microshard --rows=200000 --trials=5 --lookups=500 --burst=2000000
 cargo run -q --release -p genoid-export -- --paper-harness=direct --rows=20000
@@ -47,7 +49,17 @@ verifyRelationalGenoID(rid, RELATIONAL_LAYOUT); // true
 const sealed = genRelationalSealed(RELATIONAL_LAYOUT, new Uint8Array(32).fill(7));
 ```
 
-Run `npm run bridge` to run the ESM and CJS smoke tests (formats, constraints, gap-filling, counters, overlapping relations, sealed integrity, error contract, round-trips).
+The entropy-optimal joint path is exposed through the same wasm binary:
+
+```js
+import { genJointGenoID, genJointMany } from "@manohar_maharshi/genoid";
+const jid = genJointGenoID(layout);      // one mixed-radix index + one filler draw
+const jbatch = genJointMany(layout, 1000); // same path, no per-call boundary crossing
+```
+
+It is exact by the same free-component bijection and consumes 16--24 bytes per identifier against 40--72 for the two-parent path.
+
+Run `npm run bridge` to run the ESM and CJS smoke tests (formats, constraints, gap-filling, counters, joint sampling, overlapping relations, sealed integrity, error contract, round-trips).
 
 To rebuild the WASM from source:
 
@@ -150,9 +162,11 @@ The error message tells you what to fix.
 
 ## Performance
 
-Structured generation costs throughput against a direct v8 draw: about 2.0M IDs/s against 13-16M on the same host, which is the price of composing typed, constrained fields rather than emitting random bits. The legacy GA pool sits in between at roughly 9-13M.
+Structured generation costs throughput against a direct v8 draw: about 2.6M IDs/s against 17M on the same host, which is the price of composing typed, constrained fields rather than emitting random bits. The legacy GA pool sits in between at roughly 13M.
 
-Run `cargo run -q -p genoid-bench -- ci` to see the full table across 3 operating systems.
+Run `cargo run -q -p genoid-bench --release -- showdown` for the native table on one host; the 3-OS by 3-engine browser matrix runs in CI.
+
+`JointGenerator` draws one mixed-radix index over the constrained fields and one filler draw: 16 bytes per dbkey identifier (24 for multitenant) against 40-plus for the two-parent path, at 8.5M dbkey IDs/s against 3.3M. It is exact by the free-component bijection; `StructuredGenerator` remains the compatibility path.
 
 ## API
 

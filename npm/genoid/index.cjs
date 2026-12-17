@@ -50,6 +50,13 @@ const genStructuredMany = (layout, n) => {
   return call(wasm.genStructuredMany, layout, n);
 };
 
+const genJointMany = (layout, n) => {
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error(`genJointMany: n must be a non-negative integer, got ${String(n)}`);
+  }
+  return call(wasm.genJointMany, layout, n);
+};
+
 const validateLayout = (layout) => {
   try {
     return wasm.validateLayout(layout) === true;
@@ -157,6 +164,8 @@ module.exports = {
   uuidToBytes: (uuid) => call(wasm.uuidToBytes, uuid),
   genStructuredGenoID: (layout) => call(wasm.genStructuredGenoID, layout),
   genStructuredMany,
+  genJointGenoID: (layout) => call(wasm.genJointGenoID, layout),
+  genJointMany,
   readStructured: (id, layout) => call(wasm.readStructured, id, layout),
   readStructuredBigInt: (id, layout) => {
     const json = call(wasm.readStructuredBigInt, id, layout);

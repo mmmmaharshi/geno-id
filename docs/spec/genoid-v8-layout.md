@@ -113,6 +113,34 @@ order:
 Then constraints are repaired (section 6), the version and variant bits are
 stamped, and the value is formatted as a lowercase hyphenated UUID.
 
+### 5.1 Joint mode
+
+The joint mode generates the same admissible set with one draw over the
+constrained fields and one draw over the filler.
+
+1. Classify fields. `fixed`, `timestamp-ms`, `timestamp-us`, and `counter`
+   fields are written from state. A field with `allowed`, `min`, or `max`
+   is constrained; a field with no constraint is filler. Monotonic fields
+   are state, not constrained draws.
+2. For constrained field `i`, let `n_i` be the number of admissible values
+   (`allowed.len()`, or the range width). Let `P = prod n_i`. If `P` exceeds
+   128 bits, the layout is rejected for joint mode.
+3. Draw `j` uniformly from `[0, P)` with the exact bounded draw of section 4.
+   In declaration order, set `idx_i = j mod n_i` and `j = j / n_i`; write
+   `allowed[idx_i]`, or `lo + idx_i` for a range.
+4. Let `r` be the number of bits not covered by step 1 or by the forced bits.
+   Draw `f` uniformly from `[0, 2^r)` and place its bits, most significant
+   first, into the uncovered bits in ascending bit order.
+5. Stamp the version and variant bits and format the UUID.
+
+Both maps are bijections: the mixed-radix decode is a bijection from
+`[0, P)` onto the product of the field domains, and the bit placement is a
+bijection from `[0, 2^r)` onto the filler bits. The output is therefore
+uniform on the admissible set. The shipped `dbkey` layout consumes 16 bytes
+per identifier, `multitenant` 24, and `eventsourcing` 16; the two-parent
+chain consumes 40 plus repair draws. `JointGenerator` exposes the mode;
+`gen_structured_joint_at` is the one-shot form. The browser bridge exposes the
+same mode as `genJointGenoID` and `genJointMany`.
 ## 6. Repair
 
 For each field in declaration order:
@@ -473,11 +501,11 @@ version-8 IDs with zero collisions and no page errors.
 An implementation is conformant when it passes the same vectors and rejects
 the same invalid layouts. The shared vectors regenerate byte-for-byte under
 the golden stream models below; `conformance/genoid_conformance.py`
-implements them and CI compares all ten committed streams exactly.
+implements them and CI compares all sixteen committed streams exactly.
 
 ### Golden stream regeneration
 
-All ten streams in `golden/` hold 1,000 UUIDs generated with seeds
+All sixteen streams in `golden/` hold 1,000 UUIDs generated with seeds
 `(0xDEADBEEF, 0x4F15F00D)` at fixed time `1_700_000_000_000` ms, over the
 completed shipped layouts (section 10 completion; the two-parent model
 uses the historical completion whose covered set is bits 48-51 and 64-65
@@ -505,6 +533,22 @@ modulo `2^len` shared across both parents; shard = rejection pick from
 snapshot bytes; node = width-matched draw). The child crosses over per
 field by the select bits; no repair pass runs (no constrained random
 fields in the shipped layouts).
+
+Shipped streams (`shipped-*.txt`) are produced by the shipped Rust
+`StructuredGenerator` with `SeededRng` (SplitMix32 finalizer `0x85EBCB6B`
+then `0xC2B2AE35`). Each identifier draws 16 bytes for parent A, 16 for
+parent B, and 8 for the selector. The counter is initialized with an exact
+bounded draw over `[0, 2^(len-1))`, advanced, and written into both
+parents; each parent and the child are repaired in layout order with exact
+Lemire u64 draws (keep when already admissible); the child crosses over per
+field by the selector; version and variant are stamped. The independent
+Python implementation regenerates all three streams byte-for-byte, and
+`crates/genoid/tests/shipped_golden.rs` pins them to the production path.
+
+Joint streams (`shipped-joint-*.txt`) use `JointGenerator`: one exact index over
+the product of the constrained domains is decoded by mixed-radix divmod, one
+filler draw is placed by run-wise bit scatter, and the counter follows section
+7. The independent Python implementation regenerates all three streams.
 
 Compiled streams (`compiled-*.txt`) draw 16 fresh SplitMix32 bytes (same
 constant as single-parent) per UUID. Tick resolution seeds monotonic

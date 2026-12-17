@@ -2,8 +2,8 @@
 //! harnesses, so every headline number reproduces from the shipped tree.
 
 use genoid::{
-    complete_layout, dbkey_layout, gen_structured_single, uuid_to_bytes, FieldType, V8Field,
-    V8Layout,
+    complete_layout, dbkey_layout, gen_structured_single, uuid_to_bytes, Entropy, FieldType,
+    JointGenerator, StructuredGenerator, V8Field, V8Layout,
 };
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
@@ -1531,6 +1531,250 @@ fn tenant4096_layout(name: &str, tenant_start: usize, region_start: usize) -> V8
     )
 }
 
+struct CountingEntropy<E> {
+    inner: E,
+    bytes: u64,
+}
+
+impl<E> CountingEntropy<E> {
+    fn new(inner: E) -> Self {
+        Self { inner, bytes: 0 }
+    }
+}
+
+impl<E: Entropy> Entropy for CountingEntropy<E> {
+    fn fill(&mut self, buf: &mut [u8]) {
+        self.bytes += buf.len() as u64;
+        self.inner.fill(buf);
+    }
+    fn fill_parts(&mut self, parts: &mut [&mut [u8]]) {
+        self.bytes += parts.iter().map(|p| p.len()).sum::<usize>() as u64;
+        self.inner.fill_parts(parts);
+    }
+}
+
+pub fn joint_sampler(n: usize, trials: usize, out: &str) -> Result<(), String> {
+    const NOW: u64 = 1_700_000_000_000;
+    let cases = [
+        ("dbkey", dbkey_layout()),
+        ("multitenant", genoid::multitenant_layout()),
+        ("eventsourcing", genoid::eventsourcing_layout()),
+    ];
+    let mut rows = serde_json::Map::new();
+    for (name, layout) in cases {
+        let mut joint_ops = Vec::new();
+        let mut joint_bytes = Vec::new();
+        let mut two_ops = Vec::new();
+        let mut two_bytes = Vec::new();
+        let mut collisions = 0usize;
+        let mut version_ok = 0usize;
+        for trial in 0..trials {
+            let mut joint =
+                JointGenerator::new(layout.clone(), CountingEntropy::new(genoid::OsRng))
+                    .map_err(|e| e.to_string())?;
+            for _ in 0..1000 {
+                let _ = joint.next_at(NOW);
+            }
+            joint.entropy_mut().bytes = 0;
+            let mut seen = std::collections::HashSet::with_capacity(n);
+            let start = Instant::now();
+            for _ in 0..n {
+                let id = joint.next_at(NOW);
+                if trial == 0 {
+                    if id.as_bytes().get(14) == Some(&b'8') {
+                        version_ok += 1;
+                    }
+                    if !seen.insert(id) {
+                        collisions += 1;
+                    }
+                }
+            }
+            let secs = start.elapsed().as_secs_f64().max(1e-9);
+            joint_ops.push(n as f64 / secs);
+            joint_bytes.push(joint.entropy().bytes as f64 / n as f64);
+
+            let mut two =
+                StructuredGenerator::new(layout.clone(), CountingEntropy::new(genoid::OsRng))
+                    .map_err(|e| e.to_string())?;
+            for _ in 0..1000 {
+                let _ = two.next_at(NOW);
+            }
+            two.entropy_mut().bytes = 0;
+            let start = Instant::now();
+            for _ in 0..n {
+                let _ = two.next_at(NOW);
+            }
+            let secs = start.elapsed().as_secs_f64().max(1e-9);
+            two_ops.push(n as f64 / secs);
+            two_bytes.push(two.entropy().bytes as f64 / n as f64);
+        }
+        let jb = joint_bytes.iter().sum::<f64>() / trials as f64;
+        let tb = two_bytes.iter().sum::<f64>() / trials as f64;
+        let jo = mean_ci(&joint_ops);
+        let to = mean_ci(&two_ops);
+        rows.insert(
+            name.into(),
+            json!({
+                "joint": {
+                    "bytesPerId": jb,
+                    "opsPerSec": jo,
+                },
+                "twoParent": {
+                    "bytesPerId": tb,
+                    "opsPerSec": to,
+                },
+                "bytesRatio": tb / jb,
+                "speedRatio": jo["mean"].as_f64().unwrap() / to["mean"].as_f64().unwrap(),
+                "collisions": collisions,
+                "versionOk": version_ok,
+            }),
+        );
+    }
+    let doc = json!({
+        "experiment": "joint-sampler",
+        "description": "One joint draw over the constrained fields plus one filler draw vs the 40-byte two-parent path",
+        "n": n,
+        "trials": trials,
+        "layouts": rows,
+        "environment": { "os": std::env::consts::OS, "runtime": "rust" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
+pub fn workload_zipf(
+    n: usize,
+    reps: usize,
+    lookups: usize,
+    exponent: f64,
+    out: &str,
+) -> Result<(), String> {
+    const TENANTS: usize = 4096;
+    let planned = tenant4096_layout("zipf-planned", 0, 12);
+    let hand = tenant4096_layout("zipf-hand", 8, 0);
+
+    let mut cdf = Vec::with_capacity(TENANTS);
+    let mut acc = 0.0f64;
+    for i in 0..TENANTS {
+        acc += 1.0 / ((i + 1) as f64).powf(exponent);
+        cdf.push(acc);
+    }
+    let total = acc;
+    let sample = |rng: &mut Rng32| -> u64 {
+        let u = rng.next_f64() * total;
+        match cdf.binary_search_by(|x| x.partial_cmp(&u).unwrap()) {
+            Ok(i) => i as u64,
+            Err(i) => i.min(TENANTS - 1) as u64,
+        }
+    };
+
+    let gen_ids = |layout: &V8Layout, seed: u32| -> Vec<[u8; 16]> {
+        let mut rng = Rng32(seed);
+        let tenant = layout.fields.iter().find(|f| f.name == "tenant").unwrap();
+        let region = layout.fields.iter().find(|f| f.name == "region").unwrap();
+        (0..n)
+            .map(|_| {
+                let t = sample(&mut rng);
+                let r = t % 256;
+                let mut b = uuid_to_bytes(&gen_structured_single(layout)).expect("uuid");
+                genoid::write_field_value(&mut b, tenant, t);
+                genoid::write_field_value(&mut b, region, r);
+                b
+            })
+            .collect()
+    };
+    let planned_ids = gen_ids(&planned, 0x51ed_270b);
+    let hand_ids = gen_ids(&hand, 0x51ed_270b);
+
+    let run = |ids: &[[u8; 16]], start: usize| -> (f64, Json, Json) {
+        let path = std::env::temp_dir().join(format!(
+            "genoid-zipf-{}-{}.db",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&path);
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "PRAGMA synchronous=OFF; PRAGMA journal_mode=WAL; PRAGMA cache_size=-64000;",
+        )
+        .expect("pragma");
+        conn.execute_batch("CREATE TABLE ids (id BLOB(16) PRIMARY KEY) WITHOUT ROWID")
+            .expect("ddl");
+        let start_time = Instant::now();
+        let mut stmt = conn
+            .prepare("INSERT INTO ids (id) VALUES (?)")
+            .expect("prep");
+        for id in ids {
+            stmt.execute(params![id.to_vec()]).expect("insert");
+        }
+        drop(stmt);
+        let insert = ids.len() as f64 / start_time.elapsed().as_secs_f64().max(1e-9);
+
+        let mut counts = vec![0i64; TENANTS];
+        for id in ids {
+            counts[decode_field(id, start, 12) as usize] += 1;
+        }
+        for v in [0u64, 1, 2048, 4095] {
+            let got = count_byte_ranges(&conn, &range_bytes(v, start, 12));
+            if got != counts[v as usize] {
+                panic!("zipf integrity at {v}: {got} != {}", counts[v as usize]);
+            }
+        }
+
+        let mut probe_rng = Rng32(0x9e37_79b9);
+        let zipf_probe: Vec<u64> = (0..lookups).map(|_| sample(&mut probe_rng)).collect();
+        let top_probe = vec![0u64; lookups];
+        let mut zipf_times = Vec::with_capacity(reps);
+        let mut top_times = Vec::with_capacity(reps);
+        for _ in 0..reps {
+            let s = Instant::now();
+            for v in &zipf_probe {
+                let _ = count_byte_ranges(&conn, &range_bytes(*v, start, 12));
+            }
+            zipf_times.push(s.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+            let s = Instant::now();
+            for v in &top_probe {
+                let _ = count_byte_ranges(&conn, &range_bytes(*v, start, 12));
+            }
+            top_times.push(s.elapsed().as_secs_f64() * 1e6 / lookups as f64);
+        }
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
+        (insert, mean_ci(&zipf_times), mean_ci(&top_times))
+    };
+
+    let (planned_insert, planned_zipf, planned_top) = run(&planned_ids, 0);
+    let (hand_insert, hand_zipf, hand_top) = run(&hand_ids, 8);
+    let ratio_zipf = hand_zipf["mean"].as_f64().unwrap() / planned_zipf["mean"].as_f64().unwrap();
+    let ratio_top = hand_top["mean"].as_f64().unwrap() / planned_top["mean"].as_f64().unwrap();
+    let doc = json!({
+        "experiment": "workload-planning-zipf",
+        "description": "Zipfian 4096-tenant workload: planned prefix scan vs buried-tenant hand order, Rust SQLite arm",
+        "exponent": exponent,
+        "cardinality": { "tenant": TENANTS, "region": 256 },
+        "trace": { "seed": 0x51ed_270bu32, "probeSeed": 0x9e37_79b9u32, "events": lookups, "reps": reps, "rows": n },
+        "planned": { "insertRowsPerSec": planned_insert.round(), "zipfLookupUs": planned_zipf, "topLookupUs": planned_top },
+        "hand": { "insertRowsPerSec": hand_insert.round(), "zipfLookupUs": hand_zipf, "topLookupUs": hand_top },
+        "ratio": { "zipf": ratio_zipf, "top": ratio_top },
+        "environment": { "os": std::env::consts::OS, "runtime": "rust sqlite" }
+    });
+    std::fs::create_dir_all("results").ok();
+    std::fs::write(
+        out,
+        serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out}");
+    Ok(())
+}
 pub fn workload_tenant4096(n: usize, reps: usize, lookups: usize, out: &str) -> Result<(), String> {
     let planned = tenant4096_layout("tenant4096-planned", 0, 12);
     let hand = tenant4096_layout("tenant4096-hand", 8, 0);

@@ -10,6 +10,8 @@ import wasmInit, {
   uuidToBytes as wasmUuidToBytes,
   genStructuredGenoID as wasmGenStructuredGenoID,
   genStructuredMany as wasmGenStructuredMany,
+  genJointGenoID as wasmGenJointGenoID,
+  genJointMany as wasmGenJointMany,
   genRelationalGenoID as wasmGenRelationalGenoID,
   genRelationalSealed as wasmGenRelationalSealed,
   verifyRelationalGenoID as wasmVerifyRelationalGenoID,
@@ -92,6 +94,15 @@ export const genStructuredMany = (layout, n) => {
     throw new Error(`genStructuredMany: n must be a non-negative integer, got ${String(n)}`);
   }
   return call(wasmGenStructuredMany, layout, n);
+};
+
+export const genJointGenoID = (layout) => call(wasmGenJointGenoID, layout);
+
+export const genJointMany = (layout, n) => {
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error(`genJointMany: n must be a non-negative integer, got ${String(n)}`);
+  }
+  return call(wasmGenJointMany, layout, n);
 };
 
 export const readStructured = (id, layout) => call(wasmReadStructured, id, layout);

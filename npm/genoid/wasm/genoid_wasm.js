@@ -184,6 +184,44 @@ export function genHashUUID() {
 }
 
 /**
+ * One structured UUID from the entropy-optimal joint sampler.
+ * @param {any} layout
+ * @returns {string}
+ */
+export function genJointGenoID(layout) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ret = wasm.genJointGenoID(layout);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+            ptr1 = 0; len1 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Generate `n` joint-sampled structured UUIDs in one call.
+ * @param {any} layout
+ * @param {number} n
+ * @returns {any}
+ */
+export function genJointMany(layout, n) {
+    const ret = wasm.genJointMany(layout, n);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Insecure v4-shaped baseline.
  * @returns {string}
  */

@@ -280,6 +280,26 @@ pub fn gen_structured_many(layout: JsValue, n: u32) -> Result<JsValue, JsValue> 
     serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
+/// One structured UUID from the entropy-optimal joint sampler.
+#[wasm_bindgen(js_name = genJointGenoID)]
+pub fn gen_joint_genoid(layout: JsValue) -> Result<String, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    genoid::gen_structured_joint_at(&l, now_ms()).map_err(|e| JsValue::from_str(&e))
+}
+
+/// Generate `n` joint-sampled structured UUIDs in one call.
+#[wasm_bindgen(js_name = genJointMany)]
+pub fn gen_joint_many(layout: JsValue, n: u32) -> Result<JsValue, JsValue> {
+    if n > 1_000_000 {
+        return Err(JsValue::from_str("genJointMany: n too large (max 1000000)"));
+    }
+    let l = parse_layout_value(&layout)?;
+    let mut gen =
+        genoid::JointGenerator::new(l, genoid::OsRng).map_err(|e| JsValue::from_str(&e))?;
+    let now = now_ms();
+    let ids: Vec<String> = (0..n).map(|_| gen.next_at(now)).collect();
+    serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+}
 /// One relational v8 UUID: cross-field relations are sampled exactly.
 #[wasm_bindgen(js_name = genRelationalGenoID)]
 pub fn gen_relational_genoid(layout: JsValue) -> Result<String, JsValue> {

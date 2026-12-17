@@ -22,7 +22,10 @@ structure RField where
   c : Constraint
 
 /-- One bounded redraw from the allowed list (identity when already allowed).
-Mirrors the allowed-list arm of `repair_constraints`. -/
+The index `next` is an abstract in-range index supplied by the shipped exact
+bounded draw; the modulo here encodes an index, not the legacy modulo repair.
+This model proves membership; the uniformity argument is the keep-plus-redraw
+identity in the paper, not a theorem of this file. -/
 def redraw (c : Constraint) (v next : Nat) : Nat :=
   match c.allowed with
   | [] => v

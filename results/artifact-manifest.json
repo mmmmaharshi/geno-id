@@ -17,7 +17,7 @@
     },
     "sec_repair_vs_rejection": {
       "section": "Repair versus rejection cost (Section 7.2)",
-      "claim": "Measured repairs follow k(1-d), rejection follows d^{-k}",
+      "claim": "Measured draw counts: repairs per identifier follow k(1-d), rejection follows d^-k; the paper reports the crossing in draw count because wall-clock sweeps disagree by an order of magnitude",
       "artifact": "results/rejection-sweep.json + results/rejection-sweep.csv",
       "command": "cargo run -q -p genoid-bench -- rejection",
       "verified": true,
@@ -62,7 +62,7 @@
     },
     "sec_throughput": {
       "section": "Throughput (Section 7.5)",
-      "claim": "3 OS x 3 engine browser matrix (CI run 47508036889): GenoID 0.32-1.19M UUID/s, v4 1.02-1.38x, 0 collisions and 10k v8 checks per cell; 9/9 cells PASS",
+      "claim": "Nine OS x engine CI jobs: GenoID 0.32-1.19M UUID/s, v4 1.02-1.38x, 0 collisions and 10k v8 checks per job; Playwright WebKit reports a macOS UA on every host, so WebKit rows are not OS-native comparisons",
       "artifact": "results/browser-nine-env.json",
       "command": "python3 scripts/browser-matrix.py --engine <engine> --out <cell>.json",
       "verified": true,
@@ -80,7 +80,7 @@
     },
     "sec_cross_lang": {
       "section": "Cross-language reproducibility (Section 7.7)",
-      "claim": "Rust reimplementation byte-identical: 3000 UUIDs, zero mismatches",
+      "claim": "Rust reimplementation byte-identical on 16000 UUIDs across sixteen golden streams in the independent Python implementation, including 3000 from the shipped two-parent generator and 3000 from the joint sampler; a separate Rust harness pins 4000 across four historical single-parent layouts",
       "artifact": "golden/*.txt + src/golden-check/",
       "command": "cargo test -p genoid-export golden && cargo run -q --manifest-path src/golden-check/Cargo.toml",
       "verified": true,
@@ -189,7 +189,7 @@
     },
     "sec_heavy_suites": {
       "section": "Heavy suites (Section 7.4)",
-      "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 measured at 8MB per generator (822/823 normal, 0 failed); TestU01 1.2.3 SmallCrush measured on genoid (9/15 pass, 6 named wrap-region failures identical on the v4 control)",
+      "claim": "dieharder measured here with 152 parsed p-values at 100M bits and 0 FAILED across modal trials; PractRand 0.96 no anomalies in 95 results on a 64MB stream; TestU01 1.2.3 SmallCrush 9/15 via the stock text-double interface (six named wrap-region failures identical on the v4 control) and 15/15 via the binary interface on the buffered pooled stream",
       "artifact": "results/statistics/rust-batteries.md, results/nist-sp800-22-results.json, results/dieharder-results.md",
       "command": "cargo run -q --release -p genoid-export -- --layout-bits=<layout> --bits=10000000 --out=dist/struct-<layout>.bits.txt; python3 src/scripts/nist-full-battery.py; PractRand 0.96 on a 64MB export; TestU01 1.2.3 SmallCrush on the binary stream",
       "verified": true,
@@ -215,8 +215,8 @@
       "provenance": "Rust ID export and SQLite arm; PGlite arm via scripts/pg-workload.mjs"
     },
     "sec_microshard": {
-      "section": "Microshard head-to-head (Section 5.6)",
-      "claim": "Rust mirror of the fixed 54-bit-time/32-bit-shard layout against tenant-first GenoID: prune, insert, point lookup, frozen-tick burst",
+      "section": "Prior art (Section II)",
+      "claim": "Rust mirror of the fixed 54-bit-time/32-bit-shard microshard-uuid layout against tenant-first GenoID: microshard generates 15.3x faster and inserts 1.37x faster; GenoID emits 0 duplicates vs 32 under a frozen tick at 2M and alone expresses constrained fields",
       "artifact": "results/microshard.json",
       "command": "cargo run -q --release -p genoid-export -- --paper-harness=microshard --rows=200000 --trials=5 --lookups=500 --burst=2000000 --out=results/microshard.json",
       "verified": true,
@@ -357,6 +357,60 @@
       "verified": true,
       "implementation": "rust",
       "provenance": "reproducible research prototype"
+    },
+    "sec_exhaustive_repair": {
+      "section": "Uniformity of constraint repair (Section 5.3)",
+      "claim": "Exhaustive integer check over every candidate value and every bounded-draw outcome for an 8-bit allowed set (5 values), a 10-value range, and two independent 4-bit fields: exactly 256 weighted preimages per admissible value in each layout",
+      "artifact": "crates/genoid/tests/exhaustive_repair.rs",
+      "command": "cargo test -p genoid --test exhaustive_repair",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_shipped_golden": {
+      "section": "Cross-language reproducibility (Section 7.6)",
+      "claim": "Six streams of 1000 UUIDs from the shipped generators (two-parent and joint; dbkey, multitenant, eventsourcing) are regenerated byte-for-byte by the independent Python implementation and pinned by a Rust test",
+      "artifact": "golden/shipped-dbkey.txt, golden/shipped-multitenant.txt, golden/shipped-eventsourcing.txt, crates/genoid/tests/shipped_golden.rs, conformance/genoid_conformance.py",
+      "command": "cargo test -p genoid --test shipped_golden && python3 conformance/genoid_conformance.py",
+      "verified": true,
+      "implementation": "rust+python",
+      "provenance": "reproducible from the Rust workspace and the standard-library Python implementation"
+    },
+    "sec_workload_zipf": {
+      "section": "Workload planning (Section 5.5)",
+      "claim": "Zipfian 4096-tenant workload (exponent 1.0, 200k rows): the planned order wins 12.6x on a Zipf-matched probe and 7.4x on the hottest tenant, with insert parity; the uniform-probe 130x is an upper bound",
+      "artifact": "results/workload-planning-zipf.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=workload-zipf --rows=200000 --trials=5 --lookups=500 --exponent=1.0 --out=results/workload-planning-zipf.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_joint_sampler": {
+      "section": "Implementation (Section 3.2) and repair cost (Section 5.2)",
+      "claim": "Joint sampler: one mixed-radix index over the constrained fields plus one filler draw; 16.0/24.0/16.0 bytes per ID vs 55.7/71.7/40.0 for the two-parent path; 2.1-2.7x throughput; 0 collisions and 200k version checks per layout",
+      "artifact": "results/joint-sampler.json",
+      "command": "cargo run -q --release -p genoid-export -- --paper-harness=joint --rows=200000 --trials=5 --out=results/joint-sampler.json",
+      "verified": true,
+      "implementation": "rust",
+      "provenance": "reproducible from the Rust workspace"
+    },
+    "sec_browser_joint": {
+      "section": "Throughput across the browser matrix (Section 7.5)",
+      "claim": "The Wasm/npm bridge exposes genJointGenoID and genJointMany; the matrix harness records the joint arm in every cell. Local Linux three-engine run: joint single call 17.9k/44.6k/49.5k IDs/s vs 14.0k/32.7k/40.3k for structured (Chromium/Firefox/WebKit, 1.23-1.37x); 50k batch 35.8k/396.8k/520.8k IDs/s; 1000/1000 field checks per engine; zero page errors",
+      "artifact": "results/browser-matrix-joint-local.json",
+      "command": "python3 scripts/browser-matrix.py --engine chromium --out results/browser-matrix-joint-local.json (Chromium was run with a cached executable on a non-default port)",
+      "verified": true,
+      "implementation": "rust wasm + javascript",
+      "provenance": "local headless Chromium, Firefox and WebKit (WPE bundle with host libraries extracted under /tmp) on one Linux host; the nine-job multi-OS matrix runs in CI"
+    },
+    "sec_lean_general": {
+      "section": "Machine-checked core (Section 5.1)",
+      "claim": "Lean proves the exact-redraw index bijection, the two-field mixed-radix base, the general k-field mixed-radix encode/decode roundtrip, and the keep-plus-redraw weight identity: 229 theorems, propext and Quot.sound only",
+      "artifact": "lean/Genoid/ExactRepair.lean, lean/Genoid.lean, lean/check-axioms.sh",
+      "command": "cd lean && lake build && sh check-axioms.sh",
+      "verified": true,
+      "implementation": "lean",
+      "provenance": "reproducible from the Lean workspace"
     }
   },
   "metrics": [

@@ -7,6 +7,7 @@
 <script type="module">
 import {
   init, genGenoID, genV4Native, genStructuredGenoID, genStructuredMany,
+  genJointGenoID, genJointMany, readStructured,
   DBKEY_LAYOUT, validate, version, seal, verify, mask, unmask, DistributedGenerator,
 } from "../npm/genoid/index.browser.js";
 
@@ -27,6 +28,11 @@ try {
   const v4 = bench(genV4Native, 50000);
   const structured = bench(() => genStructuredGenoID(DBKEY_LAYOUT), 5000);
   const batch = genStructuredMany(DBKEY_LAYOUT, 5000);
+  const joint = bench(() => genJointGenoID(DBKEY_LAYOUT), 5000);
+  const jointBatchStart = performance.now();
+  const jointBatch = genJointMany(DBKEY_LAYOUT, 50000);
+  const jointBatchMs = performance.now() - jointBatchStart;
+  const jointBatchOps = (jointBatch.length / jointBatchMs) * 1000;
 
   const ids = new Set();
   let versionOk = 0;
@@ -41,6 +47,11 @@ try {
   let structuredOk = 0;
   for (const id of batch.slice(0, 1000)) {
     if (version(id) === 8) structuredOk++;
+  }
+  let jointOk = 0;
+  for (const id of jointBatch.slice(0, 1000)) {
+    const f = readStructured(id, DBKEY_LAYOUT);
+    if (version(id) === 8 && f.shard >= 1 && f.shard <= 5) jointOk++;
   }
 
   const secureLayout = { name: "secure", fields: [
@@ -83,6 +94,11 @@ try {
     genoid,
     v4,
     structured,
+    joint,
+    jointBatchOps,
+    jointBatchCount: jointBatch.length,
+    jointOk,
+    jointBatchOk: jointBatch.every((id) => version(id) === 8),
     batchCount: batch.length,
     collisions,
     versionOk,

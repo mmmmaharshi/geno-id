@@ -58,6 +58,20 @@ fn main() {
                 let out = arg("out", "results/workload-planning-scale.json");
                 genoid_export::paper::workload_scale(&sizes, reps, lookups, &out)
             }
+            "joint" => {
+                let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
+                let trials: usize = arg("trials", "5").parse().unwrap_or(5);
+                let out = arg("out", "results/joint-sampler.json");
+                genoid_export::paper::joint_sampler(n, trials, &out)
+            }
+            "workload-zipf" => {
+                let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
+                let reps: usize = arg("trials", "5").parse().unwrap_or(5);
+                let lookups: usize = arg("lookups", "500").parse().unwrap_or(500);
+                let exponent: f64 = arg("exponent", "1.0").parse().unwrap_or(1.0);
+                let out = arg("out", "results/workload-planning-zipf.json");
+                genoid_export::paper::workload_zipf(n, reps, lookups, exponent, &out)
+            }
             "workload-tenant4096" => {
                 let n: usize = arg("rows", "200000").parse().unwrap_or(200_000);
                 let reps: usize = arg("trials", "3").parse().unwrap_or(3);

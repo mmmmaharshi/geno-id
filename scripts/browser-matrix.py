@@ -26,11 +26,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--engine", choices=["chromium", "firefox", "webkit"])
     parser.add_argument("--out", default="results/browser-matrix-local.json")
+    parser.add_argument("--executable", default=os.environ.get("GENOID_BROWSER_EXECUTABLE", ""))
+    parser.add_argument("--port", type=int, default=PORT)
     args = parser.parse_args()
 
     engines = [args.engine] if args.engine else ["chromium", "firefox", "webkit"]
     handler = functools.partial(Handler, directory=ROOT)
-    httpd = socketserver.TCPServer(("127.0.0.1", PORT), handler)
+    socketserver.TCPServer.allow_reuse_address = True
+    httpd = socketserver.TCPServer(("127.0.0.1", args.port), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     results = []
     try:
@@ -39,11 +42,14 @@ def main():
                 entry = {"engine": name, "platform": platform.system()}
                 browser = None
                 try:
-                    browser = getattr(p, name).launch(headless=True)
+                    launch = {"headless": True}
+                    if args.executable:
+                        launch["executable_path"] = args.executable
+                    browser = getattr(p, name).launch(**launch)
                     page = browser.new_page()
                     errors = []
                     page.on("pageerror", lambda e: errors.append(str(e)))
-                    page.goto(f"http://127.0.0.1:{PORT}/results/browser-bench.html")
+                    page.goto(f"http://127.0.0.1:{args.port}/results/browser-bench.html")
                     page.wait_for_function(
                         "window.__done === true || window.__error !== undefined",
                         timeout=180000,
@@ -62,6 +68,7 @@ def main():
                 print(json.dumps(entry, indent=2))
     finally:
         httpd.shutdown()
+        httpd.server_close()
 
     out = args.out if os.path.isabs(args.out) else os.path.join(ROOT, args.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)

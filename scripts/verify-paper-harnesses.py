@@ -90,6 +90,17 @@ def main():
     )
     assert tenant["ratio"] > 1.0
 
+    zipf = harness(
+        "workload-zipf",
+        tmp / "zipf.json",
+        ["--rows=3000", "--trials=1", "--lookups=20", "--exponent=1.0"],
+    )
+    assert zipf["ratio"]["zipf"] > 1.0
+
+    joint = harness("joint", tmp / "joint.json", ["--rows=2000", "--trials=1"])
+    assert joint["layouts"]["dbkey"]["bytesRatio"] > 1.0
+    assert joint["layouts"]["dbkey"]["collisions"] == 0
+
     ablation = harness("ablation", tmp / "ablation.json", ["--rows=20000"])
     assert ablation["twoParentCollisions"] == 0
     assert ablation["singleParentCollisions"] == 0
@@ -103,7 +114,7 @@ def main():
     assert e1["pass"] is True
     assert e1["total_field_checks"] == 150000
 
-    print("paper harnesses reproduce: composite, workload, microshard, direct, cluster, sweep, scale, tenant4096, ablation, e1")
+    print("paper harnesses reproduce: composite, workload, microshard, direct, cluster, sweep, scale, tenant4096, zipf, joint, ablation, e1")
 
 
 if __name__ == "__main__":

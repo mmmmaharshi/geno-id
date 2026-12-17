@@ -1,0 +1,58 @@
+{
+  "cardinality": {
+    "region": 256,
+    "tenant": 4096
+  },
+  "description": "Zipfian 4096-tenant workload: planned prefix scan vs buried-tenant hand order, Rust SQLite arm",
+  "environment": {
+    "os": "linux",
+    "runtime": "rust sqlite"
+  },
+  "experiment": "workload-planning-zipf",
+  "exponent": 1.0,
+  "hand": {
+    "insertRowsPerSec": 149668.0,
+    "topLookupUs": {
+      "ci95": [
+        4341.11270237603,
+        4722.627892823969
+      ],
+      "mean": 4531.8702975999995
+    },
+    "zipfLookupUs": {
+      "ci95": [
+        1460.6874919447857,
+        1510.8213464552139
+      ],
+      "mean": 1485.7544191999998
+    }
+  },
+  "planned": {
+    "insertRowsPerSec": 141424.0,
+    "topLookupUs": {
+      "ci95": [
+        568.4016926533047,
+        660.7878657466952
+      ],
+      "mean": 614.5947792
+    },
+    "zipfLookupUs": {
+      "ci95": [
+        113.65592494728519,
+        122.60181745271483
+      ],
+      "mean": 118.1288712
+    }
+  },
+  "ratio": {
+    "top": 7.37375332653981,
+    "zipf": 12.577403001544974
+  },
+  "trace": {
+    "events": 500,
+    "probeSeed": 2654435769,
+    "reps": 5,
+    "rows": 200000,
+    "seed": 1374496523
+  }
+}

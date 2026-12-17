@@ -11,6 +11,8 @@ import {
   uuidToBytes,
   genStructuredGenoID,
   genStructuredMany,
+  genJointGenoID,
+  genJointMany,
   genRelationalGenoID,
   genRelationalSealed,
   verifyRelationalGenoID,
@@ -57,6 +59,14 @@ for (let i = 0; i < 200; i++) {
   assert.ok(Number.isInteger(f.shard) && f.shard >= 1 && f.shard <= 5, "shard in 1..5, got " + f.shard);
   assert.ok(Number.isInteger(f.counter) && f.counter >= 0 && f.counter < 65536, "counter u16");
 }
+const jid = genJointGenoID(DBKEY_LAYOUT);
+assert.match(jid, V8, "joint v8");
+const jf = readStructured(jid, DBKEY_LAYOUT);
+assert.ok(jf.shard >= 1 && jf.shard <= 5, "joint shard in 1..5");
+const jbatch = genJointMany(DBKEY_LAYOUT, 50);
+assert.equal(jbatch.length, 50);
+assert.match(jbatch[0], V8, "joint batch v8");
+assert.throws(() => genJointMany(DBKEY_LAYOUT, 1_000_001), /too large/, "joint cap");
 const t = genStructuredGenoID(MULTITENANT_LAYOUT);
 const tf = readStructured(t, MULTITENANT_LAYOUT);
 assert.ok(tf.tenant >= 1 && tf.tenant <= 8, "tenant range");
@@ -157,7 +167,7 @@ relBad[0] ^= 1;
 assert.equal(verifyRelationalSealed(toUuidString(relBad), RELATIONAL_LAYOUT, relKey), false, "relational tamper rejected");
 
 // export parity: node ESM, browser ESM, and CJS expose the same surface
-const EXPECTED_FNS = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","readStructuredBigInt","completeLayout","validateLayout","getStructuredGenerationMode","validate","version","init","layout"];
+const EXPECTED_FNS = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genJointGenoID","genJointMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","readStructuredBigInt","completeLayout","validateLayout","getStructuredGenerationMode","validate","version","init","layout"];
 const EXPECTED_CONSTS = ["NIL","MAX","DBKEY_LAYOUT","MULTITENANT_LAYOUT","EVENTSOURCING_LAYOUT","CONFORMANCE_LAYOUT","RELATIONAL_LAYOUT"];
 const esmNs = await import("./index.js");
 for (const f of [...EXPECTED_FNS, ...EXPECTED_CONSTS]) assert.ok(esmNs[f] !== undefined, `esm exports ${f}`);

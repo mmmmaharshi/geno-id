@@ -1,0 +1,148 @@
+{
+  "platforms": [
+    "Linux"
+  ],
+  "engines": [
+    "chromium",
+    "firefox",
+    "webkit"
+  ],
+  "cells": 3,
+  "results": [
+    {
+      "engine": "chromium",
+      "platform": "Linux",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "genoid": {
+        "n": 50000,
+        "ms": 719.3000000000466,
+        "ops": 69512.02558042092,
+        "sink": 3506635
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 717.3999999999069,
+        "ops": 69696.12489546486,
+        "sink": 3505921
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 356.60000000009313,
+        "ops": 14021.312394836496,
+        "sink": 240000
+      },
+      "joint": {
+        "n": 5000,
+        "ms": 279.5,
+        "ops": 17889.08765652952,
+        "sink": 240000
+      },
+      "jointBatchOps": 35847.43332377282,
+      "jointBatchCount": 50000,
+      "jointOk": 1000,
+      "jointBatchOk": true,
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "secureOk": true,
+      "distOk": true,
+      "distCount": 20,
+      "pageErrors": [],
+      "artifact": "browser-cells"
+    },
+    {
+      "engine": "firefox",
+      "platform": "Linux",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+      "genoid": {
+        "n": 50000,
+        "ms": 99,
+        "ops": 505050.50505050505,
+        "sink": 3502541
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 93,
+        "ops": 537634.4086021505,
+        "sink": 3492072
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 153,
+        "ops": 32679.7385620915,
+        "sink": 240000
+      },
+      "joint": {
+        "n": 5000,
+        "ms": 112,
+        "ops": 44642.857142857145,
+        "sink": 240000
+      },
+      "jointBatchOps": 396825.3968253968,
+      "jointBatchCount": 50000,
+      "jointOk": 1000,
+      "jointBatchOk": true,
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "secureOk": true,
+      "distOk": true,
+      "distCount": 20,
+      "pageErrors": [],
+      "artifact": "browser-cells"
+    },
+    {
+      "engine": "webkit",
+      "platform": "Linux",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "genoid": {
+        "n": 50000,
+        "ms": 99,
+        "ops": 505050.50505050505,
+        "sink": 3505754
+      },
+      "v4": {
+        "n": 50000,
+        "ms": 160,
+        "ops": 312500,
+        "sink": 3511098
+      },
+      "structured": {
+        "n": 5000,
+        "ms": 124,
+        "ops": 40322.58064516129,
+        "sink": 240000
+      },
+      "joint": {
+        "n": 5000,
+        "ms": 101,
+        "ops": 49504.9504950495,
+        "sink": 240000
+      },
+      "jointBatchOps": 520833.3333333334,
+      "jointBatchCount": 50000,
+      "jointOk": 1000,
+      "jointBatchOk": true,
+      "batchCount": 5000,
+      "collisions": 0,
+      "versionOk": 10000,
+      "sample": 10000,
+      "structuredOk": 1000,
+      "validateDbkey": true,
+      "structuredBatchOk": true,
+      "secureOk": true,
+      "distOk": true,
+      "distCount": 20,
+      "pageErrors": [],
+      "artifact": "browser-cells"
+    }
+  ]
+}
