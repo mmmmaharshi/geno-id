@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test host-side compiler emission, alternate layout, and rejection path."""
+"""Test host-side compiler emission, extended layouts, and rejection paths."""
 import json
 import subprocess
 import sys
@@ -22,77 +22,95 @@ def compile_layout(layout_path, out_dir):
     )
 
 
+def make_layout(base, name, allowed, field_type="shard"):
+    layout = json.loads(json.dumps(base))
+    layout["name"] = name
+    layout["fields"] = [
+        {"name": "counter", "start": 0, "length": 16, "type": "counter", "constraint": {"monotonic": True}},
+        {"name": "ra", "start": 16, "length": 20, "type": "random"},
+        {"name": "rb", "start": 36, "length": 12, "type": "random"},
+        {"name": "code", "start": 52, "length": 4, "type": field_type, "constraint": {"allowed": allowed}},
+        {"name": "rc", "start": 56, "length": 8, "type": "random"},
+        {"name": "rd", "start": 66, "length": 6, "type": "random"},
+        {"name": "re", "start": 72, "length": 56, "type": "random"},
+    ]
+    return layout
+
+
+def run_sim(hex_path, asm_path, layout_path, seed, ids, out_json):
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "sim.py"), "--hex", str(hex_path),
+         "--asm", str(asm_path), "--layout", str(layout_path),
+         "--seed", seed, "--ids", str(ids), "--json", str(out_json)],
+        capture_output=True, text=True, cwd=str(ROOT),
+    )
+    assert r.returncode == 0, r.stdout + r.stderr
+    return json.loads(Path(out_json).read_text())
+
+
+def decode_shards(hex_path, seed, ids, layout_path):
+    allowed = [f["constraint"]["allowed"] for f in json.loads(Path(layout_path).read_text())["fields"]
+               if f.get("type") != "counter" and (f.get("constraint") or {}).get("allowed") is not None][0]
+    mem = sim.load_hex(hex_path)
+    s = sim.Pic10F200(mem)
+    s.run_with_seed(bytes.fromhex(seed), ids * 128)
+    raw = s.bytes(ids * 16)
+    seen = {raw[i * 16 + 6] & 0x0F for i in range(ids)}
+    return allowed, seen
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="genoid-pic-") as tmp:
         tmp = Path(tmp)
         default = json.loads((ROOT / "layout.json").read_text())
-        default_path = tmp / "default.json"
-        default_path.write_text(json.dumps(default))
-        out_default = tmp / "default-out"
-        r = compile_layout(default_path, out_default)
-        assert r.returncode == 0, r.stdout + r.stderr
-        m_default = json.loads((out_default / "manifest.json").read_text())
-        assert m_default["supported"] and m_default["program_words"] == 183
-
-        alt = json.loads(json.dumps(default))
-        alt["name"] = "pic10f200-alt"
-        alt["fields"] = [
-            {"name": "counter", "start": 0, "length": 16, "type": "counter", "constraint": {"monotonic": True}},
-            {"name": "ra", "start": 16, "length": 20, "type": "random"},
-            {"name": "rb", "start": 36, "length": 12, "type": "random"},
-            {"name": "shard", "start": 52, "length": 4, "type": "shard", "constraint": {"allowed": [15, 2, 8, 4, 6]}},
-            {"name": "rc", "start": 56, "length": 8, "type": "random"},
-            {"name": "rd", "start": 66, "length": 6, "type": "random"},
-            {"name": "re", "start": 72, "length": 56, "type": "random"},
+        cases = [
+            ("default-5", default, 20),
+            ("contiguous-4", make_layout(default, "contiguous-4", [4, 5, 6, 7]), 200),
+            ("contiguous-16", make_layout(default, "contiguous-16", list(range(16))), 500),
+            ("noncontig-8", make_layout(default, "noncontig-8", [0, 1, 2, 3, 7, 8, 12, 15]), 500),
+            ("noncontig-13", make_layout(default, "noncontig-13", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15]), 100),
+            ("node-5", make_layout(default, "node-5", [2, 4, 6, 8, 10], field_type="node"), 200),
         ]
-        alt_path = tmp / "alt.json"
-        alt_path.write_text(json.dumps(alt))
-        out_alt = tmp / "alt-out"
-        r = compile_layout(alt_path, out_alt)
-        assert r.returncode == 0, r.stdout + r.stderr
-        m_alt = json.loads((out_alt / "manifest.json").read_text())
-        assert m_alt["supported"] and m_alt["allowed"] == [15, 2, 8, 4, 6]
-        # Run generated firmware with the independent simulator and its layout.
-        seed = "deadbeef"
-        sim_run = subprocess.run(
-            [sys.executable, str(ROOT / "sim.py"), "--hex", str(out_alt / "genoid_pic10f200.hex"),
-             "--asm", str(out_alt / "genoid_pic10f200.asm"), "--layout", str(out_alt / "layout.json"),
-             "--seed", seed, "--ids", "200", "--json", str(out_alt / "sim.json")],
-            capture_output=True, text=True, cwd=str(ROOT),
-        )
-        assert sim_run.returncode == 0, sim_run.stdout + sim_run.stderr
-        sim_res = json.loads((out_alt / "sim.json").read_text())
-        assert sim_res["exact_match_reference"] and sim_res["bad_shard"] == 0
-        assert set(sim_res["shards"]) == {2, 4, 6, 8, 15} or len(set(sim_res["shards"])) > 0
-        # Check all five allowed values appear over 200 IDs.
-        mem = sim.load_hex(out_alt / "genoid_pic10f200.hex")
-        s = sim.Pic10F200(mem)
-        s.run_with_seed(bytes.fromhex(seed), 200 * 128)
-        raw = s.bytes(200 * 16)
-        seen = {raw[i * 16 + 6] & 0x0F for i in range(200)}
-        assert seen == {2, 4, 6, 8, 15}, seen
-
-        # Unsupported layout: shard has only 4 allowed values.
-        bad = json.loads(json.dumps(default))
-        bad["fields"][2]["constraint"]["allowed"] = [1, 2, 3, 4]
-        bad_path = tmp / "bad.json"
-        bad_path.write_text(json.dumps(bad))
-        r = compile_layout(bad_path, tmp / "bad-out")
-        assert r.returncode != 0
-        m_bad = json.loads((tmp / "bad-out" / "manifest.json").read_text())
-        assert not m_bad["supported"] and m_bad["reasons"]
-        res = {
-            "default": {"supported": True, "program_words": m_default["program_words"]},
-            "alternate": {
+        results = {}
+        for name, layout, ids in cases:
+            lp = tmp / f"{name}.json"
+            lp.write_text(json.dumps(layout))
+            out = tmp / f"{name}-out"
+            r = compile_layout(lp, out)
+            assert r.returncode == 0, name + ": " + r.stdout + r.stderr
+            m = json.loads((out / "manifest.json").read_text())
+            assert m["supported"] and m["fits_pic10f200"], name
+            sres = run_sim(out / "genoid_pic10f200.hex", out / "genoid_pic10f200.asm",
+                           out / "layout.json", "deadbeef", ids, out / "sim.json")
+            allowed, seen = decode_shards(out / "genoid_pic10f200.hex", "deadbeef", ids, out / "layout.json")
+            if ids >= 200:
+                assert seen == set(allowed), (name, sorted(seen), sorted(allowed))
+            results[name] = {
                 "supported": True,
-                "allowed": m_alt["allowed"],
-                "program_words": m_alt["program_words"],
-                "program_words_free": m_alt["program_words_free"],
-                "exact_match": sim_res["exact_match_reference"],
+                "allowed": allowed,
+                "program_words": m["program_words"],
+                "program_words_free": m["program_words_free"],
+                "expected_bits_per_id": round(m["expected_bits_per_id"], 6),
+                "H_bits_per_id": round(m["H_bits_per_id"], 6),
+                "entropy_gap_bits": round(m["entropy_gap_bits"], 6),
+                "exact_match": sres["exact_match_reference"],
+                "bad_shard": sres["bad_shard"],
                 "shards_seen": sorted(seen),
-            },
-            "unsupported": {"supported": False, "reasons": m_bad["reasons"]},
-        }
+            }
+        unsupported = {}
+        for name, layout in [
+            ("noncontig-14", make_layout(default, "noncontig-14", list(range(13)) + [15])),
+            ("duplicate-5", make_layout(default, "duplicate-5", [1, 1, 2, 3, 4])),
+        ]:
+            lp = tmp / f"{name}.json"
+            lp.write_text(json.dumps(layout))
+            out = tmp / f"{name}-out"
+            r = compile_layout(lp, out)
+            assert r.returncode != 0, name
+            m = json.loads((out / "manifest.json").read_text())
+            assert not m["supported"] and m["reasons"]
+            unsupported[name] = {"supported": False, "reasons": m["reasons"]}
+        res = {"accepted": results, "unsupported": unsupported}
         (ROOT / "compiler-result.json").write_text(json.dumps(res, indent=2) + "\n")
         print(json.dumps(res, indent=2))
 

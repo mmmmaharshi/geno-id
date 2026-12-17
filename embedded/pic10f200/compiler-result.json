@@ -1,32 +1,204 @@
 {
-  "default": {
-    "supported": true,
-    "program_words": 183
-  },
-  "alternate": {
-    "supported": true,
-    "allowed": [
-      15,
-      2,
-      8,
-      4,
-      6
-    ],
-    "program_words": 206,
-    "program_words_free": 50,
-    "exact_match": true,
-    "shards_seen": [
-      2,
-      4,
-      6,
-      8,
-      15
-    ]
+  "accepted": {
+    "default-5": {
+      "supported": true,
+      "allowed": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "program_words": 183,
+      "program_words_free": 73,
+      "expected_bits_per_id": 105.6,
+      "H_bits_per_id": 104.321928,
+      "entropy_gap_bits": 1.278072,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "contiguous-4": {
+      "supported": true,
+      "allowed": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "program_words": 184,
+      "program_words_free": 72,
+      "expected_bits_per_id": 104.0,
+      "H_bits_per_id": 104.0,
+      "entropy_gap_bits": 0.0,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "contiguous-16": {
+      "supported": true,
+      "allowed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "program_words": 181,
+      "program_words_free": 75,
+      "expected_bits_per_id": 106.0,
+      "H_bits_per_id": 106.0,
+      "entropy_gap_bits": 0.0,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    "noncontig-8": {
+      "supported": true,
+      "allowed": [
+        0,
+        1,
+        2,
+        3,
+        7,
+        8,
+        12,
+        15
+      ],
+      "program_words": 224,
+      "program_words_free": 32,
+      "expected_bits_per_id": 105.0,
+      "H_bits_per_id": 105.0,
+      "entropy_gap_bits": 0.0,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        0,
+        1,
+        2,
+        3,
+        7,
+        8,
+        12,
+        15
+      ]
+    },
+    "noncontig-13": {
+      "supported": true,
+      "allowed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        15
+      ],
+      "program_words": 254,
+      "program_words_free": 2,
+      "expected_bits_per_id": 106.707692,
+      "H_bits_per_id": 105.70044,
+      "entropy_gap_bits": 1.007253,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        15
+      ]
+    },
+    "node-5": {
+      "supported": true,
+      "allowed": [
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "program_words": 206,
+      "program_words_free": 50,
+      "expected_bits_per_id": 105.6,
+      "H_bits_per_id": 104.321928,
+      "entropy_gap_bits": 1.278072,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        2,
+        4,
+        6,
+        8,
+        10
+      ]
+    }
   },
   "unsupported": {
-    "supported": false,
-    "reasons": [
-      "shard allowed list must contain exactly 5 distinct values"
-    ]
+    "noncontig-14": {
+      "supported": false,
+      "reasons": [
+        "non-contiguous allowed sets with 14..16 values exceed PIC10F200 program memory"
+      ]
+    },
+    "duplicate-5": {
+      "supported": false,
+      "reasons": [
+        "shard allowed list must contain 1..16 distinct values"
+      ]
+    }
   }
 }

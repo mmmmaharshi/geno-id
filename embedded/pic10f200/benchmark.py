@@ -33,8 +33,10 @@ def main():
         "entropy_gap_bits": analysis["entropy_gap_bits"],
         "within_h_plus_2": analysis["within_h_plus_2"],
         "boot_seed": "external 32-bit seed on GP2/GP3, MSB-first; all-zero rejected",
-        "compiler_accepts_alternate_layout": manifest["alternate"]["supported"],
-        "compiler_rejects_unsupported": not manifest["unsupported"]["supported"],
+        "compiler_accepts_extended_profiles": len(manifest["accepted"]),
+        "compiler_noncontig_8_exact": manifest["accepted"]["noncontig-8"]["exact_match"],
+        "compiler_contiguous_16_exact": manifest["accepted"]["contiguous-16"]["exact_match"],
+        "compiler_rejects_unsupported": not manifest["unsupported"]["noncontig-14"]["supported"],
     }
     sota = [
         {

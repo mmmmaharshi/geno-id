@@ -116,7 +116,7 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 | Unique IDs | 200,000/200,000, 0 duplicates | `analysis.json` |
 | Shard balance | chi2=1.92185, df=4 | `analysis.json` |
 | Entropy optimality | E=105.6000, measured=105.602205, gap=1.278 < 2 | `analysis.json` |
-| Host compiler | default 183 words; alternate 206 words exact; unsupported rejected | `compiler-result.json` |
+| Host compiler | extended 1..16 allowed-set profiles: default 183, contiguous-16 181, noncontig-8 224, noncontig-13 254 words; unsupported rejected | `compiler-result.json` |
 | SOTA/threat model | explicit footprint comparison and scope, no false security/speed claim | `sota-benchmark.json` |
 
 ### Confidence

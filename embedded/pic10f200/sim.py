@@ -287,16 +287,18 @@ def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
             refill()
         return bits.pop(0)
 
-    def fdr5():
+    def fdr(n):
+        if n <= 1:
+            return 0
         v, cc = 1, 0
         while True:
             v *= 2
             cc = cc * 2 + next_bit()
-            if v >= 5:
-                if cc < 5:
+            if v >= n:
+                if cc < n:
                     return cc
-                v -= 5
-                cc -= 5
+                v -= n
+                cc -= n
 
     def next_bits(k):
         val = 0
@@ -311,7 +313,7 @@ def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
         row = [cnt >> 8, cnt & 0xFF]
         for _ in range(4):
             row.append(next_bits(8))
-        row.append(0x80 | allowed[fdr5()])
+        row.append(0x80 | allowed[fdr(len(allowed))])
         row.append(next_bits(8))
         row.append(0x80 | next_bits(6))
         for _ in range(7):
@@ -357,7 +359,7 @@ def main():
         if f.get("type") != "counter" and c.get("allowed") is not None:
             allowed_list = c["allowed"]
             break
-    assert allowed_list is not None and len(allowed_list) == 5
+    assert allowed_list is not None and 1 <= len(allowed_list) <= 16
     ref = reference_ids(args.ids, seed, allowed_list)
     mismatches = [i for i, (x, y) in enumerate(zip(got, ref)) if x != y]
     # Check layout semantics.

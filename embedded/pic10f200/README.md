@@ -12,6 +12,8 @@ sh embedded/pic10f200/run.sh
 
 This runs `gpasm`, the instruction-level `sim.py`, the 200k-ID statistical check, the boot-seed check, the independent full-system `gpsim` boot-seed/UUID capture check, the host compiler test, and the SOTA benchmark.
 
+Compiles a declarative layout family: 16-bit monotonic counter at bits 0..15, one 4-bit shard/node/process field at bits 52..55 with 1..16 allowed values (contiguous up to 16, arbitrary non-contiguous up to 13), and 102 random filler bits. Unsupported layouts return explicit reasons.
+
 Compile a declarative layout (or get explicit unsupported reasons):
 
 ```sh

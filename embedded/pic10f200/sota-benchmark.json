@@ -20,7 +20,9 @@
     "entropy_gap_bits": 1.2780719051126255,
     "within_h_plus_2": true,
     "boot_seed": "external 32-bit seed on GP2/GP3, MSB-first; all-zero rejected",
-    "compiler_accepts_alternate_layout": true,
+    "compiler_accepts_extended_profiles": 6,
+    "compiler_noncontig_8_exact": true,
+    "compiler_contiguous_16_exact": true,
     "compiler_rejects_unsupported": true
   },
   "sota": [

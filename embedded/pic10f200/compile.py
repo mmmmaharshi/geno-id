@@ -7,6 +7,7 @@ validator, and either emits PIC10F200 firmware or reports unsupported reasons.
 import argparse
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -75,16 +76,18 @@ def check_profile(layout):
         allowed = None
     else:
         shard = constrained[0]
-        if shard["type"] != "shard" or shard["start"] != 52 or shard["length"] != 4:
-            reasons.append("only a 4-bit shard at start=52 is supported")
+        if shard["type"] not in ("shard", "node", "process") or shard["start"] != 52 or shard["length"] != 4:
+            reasons.append("only a 4-bit shard/node/process field at start=52 is supported")
         c = shard.get("constraint") or {}
         allowed = c.get("allowed")
         if allowed is None or c.get("min") is not None or c.get("max") is not None:
             reasons.append("shard constraint must be an allowed list")
-        elif len(allowed) != 5 or len(set(allowed)) != 5:
-            reasons.append("shard allowed list must contain exactly 5 distinct values")
+        elif not (1 <= len(allowed) <= 16) or len(set(allowed)) != len(allowed):
+            reasons.append("shard allowed list must contain 1..16 distinct values")
         elif any(not isinstance(v, int) or not (0 <= v <= 15) for v in allowed):
             reasons.append("shard values must fit in the 4-bit field")
+        elif len(allowed) > 13 and allowed != list(range(allowed[0], allowed[0] + len(allowed))):
+            reasons.append("non-contiguous allowed sets with 14..16 values exceed PIC10F200 program memory")
     for f in layout["fields"]:
         if f is not shard and f["type"] != "counter" and f["type"] != "random":
             reasons.append(f"unsupported field type {f['type']} for {f['name']}")
@@ -102,22 +105,86 @@ def check_profile(layout):
     return reasons, (allowed or [])
 
 
+def fdr_block(n):
+    return f"""; BEGIN_FDR_N
+; Exact Fast Dice Roller for n = {n} from the shared bit reservoir.
+FDR_N:
+    movlw 1
+    movwf FV
+    clrf FC
+FDR_LOOP:
+    bcf STATUS,C
+    rlf FV,f
+    bcf STATUS,C
+    rlf FC,f
+    movf RCNT,w
+    btfss STATUS,Z
+    goto FDR_BIT
+    call PRNG
+    movf VD,w
+    movwf RBUF
+    movlw 8
+    movwf RCNT
+FDR_BIT:
+    bcf STATUS,C
+    rrf RBUF,f
+    decf RCNT,f
+    btfsc STATUS,C
+    incf FC,f
+    movlw 0x{n:02X}
+    subwf FV,w
+    btfss STATUS,C
+    goto FDR_LOOP
+    movlw 0x{n:02X}
+    subwf FC,w
+    btfss STATUS,C
+    goto FDR_DONE
+    movlw 0x{n:02X}
+    subwf FV,f
+    movlw 0x{n:02X}
+    subwf FC,f
+    goto FDR_LOOP
+FDR_DONE:
+    return
+; END_FDR_N"""
+
+
 def shard_map_block(allowed):
-    if allowed == [1, 2, 3, 4, 5]:
+    n = len(allowed)
+    if n == 1:
+        body = f"""EMIT_SHARD:
+    movlw 0x{allowed[0] | 0x80:02X}
+    call OUTPUT
+    goto NEXTBYTE"""
+    elif allowed == list(range(allowed[0], allowed[0] + n)) and allowed[0] == 0:
         body = """EMIT_SHARD:
-    call FDR5
+    call FDR_N
+    movf FC,w
+    iorlw 0x80
+    call OUTPUT
+    goto NEXTBYTE"""
+    elif allowed == list(range(allowed[0], allowed[0] + n)) and allowed[0] == 1:
+        body = """EMIT_SHARD:
+    call FDR_N
     movf FC,w
     movwf VTMP
     incf VTMP,w
     iorlw 0x80
     call OUTPUT
     goto NEXTBYTE"""
+    elif allowed == list(range(allowed[0], allowed[0] + n)):
+        body = f"""EMIT_SHARD:
+    call FDR_N
+    movf FC,w
+    movwf VTMP
+    movlw 0x{allowed[0]:02X}
+    addwf VTMP,w
+    iorlw 0x80
+    call OUTPUT
+    goto NEXTBYTE"""
     else:
-        lines = [
-            "EMIT_SHARD:",
-            "    call FDR5",
-        ]
-        for idx in range(4):
+        lines = ["EMIT_SHARD:", "    call FDR_N"]
+        for idx in range(n - 1):
             lines += [
                 "    movf FC,w",
                 f"    xorlw 0x{idx:02X}",
@@ -125,10 +192,10 @@ def shard_map_block(allowed):
                 f"    goto SHARD_{idx}",
             ]
         lines += [
-            f"    movlw 0x{allowed[4]:02X}",
+            f"    movlw 0x{allowed[n - 1]:02X}",
             "    goto SHARD_EMIT",
         ]
-        for idx in range(4):
+        for idx in range(n - 1):
             lines += [
                 f"SHARD_{idx}:",
                 f"    movlw 0x{allowed[idx]:02X}",
@@ -145,6 +212,9 @@ def shard_map_block(allowed):
 
 
 def emit_asm(template, allowed, layout_id):
+    fpat = re.compile(r"; BEGIN_FDR_N\n.*?\n; END_FDR_N", re.S)
+    assert fpat.search(template), "template FDR markers missing"
+    template = fpat.sub(lambda _: fdr_block(len(allowed)), template, count=1)
     pattern = re.compile(r"; BEGIN_SHARD_MAP\n.*?\n; END_SHARD_MAP", re.S)
     assert pattern.search(template), "template shard map markers missing"
     out = pattern.sub(lambda _: shard_map_block(allowed), template, count=1)
@@ -191,15 +261,24 @@ def main():
         asm = emit_asm(template, allowed, layout_id)
         asm_path = out_dir / "genoid_pic10f200.asm"
         asm_path.write_text(asm)
+        n = len(allowed)
+        e_n = 0.0
+        rem = 1 % n
+        for d in range(600):
+            e_n += rem * (2.0 ** -d)
+            rem = (rem * 2) % n
+        h_total = 102.0 + math.log2(n)
+        expected_total = 102.0 + e_n
         manifest.update(
             {
                 "layout_id": layout_id,
                 "allowed": allowed,
+                "shard_count": n,
                 "random_bits": 102,
                 "counter_bits": 16,
-                "expected_bits_per_id": 105.6,
-                "H_bits_per_id": 104.32192809488737,
-                "entropy_gap_bits": 1.2780719051126255,
+                "expected_bits_per_id": expected_total,
+                "H_bits_per_id": h_total,
+                "entropy_gap_bits": expected_total - h_total,
                 "asm": str(asm_path),
             }
         )

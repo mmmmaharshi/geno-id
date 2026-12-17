@@ -25,7 +25,7 @@ def expected_bits(n):
     return total
 
 
-def stream(n, seed=(0x12, 0x34, 0x56, 0x78)):
+def stream(total, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
     state = list(seed)
     if all(x == 0 for x in state):
         state = [0xF1, 0xEE, 0xEE, 0xEE]
@@ -50,17 +50,19 @@ def stream(n, seed=(0x12, 0x34, 0x56, 0x78)):
         consumed += 1
         return bits.pop(0)
 
-    def fdr5():
+    def fdr(n):
+        if n <= 1:
+            return 0
         v = 1
         cc = 0
         while True:
             v *= 2
             cc = cc * 2 + next_bit()
-            if v >= 5:
-                if cc < 5:
+            if v >= n:
+                if cc < n:
                     return cc
-                v -= 5
-                cc -= 5
+                v -= n
+                cc -= n
 
     def next_bits(k):
         val = 0
@@ -71,14 +73,14 @@ def stream(n, seed=(0x12, 0x34, 0x56, 0x78)):
     out = []
     shards = []
     cnt = 0
-    for _ in range(n):
+    for _ in range(total):
         cnt = (cnt + 1) & 0xFFFF
         row = [cnt >> 8, cnt & 0xFF]
         for _ in range(4):
             row.append(next_bits(8))
-        shard = fdr5()
-        shards.append(shard + 1)
-        row.append(0x80 | (shard + 1))
+        shard = allowed[fdr(len(allowed))]
+        shards.append(shard)
+        row.append(0x80 | shard)
         row.append(next_bits(8))
         row.append(0x80 | next_bits(6))
         for _ in range(7):
@@ -101,24 +103,31 @@ def main():
     layout_id = conf.layout_id_hex(layout)
     seed = (0x12, 0x34, 0x56, 0x78)
     n = 200_000
-    ids, shards, consumed = stream(n, seed)
-    counts = [shards.count(i) for i in range(1, 6)]
+    allowed = None
+    for f in layout["fields"]:
+        c = f.get("constraint") or {}
+        if f.get("type") != "counter" and c.get("allowed") is not None:
+            allowed = c["allowed"]
+            break
+    assert allowed
+    ids, shards, consumed = stream(n, seed, allowed)
+    counts = [shards.count(v) for v in allowed]
     bad_version = sum(1 for b in ids if (b[6] >> 4) != 8)
     bad_variant = sum(1 for b in ids if (b[8] >> 6) != 2)
-    bad_shard = sum(1 for s in shards if not (1 <= s <= 5))
+    bad_shard = sum(1 for s in shards if s not in set(allowed))
     counters = [(b[0] << 8) | b[1] for b in ids]
     bad_counter = sum(1 for i in range(1, n) if counters[i] != ((counters[i - 1] + 1) & 0xFFFF))
     unique = len(set(ids))
-    e5 = expected_bits(5)
-    expected_per_id = 102.0 + e5
-    h_per_id = 102.0 + math.log2(5)
+    en = expected_bits(len(allowed))
+    expected_per_id = 102.0 + en
+    h_per_id = 102.0 + math.log2(len(allowed))
     actual_bits = consumed / n
     res = {
         "layout_valid": True,
         "layout_id": layout_id,
         "seed": bytes(seed).hex(),
         "ids": n,
-        "shard_counts": dict(zip(range(1, 6), counts)),
+        "shard_counts": dict(zip(allowed, counts)),
         "shard_chi2_df4": chi_square(counts),
         "bad_version": bad_version,
         "bad_variant": bad_variant,

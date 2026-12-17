@@ -107,9 +107,10 @@ PRNG_R1:
     movwf VA
     return
 
+; BEGIN_FDR_N
 ; Exact Fast Dice Roller for n = 5 from the shared bit reservoir.
-; Returns shard index 0..4 in W. Expected bits E(5) = 3.6.
-FDR5:
+; Returns shard index 0..n-1 in FC. Expected bits E(n) = 3.6 for n=5.
+FDR_N:
     movlw 1
     movwf FV
     clrf FC
@@ -147,6 +148,7 @@ FDR_BIT:
     goto FDR_LOOP
 FDR_DONE:
     return
+; END_FDR_N
 
 ; Read VBIT bits from the shared bit reservoir, MSB-first into VOUT.
 NEXT_BITS:
@@ -230,7 +232,7 @@ EMIT_LO:
     goto NEXTBYTE
 ; BEGIN_SHARD_MAP
 EMIT_SHARD:
-    call FDR5
+    call FDR_N
     movf FC,w
     movwf VTMP
     incf VTMP,w
