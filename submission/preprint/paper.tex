@@ -306,7 +306,7 @@ Windows & 0.35 & 0.58 & 0.75 \\
 \end{tabular}
 \end{table}
 
-The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; native Rust remains the reference. The joint arm is now recorded in every cell: in a local Linux run across all three engines it reaches $17.9$k vs $14.0$k (Chromium), $44.6$k vs $32.7$k (Firefox), and $49.5$k vs $40.3$k (WebKit) IDs/s against the structured single call, and a 50k batch reaches $35.8$k, $396.8$k, and $520.8$k IDs/s, with 1{,}000/1{,}000 field checks per engine and zero page errors. The nine-job matrix remains the multi-OS CI run.
+The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; native Rust remains the reference. The joint arm is now recorded in every cell: in a local Linux run across all three engines it reaches $36.3$k vs $14.3$k (Chromium), $357.1$k vs $33.6$k (Firefox), and $357.1$k vs $41.7$k (WebKit) IDs/s against the two-parent single call, and a 50k batch reaches $36.4$k, $526.3$k, and $537.6$k IDs/s, with 1{,}000/1{,}000 field checks per engine and zero page errors. The nine-job matrix remains the multi-OS CI run.
 
 \subsection{Cross-language reproducibility}
 \label{sec:cross-lang}

@@ -16,6 +16,45 @@ export class DistributedGenerator {
 }
 
 /**
+ * Built-in counter allocator for the browser bridge (in-memory state).
+ */
+export class LocalCounterAllocator {
+    free(): void;
+    [Symbol.dispose](): void;
+    acquire(dimension: string, node_id: string, tick: number, now_ms: number, block_size: number, ttl_ms: number): any;
+    constructor(layout: any);
+    release(lease: any): void;
+    renew(lease: any, now_ms: number, ttl_ms: number): any;
+    validate(lease: any, now_ms: number): boolean;
+}
+
+/**
+ * Stateful relational identifier generator.
+ */
+export class RelationalIdGenerator {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(layout: any);
+    nextIdAt(now?: number | null): string;
+    nextId(): string;
+    nextIdsAt(n: number, now?: number | null): any;
+    nextIds(n: number): any;
+}
+
+/**
+ * Stateful structured identifier generator (joint path).
+ */
+export class StructuredIdGenerator {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(layout: any);
+    nextIdAt(now?: number | null): string;
+    nextId(): string;
+    nextIdsAt(n: number, now?: number | null): any;
+    nextIds(n: number): any;
+}
+
+/**
  * Fill gaps with `random` filler so the layout covers all 128 UUID bits.
  */
 export function completeLayout(name: string, fields: any): any;
@@ -150,6 +189,9 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_distributedgenerator_free: (a: number, b: number) => void;
+    readonly __wbg_localcounterallocator_free: (a: number, b: number) => void;
+    readonly __wbg_relationalidgenerator_free: (a: number, b: number) => void;
+    readonly __wbg_structuredidgenerator_free: (a: number, b: number) => void;
     readonly completeLayout: (a: number, b: number, c: any) => [number, number, number];
     readonly distributedgenerator_hybridNow: (a: number) => [number, number];
     readonly distributedgenerator_leasesJson: (a: number) => [number, number];
@@ -170,10 +212,25 @@ export interface InitOutput {
     readonly genV7: () => [number, number];
     readonly getStructuredGenerationMode: () => [number, number];
     readonly hmacSha256: (a: any, b: any) => [number, number, number];
+    readonly localcounterallocator_acquire: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly localcounterallocator_new: (a: any) => [number, number, number];
+    readonly localcounterallocator_release: (a: number, b: any) => [number, number];
+    readonly localcounterallocator_renew: (a: number, b: any, c: number, d: number) => [number, number, number];
+    readonly localcounterallocator_validate: (a: number, b: any, c: number) => [number, number, number];
     readonly mask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly readStructured: (a: number, b: number, c: any) => [number, number, number];
     readonly readStructuredBigInt: (a: number, b: number, c: any) => [number, number, number, number];
+    readonly relationalidgenerator_new: (a: any) => [number, number, number];
+    readonly relationalidgenerator_nextId: (a: number) => [number, number, number, number];
+    readonly relationalidgenerator_nextIdAt: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly relationalidgenerator_nextIds: (a: number, b: number) => [number, number, number];
+    readonly relationalidgenerator_nextIdsAt: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly seal: (a: number, b: number, c: any, d: any) => [number, number, number, number];
+    readonly structuredidgenerator_new: (a: any) => [number, number, number];
+    readonly structuredidgenerator_nextId: (a: number) => [number, number];
+    readonly structuredidgenerator_nextIdAt: (a: number, b: number, c: number) => [number, number];
+    readonly structuredidgenerator_nextIds: (a: number, b: number) => [number, number, number];
+    readonly structuredidgenerator_nextIdsAt: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly toUuidString: (a: any) => [number, number, number, number];
     readonly unmask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly uuidToBytes: (a: number, b: number) => [number, number, number];

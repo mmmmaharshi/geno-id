@@ -6,24 +6,21 @@ import {
   genGenoID as wasmGenGenoID,
   genV4Native as wasmGenV4Native,
   genV7 as wasmGenV7,
-  genHashUUID as wasmGenHashUUID,
-  genMathRandom as wasmGenMathRandom,
   toUuidString as wasmToUuidString,
   uuidToBytes as wasmUuidToBytes,
-  genStructuredGenoID as wasmGenStructuredGenoID,
-  genStructuredMany as wasmGenStructuredMany,
-  genJointGenoID as wasmGenJointGenoID,
-  genJointMany as wasmGenJointMany,
+  StructuredIdGenerator,
+  RelationalIdGenerator,
+  LocalCounterAllocator,
   genRelationalGenoID as wasmGenRelationalGenoID,
-  genRelationalSealed as wasmGenRelationalSealed,
   verifyRelationalGenoID as wasmVerifyRelationalGenoID,
   verifyRelationalSealed as wasmVerifyRelationalSealed,
   validateRelationalLayout as wasmValidateRelationalLayout,
+  genStructuredGenoID as wasmGenStructuredGenoID,
+  genStructuredMany as wasmGenStructuredMany,
   readStructured as wasmReadStructured,
   readStructuredBigInt as wasmReadStructuredBigInt,
   completeLayout as wasmCompleteLayout,
   validateLayout as wasmValidateLayout,
-  getStructuredGenerationMode as wasmGetMode,
   seal as wasmSeal,
   verify as wasmVerify,
   mask as wasmMask,
@@ -52,11 +49,9 @@ const call = (fn, ...args) => {
 
 const warn = (msg) => console.warn(`genoid: ${msg}`);
 
-export const genGenoID = () => wasmGenGenoID();
-export const genV4Native = () => wasmGenV4Native();
-export const genV7 = () => wasmGenV7();
-export const genHashUUID = () => wasmGenHashUUID();
-export const genMathRandom = () => wasmGenMathRandom();
+export const generateUuid = () => wasmGenGenoID();
+export const generateUuidV4 = () => wasmGenV4Native();
+export const generateUuidV7 = () => wasmGenV7();
 
 export const toUuidString = (bytes) => {
   if (typeof bytes === "string" || bytes == null) {
@@ -78,33 +73,21 @@ export const toUuidString = (bytes) => {
 };
 
 export const uuidToBytes = (uuid) => call(wasmUuidToBytes, uuid);
-export const genStructuredGenoID = (layout) => call(wasmGenStructuredGenoID, layout);
-
-export const genStructuredMany = (layout, n) => {
+export const generateStructuredId = (layout) => call(wasmGenStructuredGenoID, layout);
+export const generateStructuredIds = (layout, n) => {
   if (!Number.isInteger(n) || n < 0) {
-    throw new Error(`genStructuredMany: n must be a non-negative integer, got ${String(n)}`);
+    throw new Error(`generateStructuredIds: n must be a non-negative integer, got ${String(n)}`);
   }
   return call(wasmGenStructuredMany, layout, n);
 };
+export const readStructuredFields = (id, layout) => call(wasmReadStructured, id, layout);
 
-export const genJointGenoID = (layout) => call(wasmGenJointGenoID, layout);
-
-export const genJointMany = (layout, n) => {
-  if (!Number.isInteger(n) || n < 0) {
-    throw new Error(`genJointMany: n must be a non-negative integer, got ${String(n)}`);
-  }
-  return call(wasmGenJointMany, layout, n);
-};
-
-export const readStructured = (id, layout) => call(wasmReadStructured, id, layout);
-
-export const readStructuredBigInt = (id, layout) => {
+export const readStructuredFieldsBigInt = (id, layout) => {
   const json = call(wasmReadStructuredBigInt, id, layout);
   return Object.fromEntries(Object.entries(JSON.parse(json)).map(([k, v]) => [k, BigInt(v)]));
 };
 
 export const completeLayout = (name, fields) => call(wasmCompleteLayout, name, fields);
-export const getStructuredGenerationMode = () => wasmGetMode();
 
 export const validateLayout = (layout) => {
   try {
@@ -114,9 +97,7 @@ export const validateLayout = (layout) => {
   }
 };
 
-export const genRelationalGenoID = (layout) => call(wasmGenRelationalGenoID, layout);
-
-export const verifyRelationalGenoID = (id, layout) => {
+export const verifyRelationalId = (id, layout) => {
   try {
     return wasmVerifyRelationalGenoID(id, layout) === true;
   } catch {
@@ -134,10 +115,8 @@ export const validateRelationalLayout = (layout) => {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[0-9a-f]{32}$/i;
 
-
 const keyBytes = (key) => (key instanceof Uint8Array ? key : Uint8Array.from(key));
-export const genRelationalSealed = (layout, key) => call(wasmGenRelationalSealed, layout, keyBytes(key));
-export const verifyRelationalSealed = (id, layout, key) => {
+export const verifyRelationalIdSealed = (id, layout, key) => {
   try {
     return wasmVerifyRelationalSealed(id, layout, keyBytes(key)) === true;
   } catch {
@@ -184,7 +163,7 @@ export const MAX = "ffffffff-ffff-ffff-ffff-ffffffffffff";
 
 export const { layout } = createLayoutBuilder(completeLayout);
 
-export const DBKEY_LAYOUT = {
+const DBKEY_LAYOUT = {
   name: "dbkey",
   fields: [
     { name: "timestamp", start: 0, length: 48, type: "timestamp-ms" },
@@ -193,32 +172,7 @@ export const DBKEY_LAYOUT = {
   ],
 };
 
-export const MULTITENANT_LAYOUT = {
-  name: "multitenant",
-  fields: [
-    { name: "tenant", start: 0, length: 12, type: "shard", constraint: { allowed: [1, 2, 3, 4, 5, 6, 7, 8] } },
-    { name: "region", start: 52, length: 8, type: "shard", constraint: { allowed: [1, 2, 3, 4] } },
-  ],
-};
-
-export const EVENTSOURCING_LAYOUT = {
-  name: "eventsourcing",
-  fields: [
-    { name: "stream", start: 0, length: 16, type: "node" },
-    { name: "seq", start: 66, length: 24, type: "counter", constraint: { monotonic: true } },
-  ],
-};
-
-export const CONFORMANCE_LAYOUT = {
-  name: "conformance",
-  fields: [
-    { name: "window", start: 0, length: 16, type: "shard", constraint: { min: 100, max: 4999 } },
-    { name: "kind", start: 16, length: 4, type: "fixed", value: 9 },
-    { name: "wide", start: 66, length: 40, type: "random" },
-  ],
-};
-
-export const RELATIONAL_LAYOUT = {
+const RELATIONAL_LAYOUT = {
   name: "relational",
   fields: [
     { name: "a", start: 0, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
@@ -231,3 +185,8 @@ export const RELATIONAL_LAYOUT = {
     { name: "bc", fields: ["b", "c"], allowed: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 0], [2, 2], [3, 1], [3, 3]] },
   ],
 };
+
+export const sampleLayout = () => JSON.parse(JSON.stringify(DBKEY_LAYOUT));
+export const sampleRelationalLayout = () => JSON.parse(JSON.stringify(RELATIONAL_LAYOUT));
+
+export { StructuredIdGenerator, RelationalIdGenerator, LocalCounterAllocator };

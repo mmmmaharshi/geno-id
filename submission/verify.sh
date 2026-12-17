@@ -78,8 +78,8 @@ grep -q "genRelationalGenoID" "$tmpdir/wasm.d.ts" \
   || fail "npm tarball wasm typings lack genRelationalGenoID"
 tar -xOf "$tarball" package/index.d.ts > "$tmpdir/index.d.ts" \
   || fail "npm tarball lacks wrapper typings"
-grep -q "genRelationalGenoID" "$tmpdir/index.d.ts" \
-  || fail "npm tarball wrapper typings lack genRelationalGenoID"
+grep -q "RelationalIdGenerator" "$tmpdir/index.d.ts" \
+  || fail "npm tarball wrapper typings lack RelationalIdGenerator"
 
 python3 - "$tarball" <<'PY'
 import json

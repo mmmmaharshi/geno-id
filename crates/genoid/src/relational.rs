@@ -11,11 +11,11 @@ use std::collections::HashSet;
 
 use crate::bounded_u64;
 use crate::relational_graph::RelationGraph;
-use crate::rng::OsRng;
+use crate::rng::{Entropy, OsRng};
 use crate::secure::{seal, verify};
 use crate::structured::{
     read_field_u64, try_gen_structured_single_at, validate_layout, write_field_value, FieldType,
-    V8Field, V8Layout,
+    JointGenerator, V8Field, V8Layout,
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
@@ -200,11 +200,14 @@ fn fields_are_disjoint(relations: &[V8Relation]) -> bool {
         .all(|r| r.fields.iter().all(|name| seen.insert(name.as_str())))
 }
 
-fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<(), String> {
-    let mut rng = OsRng;
+fn apply_relations_with<E: Entropy>(
+    layout: &RelationalLayout,
+    bytes: &mut [u8; 16],
+    rng: &mut E,
+) -> Result<(), String> {
     if fields_are_disjoint(&layout.relations) {
         for r in &layout.relations {
-            let j = bounded_u64(&mut rng, r.allowed.len() as u64) as usize;
+            let j = bounded_u64(rng, r.allowed.len() as u64) as usize;
             let tuple = &r.allowed[j];
             for (value, name) in tuple.iter().zip(&r.fields) {
                 let f = layout
@@ -219,8 +222,64 @@ fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<()
         return Ok(());
     }
     let graph = RelationGraph::build(&layout.base, &layout.relations)?;
-    graph.sample_into(&layout.base, bytes, &mut rng);
+    graph.sample_into(&layout.base, bytes, rng);
     Ok(())
+}
+
+fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<(), String> {
+    apply_relations_with(layout, bytes, &mut OsRng)
+}
+
+/// Stateful relational identifier generator.
+///
+/// Validates the relational layout once and keeps the underlying base
+/// generator's clock and counter state across calls. Each identifier comes
+/// from the exact joint base pass and then carries a tuple drawn exactly
+/// uniformly from every declared relation.
+pub struct RelationalIdGenerator<E: Entropy> {
+    layout: RelationalLayout,
+    inner: JointGenerator<E>,
+}
+
+impl<E: Entropy> RelationalIdGenerator<E> {
+    /// Build a stateful relational generator from a relational layout.
+    pub fn new(layout: RelationalLayout, entropy: E) -> Result<Self, String> {
+        layout.validate()?;
+        let inner = JointGenerator::new(layout.base.clone(), entropy)?;
+        Ok(Self { layout, inner })
+    }
+
+    /// The validated relational layout.
+    pub fn layout(&self) -> &RelationalLayout {
+        &self.layout
+    }
+
+    /// Next identifier at the host clock.
+    pub fn next_id(&mut self) -> Result<String, String> {
+        self.next_at(crate::generators::now_ms())
+    }
+
+    /// Next identifier at an explicit clock; the clock never moves backwards.
+    pub fn next_at(&mut self, now_ms: u64) -> Result<String, String> {
+        let id = self.inner.next_at(now_ms);
+        let mut bytes = uuid_to_bytes(&id)?;
+        apply_relations_with(&self.layout, &mut bytes, self.inner.entropy_mut())?;
+        Ok(to_uuid_string(&bytes))
+    }
+
+    /// Next `n` identifiers at the host clock.
+    pub fn next_ids(&mut self, n: usize) -> Result<Vec<String>, String> {
+        self.next_ids_at(n, crate::generators::now_ms())
+    }
+
+    /// Next `n` identifiers at an explicit clock.
+    pub fn next_ids_at(&mut self, n: usize, now_ms: u64) -> Result<Vec<String>, String> {
+        let mut out = Vec::with_capacity(n);
+        for _ in 0..n {
+            out.push(self.next_at(now_ms)?);
+        }
+        Ok(out)
+    }
 }
 
 /// Generate one identifier with the base repair and the relational pass.

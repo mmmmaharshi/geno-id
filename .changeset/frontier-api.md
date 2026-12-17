@@ -1,0 +1,5 @@
+---
+"@manohar_maharshi/genoid": major
+---
+
+Flatten the npm API to root exports with general names and remove the superseded aliases. New root names: `generateUuid`, `generateUuidV4`, `generateUuidV7`, `StructuredIdGenerator`, `RelationalIdGenerator`, `LocalCounterAllocator`, `readStructuredFields`, `readStructuredFieldsBigInt`, `sampleLayout`, `sampleRelationalLayout`, `verifyRelationalId`, `verifyRelationalIdSealed`. The two-parent helpers remain as `generateStructuredId` / `generateStructuredIds`. Removed: `genGenoID`, `genV4Native`, `genV7`, `genHashUUID`, `genMathRandom`, `genStructuredGenoID`, `genStructuredMany`, `genJointGenoID`, `genJointMany`, `readStructured`, `readStructuredBigInt`, `genRelationalGenoID`, `genRelationalSealed`, `verifyRelationalGenoID`, `verifyRelationalSealed`, `getStructuredGenerationMode`, the five `*_LAYOUT` constants, and the `frontier` namespace. The Wasm binary and the Rust crate are unchanged in behavior; the Rust crate additionally re-exports the general names at its root.

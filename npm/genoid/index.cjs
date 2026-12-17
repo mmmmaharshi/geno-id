@@ -154,7 +154,7 @@ class DistributedGenerator {
   leases() { return JSON.parse(this.inner.leasesJson()); }
 }
 
-module.exports = {
+const api = {
   genGenoID: () => wasm.genGenoID(),
   genV4Native: () => wasm.genV4Native(),
   genV7: () => wasm.genV7(),
@@ -173,6 +173,9 @@ module.exports = {
   },
   completeLayout,
   validateLayout,
+  StructuredIdGenerator: wasm.StructuredIdGenerator,
+  RelationalIdGenerator: wasm.RelationalIdGenerator,
+  LocalCounterAllocator: wasm.LocalCounterAllocator,
   genRelationalGenoID,
   genRelationalSealed,
   verifyRelationalGenoID,
@@ -189,7 +192,6 @@ module.exports = {
   version,
   init: async () => true,
   layout: (name) => new LayoutBuilder(name, completeLayout),
-  LayoutBuilder,
   NIL: "00000000-0000-0000-0000-000000000000",
   MAX: "ffffffff-ffff-ffff-ffff-ffffffffffff",
   DBKEY_LAYOUT: {
@@ -235,4 +237,97 @@ module.exports = {
       { name: "bc", fields: ["b", "c"], allowed: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 0], [2, 2], [3, 1], [3, 3]] },
     ],
   },
+};
+
+api.frontier = Object.freeze({
+  generateUuid: api.genGenoID,
+  StructuredIdGenerator: api.StructuredIdGenerator,
+  readStructuredFields: api.readStructured,
+  completeLayout: api.completeLayout,
+  validateLayout: api.validateLayout,
+  sampleLayout: () => JSON.parse(JSON.stringify(api.DBKEY_LAYOUT)),
+  init: api.init,
+  NIL: api.NIL,
+  MAX: api.MAX,
+  relational: Object.freeze({
+    RelationalIdGenerator: api.RelationalIdGenerator,
+    verifyRelationalId: api.verifyRelationalGenoID,
+    verifyRelationalIdSealed: api.verifyRelationalSealed,
+    validateRelationalLayout: api.validateRelationalLayout,
+  }),
+  security: Object.freeze({ seal: api.seal, verify: api.verify, mask: api.mask, unmask: api.unmask }),
+  distributed: Object.freeze({ DistributedGenerator: api.DistributedGenerator, LocalCounterAllocator: api.LocalCounterAllocator }),
+});
+
+module.exports = {
+  generateUuid: () => wasm.genGenoID(),
+  generateUuidV4: () => wasm.genV4Native(),
+  generateUuidV7: () => wasm.genV7(),
+  toUuidString,
+  uuidToBytes: (uuid) => call(wasm.uuidToBytes, uuid),
+  generateStructuredId: (layout) => call(wasm.genStructuredGenoID, layout),
+  generateStructuredIds: (layout, n) => {
+    if (!Number.isInteger(n) || n < 0) {
+      throw new Error(`generateStructuredIds: n must be a non-negative integer, got ${String(n)}`);
+    }
+    return call(wasm.genStructuredMany, layout, n);
+  },
+  readStructuredFields: (id, layout) => call(wasm.readStructured, id, layout),
+  readStructuredFieldsBigInt: (id, layout) => {
+    const json = call(wasm.readStructuredBigInt, id, layout);
+    return Object.fromEntries(Object.entries(JSON.parse(json)).map(([k, v]) => [k, BigInt(v)]));
+  },
+  completeLayout,
+  validateLayout,
+  verifyRelationalId: (id, layout) => {
+    try {
+      return wasm.verifyRelationalGenoID(id, layout) === true;
+    } catch {
+      return false;
+    }
+  },
+  validateRelationalLayout,
+  verifyRelationalIdSealed: verifyRelationalSealed,
+  seal,
+  verify,
+  mask,
+  unmask,
+  hmacSha256,
+  DistributedGenerator,
+  init: async () => true,
+  layout: (name) => new LayoutBuilder(name, completeLayout),
+  NIL: "00000000-0000-0000-0000-000000000000",
+  MAX: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+  StructuredIdGenerator: wasm.StructuredIdGenerator,
+  RelationalIdGenerator: wasm.RelationalIdGenerator,
+  LocalCounterAllocator: wasm.LocalCounterAllocator,
+  sampleLayout: () =>
+    JSON.parse(
+      JSON.stringify({
+        name: "dbkey",
+        fields: [
+          { name: "timestamp", start: 0, length: 48, type: "timestamp-ms" },
+          { name: "shard", start: 52, length: 8, type: "shard", constraint: { allowed: [1, 2, 3, 4, 5] } },
+          { name: "counter", start: 66, length: 16, type: "counter", constraint: { monotonic: true } },
+        ],
+      }),
+    ),
+  sampleRelationalLayout: () =>
+    JSON.parse(
+      JSON.stringify({
+        name: "relational",
+        fields: [
+          { name: "a", start: 0, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
+          { name: "b", start: 4, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
+          { name: "c", start: 8, length: 4, type: "shard", constraint: { allowed: [0, 1, 2, 3] } },
+          { name: "tag", start: 66, length: 32, type: "mac" },
+        ],
+        relations: [
+          { name: "ab", fields: ["a", "b"], allowed: [[0, 0], [0, 1], [1, 0], [1, 2], [2, 1], [2, 3], [3, 2], [3, 3]] },
+          { name: "bc", fields: ["b", "c"], allowed: [[0, 1], [0, 2], [1, 0], [1, 1], [2, 0], [2, 2], [3, 1], [3, 3]] },
+        ],
+      }),
+    ),
+  validate,
+  version,
 };

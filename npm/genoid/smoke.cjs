@@ -1,83 +1,61 @@
 'use strict';
-// CJS entry smoke: same API, same layouts, sync require (no top-level await).
+// CJS smoke: same root API as ESM, synchronous require.
 const assert = require("node:assert/strict");
 const g = require("./index.cjs");
 
 const V8 = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-assert.match(g.genGenoID(), V8, "cjs genGenoID");
-assert.match(g.genV4Native(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "cjs v4");
-const batch = g.genStructuredMany(g.DBKEY_LAYOUT, 50);
+assert.match(g.generateUuid(), V8, "cjs generateUuid");
+assert.match(g.generateUuidV4(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "cjs v4");
+assert.match(g.generateUuidV7(), /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "cjs v7");
+
+const layout = g.sampleLayout();
+assert.equal(g.validateLayout(layout), true);
+const gen = new g.StructuredIdGenerator(layout);
+const batch = gen.nextIds(50);
 assert.equal(batch.length, 50);
 assert.match(batch[0], V8);
-const jbatch = g.genJointMany(g.DBKEY_LAYOUT, 50);
-assert.equal(jbatch.length, 50);
-assert.match(g.genJointGenoID(g.DBKEY_LAYOUT), V8, "cjs joint v8");
+assert.equal(gen.nextIdsAt(2, 1000).length, 2);
+assert.throws(() => gen.nextIds(2.5), /integer in \[0, 1000000\]/);
+
+const id = batch[0];
+const fields = g.readStructuredFields(id, layout);
+assert.ok(fields.shard >= 1 && fields.shard <= 5);
+assert.equal(typeof g.readStructuredFieldsBigInt(id, layout).counter, "bigint");
+
+const relLayout = g.sampleRelationalLayout();
+const rel = new g.RelationalIdGenerator(relLayout);
+const rid = rel.nextId();
+assert.equal(g.verifyRelationalId(rid, relLayout), true);
+const key = new Uint8Array(32).fill(13);
+const sealed = g.seal(rid, relLayout, key);
+assert.equal(g.verifyRelationalIdSealed(sealed, relLayout, key), true);
+assert.equal(g.verify(sealed, relLayout, key), true);
+
+const alloc = new g.LocalCounterAllocator(layout);
+const dist = new g.DistributedGenerator(layout, "cjs-node", alloc, 4, 10000);
+assert.match(dist.nextIdAt(1700000000000), V8);
+assert.equal(dist.leases().length, 1);
+
+assert.equal(g.validate(g.generateUuid()), true);
+assert.equal(g.validate("nope"), false);
+assert.equal(g.version(g.generateUuidV4()), 4);
+assert.equal(g.NIL, "00000000-0000-0000-0000-000000000000");
+
 let threw = null;
 try { g.uuidToBytes("nope"); } catch (e) { threw = e; }
 assert.ok(threw instanceof Error, "cjs errors are Error instances");
-assert.equal(g.validate(g.genGenoID()), true);
-assert.equal(g.validate("nope"), false);
-assert.equal(g.version(g.genV4Native()), 4);
-
-// relational surface (CJS parity with the ESM smoke)
-assert.equal(typeof g.genRelationalGenoID, "function");
-assert.equal(typeof g.genRelationalSealed, "function");
-const rel = g.genRelationalGenoID(g.RELATIONAL_LAYOUT);
-assert.match(rel, V8);
-assert.equal(g.verifyRelationalGenoID(rel, g.RELATIONAL_LAYOUT), true);
-assert.equal(g.validateRelationalLayout(g.RELATIONAL_LAYOUT), true);
-const relKey = new Uint8Array(32).fill(13);
-const relSealed = g.genRelationalSealed(g.RELATIONAL_LAYOUT, relKey);
-assert.equal(g.verifyRelationalSealed(relSealed, g.RELATIONAL_LAYOUT, relKey), true);
-
-// secure + distributed surface (CJS parity with the ESM smoke)
-assert.equal(typeof g.seal, "function");
-assert.equal(typeof g.DistributedGenerator, "function");
-const secureLayout = g.layout("secure").encrypted("tenant", 52, 12).mac("tag", 66, 32).build();
-const secureKey = new Uint8Array(32).fill(3);
-const sealed = g.seal(g.mask(g.genStructuredGenoID(secureLayout), secureLayout, secureKey), secureLayout, secureKey);
-assert.equal(g.verify(sealed, secureLayout, secureKey), true);
-const jsAlloc = {
-  next: {}, seq: {}, leases: {},
-  acquire(dimension, node_id, tick, now_ms, block_size, ttl_ms) {
-    this.next[dimension] ??= 0; this.seq[dimension] = (this.seq[dimension] ?? 0) + 1;
-    const start = this.next[dimension]; const end = start + block_size; this.next[dimension] = end;
-    const lease = { epoch: this.seq[dimension], dimension, node_id, tick, start, end_exclusive: end, expires_at_ms: now_ms + ttl_ms };
-    this.leases[dimension + ":" + node_id] = lease;
-    return { ...lease };
-  },
-  renew(lease, now_ms, ttl_ms) {
-    const cur = this.leases[lease.dimension + ":" + lease.node_id];
-    if (!cur || cur.epoch !== lease.epoch) throw new Error("stale lease");
-    cur.expires_at_ms = now_ms + ttl_ms;
-    return { ...cur };
-  },
-  validate(lease, now_ms) {
-    const cur = this.leases[lease.dimension + ":" + lease.node_id];
-    return !!cur && cur.epoch === lease.epoch && now_ms < cur.expires_at_ms;
-  },
-  release(lease) { delete this.leases[lease.dimension + ":" + lease.node_id]; return true; },
-};
-const dist = new g.DistributedGenerator(g.DBKEY_LAYOUT, "cjs-node", jsAlloc, 4, 10000);
-const distId = dist.nextIdAt(1700000000000);
-assert.match(distId, V8);
-assert.equal(g.version(distId), 8);
-assert.equal(g.NIL, "00000000-0000-0000-0000-000000000000");
 
 (async () => {
   const esm = await import("./index.js");
-  for (const k of ["DBKEY_LAYOUT", "MULTITENANT_LAYOUT", "EVENTSOURCING_LAYOUT", "CONFORMANCE_LAYOUT", "RELATIONAL_LAYOUT"]) {
-    assert.deepEqual(g[k], esm[k], `layout drift: ${k}`);
+  for (const k of ["sampleLayout", "sampleRelationalLayout"]) {
+    assert.deepEqual(g[k](), esm[k](), `layout drift: ${k}`);
   }
-  const fns = ["genGenoID","genV4Native","genV7","genHashUUID","genMathRandom","toUuidString","uuidToBytes","genStructuredGenoID","genStructuredMany","genJointGenoID","genJointMany","genRelationalGenoID","genRelationalSealed","verifyRelationalGenoID","verifyRelationalSealed","validateRelationalLayout","readStructured","completeLayout","validateLayout","getStructuredGenerationMode","validate","version"];
+  const fns = ["generateUuid","generateUuidV4","generateUuidV7","toUuidString","uuidToBytes","readStructuredFields","readStructuredFieldsBigInt","completeLayout","validateLayout","sampleLayout","sampleRelationalLayout","verifyRelationalId","verifyRelationalIdSealed","validateRelationalLayout","seal","verify","mask","unmask","hmacSha256","layout","validate","version","init"];
   for (const f of fns) assert.equal(typeof g[f], "function", `cjs missing ${f}`);
-  // parity: CJS builder matches ESM builder output
-  const esm2 = await import("./index.js");
+  for (const k of ["StructuredIdGenerator","RelationalIdGenerator","LocalCounterAllocator","DistributedGenerator"]) assert.equal(typeof g[k], "function", `cjs missing class ${k}`);
   const a = g.layout("t").timestamp("ts", 0, 48).shard("s", 52, 8, [1, 2]).build();
-  const b = esm2.layout("t").timestamp("ts", 0, 48).shard("s", 52, 8, [1, 2]).build();
+  const b = esm.layout("t").timestamp("ts", 0, 48).shard("s", 52, 8, [1, 2]).build();
   assert.deepEqual(a, b);
-  const big = g.readStructuredBigInt(g.genStructuredGenoID(g.DBKEY_LAYOUT), g.DBKEY_LAYOUT);
-  assert.equal(typeof big.shard, "bigint");
   assert.equal(await g.init(), true);
   console.log("cjs bridge smoke: all assertions passed");
 })().catch((e) => { console.error(e); process.exit(1); });

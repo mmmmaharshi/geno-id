@@ -1280,6 +1280,11 @@ impl<E: Entropy> JointGenerator<E> {
         })
     }
 
+    /// The layout this generator was built from.
+    pub fn layout(&self) -> &V8Layout {
+        &self.layout
+    }
+
     /// Next identifier at the host clock.
     pub fn next_id(&mut self) -> String {
         self.next_at(now_ms())

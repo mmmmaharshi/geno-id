@@ -6,9 +6,9 @@
 <p id="status">running...</p>
 <script type="module">
 import {
-  init, genGenoID, genV4Native, genStructuredGenoID, genStructuredMany,
-  genJointGenoID, genJointMany, readStructured,
-  DBKEY_LAYOUT, validate, version, seal, verify, mask, unmask, DistributedGenerator,
+  init, generateUuid, generateUuidV4, generateStructuredId, generateStructuredIds,
+  StructuredIdGenerator, readStructuredFields,
+  sampleLayout, validate, version, seal, verify, mask, unmask, DistributedGenerator,
 } from "../npm/genoid/index.browser.js";
 
 function bench(fn, n) {
@@ -24,13 +24,15 @@ function bench(fn, n) {
 
 try {
   await init();
-  const genoid = bench(genGenoID, 50000);
-  const v4 = bench(genV4Native, 50000);
-  const structured = bench(() => genStructuredGenoID(DBKEY_LAYOUT), 5000);
-  const batch = genStructuredMany(DBKEY_LAYOUT, 5000);
-  const joint = bench(() => genJointGenoID(DBKEY_LAYOUT), 5000);
+  const DBKEY_LAYOUT = sampleLayout();
+  const genoid = bench(generateUuid, 50000);
+  const v4 = bench(generateUuidV4, 50000);
+  const structured = bench(() => generateStructuredId(DBKEY_LAYOUT), 5000);
+  const batch = generateStructuredIds(DBKEY_LAYOUT, 5000);
+  const jointGen = new StructuredIdGenerator(DBKEY_LAYOUT);
+  const joint = bench(() => jointGen.nextId(), 5000);
   const jointBatchStart = performance.now();
-  const jointBatch = genJointMany(DBKEY_LAYOUT, 50000);
+  const jointBatch = jointGen.nextIds(50000);
   const jointBatchMs = performance.now() - jointBatchStart;
   const jointBatchOps = (jointBatch.length / jointBatchMs) * 1000;
 
@@ -38,7 +40,7 @@ try {
   let versionOk = 0;
   const sample = 10000;
   for (let i = 0; i < sample; i++) {
-    const id = genGenoID();
+    const id = generateUuid();
     ids.add(id);
     if (version(id) === 8) versionOk++;
   }
@@ -50,7 +52,7 @@ try {
   }
   let jointOk = 0;
   for (const id of jointBatch.slice(0, 1000)) {
-    const f = readStructured(id, DBKEY_LAYOUT);
+    const f = readStructuredFields(id, DBKEY_LAYOUT);
     if (version(id) === 8 && f.shard >= 1 && f.shard <= 5) jointOk++;
   }
 
@@ -59,7 +61,7 @@ try {
     { name: "tag", start: 66, length: 32, type: "mac" },
   ]};
   const secureKey = new Uint8Array(32).fill(7);
-  const secureRaw = genStructuredGenoID(secureLayout);
+  const secureRaw = new StructuredIdGenerator(secureLayout).nextId();
   const sealed = seal(mask(secureRaw, secureLayout, secureKey), secureLayout, secureKey);
   const secureOk = verify(sealed, secureLayout, secureKey) && unmask(mask(secureRaw, secureLayout, secureKey), secureLayout, secureKey) === secureRaw;
 
@@ -104,7 +106,7 @@ try {
     versionOk,
     sample,
     structuredOk,
-    validateDbkey: validate(genGenoID()) && validate(genGenoID()),
+    validateDbkey: validate(generateUuid()) && validate(generateUuid()),
     structuredBatchOk: batch.every((id) => version(id) === 8),
     secureOk,
     distOk,

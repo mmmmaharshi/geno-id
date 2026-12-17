@@ -689,3 +689,171 @@ fn lease_to_json(lease: &genoid::Lease) -> String {
         lease.expires_at_ms
     )
 }
+
+/// Stateful structured identifier generator (joint path).
+#[wasm_bindgen]
+pub struct StructuredIdGenerator {
+    inner: genoid::JointGenerator<genoid::OsRng>,
+}
+
+#[wasm_bindgen]
+impl StructuredIdGenerator {
+    #[wasm_bindgen(constructor)]
+    pub fn new(layout: JsValue) -> Result<Self, JsValue> {
+        let l = parse_layout_value(&layout)?;
+        genoid::validate_layout(&l).map_err(|e| JsValue::from_str(&e))?;
+        let inner =
+            genoid::JointGenerator::new(l, genoid::OsRng).map_err(|e| JsValue::from_str(&e))?;
+        Ok(Self { inner })
+    }
+
+    #[wasm_bindgen(js_name = nextId)]
+    pub fn next_id(&mut self) -> String {
+        self.inner.next_at(now_ms())
+    }
+
+    #[wasm_bindgen(js_name = nextIdAt)]
+    pub fn next_id_at(&mut self, now: Option<f64>) -> String {
+        self.inner
+            .next_at(now.map(|v| v as u64).unwrap_or_else(now_ms))
+    }
+
+    #[wasm_bindgen(js_name = nextIds)]
+    pub fn next_ids(&mut self, n: f64) -> Result<JsValue, JsValue> {
+        let n = batch_count(n)?;
+        let now = now_ms();
+        let ids: Vec<String> = (0..n).map(|_| self.inner.next_at(now)).collect();
+        serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = nextIdsAt)]
+    pub fn next_ids_at(&mut self, n: f64, now: Option<f64>) -> Result<JsValue, JsValue> {
+        let n = batch_count(n)?;
+        let now = now.map(|v| v as u64).unwrap_or_else(now_ms);
+        let ids: Vec<String> = (0..n).map(|_| self.inner.next_at(now)).collect();
+        serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+}
+
+fn batch_count(n: f64) -> Result<u32, JsValue> {
+    if !(n.is_finite() && n >= 0.0 && n.fract() == 0.0 && n <= 1_000_000.0) {
+        return Err(js_sys::Error::new("count must be an integer in [0, 1000000]").into());
+    }
+    Ok(n as u32)
+}
+
+/// Stateful relational identifier generator.
+#[wasm_bindgen]
+pub struct RelationalIdGenerator {
+    inner: genoid::RelationalIdGenerator<genoid::OsRng>,
+}
+
+#[wasm_bindgen]
+impl RelationalIdGenerator {
+    #[wasm_bindgen(constructor)]
+    pub fn new(layout: JsValue) -> Result<Self, JsValue> {
+        let l = parse_relational_value(&layout)?;
+        let inner = genoid::RelationalIdGenerator::new(l, genoid::OsRng)
+            .map_err(|e| JsValue::from_str(&e))?;
+        Ok(Self { inner })
+    }
+
+    #[wasm_bindgen(js_name = nextId)]
+    pub fn next_id(&mut self) -> Result<String, JsValue> {
+        self.inner
+            .next_at(now_ms())
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen(js_name = nextIdAt)]
+    pub fn next_id_at(&mut self, now: Option<f64>) -> Result<String, JsValue> {
+        self.inner
+            .next_at(now.map(|v| v as u64).unwrap_or_else(now_ms))
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen(js_name = nextIds)]
+    pub fn next_ids(&mut self, n: f64) -> Result<JsValue, JsValue> {
+        let n = batch_count(n)?;
+        let ids = self
+            .inner
+            .next_ids_at(n as usize, now_ms())
+            .map_err(|e| JsValue::from_str(&e))?;
+        serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = nextIdsAt)]
+    pub fn next_ids_at(&mut self, n: f64, now: Option<f64>) -> Result<JsValue, JsValue> {
+        let n = batch_count(n)?;
+        let now = now.map(|v| v as u64).unwrap_or_else(now_ms);
+        let ids = self
+            .inner
+            .next_ids_at(n as usize, now)
+            .map_err(|e| JsValue::from_str(&e))?;
+        serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+}
+
+/// Built-in counter allocator for the browser bridge (in-memory state).
+#[wasm_bindgen]
+pub struct LocalCounterAllocator {
+    inner: genoid::InMemoryCounterAllocator<genoid::MemoryStore>,
+}
+
+#[wasm_bindgen]
+impl LocalCounterAllocator {
+    #[wasm_bindgen(constructor)]
+    pub fn new(layout: JsValue) -> Result<Self, JsValue> {
+        let l = parse_layout_value(&layout)?;
+        genoid::validate_layout(&l).map_err(|e| JsValue::from_str(&e))?;
+        let inner = genoid::InMemoryCounterAllocator::new(&l, genoid::MemoryStore::new())
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        Ok(Self { inner })
+    }
+
+    #[wasm_bindgen(js_name = acquire)]
+    pub fn acquire(
+        &self,
+        dimension: String,
+        node_id: String,
+        tick: f64,
+        now_ms: f64,
+        block_size: f64,
+        ttl_ms: f64,
+    ) -> Result<JsValue, JsValue> {
+        let lease = genoid::CounterAllocator::acquire_dimension(
+            &self.inner,
+            &dimension,
+            &node_id,
+            tick as u64,
+            now_ms as u64,
+            block_size as u64,
+            ttl_ms as u64,
+        )
+        .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        lease_to_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = renew)]
+    pub fn renew(&self, lease: JsValue, now_ms: f64, ttl_ms: f64) -> Result<JsValue, JsValue> {
+        let lease = lease_from_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let out =
+            genoid::CounterAllocator::renew(&self.inner, &lease, now_ms as u64, ttl_ms as u64)
+                .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        lease_to_js(&out).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = validate)]
+    pub fn validate(&self, lease: JsValue, now_ms: f64) -> Result<bool, JsValue> {
+        let lease = lease_from_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        genoid::CounterAllocator::validate(&self.inner, &lease, now_ms as u64)
+            .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = release)]
+    pub fn release(&self, lease: JsValue) -> Result<(), JsValue> {
+        let lease = lease_from_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        genoid::CounterAllocator::release(&self.inner, &lease)
+            .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+}

@@ -44,7 +44,8 @@ pub use registry::{
 pub use relational::{
     gen_relational_sealed, gen_relational_sealed_at, gen_relational_single,
     gen_relational_single_at, try_gen_relational_sealed_at, try_gen_relational_single_at,
-    verify_relational, verify_relational_sealed, RelationalLayout, V8Relation,
+    verify_relational, verify_relational_sealed, RelationalIdGenerator, RelationalLayout,
+    V8Relation,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
 pub use secure::{hmac_sha256, mask, seal, unmask, verify};
@@ -60,6 +61,88 @@ pub use structured::{
     StructuredGenerator, V8Field, V8Layout,
 };
 pub use uuid::{hex_val, to_uuid_string, try_to_uuid_string, uuid_to_bytes, STANDARD_FREE_MASK};
+
+/// Recommended API surface with general, descriptive names.
+///
+/// The facade is layered for progressive disclosure:
+///
+/// - [`prelude`](self) is the common path: layouts and stateful structured IDs.
+/// - [`prelude::relational`](self::relational) adds cross-field relations.
+/// - [`prelude::security`](self::security) adds integrity tags and concealment.
+/// - [`prelude::distributed`](self::distributed) adds leased counters.
+/// - [`prelude::planner`](self::planner) adds workload-driven allocation.
+///
+/// These are additive aliases: every root export remains available for
+/// compatibility. One path is recommended per purpose.
+///
+/// ```
+/// use genoid::prelude::*;
+///
+/// let layout = complete_layout(
+///     "demo",
+///     vec![Field {
+///         name: "shard".into(),
+///         start: 0,
+///         length: 8,
+///         ftype: FieldType::Shard,
+///         constraint: Some(Constraint {
+///             allowed: Some(vec![1, 2, 3]),
+///             ..Default::default()
+///         }),
+///         value: None,
+///     }],
+/// );
+/// validate_layout(&layout).unwrap();
+/// let mut gen = StructuredIdGenerator::new(layout.clone(), OsRng).unwrap();
+/// let id = gen.next_id();
+/// assert_eq!(id.len(), 36);
+/// let fields = read_structured_fields(&id, &layout).unwrap();
+/// assert!(fields.contains_key("shard"));
+/// ```
+pub mod prelude {
+    pub use crate::{
+        complete_layout, dbkey_layout as sample_layout, gen_genoid as generate_uuid,
+        read_structured_map as read_structured_fields, validate_layout, Constraint, FieldType,
+        JointGenerator as StructuredIdGenerator, OsRng, V8Field as Field, V8Layout as Layout,
+    };
+
+    /// Relational add-on: stateful relational streams and verification.
+    pub mod relational {
+        pub use crate::{
+            verify_relational as verify_relational_id,
+            verify_relational_sealed as verify_relational_id_sealed, RelationalIdGenerator,
+            RelationalLayout, V8Relation as Relation,
+        };
+    }
+
+    /// Integrity and concealment add-on.
+    pub mod security {
+        pub use crate::{mask, seal, unmask, verify};
+    }
+
+    /// Leased-counter distribution add-on.
+    pub mod distributed {
+        pub use crate::{
+            DistributedGenerator, FileStore, HybridTimestamp,
+            InMemoryCounterAllocator as LocalCounterAllocator, Lease,
+        };
+    }
+
+    /// Workload-driven layout planner add-on.
+    pub mod planner {
+        pub use crate::{plan_from_trace, FieldSpec, PlannedLayout, Query, QueryKind, Role};
+    }
+}
+
+pub use prelude::distributed::LocalCounterAllocator;
+pub use prelude::relational::{verify_relational_id, verify_relational_id_sealed, Relation};
+/// General names re-exported at the crate root.
+///
+/// The same items are available from [`prelude`]; the root re-export keeps
+/// `use genoid::*` sufficient for the common path with no module prefix.
+pub use prelude::{
+    generate_uuid, read_structured_fields, sample_layout, Field, Layout, StructuredIdGenerator,
+};
 
 #[cfg(test)]
 mod tests {

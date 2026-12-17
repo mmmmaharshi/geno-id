@@ -134,6 +134,278 @@ export class DistributedGenerator {
 if (Symbol.dispose) DistributedGenerator.prototype[Symbol.dispose] = DistributedGenerator.prototype.free;
 
 /**
+ * Built-in counter allocator for the browser bridge (in-memory state).
+ */
+export class LocalCounterAllocator {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        LocalCounterAllocatorFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_localcounterallocator_free(ptr, 0);
+    }
+    /**
+     * @param {string} dimension
+     * @param {string} node_id
+     * @param {number} tick
+     * @param {number} now_ms
+     * @param {number} block_size
+     * @param {number} ttl_ms
+     * @returns {any}
+     */
+    acquire(dimension, node_id, tick, now_ms, block_size, ttl_ms) {
+        const val3 = +tick;
+        const val4 = +now_ms;
+        const val5 = +block_size;
+        const val6 = +ttl_ms;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(dimension, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.localcounterallocator_acquire(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, val4, val5, val6);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * @param {any} layout
+     */
+    constructor(layout) {
+        const ret = wasm.localcounterallocator_new(layout);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        LocalCounterAllocatorFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {any} lease
+     */
+    release(lease) {
+        const ret = wasm.localcounterallocator_release(this.__wbg_ptr, lease);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {any} lease
+     * @param {number} now_ms
+     * @param {number} ttl_ms
+     * @returns {any}
+     */
+    renew(lease, now_ms, ttl_ms) {
+        const ret = wasm.localcounterallocator_renew(this.__wbg_ptr, lease, now_ms, ttl_ms);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * @param {any} lease
+     * @param {number} now_ms
+     * @returns {boolean}
+     */
+    validate(lease, now_ms) {
+        const ret = wasm.localcounterallocator_validate(this.__wbg_ptr, lease, now_ms);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+}
+if (Symbol.dispose) LocalCounterAllocator.prototype[Symbol.dispose] = LocalCounterAllocator.prototype.free;
+
+/**
+ * Stateful relational identifier generator.
+ */
+export class RelationalIdGenerator {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        RelationalIdGeneratorFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_relationalidgenerator_free(ptr, 0);
+    }
+    /**
+     * @param {any} layout
+     */
+    constructor(layout) {
+        const ret = wasm.relationalidgenerator_new(layout);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        RelationalIdGeneratorFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {number | null} [now]
+     * @returns {string}
+     */
+    nextIdAt(now) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.relationalidgenerator_nextIdAt(this.__wbg_ptr, !isLikeNone(now), isLikeNone(now) ? 0 : now);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    nextId() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.relationalidgenerator_nextId(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @param {number} n
+     * @param {number | null} [now]
+     * @returns {any}
+     */
+    nextIdsAt(n, now) {
+        const ret = wasm.relationalidgenerator_nextIdsAt(this.__wbg_ptr, n, !isLikeNone(now), isLikeNone(now) ? 0 : now);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * @param {number} n
+     * @returns {any}
+     */
+    nextIds(n) {
+        const ret = wasm.relationalidgenerator_nextIds(this.__wbg_ptr, n);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+}
+if (Symbol.dispose) RelationalIdGenerator.prototype[Symbol.dispose] = RelationalIdGenerator.prototype.free;
+
+/**
+ * Stateful structured identifier generator (joint path).
+ */
+export class StructuredIdGenerator {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        StructuredIdGeneratorFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_structuredidgenerator_free(ptr, 0);
+    }
+    /**
+     * @param {any} layout
+     */
+    constructor(layout) {
+        const ret = wasm.structuredidgenerator_new(layout);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        StructuredIdGeneratorFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {number | null} [now]
+     * @returns {string}
+     */
+    nextIdAt(now) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.structuredidgenerator_nextIdAt(this.__wbg_ptr, !isLikeNone(now), isLikeNone(now) ? 0 : now);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    nextId() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.structuredidgenerator_nextId(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @param {number} n
+     * @param {number | null} [now]
+     * @returns {any}
+     */
+    nextIdsAt(n, now) {
+        const ret = wasm.structuredidgenerator_nextIdsAt(this.__wbg_ptr, n, !isLikeNone(now), isLikeNone(now) ? 0 : now);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * @param {number} n
+     * @returns {any}
+     */
+    nextIds(n) {
+        const ret = wasm.structuredidgenerator_nextIds(this.__wbg_ptr, n);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+}
+if (Symbol.dispose) StructuredIdGenerator.prototype[Symbol.dispose] = StructuredIdGenerator.prototype.free;
+
+/**
  * Fill gaps with `random` filler so the layout covers all 128 UUID bits.
  * @param {string} name
  * @param {any} fields
@@ -804,6 +1076,10 @@ function __wbg_get_imports() {
             const ret = new Array();
             return ret;
         },
+        __wbg_new_787b9fb330d55d78: function(arg0, arg1) {
+            const ret = new Error(getStringFromWasm0(arg0, arg1));
+            return ret;
+        },
         __wbg_new_cd4348290afae586: function() {
             const ret = new Object();
             return ret;
@@ -883,6 +1159,15 @@ function __wbg_get_imports() {
 const DistributedGeneratorFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_distributedgenerator_free(ptr, 1));
+const LocalCounterAllocatorFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_localcounterallocator_free(ptr, 1));
+const RelationalIdGeneratorFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_relationalidgenerator_free(ptr, 1));
+const StructuredIdGeneratorFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_structuredidgenerator_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();

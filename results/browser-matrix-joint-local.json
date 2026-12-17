@@ -15,29 +15,29 @@
       "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
       "genoid": {
         "n": 50000,
-        "ms": 719.3000000000466,
-        "ops": 69512.02558042092,
-        "sink": 3506635
+        "ms": 738.7999999998137,
+        "ops": 67677.31456417516,
+        "sink": 3509609
       },
       "v4": {
         "n": 50000,
-        "ms": 717.3999999999069,
-        "ops": 69696.12489546486,
-        "sink": 3505921
+        "ms": 710.1000000005588,
+        "ops": 70412.61794107965,
+        "sink": 3509711
       },
       "structured": {
         "n": 5000,
-        "ms": 356.60000000009313,
-        "ops": 14021.312394836496,
+        "ms": 349,
+        "ops": 14326.647564469913,
         "sink": 240000
       },
       "joint": {
         "n": 5000,
-        "ms": 279.5,
-        "ops": 17889.08765652952,
+        "ms": 137.8999999994412,
+        "ops": 36258.158085716175,
         "sink": 240000
       },
-      "jointBatchOps": 35847.43332377282,
+      "jointBatchOps": 36363.63636363637,
       "jointBatchCount": 50000,
       "jointOk": 1000,
       "jointBatchOk": true,
@@ -52,7 +52,7 @@
       "distOk": true,
       "distCount": 20,
       "pageErrors": [],
-      "artifact": "browser-cells"
+      "artifact": "cells2"
     },
     {
       "engine": "firefox",
@@ -60,29 +60,29 @@
       "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
       "genoid": {
         "n": 50000,
-        "ms": 99,
-        "ops": 505050.50505050505,
-        "sink": 3502541
+        "ms": 105,
+        "ops": 476190.4761904762,
+        "sink": 3514881
       },
       "v4": {
         "n": 50000,
-        "ms": 93,
-        "ops": 537634.4086021505,
-        "sink": 3492072
+        "ms": 81,
+        "ops": 617283.9506172839,
+        "sink": 3509500
       },
       "structured": {
         "n": 5000,
-        "ms": 153,
-        "ops": 32679.7385620915,
+        "ms": 149,
+        "ops": 33557.04697986577,
         "sink": 240000
       },
       "joint": {
         "n": 5000,
-        "ms": 112,
-        "ops": 44642.857142857145,
+        "ms": 14,
+        "ops": 357142.85714285716,
         "sink": 240000
       },
-      "jointBatchOps": 396825.3968253968,
+      "jointBatchOps": 526315.7894736842,
       "jointBatchCount": 50000,
       "jointOk": 1000,
       "jointBatchOk": true,
@@ -97,7 +97,7 @@
       "distOk": true,
       "distCount": 20,
       "pageErrors": [],
-      "artifact": "browser-cells"
+      "artifact": "cells2"
     },
     {
       "engine": "webkit",
@@ -105,29 +105,29 @@
       "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
       "genoid": {
         "n": 50000,
-        "ms": 99,
-        "ops": 505050.50505050505,
-        "sink": 3505754
+        "ms": 87,
+        "ops": 574712.643678161,
+        "sink": 3495442
       },
       "v4": {
         "n": 50000,
-        "ms": 160,
-        "ops": 312500,
-        "sink": 3511098
+        "ms": 72,
+        "ops": 694444.4444444445,
+        "sink": 3506208
       },
       "structured": {
         "n": 5000,
-        "ms": 124,
-        "ops": 40322.58064516129,
+        "ms": 120,
+        "ops": 41666.666666666664,
         "sink": 240000
       },
       "joint": {
         "n": 5000,
-        "ms": 101,
-        "ops": 49504.9504950495,
+        "ms": 14,
+        "ops": 357142.85714285716,
         "sink": 240000
       },
-      "jointBatchOps": 520833.3333333334,
+      "jointBatchOps": 537634.4086021505,
       "jointBatchCount": 50000,
       "jointOk": 1000,
       "jointBatchOk": true,
@@ -142,7 +142,7 @@
       "distOk": true,
       "distCount": 20,
       "pageErrors": [],
-      "artifact": "browser-cells"
+      "artifact": "cells2"
     }
   ]
 }

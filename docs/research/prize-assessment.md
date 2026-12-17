@@ -49,8 +49,8 @@ rest on the pilot, not the cryptography.
   the shipped streams to production.
 - The joint path is exposed through the Wasm/npm bridge (`genJointGenoID`,
   `genJointMany`) and recorded in every browser-matrix cell. Local Linux
-  Chromium/Firefox/WebKit: joint single call 17.9k/44.6k/49.5k vs
-  14.0k/32.7k/40.3k structured IDs/s; 50k joint batch 35.8k/396.8k/520.8k
+  Chromium/Firefox/WebKit: joint single call 36.3k/357.1k/357.1k vs
+  14.3k/33.6k/41.7k two-parent IDs/s; 50k joint batch 36.4k/526.3k/537.6k
   IDs/s; 1000/1000 field checks per engine, zero page errors. WebKit ran via
   its WPE bundle with the missing Linux libraries extracted under /tmp.
 - A Zipfian 4096-tenant workload (exponent 1.0, 200k rows) keeps the planned
