@@ -6,33 +6,99 @@
 
 GenoID creates RFC 9562 version-8 UUIDs that carry your data: a shard, a tenant, a timestamp, or a monotonic counter. You declare a layout, and the generator fills it exactly, so every allowed value has the same probability. The same layout runs in Rust and in JavaScript through a WebAssembly (Wasm) bridge.
 
-## Generate your first ID
+This page follows the states you pass through, from no layout to a distributed generator.
 
-Rust:
+## State 1: no layout yet
+
+You have nothing declared. Start from a sample layout or build your own.
 
 ```rust
-use genoid::*;
-
 let layout = sample_layout();
+```
+
+```js
+const layout = sampleLayout();
+```
+
+For your own fields, call `complete_layout(name, fields)`. Each field has a name, a start bit, a length, a type, and an optional constraint.
+
+## State 2: layout ready
+
+You have a layout. Make sure that it is valid before you generate.
+
+```rust
+validate_layout(&layout).unwrap();
+```
+
+```js
+validateLayout(layout); // boolean, never throws
+```
+
+Validation rejects overlaps, out-of-range fields, version or variant bit coverage, empty allowed sets, and counters without `monotonic`.
+
+| Kind | Field types |
+|---|---|
+| Time and order | `timestamp-ms`, `counter` |
+| Identity and routing | `shard`, `node`, `process` |
+| Raw and constant | `random`, `fixed` |
+| Keyed protection | `mac` (integrity), `encrypted` (concealment) |
+
+## State 3: generating and reading
+
+You have a valid layout. Create one generator per stream. It keeps the clock and the counters.
+
+```rust
 let mut gen = StructuredIdGenerator::new(layout.clone(), OsRng).unwrap();
 let id = gen.next_id();
 let fields = read_structured_fields(&id, &layout).unwrap();
-println!("{} {}", fields["shard"], fields["counter"]);
 ```
 
-JavaScript:
-
 ```js
-import { StructuredIdGenerator, readStructuredFields, sampleLayout } from "@manohar_maharshi/genoid";
-
-const layout = sampleLayout();
 const gen = new StructuredIdGenerator(layout);
 const id = gen.nextId();
 const fields = readStructuredFields(id, layout);
-console.log(fields.shard, fields.counter);
 ```
 
+`nextIds(n)` generates a batch. `nextIdAt(now)` and `nextIdsAt(n, now)` set the clock. The clock never moves backwards.
+
 Node initializes the engine when the package loads. Browsers and bundlers call `await init()` once after import.
+
+## State 4: protecting and relating
+
+You have an ID that must be checked or hidden. `seal` adds a keyed integrity tag, and `mask` encrypts declared fields.
+
+```js
+const secure = completeLayout("secure", [
+  { name: "secret", start: 0, length: 32, type: "encrypted" },
+  { name: "tag", start: 66, length: 32, type: "mac" },
+]);
+const raw = new StructuredIdGenerator(secure).nextId();
+const key = new Uint8Array(32).fill(7);
+const sealed = seal(raw, secure, key);
+verify(sealed, secure, key); // true
+const hidden = mask(raw, secure, key);
+unmask(hidden, secure, key) === raw; // true
+```
+
+You have fields that must agree across a row. Build a relational layout and use `RelationalIdGenerator`. It samples the relation exactly, and `verifyRelationalId` checks the result.
+
+```js
+const rel = new RelationalIdGenerator(sampleRelationalLayout());
+const rid = rel.nextId();
+verifyRelationalId(rid, sampleRelationalLayout()); // true
+```
+
+## State 5: scaling out
+
+You have several nodes that generate from one layout. Use `DistributedGenerator` with `LocalCounterAllocator`.
+
+```js
+const alloc = new LocalCounterAllocator(layout);
+const dist = new DistributedGenerator(layout, "node-1", alloc, 1024, 30_000);
+const id2 = dist.nextIdAt(Date.now());
+```
+
+Rust uses the same types with `FileStore` when the allocator state must survive a restart.
 
 ## Install
 
@@ -43,29 +109,6 @@ cargo build --workspace
 ```
 
 The first build takes about 40 seconds. Later builds take about 5 seconds. Node uses the committed WebAssembly binary, so no native build runs.
-
-## API at a glance
-
-Five entry points cover most work:
-
-- `sample_layout()` / `sampleLayout()`: a ready layout with timestamp, shard, and counter.
-- `complete_layout()` / `completeLayout()`: build your own layout.
-- `StructuredIdGenerator`: one stateful stream. Counters and the clock persist across calls.
-- `read_structured_fields()` / `readStructuredFields()`: read the fields back.
-- `generate_uuid()` / `generateUuid()`: a plain v8 UUID with no layout.
-
-The full catalog is in [docs/API.md](docs/API.md).
-
-## What you can embed
-
-| Kind | Field types |
-|---|---|
-| Time and order | `timestamp-ms`, `counter` |
-| Identity and routing | `shard`, `node`, `process` |
-| Raw and constant | `random`, `fixed` |
-| Keyed protection | `mac` (integrity), `encrypted` (concealment) |
-
-`complete_layout` checks offsets, widths, overlaps, the version and variant bits, and every constraint before you generate.
 
 ## Performance
 
@@ -96,4 +139,4 @@ The full gate checks formatting, lint, tests, the paper, evidence, benchmarks, a
 
 The npm package renamed its exports to general names. The Rust crate keeps every earlier export.
 
-Next: run the example above, then open [docs/API.md](docs/API.md) for every export.
+Next: run State 1, then State 3. You have an ID in about one minute.
