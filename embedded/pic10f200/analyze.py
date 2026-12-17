@@ -25,8 +25,11 @@ def expected_bits(n):
     return total
 
 
-def stream(n):
-    a, b, c, d = 0xF1, 0xEE, 0xEE, 0xEE
+def stream(n, seed=(0x12, 0x34, 0x56, 0x78)):
+    state = list(seed)
+    if all(x == 0 for x in state):
+        state = [0xF1, 0xEE, 0xEE, 0xEE]
+    a, b, c, d = state
     bits = []
     consumed = 0
 
@@ -96,8 +99,9 @@ def main():
     conf = load_conformance()
     conf.validate_layout(layout)
     layout_id = conf.layout_id_hex(layout)
+    seed = (0x12, 0x34, 0x56, 0x78)
     n = 200_000
-    ids, shards, consumed = stream(n)
+    ids, shards, consumed = stream(n, seed)
     counts = [shards.count(i) for i in range(1, 6)]
     bad_version = sum(1 for b in ids if (b[6] >> 4) != 8)
     bad_variant = sum(1 for b in ids if (b[8] >> 6) != 2)
@@ -112,6 +116,7 @@ def main():
     res = {
         "layout_valid": True,
         "layout_id": layout_id,
+        "seed": bytes(seed).hex(),
         "ids": n,
         "shard_counts": dict(zip(range(1, 6), counts)),
         "shard_chi2_df4": chi_square(counts),

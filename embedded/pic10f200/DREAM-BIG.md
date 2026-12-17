@@ -1,6 +1,6 @@
 # Dream big: GenoID on the PIC10F200
 
-**Next action:** run `sh research/pic10f200/run.sh` from the worktree root. It assembles the PIC10F200 firmware, runs the instruction-level simulator, and checks the layout, entropy, and statistical properties.
+**Next action:** run `sh embedded/pic10f200/run.sh` from the worktree root. It assembles the PIC10F200 firmware, runs the instruction-level simulator, and checks the layout, entropy, and statistical properties.
 
 Worktree: `/home/maharshi/Desktop/geno-id-pic10f200` (branch `dream/pic10f200`). Main tree was not edited.
 
@@ -41,7 +41,7 @@ Microchip PIC10F200 datasheet and product page (DS40001239F, 2014-09-12; accesse
 
 ### Reference class forecast
 
-Embedded UUID libraries in this class need roughly 1--2 KB flash and 68--125 B RAM. The PIC10F200 budget is ~4x less flash and ~5x less RAM than the smallest published embedded UUID generator. The forecast was a low probability of fitting a full UUID generator without streaming and layout specialization. The resulting 155-word / 15-byte implementation breaks that baseline by changing the representation (stream, do not buffer) rather than shrinking the same design.
+Embedded UUID libraries in this class need roughly 1--2 KB flash and 68--125 B RAM. The PIC10F200 budget is ~4x less flash and ~5x less RAM than the smallest published embedded UUID generator. The forecast was a low probability of fitting a full UUID generator without streaming and layout specialization. The resulting 183-word / 15-byte implementation breaks that baseline by changing the representation (stream, do not buffer) rather than shrinking the same design.
 
 ### Neighbor scan (methods from adjacent fields)
 
@@ -67,7 +67,8 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 2. Output must be a valid RFC 9562 v8 layout from `layout.json`; version 8, variant 10, allowed shard 1..5, counter increments mod 2^16.
 3. Conditional on fixed counter and ideal independent random bytes, the output is exactly uniform on the admissible set (`5 * 2^102` values per counter state).
 4. Expected random-bit cost is `102 + E(5) = 105.6` bits, with `H = 104.3219` and gap 1.278 < 2.
-5. Honest security scope: PIC10F200 has no CSPRNG, ADC, comparator, or nonvolatile state. The prototype uses a fixed JSF8 seed for reproducibility; production must supply and protect a seed and may not claim GenoID's CSPRNG axiom on this device.
+5. Boot seed protocol must accept a 32-bit seed from GP2/GP3, reject the all-zero state, and work with different host clock timings.
+6. Honest security scope: PIC10F200 has no CSPRNG, ADC, comparator, or nonvolatile state. The prototype uses a fixed JSF8 seed for reproducibility; production must supply and protect a seed and may not claim GenoID's CSPRNG axiom on this device.
 6. Work only in the worktree; never push or publish without confirmation.
 
 ## 5. Attack: three competing paths (no shared context)
@@ -88,30 +89,32 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 
 | Metric | bkwoka UUIDv7 on AVR (external baseline) | GenoID-PIC on PIC10F200 (this run) |
 |---|---:|---:|
-| Flash | ~1.5 KB | 155 words = 232.5 bytes of 12-bit words (60.5% of 384 B) |
+| Flash | ~1.5 KB | 183 words = 274.5 bytes of 12-bit words (71.5% of 384 B) |
 | RAM | ~88 B | 15 of 16 GPR bytes (one byte free) |
 | Fits PIC10F200 | No (4x flash, 5.5x RAM) | Yes |
 | Layout constraints | fixed v7/v4, no declarative fields | valid GenoID v8, shard 1..5, counter, 102 filler bits |
-| Per-ID random cost | RNG-dependent | 105.5995 bits measured; E=105.6, H=104.3219, gap 1.278 |
+| Per-ID random cost | RNG-dependent | 105.6022 bits measured; E=105.6, H=104.3219, gap 1.278 |
 | Latency on target | ~60 us on 16 MHz AVR (not on target) | 3741 cycles mean = 3.74 ms at 1 MIPS = 267 UUID/s |
 | Security | platform RNG; not inherently crypto | fixed JSF8 seed for test; non-cryptographic; seed/security not met on PIC10F200 |
 
-Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.11 cycles. That is ~3.74 ms per UUID at the PIC10F200 1 us instruction cycle. Serialization of 128 bits dominates; this is a footprint breakthrough, not a throughput win over a 16 MHz AVR.
+Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. That is ~3.74 ms per UUID at the PIC10F200 1 us instruction cycle. Serialization of 128 bits dominates; this is a footprint breakthrough, not a throughput win over a 16 MHz AVR.
 
 ### Acceptance criteria and evidence
 
 | Criterion | Result | Evidence |
 |---|---|---|
 | `gpasm` clean | 0 errors | `genoid_pic10f200.asm`, command below |
-| Program memory | 155/256 words, 232.5/384 B; 0x00FF untouched | `genoid_pic10f200.lst` memory map |
+| Program memory | 183/256 words, 274.5/384 B; 0x00FF untouched | `genoid_pic10f200.lst` memory map |
 | GPR memory | 15/16 bytes | `sim-result.json` `gpr_bytes_used: 15` |
+| Boot seeding | 5 seeds distinct, timing-independent, zero fallback | `seed-result.json` |
+| Independent simulator | gpsim RAM 0x10..0x1F equals own simulator | `gpsim-result.json` |
 | Layout valid | `validate_layout` passes, layout_id `35943b499d66c339f086f24ddd597582` | `analyze.py`, `analysis.json` |
 | Emulator vs reference | 1000/1000 exact matches | `sim-result.json` `exact_match_reference: true` |
 | Version/variant/constraints | 0 violations in 200,000 IDs | `analysis.json` |
 | Counter monotonic | 0 step violations | `analysis.json` |
 | Unique IDs | 200,000/200,000, 0 duplicates | `analysis.json` |
-| Shard balance | chi2=4.53765, df=4 | `analysis.json` |
-| Entropy optimality | E=105.6000, measured=105.59946, gap=1.278 < 2 | `analysis.json` |
+| Shard balance | chi2=1.92185, df=4 | `analysis.json` |
+| Entropy optimality | E=105.6000, measured=105.602205, gap=1.278 < 2 | `analysis.json` |
 
 ### Confidence
 
@@ -126,12 +129,12 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.11 cycles. T
 # in worktree root
 GPASM=/tmp/gputils-root/usr/bin/gpasm \
 GPUTILS_INCLUDE=/tmp/gputils-common/usr/share/gputils/header \
-sh research/pic10f200/run.sh
+sh embedded/pic10f200/run.sh
 ```
 
 Observed results:
-- `gpasm`: 155 program words used, 101 free, 0 errors, 1 processor warning (header line).
+- `gpasm`: 183 program words used, 73 free, 0 errors, 1 processor warning (header line).
 - `sim.py --ids 1000`: `exact_match_reference: true`, `gpr_bytes_used: 15`, `cycle mean 3741.11`.
-- `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.59946`, `within_h_plus_2: true`.
+- `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.602205`, `within_h_plus_2: true`.
 
 **Hard limit statement:** full GenoID with arbitrary declarative validation, relations, keyed tags, and a CSPRNG cannot run within 16 B RAM / 384 B flash / no entropy hardware on PIC10F200; that ceiling is stated rather than hidden. The GenoID-PIC profile reaches the achievable exact-layout, entropy-optimal, device-fit target and supersedes the prior state of the art on footprint and target-device reach.

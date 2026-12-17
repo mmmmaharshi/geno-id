@@ -28,16 +28,53 @@ FC      EQU 0x1F
 
     ORG 0x000
 RESET:
-    movlw 0x00
+    ; GP0/GP1 outputs (low), GP2/GP3 inputs for the boot seed protocol.
+    movlw 0x0C
     tris GPIO
     bcf GPIO,0
     bcf GPIO,1
+    ; Read 32 seed bits MSB-first from GP2 on rising edges of GP3.
+    ; Bytes go to VA, VB, VC, VD through INDF/FSR.
+    movlw 0x10
+    movwf FSR
+    movlw 4
+    movwf VIDX
+SEED_BYTE:
+    clrf VTMP
+    movlw 8
+    movwf VOUT
+SEED_BIT:
+SEED_HIGH:
+    btfss GPIO,3
+    goto SEED_HIGH
+    bcf STATUS,C
+    btfsc GPIO,2
+    bsf STATUS,C
+    rlf VTMP,f
+SEED_LOW:
+    btfsc GPIO,3
+    goto SEED_LOW
+    decfsz VOUT,f
+    goto SEED_BIT
+    movf VTMP,w
+    movwf INDF
+    incf FSR,f
+    decfsz VIDX,f
+    goto SEED_BYTE
+    ; Reject the all-zero seed (JSF8 fixed point).
+    movf 0x10,w
+    iorwf 0x11,w
+    iorwf 0x12,w
+    iorwf 0x13,w
+    btfss STATUS,Z
+    goto SEED_OK
     movlw 0xF1
-    movwf VA
+    movwf 0x10
     movlw 0xEE
-    movwf VB
-    movwf VC
-    movwf VD
+    movwf 0x11
+    movwf 0x12
+    movwf 0x13
+SEED_OK:
     clrf VCNTH
     clrf VCNTL
     clrf RBUF

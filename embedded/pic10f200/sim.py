@@ -34,6 +34,7 @@ class Pic10F200:
         self.stack = []
         self.cycles = 0
         self.gpio = 0
+        self.pins = 0
         self.tris = 0xFF
         self.bits = []
         self.edge_cycles = []
@@ -53,12 +54,16 @@ class Pic10F200:
 
     def get_f(self, f):
         f &= 0x1F
+        if f == 0x00:
+            f = self.ram[4] & 0x1F
         if f == 0x06:
-            return self.gpio
+            return (self.gpio & 0x03) | (self.pins & 0x0C)
         return self.ram[f]
 
     def set_f(self, f, value):
         f &= 0x1F
+        if f == 0x00:
+            f = self.ram[4] & 0x1F
         value &= 0xFF
         if f == 0x03:
             self.ram[3] = value
@@ -222,6 +227,26 @@ class Pic10F200:
             if self.cycles > limit:
                 raise RuntimeError("cycle limit")
 
+    def run_with_seed(self, seed, want_bits, start=200, half=100):
+        events = []
+        t = start
+        for byte in seed:
+            for j in range(7, -1, -1):
+                bit = (byte >> j) & 1
+                events.append((t, bit << 2))
+                events.append((t + half, (bit << 2) | 0x08))
+                events.append((t + 2 * half, bit << 2))
+                t += 3 * half
+        idx = 0
+        limit = 20_000_000
+        while len(self.bits) < want_bits:
+            while idx < len(events) and events[idx][0] <= self.cycles:
+                self.pins = events[idx][1]
+                idx += 1
+            self.step()
+            if self.cycles > limit:
+                raise RuntimeError("cycle limit")
+
     def bytes(self, n):
         out = []
         for i in range(n):
@@ -240,8 +265,11 @@ def rot4(x):
     return ((x << 4) | (x >> 4)) & 0xFF
 
 
-def reference_ids(n):
-    a, b, c, d = 0xF1, 0xEE, 0xEE, 0xEE
+def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78)):
+    state = list(seed)
+    if all(x == 0 for x in state):
+        state = [0xF1, 0xEE, 0xEE, 0xEE]
+    a, b, c, d = state
     bits = []
 
     def refill():
@@ -310,15 +338,18 @@ def main():
     ap.add_argument("--hex", default="genoid_pic10f200.hex")
     ap.add_argument("--asm", default="genoid_pic10f200.asm")
     ap.add_argument("--ids", type=int, default=256)
+    ap.add_argument("--seed", default="12345678")
     ap.add_argument("--json", default="result.json")
     args = ap.parse_args()
+    seed = bytes.fromhex(args.seed)
+    assert len(seed) == 4
     mem = load_hex(args.hex)
     sim = Pic10F200(mem)
     want = args.ids * 128
-    sim.run_bits(want)
+    sim.run_with_seed(seed, want)
     raw = sim.bytes(args.ids * 16)
     got = [raw[i * 16:(i + 1) * 16] for i in range(args.ids)]
-    ref = reference_ids(args.ids)
+    ref = reference_ids(args.ids, seed)
     mismatches = [i for i, (x, y) in enumerate(zip(got, ref)) if x != y]
     # Check layout semantics.
     layout = json.loads(Path("layout.json").read_text())
@@ -335,6 +366,7 @@ def main():
     per_id = [id_cycles[i + 1] - id_cycles[i] for i in range(len(id_cycles) - 1)]
     res = {
         "ids": args.ids,
+        "seed": args.seed,
         "program_words": max(mem) + 1,
         "program_words_used": len(mem),
         "gpr_bytes_used": gpr_used(args.asm),
