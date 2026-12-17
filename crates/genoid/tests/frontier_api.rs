@@ -1,6 +1,6 @@
-//! Frontier API test: imports only `genoid::prelude::*`.
+//! Recommended API test: imports only `genoid::*`.
 
-use genoid::prelude::*;
+use genoid::*;
 
 fn frontier_layout() -> Layout {
     complete_layout(
@@ -72,8 +72,6 @@ fn frontier_sample_layout_and_plain_uuid() {
 
 #[test]
 fn frontier_relational_generator_is_stateful_and_verifies() {
-    use genoid::prelude::relational::*;
-    use genoid::prelude::security::{seal, verify};
     let base = complete_layout(
         "rel-front",
         vec![
@@ -153,7 +151,6 @@ fn frontier_relational_generator_is_stateful_and_verifies() {
 
 #[test]
 fn frontier_security_seal_verify_mask_unmask() {
-    use genoid::prelude::security::*;
     let layout = complete_layout(
         "secure-front",
         vec![
@@ -187,7 +184,6 @@ fn frontier_security_seal_verify_mask_unmask() {
 
 #[test]
 fn frontier_distributed_allocator_and_lease() {
-    use genoid::prelude::distributed::*;
     let layout = sample_layout();
     let path = std::env::temp_dir().join(format!("genoid-frontier-{}.state", std::process::id()));
     let _ = std::fs::remove_file(&path);
@@ -209,7 +205,6 @@ fn frontier_distributed_allocator_and_lease() {
 
 #[test]
 fn frontier_planner_orders_from_trace() {
-    use genoid::prelude::planner::*;
     let fields = vec![
         FieldSpec {
             name: "timestamp".into(),

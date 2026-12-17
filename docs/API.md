@@ -1,15 +1,15 @@
 # GenoID API
 
 Scope: the Rust library `genoid` and the npm/Wasm bridge `@manohar_maharshi/genoid`.
-The Rust API is a layered facade: a small common surface hides the wider root export surface, and add-on modules disclose relational, security, distributed, and planner capabilities only when needed. The npm API is flat: every name is a root export. The Rust root keeps every earlier export; the npm entry renamed its exports to the general names below.
+Both APIs are flat at their roots: the general names are the entry points. The Rust crate keeps every earlier export alongside them; the npm entry renamed its exports to the general names below.
 
-## Rust Frontier: `genoid::prelude`
+## Rust API (root exports)
 
-Start with `use genoid::prelude::*;` — that is the common path. Pull an add-on module only when you need it.
+Import from the crate root. Every name below is available as `genoid::<name>`.
 
-### Layer 1 — common path (`genoid::prelude::*`)
+### Core
 
-| Frontier name | Export | Purpose |
+| General name | Export | Purpose |
 |---|---|---|
 | `Layout`, `Field` | `V8Layout`, `V8Field` | Layout types |
 | `Constraint`, `FieldType` | same | Field constraint and type |
@@ -25,7 +25,7 @@ Start with `use genoid::prelude::*;` — that is the common path. Pull an add-on
 `next_at` calls and the clock never moves backwards.
 
 ```rust
-use genoid::prelude::*;
+use genoid::*;
 
 let layout = sample_layout();
 let mut gen = StructuredIdGenerator::new(layout.clone(), OsRng).unwrap();
@@ -37,19 +37,17 @@ let plain = generate_uuid();
 assert_eq!(plain.len(), 36);
 ```
 
-### Layer 2 — add-on modules
+### Add-on groups (all root names)
 
-| Module | Frontier names | Existing exports |
+| Group | General names | Existing exports |
 |---|---|---|
-| `genoid::prelude::relational` | `Relation`, `RelationalLayout`, `RelationalIdGenerator`, `verify_relational_id`, `verify_relational_id_sealed` | `V8Relation`, `RelationalLayout`, new stateful generator, `verify_relational`, `verify_relational_sealed` |
-| `genoid::prelude::security` | `seal`, `verify`, `mask`, `unmask` | same |
-| `genoid::prelude::distributed` | `DistributedGenerator`, `LocalCounterAllocator`, `FileStore`, `Lease`, `HybridTimestamp` | `DistributedGenerator`, `InMemoryCounterAllocator`, `FileStore`, `Lease`, `HybridTimestamp` |
-| `genoid::prelude::planner` | `plan_from_trace`, `FieldSpec`, `Role`, `Query`, `QueryKind`, `PlannedLayout` | same |
+| Relational | `Relation`, `RelationalLayout`, `RelationalIdGenerator`, `verify_relational_id`, `verify_relational_id_sealed` | `V8Relation`, `RelationalLayout`, new stateful generator, `verify_relational`, `verify_relational_sealed` |
+| Integrity and concealment | `seal`, `verify`, `mask`, `unmask` | same |
+| Distributed counters | `DistributedGenerator`, `LocalCounterAllocator`, `FileStore`, `Lease`, `HybridTimestamp` | `DistributedGenerator`, `InMemoryCounterAllocator`, `FileStore`, `Lease`, `HybridTimestamp` |
+| Planner | `plan_from_trace`, `FieldSpec`, `Role`, `Query`, `QueryKind`, `PlannedLayout` | same |
 
 ```rust
-use genoid::prelude::*;
-use genoid::prelude::relational::*;
-use genoid::prelude::security::*;
+use genoid::*;
 
 let base = complete_layout("rel", vec![
     Field { name: "a".into(), start: 0, length: 4, ftype: FieldType::Shard,
@@ -71,8 +69,7 @@ verify_relational_id_sealed(&sealed, gen.layout(), &key).unwrap();
 ```
 
 ```rust
-use genoid::prelude::*;
-use genoid::prelude::distributed::*;
+use genoid::*;
 
 let layout = sample_layout();
 let store = FileStore::new("allocator.state");
@@ -83,8 +80,7 @@ assert!(gen.lease().is_some());
 ```
 
 ```rust
-use genoid::prelude::*;
-use genoid::prelude::planner::*;
+use genoid::*;
 
 let planned = plan_from_trace(
     "tenant_heavy",
@@ -223,7 +219,7 @@ The Rust root keeps every earlier export.
 
 ## Notes
 
-- Rust exposes the general names at the crate root and in `genoid::prelude`; the prelude also has `relational`, `security`, `distributed`, and `planner` submodules.
+- Rust exposes every general name at the crate root; `use genoid::*;` is the common path.
 - `StructuredIdGenerator` / `RelationalIdGenerator` keep counter and clock state across calls. The one-shot helpers reseed counters per call; use the classes for streams.
 - Rust `LocalCounterAllocator` + `FileStore` is durable. The JS `LocalCounterAllocator` is in-memory per JS context; use the `LeaseAllocator` interface for shared persistence.
 - `plan_from_trace` overwrites `FieldSpec.weight` and `role` from the query trace; without a trace, build a layout directly with `complete_layout`.

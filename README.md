@@ -8,17 +8,16 @@ RFC 9562 v8 UUIDs that carry your data: shard, tenant, timestamp, monotonic coun
 
 ## Recommended API
 
-General names, one path per job. Rust keeps the layered prelude; npm is flat.
+General names, one path per job, flat at the root in both languages.
 
-- **Rust common path:** `use genoid::prelude::*;` (or the same names from the crate root).
-- **Rust add-ons when needed:** `genoid::prelude::{relational, security, distributed, planner}`.
+- **Rust:** `use genoid::*;`
 - **npm:** every name is a root export.
 - **Full catalog:** [docs/API.md](docs/API.md).
 
 ### Rust
 
 ```rust
-use genoid::prelude::*;
+use genoid::*;
 
 let layout = sample_layout();
 let mut gen = StructuredIdGenerator::new(layout.clone(), OsRng).unwrap();
@@ -49,12 +48,12 @@ Browsers and bundlers: `await init()` once after import. Node initializes synchr
 | Read fields | `read_structured_fields` | `readStructuredFields` |
 | Structured IDs (stream) | `StructuredIdGenerator` | `StructuredIdGenerator` |
 | Plain UUID | `generate_uuid` | `generateUuid` |
-| Relational IDs (stream) | `prelude::relational::RelationalIdGenerator` | `RelationalIdGenerator` |
-| Verify relational | `prelude::relational::verify_relational_id` (+ `_sealed`) | `verifyRelationalId` (+ `IdSealed`) |
-| Integrity tag | `prelude::security::seal`, `verify` | `seal`, `verify` |
-| Concealment | `prelude::security::mask`, `unmask` | `mask`, `unmask` |
-| Distributed counters | `prelude::distributed::DistributedGenerator` + `LocalCounterAllocator` + `FileStore` | `DistributedGenerator` + `LocalCounterAllocator` |
-| Workload planner | `prelude::planner::plan_from_trace` | — |
+| Relational IDs (stream) | `RelationalIdGenerator` | `RelationalIdGenerator` |
+| Verify relational | `verify_relational_id` (+ `_sealed`) | `verifyRelationalId` (+ `IdSealed`) |
+| Integrity tag | `seal`, `verify` | `seal`, `verify` |
+| Concealment | `mask`, `unmask` | `mask`, `unmask` |
+| Distributed counters | `DistributedGenerator` + `LocalCounterAllocator` + `FileStore` | `DistributedGenerator` + `LocalCounterAllocator` |
+| Workload planner | `plan_from_trace` | — |
 
 The generators are stateful: counters and the clock persist across calls. The two-parent helpers remain as `generateStructuredId` / `generateStructuredIds` (Rust: `gen_structured_single`, `StructuredGenerator`).
 ## What you can embed
@@ -85,7 +84,7 @@ The joint path draws one mixed-radix index over the constrained fields and one f
 cargo run -q -p genoid-tool -- gates          # fmt, clippy, tests, paper, evidence, benchmarks, wasm bridge
 cargo test -p genoid --test frontier_api      # Rust recommended surface, all five groups
 node npm/genoid/bridge-smoke.mjs              # ESM and CJS bridge smoke
-cargo doc -p genoid --no-deps                 # docs + prelude doctest source
+cargo doc -p genoid --no-deps                 # full API docs
 ```
 
 ## Install
