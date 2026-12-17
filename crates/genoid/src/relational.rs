@@ -1,22 +1,20 @@
 //! Relational constraints over the shipped v8 layout.
 //!
 //! A [`RelationalLayout`] wraps a [`V8Layout`] with one or more
-//! cross-field allowed relations. The per-field repair still runs; the
-//! relational pass then draws one tuple uniformly from each relation and
-//! writes it. The existing keyed [`crate::seal`] and [`crate::verify`] cover the
-//! resulting identifier, so a relation field cannot be changed without
-//! breaking the integrity tag.
+//! cross-field allowed relations. Generation draws one exact index over the
+//! combined domain of the remaining base fields, the filler, and the relation
+//! graph, then unranks the relation fields. The existing keyed [`crate::seal`]
+//! and [`crate::verify`] cover the resulting identifier, so a relation field
+//! cannot be changed without breaking the integrity tag.
 
 use std::collections::HashSet;
 
-use crate::bitstream::BitReservoir;
-use crate::bounded_u64;
+use crate::bitstream::{uniform_below, BitReservoir};
 use crate::relational_graph::RelationGraph;
 use crate::rng::{Entropy, OsRng};
 use crate::secure::{seal, verify};
 use crate::structured::{
-    read_field_u64, try_gen_structured_single_at, validate_layout, write_field_value, FieldType,
-    JointGenerator, V8Field, V8Layout,
+    read_field_u64, validate_layout, FieldType, JointGenerator, V8Field, V8Layout,
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
@@ -201,60 +199,64 @@ fn fields_are_disjoint(relations: &[V8Relation]) -> bool {
         .all(|r| r.fields.iter().all(|name| seen.insert(name.as_str())))
 }
 
-fn apply_relations_with<E: Entropy>(
-    layout: &RelationalLayout,
-    bytes: &mut [u8; 16],
-    rng: &mut E,
-    reservoir: &mut BitReservoir,
-) -> Result<(), String> {
-    if fields_are_disjoint(&layout.relations) {
-        for r in &layout.relations {
-            let j = bounded_u64(rng, r.allowed.len() as u64) as usize;
-            let tuple = &r.allowed[j];
-            for (value, name) in tuple.iter().zip(&r.fields) {
-                let f = layout
-                    .base
-                    .fields
-                    .iter()
-                    .find(|f| &f.name == name)
-                    .expect("relation validated");
-                write_field_value(bytes, f, *value);
+fn reduced_base_layout(base: &V8Layout, relations: &[V8Relation]) -> V8Layout {
+    let related: HashSet<&str> = relations
+        .iter()
+        .flat_map(|r| r.fields.iter().map(String::as_str))
+        .collect();
+    let fields = base
+        .fields
+        .iter()
+        .map(|f| {
+            if related.contains(f.name.as_str()) {
+                V8Field {
+                    ftype: FieldType::Fixed,
+                    constraint: None,
+                    value: Some(0),
+                    ..f.clone()
+                }
+            } else {
+                f.clone()
             }
-        }
-        return Ok(());
+        })
+        .collect();
+    V8Layout {
+        name: base.name.clone(),
+        fields,
     }
-    let graph = RelationGraph::build(&layout.base, &layout.relations)?;
-    graph.sample_into(&layout.base, bytes, rng, reservoir);
-    Ok(())
-}
-
-fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<(), String> {
-    let mut rng = OsRng;
-    let mut reservoir = BitReservoir::new();
-    apply_relations_with(layout, bytes, &mut rng, &mut reservoir)
 }
 
 /// Stateful relational identifier generator.
 ///
-/// Validates the relational layout once and keeps the underlying base
-/// generator's clock and counter state across calls. Each identifier comes
-/// from the exact joint base pass and then carries a tuple drawn exactly
-/// uniformly from every declared relation.
+/// Validates the relational layout once and draws one exact index over the
+/// combined domain of the remaining base fields, the filler, and the relation
+/// graph. The index is decoded by base mixed-radix placement and relation
+/// graph unranking, so the output is exactly uniform on the admissible set.
 pub struct RelationalIdGenerator<E: Entropy> {
     layout: RelationalLayout,
     inner: JointGenerator<E>,
+    graph: RelationGraph,
     reservoir: BitReservoir,
+    domain: u128,
 }
 
 impl<E: Entropy> RelationalIdGenerator<E> {
     /// Build a stateful relational generator from a relational layout.
     pub fn new(layout: RelationalLayout, entropy: E) -> Result<Self, String> {
         layout.validate()?;
-        let inner = JointGenerator::new(layout.base.clone(), entropy)?;
+        let graph = RelationGraph::build(&layout.base, &layout.relations)?;
+        let reduced = reduced_base_layout(&layout.base, &layout.relations);
+        let inner = JointGenerator::new(reduced, entropy)?;
+        let domain = inner
+            .domain()
+            .checked_mul(graph.total())
+            .ok_or("relational domain exceeds 128 bits")?;
         Ok(Self {
             layout,
             inner,
+            graph,
             reservoir: BitReservoir::new(),
+            domain,
         })
     }
 
@@ -270,14 +272,19 @@ impl<E: Entropy> RelationalIdGenerator<E> {
 
     /// Next identifier at an explicit clock; the clock never moves backwards.
     pub fn next_at(&mut self, now_ms: u64) -> Result<String, String> {
-        let id = self.inner.next_at(now_ms);
+        self.inner.prepare_at(now_ms);
+        let index = if self.domain <= 1 {
+            0
+        } else {
+            uniform_below(self.inner.entropy_mut(), &mut self.reservoir, self.domain)
+        };
+        let base_domain = self.inner.domain();
+        let base_index = index % base_domain;
+        let relation_index = index / base_domain;
+        let id = self.inner.render_index(base_index);
         let mut bytes = uuid_to_bytes(&id)?;
-        apply_relations_with(
-            &self.layout,
-            &mut bytes,
-            self.inner.entropy_mut(),
-            &mut self.reservoir,
-        )?;
+        self.graph
+            .unrank_into(relation_index, &self.layout.base, &mut bytes);
         Ok(to_uuid_string(&bytes))
     }
 
@@ -318,11 +325,8 @@ pub fn try_gen_relational_single_at(
     layout: &RelationalLayout,
     now_ms: u64,
 ) -> Result<String, String> {
-    layout.validate()?;
-    let id = try_gen_structured_single_at(&layout.base, now_ms)?;
-    let mut bytes = uuid_to_bytes(&id)?;
-    apply_relations(layout, &mut bytes)?;
-    Ok(to_uuid_string(&bytes))
+    let mut generator = RelationalIdGenerator::new(layout.clone(), OsRng)?;
+    generator.next_at(now_ms)
 }
 
 /// Generate one identifier and seal its keyed integrity tag.

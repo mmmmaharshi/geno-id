@@ -1,6 +1,5 @@
 use crate::rng::Entropy;
 
-#[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct BitReservoir {
     buf: u64,
     avail: u32,

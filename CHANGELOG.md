@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bit-stream export uses a per-mask byte lookup plus buffered writes instead of per-bit iteration and per-bit writes (1.5-1.9x).
 - Masked sealing derives the layout fingerprint once per call, not once per encrypted field (1.2x).
 - New equivalence tests pin composition bytes, generator streams, packed bitstreams, and repeated saves.
-- Joint and overlapping-relation draws now use one exact bit-reservoir interval draw, spending 6.7/13.4/12.3 bytes per ID on the shipped joint layouts against 8/16/16 before, and one index plus unranking for relation graphs; joint golden streams and the Python mirror are regenerated.
-- Bit-reservoir tests, Kani proofs, and three Lean theorems cover the interval draw's exactness and state invariants.
+- Joint layouts and relational layouts now use one exact bit-reservoir interval draw: the shipped joint layouts spend 6.7/13.4/12.3 bytes per ID against 8/16/16 before, and a relational layout draws one index over its whole admissible set and unranks the relation graph. Joint golden streams and the Python mirror are regenerated.
+- Bit-reservoir tests, Kani proofs (including carry and refill), and three Lean theorems cover the interval draw's exactness and state invariants.
 
 ## [2.1.0] - 2026-12-03
 

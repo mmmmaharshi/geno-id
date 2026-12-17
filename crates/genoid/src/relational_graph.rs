@@ -7,8 +7,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::bitstream::{uniform_below, BitReservoir};
-use crate::rng::Entropy;
 use crate::structured::{write_field_value, V8Field, V8Layout};
 
 use super::V8Relation;
@@ -28,6 +26,7 @@ pub(crate) struct RelationGraph {
     order: Vec<usize>,
     width: usize,
     frontier: Vec<Vec<usize>>,
+    total: u128,
 }
 
 fn value_ok(field: &V8Field, value: u64) -> bool {
@@ -237,7 +236,7 @@ impl RelationGraph {
         if exact_cost(&domains, &frontier).is_none_or(|c| c > MAX_EXACT_STATES) {
             return Err("overlapping relations exceed the exact-sampling budget".into());
         }
-        let graph = Self {
+        let mut graph = Self {
             names,
             fields,
             domains,
@@ -245,12 +244,15 @@ impl RelationGraph {
             order,
             width,
             frontier,
+            total: 0,
         };
         let mut assignment = vec![None; graph.names.len()];
         let mut memo = HashMap::new();
-        if graph.count(0, &mut assignment, &mut memo) == 0 {
+        let total = graph.count(0, &mut assignment, &mut memo);
+        if total == 0 {
             return Err("relations have no joint assignment".into());
         }
+        graph.total = total;
         Ok(graph)
     }
 
@@ -304,24 +306,17 @@ impl RelationGraph {
     }
 
     pub(crate) fn total(&self) -> u128 {
-        let mut assignment = vec![None; self.names.len()];
-        let mut memo = HashMap::new();
-        self.count(0, &mut assignment, &mut memo)
+        self.total
     }
 
     pub(crate) fn width(&self) -> usize {
         self.width
     }
 
-    pub(crate) fn sample(
-        &self,
-        entropy: &mut impl Entropy,
-        reservoir: &mut BitReservoir,
-    ) -> Vec<u64> {
+    fn unrank(&self, mut index: u128) -> Vec<u64> {
+        assert!(index < self.total, "relation index out of range");
         let mut assignment = vec![None; self.names.len()];
         let mut memo = HashMap::new();
-        let total = self.count(0, &mut assignment, &mut memo);
-        let mut rank = uniform_below(entropy, reservoir, total);
         for i in 0..self.order.len() {
             let var = self.order[i];
             let mut chosen = None;
@@ -332,11 +327,11 @@ impl RelationGraph {
                 } else {
                     0
                 };
-                if rank < c {
+                if index < c {
                     chosen = Some(value);
                     break;
                 }
-                rank -= c;
+                index -= c;
             }
             assignment[var] = Some(chosen.expect("sample rank within total"));
         }
@@ -346,14 +341,8 @@ impl RelationGraph {
             .collect()
     }
 
-    pub(crate) fn sample_into(
-        &self,
-        base: &V8Layout,
-        bytes: &mut [u8; 16],
-        entropy: &mut impl Entropy,
-        reservoir: &mut BitReservoir,
-    ) {
-        let values = self.sample(entropy, reservoir);
+    pub(crate) fn unrank_into(&self, index: u128, base: &V8Layout, bytes: &mut [u8; 16]) {
+        let values = self.unrank(index);
         for (i, value) in values.iter().enumerate() {
             write_field_value(bytes, &base.fields[self.fields[i]], *value);
         }

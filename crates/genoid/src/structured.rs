@@ -1259,20 +1259,8 @@ impl JointPlan {
         w
     }
 
-    fn compose<E: Entropy + ?Sized>(
-        &self,
-        layout: &V8Layout,
-        tick: u64,
-        counters: &[u64],
-        entropy: &mut E,
-        reservoir: &mut BitReservoir,
-    ) -> [u8; 16] {
+    fn compose_index(&self, layout: &V8Layout, tick: u64, counters: &[u64], k: u128) -> [u8; 16] {
         let w = self.write_state_fields(layout, tick, counters);
-        let k = if self.domain == 1 {
-            0
-        } else {
-            uniform_below(entropy, reservoir, self.domain)
-        };
         let w = self.write_constrained(w, k % self.product);
         let w = self.write_filler(w, k / self.product);
         let mut out = w.to_be_bytes();
@@ -1338,8 +1326,11 @@ impl<E: Entropy> JointGenerator<E> {
         &mut self.entropy
     }
 
-    /// Next identifier at an explicit clock; the clock never moves backwards.
-    pub fn next_at(&mut self, now: u64) -> String {
+    pub(crate) fn domain(&self) -> u128 {
+        self.plan.domain
+    }
+
+    pub(crate) fn prepare_at(&mut self, now: u64) {
         if now > self.state.tick {
             self.state.tick = now;
         }
@@ -1347,14 +1338,24 @@ impl<E: Entropy> JointGenerator<E> {
             init_counters(&mut self.state, &self.plan.counters, &mut self.entropy);
         }
         advance_counters(&mut self.state, &self.plan.counters);
-        let out = self.plan.compose(
-            &self.layout,
-            self.state.tick,
-            &self.state.counters,
-            &mut self.entropy,
-            &mut self.reservoir,
-        );
+    }
+
+    pub(crate) fn render_index(&self, k: u128) -> String {
+        let out = self
+            .plan
+            .compose_index(&self.layout, self.state.tick, &self.state.counters, k);
         to_uuid_string(&out)
+    }
+
+    /// Next identifier at an explicit clock; the clock never moves backwards.
+    pub fn next_at(&mut self, now: u64) -> String {
+        self.prepare_at(now);
+        let k = if self.plan.domain == 1 {
+            0
+        } else {
+            uniform_below(&mut self.entropy, &mut self.reservoir, self.plan.domain)
+        };
+        self.render_index(k)
     }
 }
 

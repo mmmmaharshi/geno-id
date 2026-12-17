@@ -263,35 +263,43 @@ fn overlapping_relations_are_jointly_uniform() {
     assert!(chi2 < 60.0, "chi2 {chi2}");
 }
 
-#[derive(Clone, Default)]
-struct CountingZero {
-    state: Rc<RefCell<(usize, usize)>>,
+struct CountingSeeded {
+    inner: SeededRng,
+    bytes: Rc<RefCell<usize>>,
 }
 
-impl CountingZero {
-    fn new() -> (Self, Rc<RefCell<(usize, usize)>>) {
-        let state = Rc::new(RefCell::new((0usize, 0usize)));
+impl CountingSeeded {
+    fn new(seed0: u32, seed1: u32) -> (Self, Rc<RefCell<usize>>) {
+        let bytes = Rc::new(RefCell::new(0usize));
         (
             Self {
-                state: Rc::clone(&state),
+                inner: SeededRng::new(seed0, seed1),
+                bytes: Rc::clone(&bytes),
             },
-            state,
+            bytes,
         )
     }
 }
 
-impl Entropy for CountingZero {
+impl Entropy for CountingSeeded {
     fn fill(&mut self, buf: &mut [u8]) {
-        let mut state = self.state.borrow_mut();
-        state.0 += 1;
-        state.1 += buf.len();
-        drop(state);
-        buf.fill(0);
+        self.inner.fill(buf);
+        *self.bytes.borrow_mut() += buf.len();
     }
 }
 
+fn expected_bits(n: u128) -> f64 {
+    let mut rem = 1u128 % n;
+    let mut total = 0.0f64;
+    for d in 0..600 {
+        total += (rem as f64) * 2f64.powi(-d);
+        rem = (rem << 1) % n;
+    }
+    total
+}
+
 #[test]
-fn overlapping_relations_use_one_index_draw_and_reuse_bits() {
+fn overlapping_relations_use_one_joint_entropy_optimal_draw() {
     let layout = overlapping_layout();
     assert_eq!(layout.relation_count().unwrap(), 27);
 
@@ -302,28 +310,33 @@ fn overlapping_relations_use_one_index_draw_and_reuse_bits() {
     .unwrap();
     assert_eq!(fixed.relation_count().unwrap(), 1);
 
-    let n = 100usize;
+    let n = 2_000usize;
     let now = 1_700_000_000_000u64;
 
-    let (entropy, baseline_state) = CountingZero::new();
+    let (entropy, baseline_bytes) = CountingSeeded::new(0x1234, 0x5678);
     let mut baseline = RelationalIdGenerator::new(fixed, entropy).unwrap();
     for _ in 0..n {
         let id = baseline.next_at(now).unwrap();
         verify_relational(&id, baseline.layout()).unwrap();
     }
-    let baseline_bytes = baseline_state.borrow().1;
+    let baseline_bits = (*baseline_bytes.borrow() as f64) * 8.0 / n as f64;
 
-    let (entropy, overlap_state) = CountingZero::new();
+    let (entropy, overlap_bytes) = CountingSeeded::new(0x1234, 0x5678);
     let mut generator = RelationalIdGenerator::new(layout, entropy).unwrap();
     for _ in 0..n {
         let id = generator.next_at(now).unwrap();
         verify_relational(&id, generator.layout()).unwrap();
     }
-    let overlap_bytes = overlap_state.borrow().1;
+    let overlap_bits = (*overlap_bytes.borrow() as f64) * 8.0 / n as f64;
 
-    let expected_refills = (n * 5).div_ceil(64);
-    assert_eq!(expected_refills, 8);
-    assert_eq!(overlap_bytes, baseline_bytes + expected_refills * 8);
+    let total = 27u128 << 110;
+    let expected = expected_bits(total);
+    assert!(
+        (overlap_bits - expected).abs() < 0.35,
+        "overlap bits {overlap_bits:.3}, expected {expected:.3}"
+    );
+    assert!(overlap_bits < 118.0, "overlap bits {overlap_bits:.3}");
+    assert!(overlap_bits > baseline_bits + 2.0);
 }
 
 #[test]
@@ -359,6 +372,30 @@ fn overlapping_relations_generator_is_uniform() {
         })
         .sum();
     assert!(chi2 < 80.0, "chi2 {chi2}");
+}
+
+#[test]
+fn overlapping_relation_golden_stream_matches() {
+    let layout = overlapping_layout();
+    let mut generator =
+        RelationalIdGenerator::new(layout.clone(), SeededRng::new(0xDEADBEEF, 0x4F15F00D)).unwrap();
+    let ids: Vec<String> = (0..8)
+        .map(|_| generator.next_at(1_700_000_000_000).unwrap())
+        .collect();
+    let expected = [
+        "13059ad4-0d74-8aa3-9a23-c89d525aac5a",
+        "220044cd-c6b6-8d1e-977b-bb4e3d2e58ac",
+        "320db108-ed6f-8c97-b81a-a7859bcc376a",
+        "23053545-8e15-865d-b4e3-54d4d0ad2f19",
+        "1125c945-0245-81da-bbf7-c6dea68b50f3",
+        "22335312-01ed-86bf-b289-44418178281e",
+        "1032b6b6-00da-81c5-bc98-e0a7f43007bb",
+        "311454a7-d4c3-8af7-afe3-41ef14b66a32",
+    ];
+    assert_eq!(ids, expected.map(String::from));
+    for id in &ids {
+        verify_relational(id, &layout).unwrap();
+    }
 }
 
 #[test]

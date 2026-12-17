@@ -1370,18 +1370,6 @@ def gen_shipped(layout_name):
     return out
 
 
-def rust_bounded_u128(src, n):
-    """Exact mask-reject for n > u64::MAX; u64 path below."""
-    if n <= MASK64:
-        return rust_bounded_u64(src, n)
-    bits = (n - 1).bit_length()
-    mask = (1 << bits) - 1
-    while True:
-        x = src.next_u128() & mask
-        if x < n:
-            return x
-
-
 class BitReservoir:
     """Persistent little-endian 64-bit refill buffer consumed LSB-first."""
 

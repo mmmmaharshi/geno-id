@@ -689,12 +689,12 @@ impl Entropy for WordReader {
     }
 }
 
-struct NibbleReader {
+struct TwoBitReader {
     bits: u8,
     fills: u32,
 }
 
-impl Entropy for NibbleReader {
+impl Entropy for TwoBitReader {
     fn fill(&mut self, buf: &mut [u8]) {
         let mut bytes = [0u8; 8];
         if self.fills == 0 {
@@ -751,9 +751,38 @@ fn uniform_below_symbolic_small_bound() {
     if bits >= 4 {
         return;
     }
-    let mut e = NibbleReader { bits, fills: 0 };
+    let mut e = TwoBitReader { bits, fills: 0 };
     let mut r = BitReservoir::new();
     let v = uniform_below(&mut e, &mut r, n);
     assert!(v < n);
     assert!(e.fills == 1);
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+fn bit_reservoir_carries_and_refills_across_draws() {
+    let w0: u64 = kani::any();
+    let w1: u64 = kani::any();
+    let k1: u32 = kani::any();
+    let k2: u32 = kani::any();
+    if !(k1 >= 1 && k1 <= 40 && k2 >= 1 && k2 <= 40) {
+        return;
+    }
+    let mut e = TwoWords { xs: [w0, w1], i: 0 };
+    let mut r = BitReservoir::new();
+    let first = r.take_bits(&mut e, k1);
+    let second = r.take_bits(&mut e, k2);
+    let m1 = (1u128 << k1) - 1;
+    let m2 = (1u128 << k2) - 1;
+    assert!(first == (w0 as u128) & m1);
+    let expected = if k1 + k2 <= 64 {
+        ((w0 >> k1) as u128) & m2
+    } else {
+        let carry_bits = 64 - k1;
+        let next_bits = k2 - carry_bits;
+        let high = (w0 >> k1) & ((1u64 << carry_bits) - 1);
+        let low = w1 & ((1u64 << next_bits) - 1);
+        ((high as u128) << next_bits) | (low as u128)
+    };
+    assert!(second == expected);
 }

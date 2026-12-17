@@ -340,7 +340,7 @@ The implementation has a pure library core, a command-line benchmark driver, a W
 
 \subsection{Composition correctness}
 \label{sec:composition}
-Over 1.5M composition checks and 500k generator constraint checks the shipped two-parent path reports zero mismatches, zero constraint violations, and zero monotonicity violations; the monotonicity arm is 0/200k with a 95\% upper bound of $1.5\times10^{-5}$. The conformance suite adds sixteen tests: 200k-draw allowed-set and 100k-draw range uniformity, 70k monotonic identifiers with zero inversions and tick resets, clock regression, and zero collisions. The joint mode adds the exhaustive decode check, a 200k-draw shard uniformity check ($\chi^2=0.733$), and zero collisions over 200k full identifiers.
+Over 1.5M composition checks and 500k generator constraint checks the shipped two-parent path reports zero mismatches, zero constraint violations, and zero monotonicity violations; the monotonicity arm is 0/200k with a 95\% upper bound of $1.5\times10^{-5}$. The conformance suite adds sixteen tests: 200k-draw allowed-set and 100k-draw range uniformity, 70k monotonic identifiers with zero inversions and tick resets, clock regression, and zero collisions. The joint mode adds the exhaustive decode check, a 200k-draw shard uniformity check, and zero collisions over 200k full identifiers.
 
 \subsection{Uniformity and collisions}
 \label{sec:collision}
@@ -403,7 +403,7 @@ The uniform probe is an upper bound. Under a Zipfian 4096-tenant trace (exponent
 
 \subsection{Joint mode validation}
 \label{sec:joint-eval}
-The joint mode is exact by Theorem~1 and is additionally checked four ways. The exhaustive decode check covers a $3\times5$ product: all 15 indices map to distinct admissible pairs. The 200k-draw dbkey stream has $\chi^2=0.733$ on the shard and zero collisions. Three joint golden streams of 1{,}000 identifiers each regenerate byte-for-byte in the independent Python implementation. The browser matrix records the joint arm in every engine it runs. These checks do not prove exactness; they target implementation mistakes that the proof cannot see.
+The joint mode is exact by Theorem~1 and is additionally checked four ways. The exhaustive decode check covers a $3\times5$ product: all 15 indices map to distinct admissible pairs. The 200k-draw dbkey stream passes the shard uniformity check and has zero collisions. Three joint golden streams of 1{,}000 identifiers each regenerate byte-for-byte in the independent Python implementation. The browser matrix records the joint arm in every engine it runs. These checks do not prove exactness; they target implementation mistakes that the proof cannot see.
 
 \subsection{Repair versus rejection}
 \label{sec:repair-eval}
