@@ -2,9 +2,9 @@
 """Validate a candidate GenoID v8 implementation's output.
 
 Usage:
-    python scripts/verify-external-conformance.py <dir-with-ten-streams> [report.json]
+    python scripts/verify-external-conformance.py <dir-with-golden-streams> [report.json]
 
-The candidate directory must hold the ten stream files named as in golden/.
+The candidate directory must hold the sixteen stream files named as in golden/.
 Exit code is non-zero when any stream differs, SHA256SUMS does not match the
 reference, or (when given) report.json does not record a clean result.
 
@@ -67,6 +67,10 @@ def check_report(report: Path):
     if streams.get("matched") != streams.get("total"):
         problems.append(
             f"report.json: golden_streams {streams.get('matched')}/{streams.get('total')}"
+        )
+    if streams.get("total", 0) < 16:
+        problems.append(
+            f"report.json: golden_streams total {streams.get('total', 0)} is below 16"
         )
     for key in (
         "sha256sums",

@@ -101,8 +101,8 @@ pins the shared golden vectors and checks the interval on a dense sample.
 
 ### 4.3 Bit reservoir and exact draw
 
-Joint mode uses a persistent 64-bit bit reservoir instead of whole-word
-draws. The reservoir starts empty. Refill fetches one 8-byte word from the
+Joint and relational modes use a persistent 64-bit bit reservoir instead of
+whole-word draws. The reservoir starts empty. Refill fetches one 8-byte word from the
 entropy source, interpreted little-endian, and makes all 64 bits available.
 Bits are consumed least-significant first. `take_bits(k)` refills only when
 the reservoir is empty, takes `take = min(k, avail)` low bits as one chunk,
@@ -611,7 +611,7 @@ constant as single-parent) per UUID. Tick resolution seeds monotonic
 counters as `raw % 2^(len-1)` then increments modulo `2^len`. Bounded
 groups are always joint-redrawn from the uniform pool. Remaining fields
 take tick/fixed/raw-or-allowed-pick values with min/max clamps. Version
-and variant bits are stamped in all three models.
+and variant bits are stamped in all five stream families.
 
 An independent Python implementation (`conformance/genoid_conformance.py`,
 standard library only) implements sections 1-8 from this document alone. It
