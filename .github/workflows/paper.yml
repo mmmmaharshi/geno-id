@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "paper/**"
+      - "submission/**"
       - "results/**"
       - "crates/genoid-tool/**"
       - "crates/genoid-export/**"
