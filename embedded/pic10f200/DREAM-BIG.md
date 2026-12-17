@@ -2,7 +2,7 @@
 
 **Next action:** run `sh embedded/pic10f200/run.sh` from the worktree root. It assembles the PIC10F200 firmware, runs the instruction-level simulator, and checks the layout, entropy, and statistical properties.
 
-Worktree: `/home/maharshi/Desktop/geno-id-pic10f200` (branch `dream/pic10f200`). Main tree was not edited.
+Integrated on `main` (commit `a15bd4d`, merged from branch `dream/pic10f200`).
 
 ## 1. End-state and preregistered pass line
 
