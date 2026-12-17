@@ -6,8 +6,8 @@ c044c4d3eb36f1e0a86dbc09676468e02c6e64c911b1f3e1e647f07087fded25  ./draft/draft-
 eafd48fb8d724921601416965433b686e9e0cec8005f124c6bfbee1c7b7dde06  ./formal/tlc-output.txt
 390e20bf799f6f45c7e2d3f5468605c66a401f55d7b9e3b02a98747e823078fe  ./npm/manohar_maharshi-genoid-1.31.1.tgz
 da751920a317ed318b7b5cd7fa585a6cc7d28502d457856382e9be24b10a3bd7  ./preprint/IEEEtran.cls
-dddd4f097d6b09bde7fdc927dac98980a4d61d23a867d920eb9a22bfa826cd5f  ./preprint/paper.pdf
-499529f22ac4ee9ff3acbb307fc2c23eb44335f8a9c53f69cf2b6143297a69f4  ./preprint/paper.tex
+68d32dfe52c2e509f56ae6a17d41c02eb0ed8bfcacc98a870ec9738b43b28c2e  ./preprint/paper.pdf
+1b552ee6c6fdcf54a9f26c762ca52b809f7406925a59df866973aaec745118c1  ./preprint/paper.tex
 46efa33c69d5c52870e88bff032067fe2aec8247415d1d2dec4566773b21fb0d  ./test-vectors/vectors.json
 15b181f59f8824ab23b4b4c9d0ab452bbd8d6fcf25817a709fe96713363aa8a6  ./test-vectors/verify.py
 7299a8471777284c93717c11f30abc068812eb262c443d9c390c58033d4f2229  ./theory-note/theory-note.md

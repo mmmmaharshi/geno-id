@@ -48,7 +48,7 @@ ORCID: 0000-0002-3907-4501}}
 \maketitle
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure such as shard, tenant, and monotonic sequence, but the 2024 version-eight identifier standard leaves its free bits undefined and existing generators fix widths and positions by hand. This paper presents GenoID, a declarative framework in which a layout declares typed, constrained fields, one shared repair algorithm fills every allowed-set and range field exactly uniformly, and monotonicity is enforced by a tick-keyed counter; a workload-driven planner sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair runs in time linear in the number of constrained fields, with a geometric per-field tail whose rejection ratio is at most one half, against whole-candidate rejection with no per-run bound. Cross-field relations and a keyed derived tag extend the same pass with a controllable integrity trade-off. The default v8 path draws sixteen random bytes directly from the operating-system generator, where a plain buffer matches the legacy pool at half the bytes per identifier; the structured path composes two repaired parents, and a joint path draws one index over the admissible set plus one filler draw, cutting bytes $2.5$--$3.5\times$ and raising throughput $2.1$--$2.7\times$. The pool is not load-bearing. Evaluation includes a conformance suite, a machine-checked core model, statistical randomness checks, cross-language byte identity, a nine-job browser matrix, a prefix-scan win on a synthetic tenant-heavy trace, and parity with per-layout direct construction while remaining exactly uniform.
+Distributed systems need identifiers that carry application structure such as shard, tenant, and monotonic sequence, but the 2024 version-eight identifier standard leaves its free bits undefined and existing generators fix widths and positions by hand. This paper presents GenoID, a declarative framework in which a layout declares typed, constrained fields. One shared repair algorithm fills every allowed-set and range field exactly uniformly, and a tick-keyed counter enforces monotonicity. A workload-driven planner sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair runs in time linear in the number of constrained fields, with a geometric per-field tail whose rejection ratio is at most one half, against whole-candidate rejection with no per-run bound. Cross-field relations and a keyed derived tag extend the same pass with a controllable integrity trade-off. The default v8 path draws sixteen random bytes directly from the operating-system generator. A plain buffer matches the legacy pool at half the bytes per identifier. The structured path composes two repaired parents, and a joint path draws one index over the admissible set plus one filler draw, which cuts bytes $2.5$--$3.5\times$ and raises throughput $2.1$--$2.7\times$. The pool is not load-bearing. Evaluation includes a conformance suite, a machine-checked core model, statistical randomness checks, cross-language byte identity, and a nine-job browser matrix. It also measures a prefix-scan win on a synthetic tenant-heavy trace and parity with per-layout direct construction while remaining exactly uniform.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -99,7 +99,7 @@ GenoID & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
 
 \section{GenoID Architecture}
 \label{sec:design}
-The 122 free bits are a form with labeled blanks: GenoID declares it once and fills every blank correctly on every call (shard~3 at time $t$ reads $t$ in the first 48 bits and 3 in the shard byte; the rest is random).
+The 122 free bits are a form with labeled blanks: GenoID declares it once and fills every blank correctly on every call (shard~3 at time $t$ reads $t$ in the first 48 bits and 3 in bits 52--59; the rest is random).
 
 \subsection{Declarative layout}
 \label{sec:layout}
@@ -115,7 +115,7 @@ The default v8 path draws 16 bytes from the OS CSPRNG for one identifier; a buff
 
 \begin{algorithm}[!ht]
 \small
-\caption{Single-pass constraint satisfaction}
+\caption{One repair pass over a layout}
 \label{alg:repair}
 \begin{algorithmic}[1]
 \Require Layout $L$ with fields $f_1..f_n$; candidate 128-bit value $u$
@@ -145,7 +145,7 @@ The default v8 path draws 16 bytes from the OS CSPRNG for one identifier; a buff
 \subsection{Why embed structure in the key?}
 \label{sec:why-embed}
 The obvious alternative is a composite key
-$(\textit{shard\_id}, \textit{uuid})$ or a separate indexed column: simpler,
+$(\textit{shard\_id}, \textit{uuid})$ or a separate indexed column: it is less work,
 resharding is a column update, all 122 bits stay random, and the shard count
 is unbounded. Embedding wins in one circumstance: the identifier must cross a
 boundary carrying a single value, where a composite key degrades to ad-hoc,
@@ -190,7 +190,7 @@ The same pattern covers multi-tenancy (12-bit tenant, 8-bit region) and event so
 \subsection{Machine-checked core}
 \label{sec:proofs}
 
-The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$). The model proves the exact redraw index map is a bijection onto the allowed list, the general mixed-radix decode (encode/decode roundtrip), the keep-plus-redraw weight identity, and invertibility of composition; the probabilistic transfer from a uniform source is the paper's argument, checked exhaustively in \S\ref{sec:composition-correctness}. The statements assume the entropy source; implementation conformance is checked by exhaustive differential tests over a reduced parameter space and by Kani proofs over the shipped bounded-draw core~\cite{30}. Full-width bounded-draw equality is proven to $n \le 4096$; the packed-group cap of $2^{32}$ rests on the Lean bijection proof and dense and boundary-value tests. A separate Python implementation regenerates all ten golden streams byte-for-byte from the specification. 
+The deterministic core is a neutral model with machine-checked proofs: field selection and disjoint copies compose correctly; repair is admissible at one draw per field; a validated layout is in range, reserves the forced bits and is pairwise disjoint; counters increase within a tick; and the text codec is an exact inverse. Uniformity is proven by bijections, not sampling: for a covered layout the map to the child and its complement-drawn twin is invertible, so every value has one preimage count, and the forced bits are an even $64$-to-$1$ quotient. Pooling is therefore measure-preserving, and deterministic repair never adds entropy ($H(g(X)) \leq H(X)$). The model proves the exact redraw index map is a bijection onto the allowed list, the general mixed-radix decode (encode/decode roundtrip), the keep-plus-redraw weight identity, and invertibility of composition; the probabilistic transfer from a uniform source is the paper's argument, checked exhaustively in \S\ref{sec:composition-correctness}. The statements assume the entropy source; implementation conformance is checked by exhaustive differential tests over a reduced parameter space and by Kani proofs over the shipped bounded-draw core~\cite{30}. Full-width bounded-draw equality is proven to $n \le 4096$; the packed-group cap of $2^{32}$ rests on the Lean bijection proof and dense and boundary-value tests. A separate Python implementation regenerates all sixteen golden streams byte-for-byte from the specification. 
 
 \subsection{Repair complexity: $O(k)$ versus an expected $64^k$ draws}
 \label{sec:repair-complexity}
@@ -306,7 +306,7 @@ Windows & 0.35 & 0.58 & 0.75 \\
 \end{tabular}
 \end{table}
 
-The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; native Rust remains the reference. The joint arm is now recorded in every cell: in a local Linux run across all three engines it reaches $36.3$k vs $14.3$k (Chromium), $357.1$k vs $33.6$k (Firefox), and $357.1$k vs $41.7$k (WebKit) IDs/s against the two-parent single call, and a 50k batch reaches $36.4$k, $526.3$k, and $537.6$k IDs/s, with 1{,}000/1{,}000 field checks per engine and zero page errors. The nine-job matrix remains the multi-OS CI run.
+The GenoID bridge spans $0.32$--$1.19$M UUID/s across the nine cells. In the same cells, v4 is $1.02$--$1.38\times$ faster. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JS/Wasm boundary and re-serializes the layout; native Rust remains the reference. The matrix harness records the joint arm: in a local Linux run across all three engines it reaches $36.3$k vs $14.3$k (Chromium), $357.1$k vs $33.6$k (Firefox), and $357.1$k vs $41.7$k (WebKit) IDs/s against the two-parent single call, and a 50k batch reaches $36.4$k, $526.3$k, and $537.6$k IDs/s, with 1{,}000/1{,}000 field checks per engine and zero page errors. The nine-job matrix remains the multi-OS CI run.
 
 \subsection{Cross-language reproducibility}
 \label{sec:cross-lang}
