@@ -91,5 +91,4 @@ The full gate checks formatting, lint, tests, the paper, evidence, benchmarks, a
 |---|---|
 | [docs/API.md](docs/API.md) | Every Rust and npm export |
 | [docs/spec/genoid-v8-layout.md](docs/spec/genoid-v8-layout.md) | Normative bit layout, validation, repair, joint mode |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Harnesses, database and browser experiments, security |
 | [paper/paper.tex](paper/paper.tex) | Manuscript |
