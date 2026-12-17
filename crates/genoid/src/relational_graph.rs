@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::bounded_u128;
+use crate::bitstream::{uniform_below, BitReservoir};
 use crate::rng::Entropy;
 use crate::structured::{write_field_value, V8Field, V8Layout};
 
@@ -313,13 +313,18 @@ impl RelationGraph {
         self.width
     }
 
-    pub(crate) fn sample(&self, entropy: &mut impl Entropy) -> Vec<u64> {
+    pub(crate) fn sample(
+        &self,
+        entropy: &mut impl Entropy,
+        reservoir: &mut BitReservoir,
+    ) -> Vec<u64> {
         let mut assignment = vec![None; self.names.len()];
         let mut memo = HashMap::new();
+        let total = self.count(0, &mut assignment, &mut memo);
+        let mut rank = uniform_below(entropy, reservoir, total);
         for i in 0..self.order.len() {
             let var = self.order[i];
-            let mut counts = Vec::with_capacity(self.domains[var].len());
-            let mut total = 0u128;
+            let mut chosen = None;
             for &value in &self.domains[var] {
                 assignment[var] = Some(value);
                 let c = if self.consistent(&assignment) {
@@ -327,20 +332,13 @@ impl RelationGraph {
                 } else {
                     0
                 };
-                counts.push(c);
-                total = total.saturating_add(c);
-            }
-            let draw = bounded_u128(entropy, total);
-            let mut acc = 0u128;
-            let mut chosen = self.domains[var][0];
-            for (j, &value) in self.domains[var].iter().enumerate() {
-                acc = acc.saturating_add(counts[j]);
-                if draw < acc {
-                    chosen = value;
+                if rank < c {
+                    chosen = Some(value);
                     break;
                 }
+                rank -= c;
             }
-            assignment[var] = Some(chosen);
+            assignment[var] = Some(chosen.expect("sample rank within total"));
         }
         assignment
             .into_iter()
@@ -353,8 +351,9 @@ impl RelationGraph {
         base: &V8Layout,
         bytes: &mut [u8; 16],
         entropy: &mut impl Entropy,
+        reservoir: &mut BitReservoir,
     ) {
-        let values = self.sample(entropy);
+        let values = self.sample(entropy, reservoir);
         for (i, value) in values.iter().enumerate() {
             write_field_value(bytes, &base.fields[self.fields[i]], *value);
         }

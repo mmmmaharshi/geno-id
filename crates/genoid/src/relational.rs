@@ -9,6 +9,7 @@
 
 use std::collections::HashSet;
 
+use crate::bitstream::BitReservoir;
 use crate::bounded_u64;
 use crate::relational_graph::RelationGraph;
 use crate::rng::{Entropy, OsRng};
@@ -204,6 +205,7 @@ fn apply_relations_with<E: Entropy>(
     layout: &RelationalLayout,
     bytes: &mut [u8; 16],
     rng: &mut E,
+    reservoir: &mut BitReservoir,
 ) -> Result<(), String> {
     if fields_are_disjoint(&layout.relations) {
         for r in &layout.relations {
@@ -222,12 +224,14 @@ fn apply_relations_with<E: Entropy>(
         return Ok(());
     }
     let graph = RelationGraph::build(&layout.base, &layout.relations)?;
-    graph.sample_into(&layout.base, bytes, rng);
+    graph.sample_into(&layout.base, bytes, rng, reservoir);
     Ok(())
 }
 
 fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<(), String> {
-    apply_relations_with(layout, bytes, &mut OsRng)
+    let mut rng = OsRng;
+    let mut reservoir = BitReservoir::new();
+    apply_relations_with(layout, bytes, &mut rng, &mut reservoir)
 }
 
 /// Stateful relational identifier generator.
@@ -239,6 +243,7 @@ fn apply_relations(layout: &RelationalLayout, bytes: &mut [u8; 16]) -> Result<()
 pub struct RelationalIdGenerator<E: Entropy> {
     layout: RelationalLayout,
     inner: JointGenerator<E>,
+    reservoir: BitReservoir,
 }
 
 impl<E: Entropy> RelationalIdGenerator<E> {
@@ -246,7 +251,11 @@ impl<E: Entropy> RelationalIdGenerator<E> {
     pub fn new(layout: RelationalLayout, entropy: E) -> Result<Self, String> {
         layout.validate()?;
         let inner = JointGenerator::new(layout.base.clone(), entropy)?;
-        Ok(Self { layout, inner })
+        Ok(Self {
+            layout,
+            inner,
+            reservoir: BitReservoir::new(),
+        })
     }
 
     /// The validated relational layout.
@@ -263,7 +272,12 @@ impl<E: Entropy> RelationalIdGenerator<E> {
     pub fn next_at(&mut self, now_ms: u64) -> Result<String, String> {
         let id = self.inner.next_at(now_ms);
         let mut bytes = uuid_to_bytes(&id)?;
-        apply_relations_with(&self.layout, &mut bytes, self.inner.entropy_mut())?;
+        apply_relations_with(
+            &self.layout,
+            &mut bytes,
+            self.inner.entropy_mut(),
+            &mut self.reservoir,
+        )?;
         Ok(to_uuid_string(&bytes))
     }
 

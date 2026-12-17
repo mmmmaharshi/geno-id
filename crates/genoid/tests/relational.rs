@@ -2,9 +2,11 @@
 
 use genoid::{
     complete_layout, gen_relational_sealed, gen_relational_single, read_field_u64, to_uuid_string,
-    uuid_to_bytes, verify_relational, verify_relational_sealed, Constraint, FieldType,
-    RelationalLayout, V8Field, V8Relation,
+    uuid_to_bytes, verify_relational, verify_relational_sealed, Constraint, Entropy, FieldType,
+    RelationalIdGenerator, RelationalLayout, SeededRng, V8Field, V8Relation,
 };
+use std::cell::RefCell;
+use std::rc::Rc;
 
 fn f(
     name: &str,
@@ -259,6 +261,104 @@ fn overlapping_relations_are_jointly_uniform() {
         })
         .sum();
     assert!(chi2 < 60.0, "chi2 {chi2}");
+}
+
+#[derive(Clone, Default)]
+struct CountingZero {
+    state: Rc<RefCell<(usize, usize)>>,
+}
+
+impl CountingZero {
+    fn new() -> (Self, Rc<RefCell<(usize, usize)>>) {
+        let state = Rc::new(RefCell::new((0usize, 0usize)));
+        (
+            Self {
+                state: Rc::clone(&state),
+            },
+            state,
+        )
+    }
+}
+
+impl Entropy for CountingZero {
+    fn fill(&mut self, buf: &mut [u8]) {
+        let mut state = self.state.borrow_mut();
+        state.0 += 1;
+        state.1 += buf.len();
+        drop(state);
+        buf.fill(0);
+    }
+}
+
+#[test]
+fn overlapping_relations_use_one_index_draw_and_reuse_bits() {
+    let layout = overlapping_layout();
+    assert_eq!(layout.relation_count().unwrap(), 27);
+
+    let fixed = RelationalLayout::new(
+        layout.base.clone(),
+        vec![rel("fixed", &["a", "b"], vec![vec![0, 0]])],
+    )
+    .unwrap();
+    assert_eq!(fixed.relation_count().unwrap(), 1);
+
+    let n = 100usize;
+    let now = 1_700_000_000_000u64;
+
+    let (entropy, baseline_state) = CountingZero::new();
+    let mut baseline = RelationalIdGenerator::new(fixed, entropy).unwrap();
+    for _ in 0..n {
+        let id = baseline.next_at(now).unwrap();
+        verify_relational(&id, baseline.layout()).unwrap();
+    }
+    let baseline_bytes = baseline_state.borrow().1;
+
+    let (entropy, overlap_state) = CountingZero::new();
+    let mut generator = RelationalIdGenerator::new(layout, entropy).unwrap();
+    for _ in 0..n {
+        let id = generator.next_at(now).unwrap();
+        verify_relational(&id, generator.layout()).unwrap();
+    }
+    let overlap_bytes = overlap_state.borrow().1;
+
+    let expected_refills = (n * 5).div_ceil(64);
+    assert_eq!(expected_refills, 8);
+    assert_eq!(overlap_bytes, baseline_bytes + expected_refills * 8);
+}
+
+#[test]
+fn overlapping_relations_generator_is_uniform() {
+    let layout = overlapping_layout();
+    let solutions = overlapping_solutions(&layout);
+    let fa = layout.base.fields.iter().find(|f| f.name == "a").unwrap();
+    let fb = layout.base.fields.iter().find(|f| f.name == "b").unwrap();
+    let fc = layout.base.fields.iter().find(|f| f.name == "c").unwrap();
+    let n = 27_000usize;
+    let mut generator =
+        RelationalIdGenerator::new(layout.clone(), SeededRng::new(0xC0FFEE, 0x1234)).unwrap();
+    let mut counts = std::collections::HashMap::new();
+    for _ in 0..n {
+        let id = generator.next_at(1_700_000_000_000).unwrap();
+        verify_relational(&id, &layout).unwrap();
+        let bytes = uuid_to_bytes(&id).unwrap();
+        let tuple = (
+            read_field_u64(&bytes, fa),
+            read_field_u64(&bytes, fb),
+            read_field_u64(&bytes, fc),
+        );
+        assert!(solutions.contains(&tuple), "generated {tuple:?}");
+        *counts.entry(tuple).or_insert(0usize) += 1;
+    }
+    assert_eq!(counts.len(), solutions.len());
+    let expected = n as f64 / solutions.len() as f64;
+    let chi2: f64 = solutions
+        .iter()
+        .map(|t| {
+            let c = *counts.get(t).unwrap_or(&0) as f64;
+            (c - expected).powi(2) / expected
+        })
+        .sum();
+    assert!(chi2 < 80.0, "chi2 {chi2}");
 }
 
 #[test]
