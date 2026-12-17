@@ -3,6 +3,7 @@
 
 pub mod baselines;
 mod bits;
+mod bitstream;
 mod bounded;
 mod compiler;
 mod dist;
