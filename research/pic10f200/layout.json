@@ -1,0 +1,11 @@
+{
+  "name": "genoid-pic10f200",
+  "fields": [
+    {"name": "counter", "start": 0, "length": 16, "type": "counter", "constraint": {"monotonic": true}},
+    {"name": "r0", "start": 16, "length": 32, "type": "random"},
+    {"name": "shard", "start": 52, "length": 4, "type": "shard", "constraint": {"allowed": [1, 2, 3, 4, 5]}},
+    {"name": "r1", "start": 56, "length": 8, "type": "random"},
+    {"name": "r2", "start": 66, "length": 6, "type": "random"},
+    {"name": "r3", "start": 72, "length": 56, "type": "random"}
+  ]
+}

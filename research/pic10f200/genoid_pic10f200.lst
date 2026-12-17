@@ -1,0 +1,426 @@
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  1
+
+
+LOC    OBJECT CODE    LINE  SOURCE TEXT
+  VALUE
+
+                      00001 ; GenoID-PIC profile for PIC10F200.
+                      00002 ; Valid RFC 9562 v8 layout (layout.json):
+                      00003 ;   counter 16 monotonic, random 32, shard allowed 1..5 (4 bits),
+                      00004 ;   random 8, random 6, random 56.
+                      00005 ; One exact bitstream per identifier:
+                      00006 ;   102 filler bits + exact Fast Dice Roller draw for the 5-value shard.
+                      00007 ; Expected random bits = 102 + E(5) = 105.6, with H = 102 + log2(5) = 104.32.
+                      00008 ; Output: 16 bytes MSB-first, GP0 data, GP1 clock (idle low).
+                      00009 
+Warning[215]: Processor superseded by command line.
+                      00010     PROCESSOR 10F200
+                      00011     #include <p10f200.inc>
+                      00001         LIST
+                      00002 
+                      00003 ;==========================================================================
+                      00004 ; Build date : Oct 21 2015
+                      00005 ;  MPASM PIC10F200 processor include
+                      00006 ; 
+                      00007 ;  (c) Copyright 1999-2015 Microchip Technology, All rights reserved
+                      00008 ;==========================================================================
+                      00009 
+                      00152         LIST
+                      00012 
+  00000010            00013 VA      EQU 0x10
+  00000011            00014 VB      EQU 0x11
+  00000012            00015 VC      EQU 0x12
+  00000013            00016 VD      EQU 0x13
+  00000014            00017 VE      EQU 0x14
+  00000015            00018 VTMP    EQU 0x15
+  00000016            00019 VCNTH   EQU 0x16
+  00000017            00020 VCNTL   EQU 0x17
+  00000018            00021 VOUT    EQU 0x18
+  00000019            00022 VIDX    EQU 0x19
+  0000001A            00023 VBIT    EQU 0x1A
+  0000001C            00024 RBUF    EQU 0x1C
+  0000001D            00025 RCNT    EQU 0x1D
+  0000001E            00026 FV      EQU 0x1E
+  0000001F            00027 FC      EQU 0x1F
+                      00028 
+0000                  00029     ORG 0x000
+0000                  00030 RESET:
+0000   0C00           00031     movlw 0x00
+0001   0006           00032     tris GPIO
+0002   0406           00033     bcf GPIO,0
+0003   0426           00034     bcf GPIO,1
+0004   0CF1           00035     movlw 0xF1
+0005   0030           00036     movwf VA
+0006   0CEE           00037     movlw 0xEE
+0007   0031           00038     movwf VB
+0008   0032           00039     movwf VC
+0009   0033           00040     movwf VD
+000A   0076           00041     clrf VCNTH
+000B   0077           00042     clrf VCNTL
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  2
+
+
+LOC    OBJECT CODE    LINE  SOURCE TEXT
+  VALUE
+
+000C   007C           00043     clrf RBUF
+000D   007D           00044     clrf RCNT
+000E   0A68           00045     goto MAIN
+                      00046 
+                      00047 ; JSF8 PRNG: state VA..VD, returns one byte in W.
+000F                  00048 PRNG:
+000F   0403           00049     bcf STATUS,C
+0010   0351           00050     rlf VB,w
+0011   0703           00051     btfss STATUS,C
+0012   0A14           00052     goto PRNG_R1
+0013   0D01           00053     iorlw 0x01
+0014                  00054 PRNG_R1:
+0014   0090           00055     subwf VA,w
+0015   0034           00056     movwf VE
+0016   0392           00057     swapf VC,w
+0017   0191           00058     xorwf VB,w
+0018   0035           00059     movwf VTMP
+0019   0212           00060     movf VC,w
+001A   01D3           00061     addwf VD,w
+001B   0031           00062     movwf VB
+001C   0213           00063     movf VD,w
+001D   01D4           00064     addwf VE,w
+001E   0032           00065     movwf VC
+001F   0214           00066     movf VE,w
+0020   01D5           00067     addwf VTMP,w
+0021   0033           00068     movwf VD
+0022   0215           00069     movf VTMP,w
+0023   0030           00070     movwf VA
+0024   0800           00071     return
+                      00072 
+                      00073 ; Exact Fast Dice Roller for n = 5 from the shared bit reservoir.
+                      00074 ; Returns shard index 0..4 in W. Expected bits E(5) = 3.6.
+0025                  00075 FDR5:
+0025   0C01           00076     movlw 1
+0026   003E           00077     movwf FV
+0027   007F           00078     clrf FC
+0028                  00079 FDR_LOOP:
+0028   0403           00080     bcf STATUS,C
+0029   037E           00081     rlf FV,f
+002A   0403           00082     bcf STATUS,C
+002B   037F           00083     rlf FC,f
+002C   021D           00084     movf RCNT,w
+002D   0743           00085     btfss STATUS,Z
+002E   0A34           00086     goto FDR_BIT
+002F   090F           00087     call PRNG
+0030   0213           00088     movf VD,w
+0031   003C           00089     movwf RBUF
+0032   0C08           00090     movlw 8
+0033   003D           00091     movwf RCNT
+0034                  00092 FDR_BIT:
+0034   0403           00093     bcf STATUS,C
+0035   033C           00094     rrf RBUF,f
+0036   00FD           00095     decf RCNT,f
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  3
+
+
+LOC    OBJECT CODE    LINE  SOURCE TEXT
+  VALUE
+
+0037   0603           00096     btfsc STATUS,C
+0038   02BF           00097     incf FC,f
+0039   0C05           00098     movlw 5
+003A   009E           00099     subwf FV,w
+003B   0703           00100     btfss STATUS,C
+003C   0A28           00101     goto FDR_LOOP
+003D   0C05           00102     movlw 5
+003E   009F           00103     subwf FC,w
+003F   0703           00104     btfss STATUS,C
+0040   0A46           00105     goto FDR_DONE
+0041   0C05           00106     movlw 5
+0042   00BE           00107     subwf FV,f
+0043   0C05           00108     movlw 5
+0044   00BF           00109     subwf FC,f
+0045   0A28           00110     goto FDR_LOOP
+0046                  00111 FDR_DONE:
+0046   0800           00112     return
+                      00113 
+                      00114 ; Read VBIT bits from the shared bit reservoir, MSB-first into VOUT.
+0047                  00115 NEXT_BITS:
+0047   0078           00116     clrf VOUT
+0048                  00117 NB_LOOP:
+0048   021D           00118     movf RCNT,w
+0049   0743           00119     btfss STATUS,Z
+004A   0A50           00120     goto NB_BIT
+004B   090F           00121     call PRNG
+004C   0213           00122     movf VD,w
+004D   003C           00123     movwf RBUF
+004E   0C08           00124     movlw 8
+004F   003D           00125     movwf RCNT
+0050                  00126 NB_BIT:
+0050   0403           00127     bcf STATUS,C
+0051   033C           00128     rrf RBUF,f
+0052   00FD           00129     decf RCNT,f
+0053   0378           00130     rlf VOUT,f
+0054   02FA           00131     decfsz VBIT,f
+0055   0A48           00132     goto NB_LOOP
+0056   0218           00133     movf VOUT,w
+0057   0800           00134     return
+                      00135 
+                      00136 ; Shift OUTB (in W) MSB-first on GP0, one clock pulse on GP1 per bit.
+0058                  00137 OUTPUT:
+0058   0038           00138     movwf VOUT
+0059   0C08           00139     movlw 8
+005A   003A           00140     movwf VBIT
+005B                  00141 OUTBIT:
+005B   0403           00142     bcf STATUS,C
+005C   0378           00143     rlf VOUT,f
+005D   0703           00144     btfss STATUS,C
+005E   0A61           00145     goto OUTZERO
+005F   0506           00146     bsf GPIO,0
+0060   0A62           00147     goto OUTCLK
+0061                  00148 OUTZERO:
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  4
+
+
+LOC    OBJECT CODE    LINE  SOURCE TEXT
+  VALUE
+
+0061   0406           00149     bcf GPIO,0
+0062                  00150 OUTCLK:
+0062   0526           00151     bsf GPIO,1
+0063   0000           00152     nop
+0064   0426           00153     bcf GPIO,1
+0065   02FA           00154     decfsz VBIT,f
+0066   0A5B           00155     goto OUTBIT
+0067   0800           00156     return
+                      00157 
+0068                  00158 MAIN:
+0068   02B7           00159     incf VCNTL,f
+0069   0643           00160     btfsc STATUS,Z
+006A   02B6           00161     incf VCNTH,f
+006B   0079           00162     clrf VIDX
+006C                  00163 BYTELOOP:
+006C   0219           00164     movf VIDX,w
+006D   0F00           00165     xorlw 0
+006E   0643           00166     btfsc STATUS,Z
+006F   0A82           00167     goto EMIT_HI
+0070   0219           00168     movf VIDX,w
+0071   0F01           00169     xorlw 1
+0072   0643           00170     btfsc STATUS,Z
+0073   0A85           00171     goto EMIT_LO
+0074   0219           00172     movf VIDX,w
+0075   0F06           00173     xorlw 6
+0076   0643           00174     btfsc STATUS,Z
+0077   0A88           00175     goto EMIT_SHARD
+0078   0219           00176     movf VIDX,w
+0079   0F08           00177     xorlw 8
+007A   0643           00178     btfsc STATUS,Z
+007B   0A8F           00179     goto EMIT_VARIANT
+007C   0C08           00180     movlw 8
+007D   003A           00181     movwf VBIT
+007E   0947           00182     call NEXT_BITS
+007F   0218           00183     movf VOUT,w
+0080   0958           00184     call OUTPUT
+0081   0A95           00185     goto NEXTBYTE
+0082                  00186 EMIT_HI:
+0082   0216           00187     movf VCNTH,w
+0083   0958           00188     call OUTPUT
+0084   0A95           00189     goto NEXTBYTE
+0085                  00190 EMIT_LO:
+0085   0217           00191     movf VCNTL,w
+0086   0958           00192     call OUTPUT
+0087   0A95           00193     goto NEXTBYTE
+0088                  00194 EMIT_SHARD:
+0088   0925           00195     call FDR5
+0089   021F           00196     movf FC,w
+008A   0035           00197     movwf VTMP
+008B   0295           00198     incf VTMP,w
+008C   0D80           00199     iorlw 0x80
+008D   0958           00200     call OUTPUT
+008E   0A95           00201     goto NEXTBYTE
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  5
+
+
+LOC    OBJECT CODE    LINE  SOURCE TEXT
+  VALUE
+
+008F                  00202 EMIT_VARIANT:
+008F   0C06           00203     movlw 6
+0090   003A           00204     movwf VBIT
+0091   0947           00205     call NEXT_BITS
+0092   0218           00206     movf VOUT,w
+0093   0D80           00207     iorlw 0x80
+0094   0958           00208     call OUTPUT
+0095                  00209 NEXTBYTE:
+0095   02B9           00210     incf VIDX,f
+0096   0219           00211     movf VIDX,w
+0097   0F10           00212     xorlw 0x10
+0098   0743           00213     btfss STATUS,Z
+0099   0A6C           00214     goto BYTELOOP
+009A   0A68           00215     goto MAIN
+                      00216 
+0FFF   0FEB           00217     __CONFIG _WDTE_OFF & _CP_OFF & _MCLRE_OFF
+                      00218 
+                      00219     END
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  6
+
+
+SYMBOL TABLE
+  LABEL                              TYPE        VALUE         VALUE          VALUE
+                                                 (hex)         (dec)          (text)
+
+BYTELOOP                          ADDRESS       0000006C            108
+C                                 CONSTANT      00000000              0
+CAL0                              CONSTANT      00000001              1
+CAL1                              CONSTANT      00000002              2
+CAL2                              CONSTANT      00000003              3
+CAL3                              CONSTANT      00000004              4
+CAL4                              CONSTANT      00000005              5
+CAL5                              CONSTANT      00000006              6
+CAL6                              CONSTANT      00000007              7
+DC                                CONSTANT      00000001              1
+EMIT_HI                           ADDRESS       00000082            130
+EMIT_LO                           ADDRESS       00000085            133
+EMIT_SHARD                        ADDRESS       00000088            136
+EMIT_VARIANT                      ADDRESS       0000008F            143
+F                                 CONSTANT      00000001              1
+FC                                CONSTANT      0000001F             31
+FDR5                              ADDRESS       00000025             37
+FDR_BIT                           ADDRESS       00000034             52
+FDR_DONE                          ADDRESS       00000046             70
+FDR_LOOP                          ADDRESS       00000028             40
+FOSC4                             CONSTANT      00000000              0
+FSR                               CONSTANT      00000004              4
+FV                                CONSTANT      0000001E             30
+GP0                               CONSTANT      00000000              0
+GP1                               CONSTANT      00000001              1
+GP2                               CONSTANT      00000002              2
+GP3                               CONSTANT      00000003              3
+GPIO                              CONSTANT      00000006              6
+GPWUF                             CONSTANT      00000007              7
+INDF                              CONSTANT      00000000              0
+MAIN                              ADDRESS       00000068            104
+NB_BIT                            ADDRESS       00000050             80
+NB_LOOP                           ADDRESS       00000048             72
+NEXTBYTE                          ADDRESS       00000095            149
+NEXT_BITS                         ADDRESS       00000047             71
+NOT_GPPU                          CONSTANT      00000006              6
+NOT_GPWU                          CONSTANT      00000007              7
+NOT_PD                            CONSTANT      00000003              3
+NOT_TO                            CONSTANT      00000004              4
+OSCCAL                            CONSTANT      00000005              5
+OUTBIT                            ADDRESS       0000005B             91
+OUTCLK                            ADDRESS       00000062             98
+OUTPUT                            ADDRESS       00000058             88
+OUTZERO                           ADDRESS       00000061             97
+PCL                               CONSTANT      00000002              2
+PRNG                              ADDRESS       0000000F             15
+PRNG_R1                           ADDRESS       00000014             20
+PS0                               CONSTANT      00000000              0
+PS1                               CONSTANT      00000001              1
+PS2                               CONSTANT      00000002              2
+PSA                               CONSTANT      00000003              3
+RBUF                              CONSTANT      0000001C             28
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  7
+
+
+SYMBOL TABLE
+  LABEL                              TYPE        VALUE         VALUE          VALUE
+                                                 (hex)         (dec)          (text)
+
+RCNT                              CONSTANT      0000001D             29
+RESET                             ADDRESS       00000000              0
+STATUS                            CONSTANT      00000003              3
+T0CS                              CONSTANT      00000005              5
+T0SE                              CONSTANT      00000004              4
+TMR0                              CONSTANT      00000001              1
+TRISIO0                           CONSTANT      00000000              0
+TRISIO1                           CONSTANT      00000001              1
+TRISIO2                           CONSTANT      00000002              2
+TRISIO3                           CONSTANT      00000003              3
+VA                                CONSTANT      00000010             16
+VB                                CONSTANT      00000011             17
+VBIT                              CONSTANT      0000001A             26
+VC                                CONSTANT      00000012             18
+VCNTH                             CONSTANT      00000016             22
+VCNTL                             CONSTANT      00000017             23
+VD                                CONSTANT      00000013             19
+VE                                CONSTANT      00000014             20
+VIDX                              CONSTANT      00000019             25
+VOUT                              CONSTANT      00000018             24
+VTMP                              CONSTANT      00000015             21
+W                                 CONSTANT      00000000              0
+Z                                 CONSTANT      00000002              2
+_CONFIG                           CONSTANT      00000FFF           4095
+_CP_OFF                           CONSTANT      00000FFF           4095
+_CP_ON                            CONSTANT      00000FF7           4087
+_IDLOC0                           CONSTANT      00000100            256
+_IDLOC1                           CONSTANT      00000101            257
+_IDLOC2                           CONSTANT      00000102            258
+_IDLOC3                           CONSTANT      00000103            259
+_IntRC_OSC                        CONSTANT      00000FFF           4095
+_MCLRE_OFF                        CONSTANT      00000FEF           4079
+_MCLRE_ON                         CONSTANT      00000FFF           4095
+_OSC_IntRC                        CONSTANT      00000FFF           4095
+_WDTE_OFF                         CONSTANT      00000FFB           4091
+_WDTE_ON                          CONSTANT      00000FFF           4095
+_WDT_OFF                          CONSTANT      00000FFB           4091
+_WDT_ON                           CONSTANT      00000FFF           4095
+__10F200                          CONSTANT      00000001              1
+__12_BIT                          CONSTANT      00000001              1
+__ACTIVE_BANK_ADDR                VARIABLE      FFFFFFFF             -1
+__ACTIVE_PAGE_ADDR                VARIABLE      FFFFFFFF             -1
+__ASSUMED_BANK_ADDR               VARIABLE      00000000              0
+__BANK_0                          CONSTANT      00000000              0
+__BANK_BITS                       CONSTANT      00000000              0
+__BANK_FIRST                      CONSTANT      00000000              0
+__BANK_INV                        CONSTANT      FFFFFFFF             -1
+__BANK_LAST                       CONSTANT      00000000              0
+__BANK_MASK                       CONSTANT      0000001F             31
+__BANK_SHIFT                      CONSTANT      00000005              5
+__BANK_SIZE                       CONSTANT      00000020             32
+__CODE_END                        CONSTANT      000000FF            255
+gpasm-1.5.2 #1325 (Feb  6 2026) genoid_pic10f   12/18/2026  01:21:59 AM     PAGE  8
+
+
+SYMBOL TABLE
+  LABEL                              TYPE        VALUE         VALUE          VALUE
+                                                 (hex)         (dec)          (text)
+
+__CODE_START                      CONSTANT      00000000              0
+__CONFIG_END                      CONSTANT      00000FFF           4095
+__CONFIG_START                    CONSTANT      00000FFF           4095
+__GPUTILS_SVN_VERSION             CONSTANT      0000052D           1325
+__GPUTILS_VERSION_MAJOR           CONSTANT      00000001              1
+__GPUTILS_VERSION_MICRO           CONSTANT      00000002              2
+__GPUTILS_VERSION_MINOR           CONSTANT      00000005              5
+__IDLOCS_END                      CONSTANT      00000103            259
+__IDLOCS_START                    CONSTANT      00000100            256
+__NUM_BANKS                       CONSTANT      00000001              1
+__NUM_PAGES                       CONSTANT      00000001              1
+__PAGE_0                          CONSTANT      00000000              0
+__PAGE_BITS                       CONSTANT      00000600           1536
+__PAGE_FIRST                      CONSTANT      00000000              0
+__PAGE_INV                        CONSTANT      FFFFFFFF             -1
+__PAGE_LAST                       CONSTANT      00000000              0
+__PAGE_MASK                       CONSTANT      000001FF            511
+__PAGE_SHIFT                      CONSTANT      00000009              9
+__PAGE_SIZE                       CONSTANT      00000200            512
+__VECTOR_RESET                    CONSTANT      00000000              0
+__WHILE_LOOP_COUNT_MAX            CONSTANT      000000FF            255
+
+
+MEMORY USAGE MAP ('X' = Used,  '-' = Unused)
+
+0000 : XXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXX
+0040 : XXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXX
+0080 : XXXXXXXXXXXXXXXX XXXXXXXXXXX----- ---------------- ----------------
+0FC0 : ---------------- ---------------- ---------------- ---------------X
+
+All other memory blocks unused.
+
+Program Memory Words Used:   155
+Program Memory Words Free:   101
+
+
+Errors   :     0
+Warnings :     1 reported,     0 suppressed
+Messages :     0 reported,     0 suppressed
+
+
