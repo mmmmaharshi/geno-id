@@ -31,11 +31,7 @@ impl BitReservoir {
     }
 
     #[inline]
-    pub(crate) fn take_bits<E: Entropy + ?Sized>(
-        &mut self,
-        entropy: &mut E,
-        mut k: u32,
-    ) -> u128 {
+    pub(crate) fn take_bits<E: Entropy + ?Sized>(&mut self, entropy: &mut E, mut k: u32) -> u128 {
         let mut x = 0u128;
         while k > 0 {
             if self.avail == 0 {
@@ -98,7 +94,7 @@ pub(crate) fn uniform_below<E: Entropy + ?Sized>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rng::SeededRng;
+    use crate::rng::{Entropy, SeededRng};
 
     fn draw(n: u128, count: usize, seed: u32) -> Vec<u128> {
         let mut entropy = SeededRng::new(seed, 0x9E3779B9);
@@ -106,6 +102,183 @@ mod tests {
         (0..count)
             .map(|_| uniform_below(&mut entropy, &mut reservoir, n))
             .collect()
+    }
+
+    struct BitScript {
+        bits: u64,
+        depth: u32,
+        supplied: u64,
+    }
+
+    impl Entropy for BitScript {
+        fn fill(&mut self, buf: &mut [u8]) {
+            for (index, byte) in buf.iter_mut().enumerate() {
+                let pos = self.supplied + (index as u64) * 8;
+                *byte = if pos < u64::from(self.depth) {
+                    let available = (u64::from(self.depth) - pos).min(8) as u32;
+                    let mask = if available == 8 {
+                        u8::MAX
+                    } else {
+                        (1u8 << available) - 1
+                    };
+                    ((self.bits >> pos) as u8) & mask
+                } else {
+                    0
+                };
+            }
+            self.supplied += (buf.len() as u64) * 8;
+        }
+    }
+
+    fn simulate_prefix(bits: u64, depth: u32, n: u128) -> Option<(u128, u32)> {
+        if n <= 1 {
+            return Some((0, 0));
+        }
+        if n.is_power_of_two() {
+            let k = n.trailing_zeros();
+            if k > depth {
+                return None;
+            }
+            let mask = (1u64 << k) - 1;
+            return Some(((bits & mask) as u128, k));
+        }
+        let mut v = 1u128;
+        let mut c = 0u128;
+        let mut pos = 0u32;
+        loop {
+            if v < n {
+                let q = (n - 1) / v;
+                if q >= 2 {
+                    let k = 127 - q.leading_zeros();
+                    if pos + k > depth {
+                        return None;
+                    }
+                    let mask = (1u64 << k) - 1;
+                    let chunk = ((bits >> pos) & mask) as u128;
+                    pos += k;
+                    v <<= k;
+                    c = (c << k) | chunk;
+                    continue;
+                }
+            }
+            if pos >= depth {
+                return None;
+            }
+            let bit = ((bits >> pos) & 1) as u128;
+            pos += 1;
+            v <<= 1;
+            c = (c << 1) | bit;
+            if v >= n {
+                if c < n {
+                    return Some((c, pos));
+                }
+                v -= n;
+                c -= n;
+            }
+        }
+    }
+
+    #[test]
+    fn exhaustive_prefixes_are_exact_and_optimal() {
+        const BOUNDS: [u128; 15] = [2, 3, 5, 6, 7, 10, 12, 15, 17, 18, 90, 246, 258, 384, 3072];
+        for n in BOUNDS {
+            for depth in 1..=16u32 {
+                let total = 1u64 << depth;
+                let mut counts = vec![0u64; n as usize];
+                let mut active = 0u64;
+                for bits in 0..total {
+                    match simulate_prefix(bits, depth, n) {
+                        Some((outcome, consumed)) => {
+                            let mut script = BitScript {
+                                bits,
+                                depth,
+                                supplied: 0,
+                            };
+                            let mut reservoir = BitReservoir::new();
+                            let actual = uniform_below(&mut script, &mut reservoir, n);
+                            assert_eq!(actual, outcome, "n={n} depth={depth} bits={bits}");
+                            let used = script.supplied - u64::from(reservoir.avail);
+                            assert_eq!(
+                                used,
+                                u64::from(consumed),
+                                "n={n} depth={depth} bits={bits}"
+                            );
+                            counts[actual as usize] += 1;
+                        }
+                        None => active += 1,
+                    }
+                }
+                let floor = total / n as u64;
+                let ceil = (total + n as u64 - 1) / n as u64;
+                for (outcome, &count) in counts.iter().enumerate() {
+                    assert!(
+                        count == floor || count == ceil,
+                        "n={n} depth={depth} outcome={outcome} count={count} floor={floor} ceil={ceil}"
+                    );
+                }
+                assert_eq!(active, total % n as u64, "n={n} depth={depth}");
+                let completed: u64 = counts.iter().sum();
+                assert_eq!(completed + active, total, "n={n} depth={depth}");
+            }
+        }
+    }
+
+    struct CountingEntropy {
+        inner: SeededRng,
+        supplied: u64,
+    }
+
+    impl Entropy for CountingEntropy {
+        fn fill(&mut self, buf: &mut [u8]) {
+            self.inner.fill(buf);
+            self.supplied += (buf.len() as u64) * 8;
+        }
+    }
+
+    fn expected_bits(n: u128) -> f64 {
+        let mut pow2_mod = 1 % n;
+        let mut sum = 0.0f64;
+        let mut weight = 1.0f64;
+        for _ in 0..256 {
+            sum += (pow2_mod as f64) * weight;
+            pow2_mod = (pow2_mod * 2) % n;
+            weight *= 0.5;
+        }
+        sum
+    }
+
+    #[test]
+    fn mean_bits_matches_closed_form_and_h_plus_two() {
+        for n in [
+            2u128, 3, 5, 6, 7, 10, 12, 15, 17, 18, 90, 246, 258, 384, 3072,
+        ] {
+            let expected = expected_bits(n);
+            let entropy_bound = (n as f64).log2();
+            assert!(
+                expected >= entropy_bound - 1e-12,
+                "n={n} expected={expected} H={entropy_bound}"
+            );
+            assert!(
+                expected < entropy_bound + 2.0,
+                "n={n} expected={expected} H={entropy_bound}"
+            );
+            let samples = 200_000usize;
+            let mut entropy = CountingEntropy {
+                inner: SeededRng::new(31, 0x9E3779B9),
+                supplied: 0,
+            };
+            let mut reservoir = BitReservoir::new();
+            for _ in 0..samples {
+                let value = uniform_below(&mut entropy, &mut reservoir, n);
+                assert!(value < n);
+            }
+            let consumed = entropy.supplied - u64::from(reservoir.avail);
+            let mean = consumed as f64 / samples as f64;
+            assert!(
+                (mean - expected).abs() < 0.03,
+                "n={n} mean={mean} expected={expected}"
+            );
+        }
     }
 
     #[test]
@@ -134,23 +307,90 @@ mod tests {
         }
     }
 
-    #[test]
-    fn power_of_two_uses_exact_bits() {
-        let mut entropy = SeededRng::new(1, 2);
-        let mut reservoir = BitReservoir::new();
-        for n in [2u128, 8, 32, 1u128 << 107] {
-            let expect = n.trailing_zeros();
-            let mut total = 0u64;
-            for _ in 0..100 {
-                let before = reservoir.avail;
-                let _ = uniform_below(&mut entropy, &mut reservoir, n);
-                total += if before >= expect {
-                    expect as u64
-                } else {
-                    expect as u64
-                };
+    struct ScriptedWords {
+        words: [u64; 2],
+        next: usize,
+        supplied: u64,
+    }
+
+    impl Entropy for ScriptedWords {
+        fn fill(&mut self, buf: &mut [u8]) {
+            for chunk in buf.chunks_mut(8) {
+                let word = self.words[self.next];
+                chunk.copy_from_slice(&word.to_le_bytes()[..chunk.len()]);
+                self.next += 1;
+                self.supplied += (chunk.len() as u64) * 8;
             }
-            assert!(total > 0);
         }
+    }
+
+    #[test]
+    fn power_of_two_consumes_exact_bits_and_carries_reservoir() {
+        let w0: u64 = 0xFEDC_BA98_7654_3210;
+        let w1: u64 = 0x0F1E_2D3C_4B5A_6978;
+        let mut entropy = ScriptedWords {
+            words: [w0, w1],
+            next: 0,
+            supplied: 0,
+        };
+        let mut reservoir = BitReservoir::new();
+        assert_eq!(uniform_below(&mut entropy, &mut reservoir, 1), 0);
+        assert_eq!(entropy.next, 0);
+        assert_eq!(reservoir.avail, 0);
+        assert_eq!(
+            uniform_below(&mut entropy, &mut reservoir, 1u128 << 60),
+            (w0 as u128) & ((1u128 << 60) - 1)
+        );
+        assert_eq!(reservoir.avail, 4);
+        assert_eq!(
+            uniform_below(&mut entropy, &mut reservoir, 1u128 << 3),
+            u128::from((w0 >> 60) & 0x7)
+        );
+        assert_eq!(reservoir.avail, 1);
+        assert_eq!(
+            uniform_below(&mut entropy, &mut reservoir, 1u128 << 2),
+            (u128::from((w0 >> 63) & 1) << 1) | u128::from(w1 & 1)
+        );
+        assert_eq!(reservoir.avail, 63);
+        assert_eq!(
+            uniform_below(&mut entropy, &mut reservoir, 1u128 << 8),
+            u128::from((w1 >> 1) & 0xFF)
+        );
+        assert_eq!(reservoir.avail, 55);
+        assert_eq!(entropy.next, 2);
+        let consumed = entropy.supplied - u64::from(reservoir.avail);
+        assert_eq!(consumed, 60 + 3 + 2 + 8);
+
+        let mut entropy = ScriptedWords {
+            words: [w0, w1],
+            next: 0,
+            supplied: 0,
+        };
+        let mut reservoir = BitReservoir::new();
+        let value = uniform_below(&mut entropy, &mut reservoir, 1u128 << 107);
+        assert_eq!(
+            value,
+            ((w0 as u128) << 43) | ((w1 as u128) & ((1u128 << 43) - 1))
+        );
+        assert!(value < (1u128 << 107));
+        assert_eq!(reservoir.avail, 21);
+        assert_eq!(entropy.next, 2);
+        let consumed = entropy.supplied - u64::from(reservoir.avail);
+        assert_eq!(consumed, 107);
+
+        let mut entropy = ScriptedWords {
+            words: [w0, w1],
+            next: 0,
+            supplied: 0,
+        };
+        let mut reservoir = BitReservoir::new();
+        assert_eq!(
+            uniform_below(&mut entropy, &mut reservoir, 1u128 << 64),
+            u128::from(w0)
+        );
+        assert_eq!(reservoir.avail, 0);
+        assert_eq!(entropy.next, 1);
+        let consumed = entropy.supplied - u64::from(reservoir.avail);
+        assert_eq!(consumed, 64);
     }
 }

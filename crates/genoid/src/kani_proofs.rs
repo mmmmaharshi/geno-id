@@ -1,3 +1,4 @@
+use crate::bitstream::{uniform_below, BitReservoir};
 use crate::bounded::{bounded_u128, bounded_u64};
 use crate::dist::{
     alloc_transition, hlc_advance, hlc_observe, hlc_step, lease_matches, renew_transition,
@@ -674,3 +675,85 @@ mulhi_probe!(
     4096,
     solver = kissat
 );
+
+struct WordReader {
+    word: u64,
+    fills: u32,
+}
+
+impl Entropy for WordReader {
+    fn fill(&mut self, buf: &mut [u8]) {
+        assert!(buf.len() == 8);
+        buf.copy_from_slice(&self.word.to_le_bytes());
+        self.fills += 1;
+    }
+}
+
+struct NibbleReader {
+    bits: u8,
+    fills: u32,
+}
+
+impl Entropy for NibbleReader {
+    fn fill(&mut self, buf: &mut [u8]) {
+        let mut bytes = [0u8; 8];
+        if self.fills == 0 {
+            bytes[0] = self.bits & 0x03;
+        }
+        assert!(buf.len() == 8);
+        buf.copy_from_slice(&bytes);
+        self.fills += 1;
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(4)]
+fn bit_reservoir_take_bits_small_k() {
+    let k: u32 = kani::any();
+    if !(k <= 8) {
+        return;
+    }
+    let word: u64 = kani::any();
+    let mut e = WordReader { word, fills: 0 };
+    let mut r = BitReservoir::new();
+    let v = r.take_bits(&mut e, k);
+    let mask: u128 = if k == 0 { 0 } else { (1u128 << k) - 1 };
+    assert!(v == (word as u128) & mask);
+    assert!(v < (1u128 << k));
+    assert!(e.fills == if k == 0 { 0 } else { 1 });
+}
+
+#[kani::proof]
+#[kani::unwind(4)]
+fn uniform_below_power_of_two_symbolic_word() {
+    let k: u32 = kani::any();
+    if !(k >= 1 && k <= 8) {
+        return;
+    }
+    let word: u64 = kani::any();
+    let n: u128 = 1u128 << k;
+    let mut e = WordReader { word, fills: 0 };
+    let mut r = BitReservoir::new();
+    let v = uniform_below(&mut e, &mut r, n);
+    assert!(v < n);
+    assert!(v == (word as u128) & (n - 1));
+    assert!(e.fills == 1);
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+fn uniform_below_symbolic_small_bound() {
+    let n: u128 = kani::any();
+    if !(n >= 2 && n <= 4) {
+        return;
+    }
+    let bits: u8 = kani::any();
+    if bits >= 4 {
+        return;
+    }
+    let mut e = NibbleReader { bits, fills: 0 };
+    let mut r = BitReservoir::new();
+    let v = uniform_below(&mut e, &mut r, n);
+    assert!(v < n);
+    assert!(e.fills == 1);
+}

@@ -19,3 +19,4 @@ import Genoid.Fold
 import Genoid.MemoSound
 import Genoid.MemoBound
 import Genoid.Conditioning
+import Genoid.Bitstream
