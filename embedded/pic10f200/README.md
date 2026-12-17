@@ -10,7 +10,7 @@ From the repo root:
 sh embedded/pic10f200/run.sh
 ```
 
-This runs `gpasm`, the instruction-level `sim.py`, the 200k-ID statistical check, the boot-seed check, the independent `gpsim` cross-check, the host compiler test, and the SOTA benchmark.
+This runs `gpasm`, the instruction-level `sim.py`, the 200k-ID statistical check, the boot-seed check, the independent full-system `gpsim` boot-seed/UUID capture check, the host compiler test, and the SOTA benchmark.
 
 Compile a declarative layout (or get explicit unsupported reasons):
 

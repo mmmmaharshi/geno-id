@@ -10,6 +10,7 @@ def main():
     sim_res = json.loads((ROOT / "sim-result.json").read_text())
     analysis = json.loads((ROOT / "analysis.json").read_text())
     manifest = json.loads((ROOT / "compiler-result.json").read_text())
+    gpsim_full = json.loads((ROOT / "gpsim-full-result.json").read_text())
     cycles = sim_res["cycle_budget"]["mean"]
     seconds = cycles / 1_000_000.0
     ours = {
@@ -25,6 +26,10 @@ def main():
         "layout_valid": analysis["layout_valid"],
         "layout_id": analysis["layout_id"],
         "exact_match_reference": sim_res["exact_match_reference"],
+        "gpsim_full_system_all_match": gpsim_full["all_match"],
+        "gpsim_full_system_frame_cycles": {
+            r["seed"]: r["frame_cycles_mean"] for r in gpsim_full["runs"]
+        },
         "entropy_gap_bits": analysis["entropy_gap_bits"],
         "within_h_plus_2": analysis["within_h_plus_2"],
         "boot_seed": "external 32-bit seed on GP2/GP3, MSB-first; all-zero rejected",

@@ -12,6 +12,11 @@
     "layout_valid": true,
     "layout_id": "35943b499d66c339f086f24ddd597582",
     "exact_match_reference": true,
+    "gpsim_full_system_all_match": true,
+    "gpsim_full_system_frame_cycles": {
+      "12345678": 3743.0,
+      "deadbeef": 3746.0
+    },
     "entropy_gap_bits": 1.2780719051126255,
     "within_h_plus_2": true,
     "boot_seed": "external 32-bit seed on GP2/GP3, MSB-first; all-zero rejected",

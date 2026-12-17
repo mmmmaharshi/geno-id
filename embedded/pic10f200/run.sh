@@ -8,5 +8,6 @@ python3 sim.py --ids 1000 --seed 12345678 --json sim-result.json
 python3 analyze.py
 python3 seedcheck.py
 python3 gpsim_check.py
+python3 gpsim_full.py
 python3 test_compiler.py
 python3 benchmark.py

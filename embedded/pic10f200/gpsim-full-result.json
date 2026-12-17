@@ -1,0 +1,37 @@
+{
+  "tool": "gpsim 0.32.1",
+  "protocol": "GP2 data + GP3 clock seed stimulus, GP0 data + GP1 clock output capture",
+  "runs": [
+    {
+      "seed": "12345678",
+      "full_ids_captured": 2,
+      "captured_bits": 328,
+      "exact_match_reference": true,
+      "first_ids": [
+        "0001df0599cd81d6a34d44aa6d049768",
+        "000250ae030c85d0a12858dd7940d8ae"
+      ],
+      "frame_cycles_mean": 3743.0,
+      "reference_first_ids": [
+        "0001df0599cd81d6a34d44aa6d049768",
+        "000250ae030c85d0a12858dd7940d8ae"
+      ]
+    },
+    {
+      "seed": "deadbeef",
+      "full_ids_captured": 2,
+      "captured_bits": 320,
+      "exact_match_reference": true,
+      "first_ids": [
+        "000193ae21f384e9b58f84ec8fae7022",
+        "0002242c6e54818d9814dfa1c4cd6a66"
+      ],
+      "frame_cycles_mean": 3746.0,
+      "reference_first_ids": [
+        "000193ae21f384e9b58f84ec8fae7022",
+        "0002242c6e54818d9814dfa1c4cd6a66"
+      ]
+    }
+  ],
+  "all_match": true
+}

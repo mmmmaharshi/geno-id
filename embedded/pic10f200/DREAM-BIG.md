@@ -107,7 +107,8 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 | Program memory | 183/256 words, 274.5/384 B; 0x00FF untouched | `analysis.json` / `sim-result.json` |
 | GPR memory | 15/16 bytes | `sim-result.json` `gpr_bytes_used: 15` |
 | Boot seeding | 5 seeds distinct, timing-independent, zero fallback | `seed-result.json` |
-| Independent simulator | gpsim RAM 0x10..0x1F equals own simulator | `gpsim-result.json` |
+| Independent full-system emulator | gpsim drives GP2/GP3 seed, captures GP0/GP1 for 2 IDs across 2 seeds; exact reference match; frame cycles 3743/3746 | `gpsim-full-result.json` |
+| Independent core state | gpsim RAM 0x10..0x1F equals own simulator | `gpsim-result.json` |
 | Layout valid | `validate_layout` passes, layout_id `35943b499d66c339f086f24ddd597582` | `analyze.py`, `analysis.json` |
 | Emulator vs reference | 1000/1000 exact matches | `sim-result.json` `exact_match_reference: true` |
 | Version/variant/constraints | 0 violations in 200,000 IDs | `analysis.json` |
@@ -138,5 +139,7 @@ Observed results:
 - `gpasm`: 183 program words used, 73 free, 0 errors, 1 processor warning (header line).
 - `sim.py --ids 1000`: `exact_match_reference: true`, `gpr_bytes_used: 15`, `cycle mean 3741.11`.
 - `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.602205`, `within_h_plus_2: true`.
+
+**Independent full-system run:** `gpsim_full.py` executes the checked-in firmware end-to-end: it drives the 32-bit MSB-first seed on GP2/GP3 with stimulus nodes, logs GPIO writes, captures 128-bit frames from GP0/GP1 for two seeds, and matches the bit-exact reference (frame cycles 3743 and 3746, matching the custom simulator mean 3741.37 within timing rounding).
 
 **Hard limit statement:** full GenoID with arbitrary declarative validation, relations, keyed tags, and a CSPRNG cannot run within 16 B RAM / 384 B flash / no entropy hardware on PIC10F200; that ceiling is stated rather than hidden. The GenoID-PIC profile reaches the achievable exact-layout, entropy-optimal, device-fit target and supersedes the prior state of the art on footprint and target-device reach. Physical silicon benchmarking remains blocked without hardware access.
