@@ -228,6 +228,7 @@ EMIT_LO:
     movf VCNTL,w
     call OUTPUT
     goto NEXTBYTE
+; BEGIN_SHARD_MAP
 EMIT_SHARD:
     call FDR5
     movf FC,w
@@ -236,6 +237,7 @@ EMIT_SHARD:
     iorlw 0x80
     call OUTPUT
     goto NEXTBYTE
+; END_SHARD_MAP
 EMIT_VARIANT:
     movlw 6
     movwf VBIT

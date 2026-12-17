@@ -1,0 +1,32 @@
+{
+  "default": {
+    "supported": true,
+    "program_words": 183
+  },
+  "alternate": {
+    "supported": true,
+    "allowed": [
+      15,
+      2,
+      8,
+      4,
+      6
+    ],
+    "program_words": 206,
+    "program_words_free": 50,
+    "exact_match": true,
+    "shards_seen": [
+      2,
+      4,
+      6,
+      8,
+      15
+    ]
+  },
+  "unsupported": {
+    "supported": false,
+    "reasons": [
+      "shard allowed list must contain exactly 5 distinct values"
+    ]
+  }
+}

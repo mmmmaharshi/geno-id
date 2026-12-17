@@ -10,7 +10,13 @@ From the repo root:
 sh embedded/pic10f200/run.sh
 ```
 
-This runs `gpasm`, the instruction-level `sim.py`, the 200k-ID statistical check, the boot-seed check, and the independent `gpsim` cross-check.
+This runs `gpasm`, the instruction-level `sim.py`, the 200k-ID statistical check, the boot-seed check, the independent `gpsim` cross-check, the host compiler test, and the SOTA benchmark.
+
+Compile a declarative layout (or get explicit unsupported reasons):
+
+```sh
+python3 embedded/pic10f200/compile.py embedded/pic10f200/layout.json --out /tmp/pic-build
+```
 
 Set `GPASM`, `GPUTILS_INCLUDE`, `GPSIM`, and `GPSIM_LIB` if the tools are installed elsewhere.
 

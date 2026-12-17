@@ -58,7 +58,7 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 - **Incremental baseline:** buffering a 16-byte UUID uses all 16 GPR bytes and leaves no state or loop variables; the full Rust core plus validator/relations/SHA cannot fit.
 - **Absolute bar:** fit the exact device limits AND satisfy every declared layout constraint AND keep expected random bits in `[H, H+2)` AND pass a bit-exact simulator check. No lax "approximately fits" claim.
 - **Lever:** prove each invariant and sweep the cases: assemble size, RAM usage, exact layout constraints, FDR entropy bound, 200k distribution.
-- **Stretch target:** a host compiler emitting only the needed decode code per layout under 384 B. Pulled back to one complete hardware profile on `main`; the emitted output is a valid GenoID declarative layout (`layout.json`).
+- **Stretch target:** a host compiler emitting only the needed decode code per layout under 384 B. Built for the supported PIC10F200 profile (`compile.py`, alternate accepted at 206/256 words, unsupported rejected with reasons); emitted output is a valid GenoID declarative layout (`layout.json`).
 - **Method named:** Fast Dice Roller / Knuth-Yao entropy-optimal sampling over a shared bit reservoir, with JSF8 byte generation and a streaming bit-serial output protocol.
 
 ## 4. Invariants and hard limits
@@ -115,6 +115,8 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 | Unique IDs | 200,000/200,000, 0 duplicates | `analysis.json` |
 | Shard balance | chi2=1.92185, df=4 | `analysis.json` |
 | Entropy optimality | E=105.6000, measured=105.602205, gap=1.278 < 2 | `analysis.json` |
+| Host compiler | default 183 words; alternate 206 words exact; unsupported rejected | `compiler-result.json` |
+| SOTA/threat model | explicit footprint comparison and scope, no false security/speed claim | `sota-benchmark.json` |
 
 ### Confidence
 
@@ -137,4 +139,4 @@ Observed results:
 - `sim.py --ids 1000`: `exact_match_reference: true`, `gpr_bytes_used: 15`, `cycle mean 3741.11`.
 - `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.602205`, `within_h_plus_2: true`.
 
-**Hard limit statement:** full GenoID with arbitrary declarative validation, relations, keyed tags, and a CSPRNG cannot run within 16 B RAM / 384 B flash / no entropy hardware on PIC10F200; that ceiling is stated rather than hidden. The GenoID-PIC profile reaches the achievable exact-layout, entropy-optimal, device-fit target and supersedes the prior state of the art on footprint and target-device reach.
+**Hard limit statement:** full GenoID with arbitrary declarative validation, relations, keyed tags, and a CSPRNG cannot run within 16 B RAM / 384 B flash / no entropy hardware on PIC10F200; that ceiling is stated rather than hidden. The GenoID-PIC profile reaches the achievable exact-layout, entropy-optimal, device-fit target and supersedes the prior state of the art on footprint and target-device reach. Physical silicon benchmarking remains blocked without hardware access.

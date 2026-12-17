@@ -265,7 +265,7 @@ def rot4(x):
     return ((x << 4) | (x >> 4)) & 0xFF
 
 
-def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78)):
+def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
     state = list(seed)
     if all(x == 0 for x in state):
         state = [0xF1, 0xEE, 0xEE, 0xEE]
@@ -311,7 +311,7 @@ def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78)):
         row = [cnt >> 8, cnt & 0xFF]
         for _ in range(4):
             row.append(next_bits(8))
-        row.append(0x80 | (fdr5() + 1))
+        row.append(0x80 | allowed[fdr5()])
         row.append(next_bits(8))
         row.append(0x80 | next_bits(6))
         for _ in range(7):
@@ -337,6 +337,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hex", default="genoid_pic10f200.hex")
     ap.add_argument("--asm", default="genoid_pic10f200.asm")
+    ap.add_argument("--layout", default="layout.json")
     ap.add_argument("--ids", type=int, default=256)
     ap.add_argument("--seed", default="12345678")
     ap.add_argument("--json", default="result.json")
@@ -349,11 +350,18 @@ def main():
     sim.run_with_seed(seed, want)
     raw = sim.bytes(args.ids * 16)
     got = [raw[i * 16:(i + 1) * 16] for i in range(args.ids)]
-    ref = reference_ids(args.ids, seed)
+    layout = json.loads(Path(args.layout).read_text())
+    allowed_list = None
+    for f in layout["fields"]:
+        c = f.get("constraint") or {}
+        if f.get("type") != "counter" and c.get("allowed") is not None:
+            allowed_list = c["allowed"]
+            break
+    assert allowed_list is not None and len(allowed_list) == 5
+    ref = reference_ids(args.ids, seed, allowed_list)
     mismatches = [i for i, (x, y) in enumerate(zip(got, ref)) if x != y]
     # Check layout semantics.
-    layout = json.loads(Path("layout.json").read_text())
-    allowed = set(layout["fields"][2]["constraint"]["allowed"])
+    allowed = set(allowed_list)
     shards = [b[6] & 0x0F for b in got]
     counters = [(b[0] << 8) | b[1] for b in got]
     bad_ver = sum(1 for b in got if (b[6] >> 4) != 8)
@@ -379,6 +387,7 @@ def main():
         "bad_counter_step": bad_counter,
         "cycle_budget": {"min": min(per_id), "max": max(per_id), "mean": sum(per_id) / len(per_id)},
         "shards": shards[:32],
+        "allowed": allowed_list,
         "first_ids": [b.hex() for b in got[:4]],
     }
     Path(args.json).write_text(json.dumps(res, indent=2) + "\n")

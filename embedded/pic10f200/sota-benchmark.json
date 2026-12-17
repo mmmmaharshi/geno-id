@@ -1,0 +1,65 @@
+{
+  "ours": {
+    "target": "Microchip PIC10F200 (16 B SRAM, 256 x 12-bit flash, 4 MHz, 1 MIPS)",
+    "program_words": 183,
+    "program_bytes_12bit": 274.5,
+    "flash_budget_bytes": 384,
+    "gpr_bytes": 15,
+    "gpr_budget_bytes": 16,
+    "cycles_per_id": 3741.3743743743744,
+    "seconds_per_id_at_1mips": 0.0037413743743743744,
+    "ids_per_second_at_1mips": 267.28145861297776,
+    "layout_valid": true,
+    "layout_id": "35943b499d66c339f086f24ddd597582",
+    "exact_match_reference": true,
+    "entropy_gap_bits": 1.2780719051126255,
+    "within_h_plus_2": true,
+    "boot_seed": "external 32-bit seed on GP2/GP3, MSB-first; all-zero rejected",
+    "compiler_accepts_alternate_layout": true,
+    "compiler_rejects_unsupported": true
+  },
+  "sota": [
+    {
+      "name": "bkwoka/UUIDv7",
+      "device": "AVR (ATmega328 / similar); ESP32/RP2040 variants",
+      "flash_bytes": 1536,
+      "ram_bytes": 88,
+      "seconds_per_uuid": 6e-05,
+      "layout": "fixed RFC 9562 v7/v4; no declarative fields",
+      "fits_pic10f200": false,
+      "source": "https://github.com/bkwoka/UUIDv7 (README performance table; accessed 2026-12-18)"
+    },
+    {
+      "name": "Rosten 8bit_rng",
+      "device": "PIC12F675 (1 KB flash, 64 B RAM)",
+      "flash_bytes": null,
+      "ram_bytes": 4,
+      "seconds_per_uuid": null,
+      "layout": "32-bit PRNG only; no UUID layout, constraints, or streaming codec",
+      "fits_pic10f200": false,
+      "source": "https://github.com/edrosten/8bit_rng (accessed 2026-12-18)"
+    }
+  ],
+  "comparison": {
+    "flash_ratio_vs_avr_uuidv7": 5.595628415300546,
+    "ram_ratio_vs_avr_uuidv7": 5.866666666666666,
+    "speed_ratio_vs_avr_uuidv7": 0.016036887516778668,
+    "pic10f200_avr_uuidv7_fits": false,
+    "supersedes_claim": "device reach and footprint: first verified RFC 9562 v8 GenoID profile on PIC10F200; not speed or cryptographic security"
+  },
+  "threat_model": {
+    "in_scope": [
+      "conditional exact uniform distribution on the admissible set given fixed counter and independent uniform seed bytes",
+      "deterministic replay for a fixed seed",
+      "resource limits 16 B GPR and 256 twelve-bit program words",
+      "boot seed protocol timing independence and zero-seed rejection"
+    ],
+    "out_of_scope": [
+      "CSPRNG or side-channel resistance: PIC10F200 has no entropy hardware and uses JSF8",
+      "same seed repeats across resets; host must provide fresh seed",
+      "full arbitrary GenoID layouts, relations, tags, and host compiler beyond the supported profile",
+      "physical silicon measurement (no hardware in this environment)"
+    ],
+    "guard_metric": "no speed or security superiority is claimed; footprint/device-reach claim only"
+  }
+}
