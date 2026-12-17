@@ -1383,7 +1383,7 @@ def rust_bounded_u128(src, n):
 
 
 def gen_joint(layout_name):
-    """Joint mode: one mixed-radix index plus one filler draw."""
+    """Joint mode: one mixed-radix index over constrained fields and filler."""
     layout = complete_layout(SHIPPED_LAYOUTS[layout_name])
     fields = layout["fields"]
     src = RustSeeded(SEED0, SEED1)
@@ -1448,14 +1448,16 @@ def gen_joint(layout_name):
                 write_bits(buf, f["start"], f["length"], tick & ((1 << f["length"]) - 1))
             elif f["type"] == "fixed":
                 write_bits(buf, f["start"], f["length"], f.get("value") or 0)
-        j = 0 if product == 1 else rust_bounded_u128(src, product)
+        r = sum(1 for c in covered if not c)
+        domain = product << r
+        index = 0 if domain == 1 else rust_bounded_u128(src, domain)
+        j = index % product
+        filler = index // product
         for f, n, allowed, lo in joint:
             idx = j % n
             j //= n
             v = allowed[idx] if allowed else lo + idx
             write_bits(buf, f["start"], f["length"], v)
-        r = sum(1 for c in covered if not c)
-        filler = 0 if r == 0 else rust_bounded_u128(src, 1 << r)
         k = 0
         for pos in range(128):
             if not covered[pos]:

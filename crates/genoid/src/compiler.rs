@@ -638,14 +638,24 @@ fn ceil_log2(c: u64) -> usize {
     }
 }
 
-/// Birthday-bound residual bits for n_ids at collision probability tau.
+/// Conservative residual bits for n_ids at collision probability tau.
+///
+/// Uses the union bound p <= n(n-1) / 2^(r+1): choosing the smallest r with
+/// 2^r >= n(n-1) / (2 tau) guarantees p <= tau for every n >= 2.
 pub fn required_residual(n_ids: u64, tau: f64) -> usize {
-    if n_ids < 2 || tau <= 0.0 || tau >= 1.0 {
+    if n_ids < 2 || !(tau > 0.0 && tau < 1.0) {
         return 0;
     }
-    let nn = (n_ids as f64) * ((n_ids - 1) as f64);
-    let r = nn.log2() - (2.0 * tau).log2();
-    r.ceil().max(0.0) as usize
+    let pairs = (n_ids as f64) * ((n_ids - 1) as f64);
+    let ratio = pairs / (2.0 * tau);
+    if ratio <= 1.0 {
+        return 0;
+    }
+    let mut r = ratio.log2().ceil().max(0.0) as usize;
+    while r < 128 && (2.0_f64).powi(r as i32) < ratio {
+        r += 1;
+    }
+    r
 }
 
 fn skip_forced(mut cursor: usize, width: usize) -> usize {

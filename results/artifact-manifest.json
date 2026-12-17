@@ -387,7 +387,7 @@
     },
     "sec_joint_sampler": {
       "section": "Implementation (Section 3.2) and repair cost (Section 5.2)",
-      "claim": "Joint sampler: one mixed-radix index over the constrained fields plus one filler draw; 16.0/24.0/16.0 bytes per ID vs 55.7/71.7/40.0 for the two-parent path; 2.1-2.7x throughput; 0 collisions and 200k version checks per layout",
+      "claim": "Joint sampler: one mixed-radix index over the constrained fields and filler; 8.0/16.0/16.0 bytes per ID vs 55.7/71.7/40.0 for the two-parent path; 1.9-3.3x throughput; 0 collisions and 200k version checks per layout",
       "artifact": "results/joint-sampler.json",
       "command": "cargo run -q --release -p genoid-export -- --paper-harness=joint --rows=200000 --trials=5 --out=results/joint-sampler.json",
       "verified": true,

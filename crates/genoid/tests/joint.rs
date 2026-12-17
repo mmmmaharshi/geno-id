@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use genoid::{
-    bounded_u64, complete_layout, dbkey_layout, eventsourcing_layout, multitenant_layout,
-    read_field_u64, uuid_to_bytes, Constraint, Entropy, FieldType, JointGenerator, SeededRng,
-    StructuredGenerator, V8Field, V8Layout,
+    bounded_u64, dbkey_layout, eventsourcing_layout, multitenant_layout, read_field_u64,
+    uuid_to_bytes, Constraint, Entropy, FieldType, JointGenerator, SeededRng, StructuredGenerator,
+    V8Field, V8Layout,
 };
 
 struct CountingEntropy<E> {
@@ -70,13 +70,25 @@ fn word_for(n: u64, j: u64) -> u64 {
     panic!("no word for n={n} j={j}");
 }
 
-fn small_layout() -> V8Layout {
-    complete_layout(
-        "joint-small",
-        vec![
+fn fixed_field(name: &str, start: usize, length: usize) -> V8Field {
+    V8Field {
+        name: name.into(),
+        start,
+        length,
+        ftype: FieldType::Fixed,
+        constraint: None,
+        value: Some(0),
+    }
+}
+
+fn bounded_bijection_layout() -> V8Layout {
+    V8Layout {
+        name: "joint-bijection".into(),
+        fields: vec![
+            fixed_field("prefix", 0, 48),
             V8Field {
                 name: "a".into(),
-                start: 0,
+                start: 52,
                 length: 4,
                 ftype: FieldType::Shard,
                 constraint: Some(Constraint {
@@ -87,7 +99,7 @@ fn small_layout() -> V8Layout {
             },
             V8Field {
                 name: "b".into(),
-                start: 4,
+                start: 56,
                 length: 4,
                 ftype: FieldType::Shard,
                 constraint: Some(Constraint {
@@ -96,13 +108,14 @@ fn small_layout() -> V8Layout {
                 }),
                 value: None,
             },
+            fixed_field("tail", 66, 62),
         ],
-    )
+    }
 }
 
 #[test]
-fn joint_constrained_decode_is_a_bijection() {
-    let layout = small_layout();
+fn joint_combined_index_decode_is_a_bijection() {
+    let layout = bounded_bijection_layout();
     let f_a = layout
         .fields
         .iter()
@@ -116,17 +129,68 @@ fn joint_constrained_decode_is_a_bijection() {
         .unwrap()
         .clone();
     let mut seen = HashSet::new();
-    for j in 0..15u64 {
-        let mut queue = word_for(15, j).to_le_bytes().to_vec();
-        queue.extend_from_slice(&[0u8; 16]);
-        let mut gen = JointGenerator::new(layout.clone(), ScriptedBytes::new(queue)).unwrap();
+    for k in 0..240u64 {
+        let word = word_for(240, k);
+        let mut gen = JointGenerator::new(
+            layout.clone(),
+            ScriptedBytes::new(word.to_le_bytes().to_vec()),
+        )
+        .unwrap();
         let id = gen.next_at(0);
         let bytes = uuid_to_bytes(&id).unwrap();
         let a = read_field_u64(&bytes, &f_a);
         let b = read_field_u64(&bytes, &f_b);
-        assert!(seen.insert((a, b)), "duplicate pair at j={j}");
+        let filler = (bytes[7] & 0x0f) as u64;
+        assert!(seen.insert((a, b, filler)), "duplicate at k={k}");
     }
-    assert_eq!(seen.len(), 15);
+    assert_eq!(seen.len(), 240);
+}
+
+#[test]
+fn shipped_constrained_products_decode_bijectively() {
+    let cases = [
+        ("dbkey", dbkey_layout(), vec!["shard"], 5u128, 50u32),
+        (
+            "multitenant",
+            multitenant_layout(),
+            vec!["tenant", "region"],
+            32u128,
+            102u32,
+        ),
+    ];
+    for (name, layout, names, product, filler_bits) in cases {
+        let fields: Vec<V8Field> = names
+            .iter()
+            .map(|n| layout.fields.iter().find(|f| &f.name == n).unwrap().clone())
+            .collect();
+        let domain = product << filler_bits;
+        let mut seen = HashSet::new();
+        for k in 0..product {
+            let bytes = if domain <= u64::MAX as u128 {
+                word_for(domain as u64, k as u64).to_le_bytes().to_vec()
+            } else {
+                let mut b = [0u8; 16];
+                b[..8].copy_from_slice(&(k as u64).to_le_bytes());
+                b.to_vec()
+            };
+            let has_counter = layout.fields.iter().any(|f| f.ftype == FieldType::Counter);
+            let mut queue = if has_counter {
+                vec![0u8; 8]
+            } else {
+                Vec::new()
+            };
+            queue.extend_from_slice(&bytes);
+            let mut gen = JointGenerator::new(layout.clone(), ScriptedBytes::new(queue)).unwrap();
+            let id = gen.next_at(0);
+            let raw = uuid_to_bytes(&id).unwrap();
+            let vals: Vec<u128> = fields
+                .iter()
+                .map(|f| genoid::get_field_value(&raw, f))
+                .collect();
+            assert!(seen.insert(vals), "{name}: duplicate at k={k}");
+        }
+        assert_eq!(seen.len() as u128, product, "{name}: product size");
+    }
 }
 
 #[test]
@@ -158,13 +222,22 @@ fn joint_sampler_accounts_for_fewer_bytes() {
             let _ = two.next_at(1_700_000_000_000);
         }
         let two_bytes = two_count.get();
+        let avg = joint_bytes as f64 / n as f64;
+        let two_avg = two_bytes as f64 / n as f64;
         assert!(
-            joint_bytes < two_bytes,
-            "{name}: joint {joint_bytes} !< two-parent {two_bytes}"
+            avg < two_avg,
+            "{name}: joint {avg:.2} B/id, two-parent {two_avg:.2} B/id"
         );
+        if name != "dbkey" {
+            assert!(avg <= 16.1, "{name}: joint {avg:.2} B/id above 16");
+        } else {
+            assert!(
+                (7.9..9.0).contains(&avg),
+                "{name}: joint {avg:.2} B/id outside 8-byte draw band"
+            );
+        }
         println!(
-            "{name}: joint {:.2} B/id, two-parent {:.2} B/id",
-            joint_bytes as f64 / n as f64,
+            "{name}: joint {avg:.2} B/id, two-parent {:.2} B/id",
             two_bytes as f64 / n as f64
         );
     }

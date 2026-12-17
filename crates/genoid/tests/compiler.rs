@@ -20,12 +20,25 @@ fn spec(name: &str, role: Role, cardinality: u64, weight: u64) -> FieldSpec {
 }
 
 #[test]
-fn required_residual_is_the_birthday_bound() {
+fn required_residual_is_a_conservative_birthday_bound() {
     assert_eq!(required_residual(1, 0.01), 0);
     assert_eq!(required_residual(0, 0.01), 0);
     assert_eq!(required_residual(2_000_000, 0.0), 0);
+    assert_eq!(required_residual(2, 0.5), 1);
     assert_eq!(required_residual(2_000_000, 0.01), 48);
     assert!(required_residual(1_000_000_000, 0.01) > required_residual(2_000_000, 0.01));
+    for &n in &[2u64, 3, 10, 100, 10_000] {
+        for &tau in &[0.001, 0.01, 0.5, 0.9] {
+            let r = required_residual(n, tau);
+            let space = 2f64.powi(r as i32);
+            let mut no_collision = 1.0f64;
+            for i in 0..n {
+                no_collision *= 1.0 - (i as f64) / space;
+            }
+            let p = 1.0 - no_collision;
+            assert!(p <= tau + 1e-12, "n={n} tau={tau} r={r} p={p}");
+        }
+    }
 }
 
 fn tenant_workload() -> Workload {

@@ -46,7 +46,7 @@
 \maketitle
 
 \begin{abstract}
-Distributed systems need identifiers that carry application structure such as shard, tenant, and monotonic sequence, but the 2024 version-eight identifier standard leaves its free bits undefined and existing generators fix widths and positions by hand. This paper presents GenoID, a declarative framework in which a layout declares typed, constrained fields. One shared repair algorithm fills every allowed-set and range field exactly uniformly, and a tick-keyed counter enforces monotonicity. A workload-driven planner sizes the fields from an observed-cardinality trace and orders them by Smith's rule. Repair runs in time linear in the number of constrained fields, with a geometric per-field tail whose rejection ratio is at most one half, against whole-candidate rejection with no per-run bound. Cross-field relations and a keyed derived tag extend the same construction with a controllable integrity trade-off. The paper gives two exact modes. A compatibility mode composes two repaired parents. A joint mode draws one mixed-radix index over the constrained fields and one filler draw, and both maps are bijections, so it is exactly uniform. The joint mode consumes 16 to 24 bytes per identifier against 40 to 72, at 2.1 to 2.7 times the throughput. A plain buffer matches the legacy pool at half the bytes per identifier, so the pool is not load-bearing. Evaluation includes a conformance suite, a machine-checked core model, statistical randomness checks, cross-language byte identity, a nine-job browser matrix, a prefix-scan win on tenant-heavy and Zipfian traces, and parity with per-layout direct construction while remaining exactly uniform.
+Distributed systems need identifiers that carry shard, tenant, and sequence structure, but the 2024 version-eight identifier standard leaves its free bits undefined and generators fix widths by hand. This paper presents GenoID, a declarative framework in which a layout declares typed, constrained fields. One shared repair algorithm fills every allowed-set and range field exactly uniformly, and a tick-keyed counter enforces monotonicity within a generator. A workload-driven planner sizes the fields from a seeded query trace and orders them by Smith's rule. Repair is expected linear in the constrained fields, with a geometric per-field tail whose rejection ratio is at most one half, against unbounded whole-candidate rejection. Cross-field relations and a keyed tag extend the construction with a controllable integrity trade-off. The paper gives two exact modes. A compatibility mode composes two repaired parents. A joint mode draws one mixed-radix index over the constrained fields and the filler together, and the decode is a bijection, so it is exactly uniform conditional on the fixed clock and counter state. On the shipped layouts it consumes 8 to 16 bytes per identifier against 40 to 72, at 1.9 to 3.3 times throughput. A plain 16-byte buffer uses half the legacy pool's 34 bytes per identifier and matches its throughput, so the pool is not load-bearing. Evaluation includes a conformance suite, a machine-checked core model, statistical randomness checks, cross-language byte identity, a nine-job browser matrix, a prefix-scan win on tenant-heavy and Zipfian traces, and parity with per-layout direct construction while remaining exactly uniform.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -56,13 +56,13 @@ exact sampling, identifier generation, relational constraints, sharding, workloa
 \section{Introduction}
 \IEEEPARstart{R}{FC}~9562, published in 2024, reserves 122 bits of a version-8 UUID for application structure but specifies no algorithm to fill them~\cite{4}. In practice, teams either hand-code a fixed layout (a timestamp, a shard, a counter) or keep structure beside the key in a composite index. The first choice is convenient but rigid: the layout lives in code, field widths are chosen by hand, and admissible values are checked after the fact. The second keeps the identifier random but moves routing and tenancy outside the key, where every boundary crossing must carry a tuple and every reader must agree on its encoding.
 
-This paper asks what a declarative layout must guarantee so that a generator can fill it correctly, portably, and with a known byte cost. The answer has four parts: a typed layout with validation; an exact repair operator for allowed sets, ranges, and monotonic fields; an exact joint sampler that removes per-field redraws and parent buffers; and a set of relational and derived constraints that extend the same construction. The result is a system, not a single algorithm.
+This paper asks what a declarative layout must guarantee so that a generator can fill it correctly, portably, and with a known byte cost. The answer has six parts: a typed layout with validation; an exact repair operator for allowed sets, ranges, and monotonic fields; an exact joint sampler that removes per-field redraws and parent buffers; relational and derived constraints that extend the same construction; a workload-driven planner; and a verification and reproducibility suite. The result is a system, not a single algorithm.
 
 \subsection{Contributions}
 \begin{enumerate}
   \item \textbf{Declarative v8 layouts.} A layout declares ordered fields with offset, width, type, and an optional allowed set, range, or monotonic flag. Validation rejects overlaps, forced-bit coverage, out-of-width values, empty sets, and illegal monotonicity before generation. One shared construction serves every declaration.
   \item \textbf{Exact bounded-draw repair.} A candidate keeps an already-admissible value, otherwise it draws an index exactly uniformly from the admissible set. The keep-plus-redraw identity gives probability $1/m$ for every admissible value, with no divisibility condition. Repair runs in expected $O(k)$ for $k$ constrained fields; the only loop is the bounded draw, whose rejection ratio is below one half, so the per-field tail is geometric. Whole-candidate rejection has no per-run bound.
-  \item \textbf{An entropy-optimal joint mode.} The joint mode draws one exact index over the product of the constrained domains and one exact draw for all remaining bits. Mixed-radix divmod decodes the fields, and run-wise shifts place the filler. Both maps are bijections, so the output is exactly uniform. On the shipped layouts it consumes 16--24 bytes per identifier against 40--72 for the two-parent mode, at $2.1$--$2.7\times$ throughput.
+  \item \textbf{An entropy-optimal joint mode.} The joint mode draws one exact index over the product of the constrained domains and the filler space, and mixed-radix divmod recovers the fields and the remaining bits. The decode is a bijection, so the output is exactly uniform conditional on the fixed clock and counter state. On the shipped layouts it consumes 8--16 bytes per identifier against 40--72 for the two-parent mode, at $1.9$--$3.3\times$ throughput.
   \item \textbf{Relational and derived constraints.} An arbitrary relation over a group of fields is sampled exactly with one uniform draw; a keyed derived field adds a $2^{-t}$ forgery bound. Per-field and packed-group results are the Cartesian, tag-free special case. A conjunction of relations forms a factor graph: bounded treewidth is exactly samplable, unbounded treewidth is \#P-hard.
   \item \textbf{Workload-driven placement.} The planner sizes fields from a collision budget and orders them by Smith's rule. On a 200k-row SQLite table a tenant-heavy trace wins $4.3\times$; at 4096 tenants the planned order wins $130\times$; under a Zipfian trace it wins $12.6\times$ on a matched probe and $7.4\times$ on the hottest tenant.
   \item \textbf{Verification and reproducibility.} The deterministic core is machine-checked in Lean (229 theorems, no axioms beyond \texttt{propext} and \texttt{Quot.sound}); bounded draws are model-checked with Kani; a TLA$^+$ model checks the relational sampler's support and count; exhaustive preimage checks cover the shipped repair. Sixteen golden streams (16{,}000 identifiers), including six from the shipped generators, regenerate byte-for-byte in an independent Python implementation. Evaluation adds statistical suites, a nine-job browser matrix, and database locality.
@@ -80,7 +80,7 @@ The paper is deliberately scoped. It does not claim that embedding structure is 
 UUIDs began as RFC~4122 (versions 1--5) and were obsoleted by RFC~9562 in 2024, which adds versions 6, 7, and 8~\cite{4}. Version 4 carries 122 random bits but lacks order. Version 7 prepends a 48-bit millisecond timestamp for index locality~\cite[\S5.7]{4}. Version 8 is explicitly experimental: the RFC fixes the version and variant bits and leaves the other 122 bits to the implementation, with no creation algorithm~\cite[\S5.8]{4}. GenoID fills that space; it does not replace the standard.
 
 \subsection{Structured and time-ordered identifiers}
-RFC~9562 surveys sixteen prior implementations~\cite{4}. ULID~\cite{5} and KSUID~\cite{6} combine a timestamp with a random payload. Snowflake~\cite{7} combines time, worker, and sequence. TypeID~\cite{8} adds a type prefix to a UUIDv7 body. MongoDB ObjectId embeds a timestamp, a process value, and a counter. Database-oriented designs such as ShardingID, TiDB \texttt{AUTO\_RANDOM}~\cite{20}, CockroachDB hash-sharded indexes~\cite{19}, and SQL Server \texttt{NEWSEQUENTIALID}~\cite{21} establish that time, shard, worker, and sequence fields are old art. Microshard~\cite{14} is the closest public v8 design: a fixed 54-bit microsecond timestamp, a 32-bit shard, and 36 random bits, with zero-lookup routing. The steganographic prior art~\cite{11} embeds one encrypted timestamp. Source-Known Identifiers~\cite{26} proposes three fixed tiers. All of these are fixed, hand-coded layouts; none exposes a declarative language with per-field repair.
+RFC~9562 surveys sixteen prior implementations~\cite{4}. ULID~\cite{5} and KSUID~\cite{6} combine a timestamp with a random payload. Snowflake~\cite{7} combines time, worker, and sequence. TypeID~\cite{8} adds a type prefix to a UUIDv7 body. MongoDB ObjectId embeds a timestamp, a process value, and a counter~\cite{33}. Database-oriented designs such as TiDB \texttt{AUTO\_RANDOM}~\cite{20}, CockroachDB hash-sharded indexes~\cite{19}, and SQL Server \texttt{NEWSEQUENTIALID}~\cite{21} establish that time, shard, worker, and sequence fields are old art; B-tree index locality~\cite{34,35} explains why their order matters. Microshard~\cite{14} is the closest public v8 design: a fixed 54-bit microsecond timestamp, a 32-bit shard, and 36 random bits, with zero-lookup routing. The steganographic prior art~\cite{11} embeds one encrypted timestamp. Source-Known Identifiers~\cite{26} proposes three fixed tiers. All of these are fixed, hand-coded layouts; none exposes a declarative language with per-field repair.
 
 \subsection{Constrained generation and repair}
 Property-based testing established generators from executable properties~\cite{15}. Claessen, Dureg{\aa}rd, and Pa{\l}ka generate constrained random data with a uniform target~\cite{16}. Type-guided repair~\cite{17} and the search for constrained random generators~\cite{18} are the closest conceptual precedents: they repair or synthesize generators for arbitrary predicates. GenoID differs in object and guarantee: it projects a fixed-width field into a declared admissible set inside a bit layout, with an exact bounded draw and a byte budget. It does not solve arbitrary predicates or synthesize a generator from a proof obligation.
@@ -88,25 +88,25 @@ Property-based testing established generators from executable properties~\cite{1
 Schema languages~\cite{25} validate after the fact. GenoID's repair pass is the generator: a declared layout is checked once, then every emitted value satisfies it by construction. The cost of this choice is visible: the two-parent mode spends bytes on parents and repair, and the joint mode spends arithmetic on divmod and bit placement.
 
 \subsection{Exact sampling and factor graphs}
-Exact discrete sampling from a range is classical; multiply-high with rejection is the practical primitive~\cite{27}. The joint mode is a mixed-radix specialization of the free-component bijection: one uniform index over a product, decoded by divmod. Relations over several fields form a factor graph. Variable elimination gives exact counting and sampling at bounded treewidth~\cite{31}; unbounded treewidth is \#P-hard~\cite{32}. GenoID uses this characterization to state when an exact joint sampler exists and when it does not.
+Exact discrete sampling from a range is classical; multiply-high with rejection is the practical primitive~\cite{27}. The joint mode is a mixed-radix specialization of the free-component bijection: one uniform index over a product, decoded by divmod. Relations over several fields form a factor graph. Variable elimination gives exact counting and sampling at bounded treewidth~\cite{31}, with the counting-to-sampling reduction as the classical bridge~\cite{36}; unbounded treewidth is \#P-hard~\cite{32}. GenoID uses this characterization to state when an exact joint sampler exists and when it does not.
 
 \subsection{Positioning}
-Table~\ref{tab:novelty} separates the contribution. Fixed-layout systems embed structure but do not provide declarative fields, exact joint repair, or a keyed tag. Constrained generators provide predicates without an identifier layout or a byte model. GenoID is an integration: the individual ingredients are known, the combination and its exactness, byte, and reproducibility contract are the contribution.
+Table~\ref{tab:novelty} separates the contribution. Fixed-layout systems embed structure but do not provide declarative fields, exact joint repair, or a keyed tag. Constrained generators provide predicates without an identifier layout or a byte model. GenoID is an integration: the individual ingredients are known, the combination and its exactness, byte, and reproducibility contract are the contribution. The prior-art search covers RFC 9562, fixed and time-ordered identifier schemes, constrained generators, exact sampling, and factor graphs through September 2026 using public RFC, repository, arXiv, and DOI indexes; it is bounded, not systematic.
 
 \begin{table*}[t]
-\caption{Feature comparison. ``Layout'' is a declarative multi-field v8 layout; ``Field'' exact per-field admissible draws; ``Joint'' an entropy-optimal joint draw; ``Relation'' exact cross-field joint draws; ``Tag'' a keyed derived integrity field; ``Proof'' machine-checked or exhaustive exactness evidence.}
+\caption{Feature comparison. ``Layout'' is a declarative multi-field v8 layout; ``Field'' exact per-field admissible draws; ``Joint'' an entropy-optimal joint draw; ``Relation'' exact cross-field joint draws; ``Tag'' a keyed derived integrity field; ``Evidence'' machine-checked or exhaustive exactness evidence.}
 \label{tab:novelty}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcccccc@{}}
 \hline
-\textbf{Scheme} & \textbf{Layout} & \textbf{Field} & \textbf{Joint} & \textbf{Relation} & \textbf{Tag} & \textbf{Proof} \\
+\textbf{Scheme} & \textbf{Layout} & \textbf{Field} & \textbf{Joint} & \textbf{Relation} & \textbf{Tag} & \textbf{Evidence} \\
 \hline
 RFC 9562 v4~\cite{4} & -- & -- & -- & -- & -- & -- \\
 RFC 9562 v7~\cite{4} & fixed & -- & -- & -- & -- & -- \\
 Fixed v8 prior art~\cite{14}; v4-compatible~\cite{11} & fixed & -- & -- & -- & -- & -- \\
 ULID, KSUID, Snowflake, TypeID, ObjectId~\cite{5,6,7,8} & fixed & -- & -- & -- & -- & -- \\
 Source-Known IDs~\cite{26} & fixed & -- & -- & -- & -- & -- \\
-Constrained generators~\cite{15,16,17,18} & -- & arbitrary & -- & possible & -- & -- \\
+Constrained generators~\cite{15,16,17,18} & -- & -- & -- & possible & -- & -- \\
 GenoID & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
 \hline
 \end{tabular}
@@ -117,15 +117,15 @@ GenoID & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \check
 \subsection{Layout language}
 A layout is a named list of fields. Each field has a name, a start bit, a width, a type, and an optional constraint. Bit 0 is the most significant bit of byte 0; values are read and written most-significant-bit first. Bits 48--51 are the version nibble and must be 8; bits 64--65 are the variant and must be 10. No field may cover a forced bit.
 
-The supported types are \texttt{timestamp-ms}, \texttt{timestamp-us}, \texttt{counter}, \texttt{shard}, \texttt{node}, \texttt{process}, \texttt{fixed}, and \texttt{random}. A constraint carries an allowed set, a minimum, a maximum, or a monotonic flag. Validation rejects duplicate names, out-of-range offsets, overlaps, forced-bit coverage, out-of-width values, empty allowed sets, monotonicity on a non-counter, counters without monotonicity, timestamp constraints, and layouts with more than 64 fields. The validator is the contract: a valid layout is in range, reserves the forced bits, and is pairwise disjoint.
+The supported types are \texttt{timestamp-ms}, \texttt{timestamp-us}, \texttt{counter}, \texttt{shard}, \texttt{node}, \texttt{process}, \texttt{fixed}, \texttt{random}, \texttt{mac}, and \texttt{encrypted}. A layout may declare at most one 32- or 64-bit \texttt{mac} field and encrypted fields of at most 64 bits; both are populated by the keyed operations in Section~\ref{sec:security} and carry no constraint. A constraint carries an allowed set, a minimum, a maximum, or a monotonic flag. Validation rejects duplicate names, out-of-range offsets, overlaps, forced-bit coverage, out-of-width values, empty allowed sets, monotonicity on a non-counter, counters without monotonicity, timestamp constraints, and layouts with more than 64 fields. The validator is the contract: a valid layout is in range, reserves the forced bits, and is pairwise disjoint.
 
-A layout is completed by filling every unassigned bit with a random field. Completion makes the layout total: every bit is either typed, constrained, or random, so a generator never has to invent a default. The completed layout is the unit of validation and of the byte accounting in Section~\ref{sec:joint}.
+A layout is completed by filling every unassigned bit with a random field. Completion makes the layout total: every bit is either typed, constrained, or random, so a generator never has to invent a default. The completed layout is the unit of validation and of the byte accounting in Section~\ref{sec:joint}. A 16-byte layout identifier is the leading half of SHA-256 over the canonical declaration; a keyed registry maps identifiers and names to declarations, and a migration planner classifies old and new declarations as identical, read-compatible, or incompatible. A layout may also declare a fixed version field in band.
 
 \subsection{Two exact generation modes}
 \label{sec:modes}
 The two-parent mode is the compatibility path. It draws two 16-byte parents and an 8-byte selector, writes typed fields into both parents, repairs both parents and the composed child, and stamps the version and variant. The mode is byte-for-byte reproducible and is the path pinned by the historical golden streams. Its cost is 40 bytes plus repair draws; the measured average on the shipped layouts is 40--72 bytes per identifier.
 
-The joint mode is the entropy-optimal path. It draws one bounded index over the product of the constrained domains and one bounded draw for the remaining bits. The index is decoded by mixed-radix divmod in declaration order; the filler is placed by run-wise shifts. Both maps are bijections, so the output is exactly uniform on the admissible set. Section~\ref{sec:joint} gives the construction and Table~\ref{tab:joint} the cost.
+The joint mode is the entropy-optimal path. It draws one bounded index over the product of the constrained domains and the filler space together. Mixed-radix divmod recovers the constrained values and the filler, and run-wise shifts place the filler bits. The decode is a bijection, so the output is exactly uniform on the admissible set conditional on the fixed clock and counter state. Section~\ref{sec:joint} gives the construction and Table~\ref{tab:joint} the cost. For a completed layout, each parent field after repair is exact uniform on its admissible set by Eq.~\eqref{eq:keep}, the selector chooses one of two independent uniforms, and the child repair leaves admissible fields unchanged; the selector composition map is machine-checked as a bijection on parent fibers, so the compatibility mode is also exact on completed layouts.
 
 The two modes share the counter, the clock, the version stamp, and the layout validator. A caller chooses the mode; the compatibility mode remains the default for streams whose bytes are already pinned.
 
@@ -166,11 +166,11 @@ Whole-candidate rejection is the alternative. For $k$ independent fields with de
 \Pr[T>3ck]\le 3k2^{-c},
 \label{eq:tail}
 \end{equation}
-while whole-candidate rejection at density $d$ has $\Pr[T>t]=(1-d^k)^t$. At $d=1/64$ and $k=6$, even $10^{10}$ draws succeed with probability about $0.86$. The difference is the tail, not the exponent: per-field rejection is also $O(k)$ in expectation, but its tail is geometric with rate $d^k$ rather than one half.
+while whole-candidate rejection at density $d$ has $\Pr[T>t]=(1-d^k)^t$. At $d=1/64$ and $k=6$, even $10^{10}$ draws fail with probability about $0.86$, so success probability is about $0.135$. Whole-candidate rejection is also $O(d^{-k})$ in expectation, but its tail is geometric with rate $d^k$, whereas the per-field repair draws have rejection ratio below one half.
 
 \subsection{Counter and clock}
 \label{sec:counter}
-A monotonic counter has width $\ell$ and maximum $M=2^\ell-1$. On first use it is initialized uniformly in $[0,M/2]$. Each identifier increments every counter; on exhaustion the generator advances the tick by one and resets the counters to zero. The clock is clamped: the tick is $\max(\text{now},\text{last})$, so a backwards host clock cannot move the sequence backwards. The counter is predictable within a tick by design; it carries order and uniqueness, not secrecy.
+A monotonic counter has width $\ell$ and maximum $M=2^\ell-1$. On first use it is initialized uniformly in $[0,\lfloor M/2\rfloor]$. Each identifier increments every counter; on exhaustion the generator advances the tick by one and resets the counters to zero. The clock is clamped: the tick is $\max(\text{now},\text{last})$, so a backwards host clock cannot move the sequence backwards. The counter is predictable within a tick by design; it carries order and uniqueness, not secrecy.
 
 \textbf{Lemma (tick-keyed counter).}\label{lem:counter}
 Within a generator, the pair (tick, counter) is non-decreasing across calls, and the counter resets only when the tick advances.
@@ -190,28 +190,28 @@ A(L)=\{&x:x_i\in A_i,\ x_G\in R,\\
 \end{equation}
 One uniform draw over $R$, uniform draws elsewhere, and $d=f_d(\cdot)$ define a map
 \begin{equation}
-\varphi:R\times\prod_{i\notin G}A_i\times\{0,1\}^r\to A(L)
+\varphi:R\times\prod_{i\notin G\cup D}A_i\times\{0,1\}^r\to A(L)
 \end{equation}
-that is injective (disjoint fields can be read back) and surjective (every admissible identifier has its tuple, field values, and free bits). A bijection preserves uniformity, so the output is uniform on $A(L)$ and
+that is injective (disjoint fields can be read back) and surjective (every admissible identifier has its tuple, field values, and free bits). Derived fields are deterministic functions of the free fields, not independent coordinates, so they are excluded from the product and from the filler. A bijection preserves uniformity, so the output is uniform on $A(L)$ and
 \begin{equation}
-|A(L)|=|R|\cdot\prod_{i\notin G}|A_i|\cdot2^r.
+|A(L)|=|R|\cdot\prod_{i\notin G\cup D}|A_i|\cdot2^r.
 \end{equation}
-A $t$-bit keyed tag costs $t$ bits of collision space and gives forgery probability $2^{-t}$ and tamper detection $1-2^{-t}$; replay is outside the tag and needs a nonce or freshness channel.
+A $t$-bit keyed tag costs $t$ bits of collision space and gives forgery probability at most $q2^{-t}$ after $q$ queries and tamper detection $1-2^{-t}$; replay is outside the tag and needs a nonce or freshness channel.
 
-A conjunction of relations is a factor graph. At treewidth $w$, variable elimination computes the completion counts and samples exactly in $O(n d^{w+1})$ time and $O(n d^w)$ space. At unbounded treewidth, exact counting and sampling are \#P-hard: proper 3-coloring of a 3-regular graph is \#P-complete and encodes as a three-field relation. The practical reading is simple: per-field and packed-group layouts have treewidth zero or one and are always exact; overlapping relations are exact when the graph is thin and are rejected or approximated when it is not.
+A conjunction of relations is a factor graph. At treewidth $w$, variable elimination computes the completion counts and samples exactly in $O(n d^{w+1})$ time and $O(n d^w)$ space. At unbounded treewidth, exact counting and sampling are \#P-hard~\cite{32}: proper 3-coloring of a 3-regular graph is \#P-complete and encodes as binary inequality constraints over three-valued vertex fields. Per-field and packed-group layouts have treewidth zero or one and are always exact. Overlapping relations are sampled exactly by recursive conditioning and variable elimination; the library implements this exact path for declared relations, with cost exponential in the induced width of the relation graph and no approximation.
 
 \subsection{Workload-driven placement}
 \label{sec:planner}
-A field with $c$ values needs $\lceil\log_2 c\rceil$ bits. For $n$ identifiers and target collision probability $\tau$, the birthday bound
+A field with $c$ values needs $\lceil\log_2 c\rceil$ bits. For $n$ identifiers and target collision probability $\tau$, the union bound
 \begin{equation}
-1-\exp\!\left(-\frac{n(n-1)}{2^{r+1}}\right)\le\tau
+\Pr[\text{collision}]\le\frac{n(n-1)}{2^{r+1}}
 \label{eq:birthday}
 \end{equation}
-gives the exact minimum
+gives the conservative residual
 \begin{equation}
-r_{\min}=\left\lceil\log_2\frac{n(n-1)}{2\ln(1/(1-\tau))}\right\rceil,
+r_{\min}=\left\lceil\log_2\frac{n(n-1)}{2\tau}\right\rceil,
 \end{equation}
-which is 48 bits for $2$M at $\tau=10^{-2}$. A relation of size $|R|$ over fields with product $P$ and a $t$-bit tag raise the requirement to $r+\log_2(P/|R|)+t$. The planner refuses a declaration whose residual is below the budget.
+which is 48 bits for $2$M at $\tau=10^{-2}$ and guarantees the actual birthday probability is at most $\tau$. A relation of size $|R|$ over fields with product $P$ and a $t$-bit tag raise the requirement to $r+\log_2(P/|R|)+t$. The planner refuses a declaration whose residual is below the budget.
 
 Placement minimizes weighted depth
 \begin{equation}
@@ -225,25 +225,39 @@ The workload profile supplies weights, roles (range to partition, point to looku
 \label{sec:joint}
 
 \subsection{Construction}
-The joint mode replaces the two-parent chain with two draws. Let the constrained fields be those with an allowed set or a range, excluding fixed, timestamp, counter, and monotonic fields. For constrained field $i$, let $n_i$ be the number of admissible values and let $P=\prod_i n_i$. If $P$ exceeds 128 bits, the layout is rejected for joint mode; the two-parent mode remains available.
+The joint mode replaces the two-parent chain with one bounded draw. Let the constrained fields be those with an allowed set or a range, excluding fixed, timestamp, counter, and monotonic fields. For constrained field $i$, let $n_i$ be the number of admissible values and let $P=\prod_i n_i$.
 
-The generator draws $j$ uniformly from $[0,P)$ with an exact bounded draw. In declaration order it sets $\textit{idx}_i=j\bmod n_i$ and $j\leftarrow\lfloor j/n_i\rfloor$, then writes the corresponding allowed value, or $\textit{lo}_i+\textit{idx}_i$ for a range. This is the mixed-radix decode.
+Let $r$ be the number of bits not covered by a typed field, a constrained field, or a forced bit, and let $N=P\cdot2^r$ be the size of the combined variable domain. A valid v8 layout has 122 non-forced bits; fields are disjoint and constrained values lie in their fields, so $N\le2^{122}$ and the domain always fits in 128 bits. No valid layout is rejected for overflow.
 
-Let $r$ be the number of bits not covered by a typed field, a constrained field, or a forced bit. The generator draws $f$ uniformly from $[0,2^r)$ and places its bits, most significant first, into the uncovered bits in ascending bit order. The filler mask is a union of contiguous runs, so placement is a shift and mask per run rather than a per-bit loop. The version and variant bits are stamped last.
+The generator draws $k$ uniformly from $[0,N)$ with an exact bounded draw, sets $j=k\bmod P$ and $f=\lfloor k/P\rfloor$, then in declaration order sets $\textit{idx}_i=j\bmod n_i$ and $j\leftarrow\lfloor j/n_i\rfloor$ and writes the corresponding allowed value, or $\textit{lo}_i+\textit{idx}_i$ for a range. This is the mixed-radix decode. It places the $r$ bits of $f$, most significant first, into the uncovered bits in ascending bit order. The filler mask is a union of contiguous runs, so placement is a shift and mask per run rather than a per-bit loop. The version and variant bits are stamped last.
 
 \subsection{Exactness}
 \begin{theorem}[Joint exactness]
-The joint mode is exactly uniform on the admissible set.
+For fixed clock and counter state, the joint mode is exactly uniform on the admissible set.
 \end{theorem}
 \begin{IEEEproof}
-The mixed-radix decode is a bijection from $[0,P)$ onto the product of the field domains: each index has one tuple, and each tuple has one index. The filler placement is a bijection from $[0,2^r)$ onto the uncovered bits. The typed fields are deterministic functions of the tick and counter state. The three parts are disjoint, so the composite map from (index, filler) to the identifier is a bijection onto the admissible set. A uniform draw over a finite set composed with a bijection is uniform on the image.
+The pair $(j,f)$ is a bijection from $[0,N)$ onto $[0,P)\times[0,2^r)$; the mixed-radix decode is a bijection from $[0,P)$ onto the product of the field domains, and the filler placement is a bijection from $[0,2^r)$ onto the uncovered bits. Typed and derived fields are deterministic functions of the fixed state, and forced bits are fixed. The parts are disjoint, so the composite map from $k$ to the identifier is a bijection onto the admissible set for that state. A uniform draw over a finite set composed with a bijection is uniform on the image.
 \end{IEEEproof}
 
-The general mixed-radix roundtrip is machine-checked: for any list of positive radices, encoding then decoding returns the original digits, and decoding then encoding returns the original index. The shipped products are also checked exhaustively (Section~\ref{sec:exhaustive}).
+The general mixed-radix roundtrip is machine-checked: for any list of positive radices, encoding then decoding returns the original digits, and decoding then encoding returns the original index. The shipped constrained products ($P=5$ and $P=32$) and a bounded $3\times5\times16$ domain are checked exhaustively (Section~\ref{sec:exhaustive}).
 
 \subsection{Byte accounting}
 \label{sec:bytes}
-The bounded draw for $P\le2^{64}$ uses one 64-bit word; for larger $P$ it uses a 128-bit word. The filler draw uses one 64-bit word when $r\le64$ and one 128-bit word otherwise. Counter initialization draws one word per counter on first use; later identifiers do not. Table~\ref{tab:joint} gives the result for the shipped layouts.
+The single bounded draw over $N$ uses one 64-bit word when $N\le2^{64}$ and one 128-bit word otherwise. Counter initialization draws one word per counter on first use; later identifiers do not. Table~\ref{tab:joint} gives the result for the shipped layouts.
+\begin{table}[t]
+\caption{Completed shipped layouts and joint domain. Gaps are completed with random fields; field entries are start:width. $r$ counts filler bits including unconstrained fields.}
+\label{tab:layouts}
+\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}p{0.16\columnwidth}p{0.56\columnwidth}cccc@{}}
+\hline
+\textbf{Layout} & \textbf{Fields} & \textbf{P} & \textbf{r} & \textbf{bits} & \textbf{B/ID} \\
+\hline
+dbkey & ts 0:48; shard 52:8 allowed 1--5; ctr 66:16; gaps 60:4, 82:46 & 5 & 50 & 53 & 8 \\
+multitenant & tenant 0:12 allowed 1--8; region 52:8 allowed 1--4; gaps 12:36, 60:4, 66:62 & 32 & 102 & 107 & 16 \\
+eventsourcing & stream 0:16 filler; seq 66:24 monotonic; gaps 16:32, 52:12, 90:38 & 1 & 98 & 98 & 16 \\
+\hline
+\end{tabular}
+\end{table}
 
 \begin{table}[t]
 \caption{Joint mode against the two-parent mode. 200k identifiers per trial, five trials, one host. Bytes include counter initialization amortized over the run. Throughput is the mean of five trials.}
@@ -253,19 +267,19 @@ The bounded draw for $P\le2^{64}$ uses one 64-bit word; for larger $P$ it uses a
 \hline
 \textbf{Layout} & \textbf{Joint B/ID} & \textbf{Two B/ID} & \textbf{Joint M/s} & \textbf{Two M/s} \\
 \hline
-dbkey          & \textbf{16.0} & 55.7 & \textbf{8.46} & 3.27 \\
-multitenant    & \textbf{24.0} & 71.7 & \textbf{7.46} & 2.76 \\
-eventsourcing  & \textbf{16.0} & 40.0 & \textbf{10.29} & 4.87 \\
+dbkey          & \textbf{8.0} & 55.7 & \textbf{11.16} & 3.40 \\
+multitenant    & \textbf{16.0} & 71.7 & \textbf{8.97} & 2.77 \\
+eventsourcing  & \textbf{16.0} & 40.0 & \textbf{9.60} & 4.99 \\
 \hline
 \end{tabular}
 \end{table}
 
-The joint mode uses $2.5$--$3.5\times$ fewer bytes and runs $2.1$--$2.7\times$ faster than the two-parent mode. The speed comes from removing two 16-byte parents, one 8-byte selector, and the repair passes; the run-wise filler placement avoids the per-bit cost that a naive joint implementation pays. The two-parent mode remains the compatibility default because its streams are pinned and its repair path is the one exercised by the historical cross-language vectors.
+The joint mode uses $2.5$--$7.0\times$ fewer bytes and runs $1.9$--$3.3\times$ faster than the two-parent mode. The 95\% confidence intervals for joint versus two-parent throughput are $[8.45,13.87]$ vs $[3.38,3.43]$ M/s (dbkey), $[7.11,10.84]$ vs $[2.69,2.85]$ M/s (multitenant), and $[8.11,11.08]$ vs $[4.91,5.07]$ M/s (eventsourcing). The speed comes from removing two 16-byte parents, one 8-byte selector, and the repair passes; the run-wise filler placement avoids the per-bit cost that a naive joint implementation pays. The two-parent mode remains the compatibility default because its streams are pinned and its repair path is the one exercised by the historical cross-language vectors.
 
-The byte result changes the design conversation. A structured identifier no longer has to choose between a random 16-byte draw and a 40-byte composition: the joint mode spends 16--24 bytes, close to the entropy of the admissible set, and still carries typed fields. The remaining gap to the information-theoretic minimum is word rounding, not structural waste.
+The byte result changes the design conversation. A structured identifier no longer has to choose between a random 16-byte draw and a 40-byte composition: the joint mode spends 8--16 bytes, one bounded draw over the combined variable domain, and still carries typed fields. The remaining gap to the information-theoretic minimum is word rounding to one 64- or 128-bit word, not structural waste.
 
 \subsection{When not to use the joint mode}
-The joint mode is exact only when the constrained product fits 128 bits. It is a poor fit when the layout has many wide allowed fields whose product overflows, or when a relation is not Cartesian: a relation needs its own joint draw and, for overlapping relations, a factor-graph sampler. It is also the wrong choice when a caller depends on the two-parent bytes; the compatibility mode exists for that case. The mode is a tool, not a replacement for the layout language.
+The joint mode covers every valid v8 layout because its combined variable domain has at most 122 bits. It is not a substitute for a non-Cartesian relation, which needs the relational sampler, or for a caller that depends on the two-parent bytes; the compatibility mode exists for that case. For a known, unchanging layout with no declarative constraint, fixed hand-coded generation is faster. The mode is a tool, not a replacement for the layout language.
 \section{Formal and Empirical Exactness}
 \label{sec:formal}
 
@@ -276,30 +290,30 @@ The deterministic core is a neutral model with machine-checked proofs. The model
 The audit covers 229 theorems and reports no axioms beyond \texttt{propext} and \texttt{Quot.sound}. The statements assume the entropy source; the model does not formalize the operating-system generator. The exactness of a bounded draw is proved by a bijection between accepted words and residues, and the shipped draw is model-checked for bounds up to 4096; wider bounds rest on the bijection plus dense and boundary-value tests. This is a proof of the algorithm's counting, not a refinement proof of the implementation.
 
 \subsection{Bounded draws}
-The shipped draw uses multiply-high with a rejection zone. Kani~\cite{30} checks range, word consumption, and multiply-high equality over graded domains: full 64-bit inputs for bounds up to 4096, narrower input domains for larger bounds, and the 128-bit mask-reject path for bounds above $2^{64}$. The allocator transition, lease fencing, hybrid-logical-clock steps, and the state codec's byte core are also model-checked. The codec's remaining surface is covered by exhaustive deterministic tests over every truncation point and every single-byte tamper position.
+The shipped draw uses multiply-high with a rejection zone. Kani~\cite{30} checks range, word consumption, and multiply-high equality over graded domains: full-width inputs for bounds up to 4096 (with 48-bit, 62-bit, and slice-bounded input domains above 1024), and the 128-bit mask-reject path at 65-bit and 101-bit fixed bounds plus symbolic ranges through the full 128-bit bound. The counter allocator transition, lease fencing, hybrid-logical-clock steps, and state-codec byte core, which support multi-writer leases and durable state outside the single-generator path, are also model-checked. The codec's remaining surface is covered by exhaustive deterministic tests over every truncation point and every single-byte tamper position.
 
 \subsection{Relational model}
 A TLA$^+$ model checks the support and the dynamic-programming count of the relational sampler on a finite path instance: every completed sample satisfies the relation, and the count matches enumeration (70 states generated, 46 distinct, no error). The general treewidth theorem is the probabilistic argument; the model is a finite check, not a proof of the theorem.
 
 \subsection{Exhaustive checks}
 \label{sec:exhaustive}
-Statistical tests bound the distance to uniform; they cannot show zero deviation. For small layouts the repair map is finite, so the shipped repair is enumerated exactly. For an 8-bit allowed set of five values, a 10-value range, and two independent 4-bit fields, the check enumerates every candidate value and every bounded-draw outcome and counts weighted preimages. Every admissible value has exactly 256 weighted preimages in each layout, a zero-deviation result that sampling cannot produce. The constrained joint decode is checked exhaustively for a $3\times5$ product: all 15 indices map to distinct admissible pairs.
+Statistical tests bound the distance to uniform; they cannot show zero deviation. For small layouts the repair map is finite, so the shipped repair is enumerated exactly. For an 8-bit allowed set of five values, a 10-value range, and two independent 4-bit fields, the check enumerates every candidate value and every bounded-draw outcome and sums preimage weights: a kept admissible candidate accounts for $m$ redraw indices and each redraw output for one, so every admissible value has exactly $D$ weighted preimages ($D=256$ for an 8-bit field; $16\times16=256$ for the two 4-bit fields), a zero-deviation result that sampling cannot produce. The joint decode is checked exhaustively for a $3\times5$ product (15 distinct pairs), a bounded combined domain of size 240, and the shipped constrained products (5 dbkey shards and 32 multitenant tenant-region pairs).
 
 \subsection{Cross-language reproduction}
 \label{sec:cross-lang}
-The specification is written so an independent implementation can reproduce the bytes. A standard-library Python implementation regenerates sixteen golden streams of 1{,}000 identifiers each (16{,}000 total): four historical single-parent streams, three historical two-parent streams, three compiled streams, three shipped two-parent streams, and three joint streams. All sixteen match byte-for-byte. Six of the streams come from the shipped generators, not from a model: three from the two-parent generator and three from the joint generator. A separate Rust check pins 4{,}000 identifiers across four historical single-parent layouts. Parity is differential testing, never refinement; mutants are detected. The independent implementation lives with the authors, so external replication remains future work.
+The specification is written so a second implementation can reproduce the bytes. A standard-library Python implementation, written by the authors from the specification alone, regenerates sixteen golden streams of 1{,}000 identifiers each (16{,}000 total): four historical single-parent streams, three historical two-parent streams, three compiled streams, three shipped two-parent streams, and three joint streams. All sixteen match byte-for-byte. Six of the streams come from the shipped generators, not from a model: three from the two-parent generator and three from the joint generator. A separate Rust check pins 4{,}000 identifiers across four historical single-parent layouts. Parity is author-controlled differential testing, never refinement; mutants are detected. The implementation and archived runs live with the authors, so external replication remains future work.
 
 \section{Security and Privacy}
 \label{sec:security}
-The operating-system generator is assumed reliable; RFC~9562 \S8 makes the same assumption. The analysis covers passive observers, state compromise, structure inference, and collision attacks. It does not claim that a UUID is a capability.
+The operating-system generator is assumed reliable; RFC~9562 \S8 makes the same assumption. The analysis covers passive observers, structure inference, and collision attacks. Compromise of the operating-system generator, the counter state, or the tag key is an explicit assumption outside this analysis, not a claimed resisted threat; an identifier is not a capability.
 
 \subsection{Entropy accounting}
 \begin{table}[t]
-\caption{Structural entropy budget ($^\dagger$ULID-v8, pg\_uuid\_v8, non-crypto runtime PRNG, not a CSPRNG).}
+\caption{Structural bit budget. Counts are bit positions, not a security proof and not a minimum security level ($^\dagger$ULID-v8, pg\_uuid\_v8, non-crypto runtime PRNG, not a CSPRNG).}
 \label{tab:min-entropy}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lccc}
-\hline\textbf{Generator} & \textbf{Bits} & \textbf{Secret} & \textbf{Entropy} \\
+\hline\textbf{Generator} & \textbf{Total} & \textbf{Random payload} & \textbf{Bit count} \\
 \hline
 UUIDv4 & 128 & 122 random & 122 \\
 UUIDv7 & 128 & 74 random & 74 \\
@@ -310,23 +324,23 @@ Others$^\dagger$ & 128 & 0--122 & 0--122 \\
 \end{tabular}
 \end{table}
 
-A version-4 UUID carries 122 random bits; a version-7 UUID carries 74 (Table~\ref{tab:min-entropy}). The default GenoID v8 path carries 122. A database-key layout with a 48-bit timestamp, an 8-bit shard, a 16-bit counter, and six forced bits leaves 50 random bits; its residual security is that of the 50-bit payload, and its 50\% collision bound is $3.95\times10^7$. At $10^7$ identifiers the birthday probability on those bits is $4.3\%$. The joint mode does not change the residual: it changes how the admissible set is drawn, not how large it is. A keyed tag spends $t$ bits of collision space and gives a $2^{-t}$ forgery bound.
+A version-4 UUID carries 122 random bits; a version-7 UUID carries 74 (Table~\ref{tab:min-entropy}). The default GenoID v8 path carries 122. A database-key layout with a 48-bit timestamp, an 8-bit shard, a 16-bit counter, and six forced bits leaves 50 random bits; its collision capacity is that of the 50-bit payload, with a 50\% collision bound of $3.95\times10^7$, and its guessability is bounded by those random bits under the CSPRNG assumption. At $10^7$ identifiers the birthday probability on those bits is $4.3\%$. The joint mode does not change the residual: it changes how the admissible set is drawn, not how large it is. The 50-bit database-key payload is illustrative and below common 112--128-bit security conventions; deployments choose the residual budget explicitly. A keyed tag spends $t$ bits of collision space and gives a $q2^{-t}$ forgery bound after $q$ queries.
 
 \subsection{Metadata leakage}
-Structured bits leak metadata by design. A timestamp reveals creation time; a shard or tenant reveals placement; a region reveals residency; a counter reveals order within a tick. Counts enable size inference, stable prefixes correlate across redacted datasets, and a region field advertises residency. These are hard exclusions for concealment-required deployments. The steganographic prior art masks the timestamp; GenoID does not. A deployment that needs concealment should not embed the field, or should encrypt it outside the identifier.
+Structured bits leak metadata by design. A timestamp reveals creation time; a shard or tenant reveals placement; a region reveals residency; a counter reveals order within a tick. Counts enable size inference, stable prefixes correlate across redacted datasets, and a region field advertises residency. These are hard exclusions for concealment-required deployments. The steganographic prior art masks the timestamp; GenoID does not. A deployment that needs concealment should not embed the field, or may mask a declared \texttt{encrypted} field with the keyed stream; that mask is deterministic per layout and field, so it hides content from an observer without the key but leaks equality across identifiers and is partial concealment, not a general anonymity mechanism. Tags do not conceal.
 
 \subsection{Tag and replay}
-A $t$-bit keyed tag detects modification of the free fields with probability $1-2^{-t}$ and admits a forgery with probability at most $q2^{-t}$ after $q$ verification queries. The tag does not prevent replay or copying: the identifier is not secret, so a holder can present a valid one again. Replay protection needs a nonce, a nullifier, or a freshness channel, not a derived field.
+A $t$-bit tag is the first $t$ bits of HMAC-SHA256 over the layout identifier and all 128 identifier bits with the tag field zeroed, truncated to 32 or 64 bits. It therefore authenticates every field, including timestamp, tenant, shard, and counter, not only the free fields; verification recomputes the tag and compares in constant time. Under the pseudorandom-function assumption, each verification query has success probability at most $2^{-t}$, so $q$ adaptive queries admit a forgery with probability at most $q2^{-t}$; the key is a caller-supplied 256-bit value scoped per layout, and key rotation and compromise recovery are deployment responsibilities outside the tag primitive. The tag does not prevent replay or copying: the identifier is not secret, so a holder can present a valid one again. Replay protection needs a nonce, a nullifier, or a freshness channel, not a derived field.
 
 \subsection{Deployment guidance}
-Embed structure when the key crosses a boundary alone, the shard set is stable, the residual budget fits, and concealment is not required. Do not embed when the identifier never leaves the database, the shard set churns, or concealment matters. Never trust an embedded tenant for authorization: any key holder can forge it; readers must extract then verify against session state. The counter is predictable within a tick and must not be used as a secret. Bursts above $2^{\ell_c}$ per tick stall to the next tick.
+Embed structure when the key crosses a boundary alone, the shard set is stable, the residual budget fits, and concealment is not required. Do not embed when the identifier never leaves the database, the shard set churns, or concealment matters. Embedded tenant and shard values are routing hints, not authorization: a reader must authenticate the identifier or session, extract the fields, and verify them against trusted session state or a keyed tag; a service at a boundary with no trusted state must obtain authenticated context or fail closed. Use per-tenant keys or a verifying gateway where tenants are mutually untrusted, rate-limit verification, and never treat a predictable counter as a secret. A shared generator coordinate (node or process field, lease allocator, or one writer per scope) is required across concurrent writers; the counter lemma is within one generator. Bursts above $2^{\ell_c}$ per tick stall to the next tick. The layout registry and content-addressed layout identifier reduce reader coordination, but readers still need a shared layout version or an in-band fixed version field. Costs fall unevenly: adopters carry migration, dual-read, and index changes; tenants and data subjects bear metadata-leakage exposure; and clients on a JavaScript/WebAssembly boundary pay the structured-call overhead. Deployments with unstable shard sets, legacy decoders, or low-power clients may not be able to adopt and should keep routing data in composite keys.
 \section{Implementation and Evaluation}
 \label{sec:eval}
 The implementation has a pure library core, a command-line benchmark driver, a WebAssembly bridge, and an independent Python implementation. The core has no I/O in the generation path; the bridge exists so browser measurements run the same logic rather than a JavaScript reimplementation. The Python implementation is derived from the specification alone and is the cross-language check.
 
 \subsection{Composition correctness}
 \label{sec:composition}
-Over 1.5M composition checks and 500k generator constraint checks the shipped two-parent path reports zero mismatches, zero constraint violations, and zero monotonicity violations; the monotonicity arm is 0/200k with a 95\% upper bound of $1.5\times10^{-5}$. The conformance suite adds sixteen tests: 200k-draw allowed-set and 100k-draw range uniformity, 70k monotonic identifiers with zero inversions and tick resets, clock regression, and zero collisions. The joint mode adds the exhaustive decode check, a 200k-draw shard uniformity check ($\chi^2=4.905$), and zero collisions over 200k full identifiers.
+Over 1.5M composition checks and 500k generator constraint checks the shipped two-parent path reports zero mismatches, zero constraint violations, and zero monotonicity violations; the monotonicity arm is 0/200k with a 95\% upper bound of $1.5\times10^{-5}$. The conformance suite adds sixteen tests: 200k-draw allowed-set and 100k-draw range uniformity, 70k monotonic identifiers with zero inversions and tick resets, clock regression, and zero collisions. The joint mode adds the exhaustive decode check, a 200k-draw shard uniformity check ($\chi^2=1.228$), and zero collisions over 200k full identifiers.
 
 \subsection{Uniformity and collisions}
 \label{sec:collision}
@@ -338,10 +352,10 @@ The withdrawn NIST SP~800-22 suite~\cite{1,2} is reported for continuity, not ce
 
 \subsection{Browser matrix}
 \label{sec:browser}
-The WebAssembly bridge runs in three engines on three operating systems: nine CI jobs. Table~\ref{tab:throughput} gives the GenoID throughput. Across the nine jobs the bridge spans 0.32--1.19M identifiers per second; version 4 is $1.02$--$1.38\times$ faster in the same jobs. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JavaScript/WebAssembly boundary and re-serializes the layout; native Rust remains the reference. Playwright's WebKit build reports a macOS user agent on every host, so the WebKit rows are not OS-native comparisons; only per-job same-rig ratios are claimed.
+The WebAssembly bridge runs in three engines on three operating systems: nine CI jobs. Table~\ref{tab:throughput} gives the GenoID throughput; each cell is one 50k-ID run with 10k v8 IDs validated, so the matrix is a smoke test rather than a precision benchmark. Across the nine jobs the bridge spans 0.32--1.19M identifiers per second; version 4 is $1.02$--$1.38\times$ faster in the same jobs. Browser structured calls are $0.03$--$0.10\times$ of the GenoID rate because each call crosses the JavaScript/WebAssembly boundary and re-serializes the layout; native Rust remains the reference. Playwright's WebKit build reports a macOS user agent on every host, so the WebKit rows are not OS-native comparisons; only per-job same-rig ratios are claimed.
 
 \begin{table}[t]
-\caption{GenoID Wasm bridge throughput across the nine OS $\times$ engine CI jobs (M UUIDs/s). Playwright's WebKit build reports a macOS UA on every host, so WebKit rows are not OS-native comparisons. One 50k-ID run per job; 10k v8 IDs validated per job.}
+\caption{GenoID Wasm bridge throughput across the nine OS $\times$ engine CI jobs (M UUIDs/s), a single-run smoke test per cell. Playwright's WebKit build reports a macOS UA on every host, so WebKit rows are not OS-native comparisons. One 50k-ID run per job; 10k v8 IDs validated per job.}
 \label{tab:throughput}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lccc}
@@ -354,14 +368,14 @@ Windows & 0.35 & 0.58 & 0.75 \\
 \end{tabular}
 \end{table}
 
-The matrix harness also records the joint arm. In a local Linux run across all three engines the joint single call reaches 36.3k vs 14.3k (Chromium), 357.1k vs 33.6k (Firefox), and 357.1k vs 41.7k (WebKit) identifiers per second against the two-parent single call, and a 50k batch reaches 36.4k, 526.3k, and 537.6k identifiers per second, with 1{,}000/1{,}000 field checks per engine and zero page errors. The nine-job matrix remains the multi-OS CI run.
+The matrix harness also records the joint arm. In a local Linux run across all three engines the joint single call reaches 36.3k vs 14.3k (Chromium), 357.1k vs 33.6k (Firefox), and 357.1k vs 41.7k (WebKit) identifiers per second against the two-parent single call, and a 50k batch reaches 36.4k, 526.3k, and 537.6k identifiers per second, with 1{,}000/1{,}000 field checks per engine and zero page errors. These local cells are not the multi-OS CI matrix; the nine-job matrix remains the multi-OS smoke test.
 
 \subsection{Database locality and composite keys}
 \label{sec:composite}
-A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key, so the comparison prices the shard-unknown case, where the composite needs a secondary index. Six arms run over one workload with the same timestamp-sorted identifier, so only shard placement varies (Table~\ref{tab:composite}). Against the indexed composite, embedding costs $1.99\times$ less storage (27.3 vs 54.3 bytes per row), $1.92\times$ fewer inserts, and $1.53\times$ fewer lookups. With the shard known the composite seeks its key directly at $1.07\times$ the storage; this case is unmeasured here. The expression-index alternative costs $1.98\times$ storage for lookup parity and $2.10\times$ fewer inserts. Against shard-major scans the indexed composite wins $5.6\times$ on SQLite~\cite{22} and $1.5\times$ on native PostgreSQL~18.7, where the planner often prefers a sequential scan at one-fifth selectivity. Generated PostgreSQL DDL adds a v8 domain, extractors, expression indexes, and statistics; on a 50k-row cluster the planner selects the shard index, though the extractor is a per-row loop whose write cost is unmeasured.
+A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key, so the comparison prices the shard-unknown case, where the composite needs a secondary index. Six arms run over one workload with the same timestamp-sorted identifier; the arms differ in schema representation, indexing, and shard placement (Table~\ref{tab:composite}), so this is a schema comparison rather than an isolated placement sweep. Against the indexed composite, embedding cuts storage by $49.7\%$ (27.3 vs 54.3 bytes per row), raises insert throughput by $1.92\times$ (1207 vs 629 K/s), and lowers lookup latency by $1.53\times$ (2.6 vs 4.0 $\mu$s). With the shard known the composite seeks its key directly at $1.07\times$ the storage; this case is unmeasured here. The expression-index alternative uses $1.98\times$ the storage for lookup parity and has $2.10\times$ lower insert throughput. Against shard-major scans the indexed composite wins $5.6\times$ on SQLite~\cite{22} in the archived run and $1.5\times$ on native PostgreSQL~18.7, where the planner often prefers a sequential scan at one-fifth selectivity; three repeat composite runs were kept because none triggered the run-exclusion rule (a repeat is excluded only if slower by $>1.3\times$ on every arm), and the all-runs headline ratio is $3.8\times$, so the database ratios are scoped to the archived run. Generated PostgreSQL DDL adds a v8 domain, extractors, expression indexes, and statistics; on a 50k-row cluster the planner selects the shard index, though the extractor is a per-row loop whose write cost is unmeasured.
 
 \begin{table}[t]
-\caption{Schema comparison (SQLite~\cite{22}, $N=10^5$, single host; lookup by identifier alone; means, 95\% CIs archived).}
+\caption{Schema comparison (SQLite~\cite{22}, $N=10^5$, single host; lookup by identifier alone; archived run means, 95\% CIs archived; all-runs ratio in text).}
 \label{tab:composite}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcccc}
@@ -383,13 +397,13 @@ The database-key embeds the shard; a router extracts bits 52--59 with a bit-mask
 
 \subsection{Workload planning}
 \label{sec:eval-workload}
-Workload inference recovers weights, roles, and cardinalities from a seeded 10K-query trace; Smith order places the hot field first. On 200k-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins 1074 vs 4617 $\mu$s per lookup ($4.3\times$; disjoint bounds). The ratio stays 4.2--4.8$\times$ from 50k to 1M rows in the scale sweep; a separate 500k-row rerun gives 1.93 vs 9.92 ms ($5.14\times$) with insert parity. At 4096 tenants the planned order wins $130\times$ (6.2 vs 802 $\mu$s), because the hand order splits one prefix seek into 256 range seeks. The win is a prefix scan against a full scan, not a planner effect: embedded PostgreSQL measures $1.04\times$ and the indexed comparison measures $1.53\times$. Across five mixes from tenant-heavy to region-heavy the planned/hand ratio falls $4.38\times$, $4.28\times$, $1.02\times$, $0.99\times$, $1.00\times$: the planner wins only where tenant dominates and converges to the hand order otherwise.
+Workload inference recovers weights, roles, and cardinalities from a seeded synthetic 10K-query trace; Smith order places the hot field first. On 200k-row SQLite tables the tenant-heavy mix (weights 7987/1530) puts tenant first and wins 1074 vs 4617 $\mu$s per lookup ($4.3\times$; disjoint bounds). The ratio stays 4.2--4.8$\times$ from 50k to 1M rows in the scale sweep; a separate 500k-row rerun gives 1.93 vs 9.92 ms ($5.14\times$) with insert parity. At 4096 tenants the planned order wins $130\times$ (6.2 vs 802 $\mu$s), because the hand order splits one prefix seek into 256 range seeks. The win is a prefix scan against a full scan, not a planner effect: embedded PostgreSQL measures $1.04\times$ and the indexed comparison measures $1.53\times$. Across five mixes from tenant-heavy to region-heavy the planned/hand ratio falls $4.38\times$, $4.28\times$, $1.02\times$, $0.99\times$, $1.00\times$: the planner wins only where tenant dominates and converges to the hand order otherwise.
 
-The uniform probe is an upper bound. Under a Zipfian 4096-tenant trace (exponent 1.0, 200k rows) the planned order still wins $12.6\times$ on a Zipf-matched probe and $7.4\times$ on the hottest tenant, with insert parity. The drop from $130\times$ is the expected effect: hot tenants are cached for both orders, so the hand order pays less than it does on a uniform probe. The result is the one a production reader should use; the uniform number is the best case for the planner, not the typical case.
+The uniform probe is an upper bound. Under a Zipfian 4096-tenant trace (exponent 1.0, 200k rows) the planned order still wins $12.6\times$ on a Zipf-matched probe and $7.4\times$ on the hottest tenant, with insert parity. The drop from $130\times$ is the expected effect: hot tenants are cached for both orders, so the hand order pays less than it does on a uniform probe. This Zipfian measurement is the more realistic of the two evaluated settings, but it is one seeded trace with one skew exponent; the uniform number is the best case for the planner, not the typical case, and no production-typicality claim is made beyond these evaluated settings.
 
 \subsection{Joint mode validation}
 \label{sec:joint-eval}
-The joint mode is exact by Theorem~1 and is additionally checked four ways. The exhaustive decode check covers a $3\times5$ product: all 15 indices map to distinct admissible pairs. The 200k-draw dbkey stream has $\chi^2=4.905$ on the shard and zero collisions. Three joint golden streams of 1{,}000 identifiers each regenerate byte-for-byte in the independent Python implementation. The browser matrix records the joint arm in every engine it runs. These checks do not prove exactness; they target implementation mistakes that the proof cannot see.
+The joint mode is exact by Theorem~1 and is additionally checked four ways. The exhaustive decode check covers a $3\times5$ product: all 15 indices map to distinct admissible pairs. The 200k-draw dbkey stream has $\chi^2=1.228$ on the shard and zero collisions. Three joint golden streams of 1{,}000 identifiers each regenerate byte-for-byte in the independent Python implementation. The browser matrix records the joint arm in every engine it runs. These checks do not prove exactness; they target implementation mistakes that the proof cannot see.
 
 \subsection{Repair versus rejection}
 \label{sec:repair-eval}
@@ -400,7 +414,7 @@ Over 40 $(d,k)$ cells, repairs per identifier follow $k(1-d)$ and rejection foll
 Across 500 randomized instances the allocator matches the exhaustive optimum on 492 (98.4\%); the eight misses cross bit 48 and cost 0.05--2.87\% (Table~\ref{tab:bit-allocation}). Declaration order is strictly worse on 395 of 500, with a median gap of 19.18\% and a maximum of 180.60\%. The allocator is exact on one free segment and near-optimal across reserved bits; the contribution is the reduction plus the collision-safety constraint, not a new scheduling theorem.
 
 \begin{table}[t]
-\caption{Bit allocation against the exhaustive optimum and declaration order.}
+\caption{Bit allocation against the exhaustive optimum and declaration order ($D$ is weighted depth; the dbkey row reports 72 structured bits, 50 random bits, 6 forced bits, and a 48-bit collision budget).}
 \label{tab:bit-allocation}
 \centering\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular}{lcc}
@@ -409,23 +423,23 @@ Across 500 randomized instances the allocator matches the exhaustive optimum on 
 Exhaustive optimum hit & 492/500 & 98.4\% \\
 Suboptimal (cross bit~48) & 8/500 & 0.05--2.87\% \\
 Declaration-order worse & 395/500 & gap 19.18/180.60\% med/max \\
-Cost per bit & $\approx 95$ in $D$ & $\times 2$ collisions \\
-Dbkey struct / random & 72 / 50 bits & 6 reserved; 48-bit budget \\
+Cost per bit & $\approx 95$ in $D$ & per doubling of collisions \\
+Dbkey structured / random & 72 / 50 bits & 6 forced; 48-bit budget \\
 \hline
 \end{tabular}
 \end{table}
 
 \subsection{Direct construction and the two-parent default}
-A direct constructor that draws the shard by modulo is biased whenever the allowed-set size does not divide the field width; the bounded draw is exact. In the Rust port the direct and shared two-parent paths are at parity ($0.98\times$ and $1.14\times$) in a driver where both arms read the clock per call, so the shared pass has no throughput advantage; it buys exactness and one implementation. The joint mode is the throughput and byte winner; the two-parent mode is the compatibility path. A layout that needs the pinned bytes, or a relation that is not Cartesian, still uses the two-parent or relational path.
+A direct constructor that draws the shard by modulo is biased whenever the allowed-set size does not divide the field value domain $2^w$ (equivalently, the allowed-set size is not a power of two); the bounded draw is exact. In the Rust port the direct and shared two-parent paths are at parity ($0.98\times$ and $1.14\times$) in a driver where both arms read the clock per call, so the shared pass has no throughput advantage; it buys exactness and one implementation. A plain 16-byte buffered draw and the legacy 34-byte crossover pool are compared in the archived ablation; the buffered path runs at 25.3M identifiers per second against 12.8M for the pool on one host and consumes half the bytes, so the pool is retained only as an ablation. The joint mode is the throughput and byte winner; the two-parent mode is the compatibility path. A layout that needs the pinned bytes, or a relation that is not Cartesian, still uses the two-parent or relational path.
 
 \subsection{Fixed-layout comparison}
 Microshard~\cite{14} is the closest fixed v8 design. A Rust mirror of its 54-bit-microsecond/32-bit-shard layout generates $15.3\times$ faster (35.2M vs 2.30M identifiers per second) and inserts $1.37\times$ faster, the expected cost of repair. GenoID emits no duplicates under a frozen tick (0 vs 32 at 2M) and alone expresses constrained fields. The fixed-layout case is conceded: for a known, unchanging layout, hand-coded generation is faster.
 
 \section{Threats to Validity}
 \label{sec:validity}
-\textbf{External validity.} The independent reimplementation covers 16{,}000 identifiers across sixteen streams in Python, including 3{,}000 from the two-parent generator and 3{,}000 from the joint sampler, plus 4{,}000 across four historical single-parent layouts in a separate harness. Shared runners are used, so only relative comparisons are claimed. The cluster experiment is one host; there is no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. Relational and graph numbers come from the theory prototype; the library samples them exactly. There is no third-party replication.
+\textbf{External validity.} The independent reimplementation covers 16{,}000 identifiers across sixteen streams in Python, including 3{,}000 from the two-parent generator and 3{,}000 from the joint sampler, plus 4{,}000 across four historical single-parent layouts in a separate harness. Shared runners are used, so only relative comparisons are claimed. The cluster experiment is one host; there is no cross-node dispatch, replication, or skew. The $10^8$ histogram, the native layout sweep, and the dieharder row are frozen from the reference implementation; the SQLite composite, workload, direct-construction, NIST, PractRand, and SmallCrush harnesses are reproduced. Relational and graph numbers come from the theory prototype; the library samples them exactly in the reported finite relations. The Python implementation, golden streams, theorem list, model-checking specifications, and raw trial data are author-controlled and not released as a public artifact; there is no third-party replication. The workload traces are seeded synthetic traces, not observed production traces.
 
-\textbf{Internal validity.} Wall-clock benchmarks on shared runners vary by an order of magnitude across sweeps, so the repair-versus-rejection crossing is reported in draw counts. Browser cells are per-job ratios, not cross-engine absolutes. The three composite-key repeat runs do not meet the run-exclusion rule and are kept; the all-runs headline ratio is $3.8\times$, against $5.6\times$ in the archived run, so the database ratios are scoped to the archived run.
+\textbf{Internal validity.} Wall-clock benchmarks on shared runners vary by an order of magnitude across sweeps, so the repair-versus-rejection crossing is reported in draw counts and the paper reports ratios with intervals or scoped archived runs. The benchmark tables omit full per-trial dispersion and test-level Welch and Holm listings; the archived artifacts hold the 95\% intervals and the 126-test Holm family (113 significant). Browser cells are single-run per-job ratios, not cross-engine absolutes or precision estimates. The three composite-key repeat runs do not trigger the run-exclusion rule and are kept; the all-runs headline ratio is $3.8\times$, against $5.6\times$ in the archived run, so the database ratios are scoped to the archived run and both values are reported.
 
 \textbf{Construct validity.} NIST PASS is necessary, not sufficient, for security; five draws per layout sit below the 100-stream bar. The entropy accounting is a conservative count of random bit positions, not a cryptographic reduction. Novelty rests on a disclosed, bounded prior-art search, not on a proof of absence.
 
@@ -433,18 +447,18 @@ Microshard~\cite{14} is the closest fixed v8 design. A Rust mirror of its 54-bit
 
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
-RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively and portably. One shared bounded-draw construction gives exactly uniform repair in expected $O(k)$, checked by a conformance suite and differentially tested against a machine-checked model, with a security analysis and cross-language check. The joint mode reaches 16--24 bytes per identifier at $2.1$--$2.7\times$ the two-parent throughput while remaining exactly uniform. All nine browser CI jobs pass with zero collisions; native Rust remains the throughput reference. The primary result is making shard, tenant, and sequence identity a property of the key.
+RFC~9562 leaves v8's 122 bits undefined; GenoID fills them declaratively. One shared bounded-draw construction gives exactly uniform repair in expected $O(k)$, checked by a conformance suite and cross-language differential tests alongside a machine-checked model, with a security analysis and layout registry. The joint mode reaches 8--16 bytes per identifier at $1.9$--$3.3\times$ the two-parent throughput while remaining exactly uniform conditional on the fixed clock and counter state. The nine browser CI jobs pass validation; native Rust remains the throughput reference. The primary result is making shard, tenant, and sequence identity a property of the key, with the counter's monotonicity proved within one generator and multi-writer coordination stated as a deployment requirement.
 
 Open problems remain. A general treewidth sampler with a machine-checked correctness proof is not complete; only instances and the counting recurrence are proved. Capacity-optimal allocation with derived fields is a knapsack problem, not Smith's rule. The tag analysis assumes a PRF and a non-adaptive corruption model. External replication and a production deployment are the next evidence, and neither is available in this paper.
 
 \appendix
 \section{Exact Bounded Draw}
 \label{app:bounded}
-For a bound $n$, the 64-bit draw computes the 128-bit product $m=x\cdot n$ of one uniform word $x$. If the low 64 bits of $m$ are below $n$, it computes the threshold $(-n)\bmod n$ and rejects while the low word is below the threshold, redrawing $x$. It returns the high 64 bits of $m$. Accepted words are in bijection with pairs (residue, quotient), so every residue in $[0,n)$ has exactly $\lfloor2^{64}/n\rfloor$ or $\lceil2^{64}/n\rceil$ accepted preimages and the output is exactly uniform. For $n>2^{64}$, the draw masks a 128-bit word to the bit length of $n-1$ and rejects values at or above $n$, which is exact for the same reason.
+For a bound $n$, the 64-bit draw computes the 128-bit product $m=x\cdot n$ of one uniform word $x$. If the low 64 bits of $m$ are below $n$, it computes the threshold $(-n)\bmod n$ and rejects while the low word is below the threshold, redrawing $x$. It returns the high 64 bits of $m$. After rejection, the accepted words are in bijection with pairs (residue, quotient), so every residue in $[0,n)$ has exactly $\lfloor2^{64}/n\rfloor$ accepted preimages and the output is exactly uniform. For $n>2^{64}$, the draw masks a 128-bit word to the bit length of $n-1$ and rejects values at or above $n$; each value in $[0,n)$ then has exactly one accepted preimage, so the output is exactly uniform.
 
 \section{Capacity and Collision}
 \label{app:capacity}
-For a relational layout with $r$ free bits, $|A(L)|=|R|\prod_{i\notin G}|A_i|2^r$ and the capacity is $H(L)=\log_2|A(L)|$ bits. The birthday bound in Equation~\ref{eq:birthday} is the probability that at least one pair collides among $n$ draws from $2^r$ values; solving it for $r$ gives the residual requirement. The 50\% collision count is $n_{50}\approx1.1774\cdot2^{H(L)/2}$. With $H=50$ this is $3.95\times10^7$; with $H=122$ it is $2.71\times10^{18}$. The relation costs $\log_2(\prod_{i\in G}|A_i|/|R|)$ bits against the Cartesian case, and a $t$-bit tag costs $t$ more.
+For a relational layout with $r$ free bits and derived-field set $D$, $|A(L)|=|R|\prod_{i\notin G\cup D}|A_i|2^r$ and the capacity is $H(L)=\log_2|A(L)|$ bits. The union bound in Equation~\ref{eq:birthday} bounds the probability that at least one pair collides among $n$ draws from $2^r$ values; solving it for $r$ gives the conservative residual requirement. The 50\% collision count is $n_{50}\approx1.1774\cdot2^{H(L)/2}$. With $H=50$ this is $3.95\times10^7$; with $H=122$ it is $2.71\times10^{18}$. The relation costs $\log_2(\prod_{i\in G}|A_i|/|R|)$ bits against the Cartesian case, and a $t$-bit tag costs $t$ more.
 \begin{thebibliography}{99}
 \bibitem{4}
 K. Davis, B. Peabody, and P. Leach, ``Universally Unique IDentifiers (UUIDs),'' RFC 9562, Internet Engineering Task Force (IETF), May 2024.
@@ -456,12 +470,18 @@ Segment, ``KSUID.'' \url{https://github.com/segmentio/ksuid}
 Twitter, ``Snowflake.'' \url{https://github.com/twitter-archive/snowflake}
 \bibitem{8}
 Jetify, ``TypeID.'' \url{https://github.com/jetify-com/typeid}
+\bibitem{33}
+MongoDB, ``ObjectId.'' \url{https://www.mongodb.com/docs/manual/reference/method/ObjectId/}
 \bibitem{20}
 PingCAP, ``AUTO\_RANDOM.'' \url{https://docs.pingcap.com/tidb/stable/auto-random/}
 \bibitem{19}
 Cockroach Labs, ``Hash-sharded indexes.'' \url{https://www.cockroachlabs.com/docs/stable/hash-sharded-indexes}
 \bibitem{21}
 Microsoft, ``NEWSEQUENTIALID.'' \url{https://learn.microsoft.com/en-us/sql/t-sql/functions/newsequentialid-transact-sql}
+\bibitem{34}
+R. Bayer and E. McCreight, ``Organization and maintenance of large ordered indices,'' Acta Informatica, vol.~1, pp.~173--189, 1972. doi:10.1007/BF00288683
+\bibitem{35}
+D. Comer, ``The ubiquitous B-tree,'' ACM Comput.\ Surv., vol.~11, no.~2, pp.~121--137, 1979. doi:10.1145/356770.356776
 \bibitem{14}
 dilipvamsi, ``microshard-uuid: RFC 9562 v8 with zero-lookup routing.'' \url{https://github.com/dilipvamsi/microshard-uuid}
 \bibitem{11}
@@ -482,6 +502,8 @@ Google, ``Protocol Buffers documentation: overview.'' \url{https://protobuf.dev/
 D. Lemire, ``Fast random integer generation in an interval,'' ACM Trans.\ Model.\ Comput.\ Simul., vol.~29, no.~1, pp.~1--11, 2019. doi:10.1145/3230636
 \bibitem{31}
 D. Koller and N. Friedman, \emph{Probabilistic Graphical Models: Principles and Techniques}. Cambridge, MA, USA: MIT Press, 2009.
+\bibitem{36}
+M. R. Jerrum, L. G. Valiant, and V. V. Vazirani, ``Random generation of combinatorial structures from a uniform distribution,'' Theoret.\ Comput.\ Sci., vol.~43, pp.~169--188, 1986. doi:10.1016/0304-3975(86)90174-X
 \bibitem{32}
 L. G. Valiant, ``The complexity of enumeration and reliability problems,'' SIAM J.\ Comput., vol.~8, no.~3, pp.~410--421, 1979.
 \bibitem{24}

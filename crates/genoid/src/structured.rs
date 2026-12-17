@@ -1108,6 +1108,8 @@ struct JointPlan {
     joint: Vec<JointOp>,
     product: u128,
     filler_runs: Vec<(u32, u32)>,
+    filler_bits: u32,
+    domain: u128,
     counters: Vec<CounterField>,
 }
 
@@ -1128,6 +1130,38 @@ fn filler_runs(mask: u128) -> Vec<(u32, u32)> {
     runs
 }
 
+fn joint_op(f: &V8Field) -> Result<Option<JointOp>, String> {
+    let Some(c) = &f.constraint else {
+        return Ok(None);
+    };
+    let (n, allowed, lo) = if let Some(a) = &c.allowed {
+        if a.is_empty() {
+            return Err("empty allowed set".into());
+        }
+        (a.len() as u64, Some(a.clone()), 0)
+    } else if let (Some(mn), Some(mx)) = (c.min, c.max) {
+        let span = mx.checked_sub(mn).ok_or("min > max")?;
+        (span.checked_add(1).ok_or("range overflow")?, None, mn)
+    } else if let Some(mn) = c.min {
+        let hi = mask_u64(f.length);
+        (hi.saturating_sub(mn).saturating_add(1), None, mn)
+    } else if let Some(mx) = c.max {
+        (mx.saturating_add(1), None, 0)
+    } else {
+        return Ok(None);
+    };
+    if n == 0 {
+        return Err("empty admissible set".into());
+    }
+    Ok(Some(JointOp {
+        mask: mask_u128(f.length),
+        shift: shift_u128(f.start, f.length),
+        n,
+        allowed,
+        lo,
+    }))
+}
+
 impl JointPlan {
     fn build(layout: &V8Layout) -> Result<Self, String> {
         validate_layout(layout)?;
@@ -1137,67 +1171,47 @@ impl JointPlan {
         for f in &layout.fields {
             let mask = mask_u128(f.length);
             let shift = shift_u128(f.start, f.length);
-            let constrained = f.ftype == FieldType::Fixed
-                || f.ftype == FieldType::TimestampMs
-                || f.ftype == FieldType::TimestampUs
-                || f.ftype == FieldType::Counter;
-            if constrained {
+            let state = matches!(
+                f.ftype,
+                FieldType::Fixed
+                    | FieldType::TimestampMs
+                    | FieldType::TimestampUs
+                    | FieldType::Counter
+            ) || f.constraint.as_ref().is_some_and(|c| c.monotonic);
+            if state {
                 constrained_mask |= mask << shift;
                 continue;
             }
-            let Some(c) = &f.constraint else { continue };
-            if c.monotonic {
-                constrained_mask |= mask << shift;
-                continue;
-            }
-            let (n, allowed, lo) = if let Some(a) = &c.allowed {
-                if a.is_empty() {
-                    return Err("empty allowed set".into());
-                }
-                (a.len() as u64, Some(a.clone()), 0)
-            } else if let (Some(mn), Some(mx)) = (c.min, c.max) {
-                let span = mx.checked_sub(mn).ok_or("min > max")?;
-                (span.checked_add(1).ok_or("range overflow")?, None, mn)
-            } else if let Some(mn) = c.min {
-                let hi = mask_u64(f.length);
-                (hi.saturating_sub(mn).saturating_add(1), None, mn)
-            } else if let Some(mx) = c.max {
-                (mx.saturating_add(1), None, 0)
-            } else {
+            let Some(op) = joint_op(f)? else {
                 continue;
             };
-            if n == 0 {
-                return Err("empty admissible set".into());
-            }
             product = product
-                .checked_mul(n as u128)
+                .checked_mul(op.n as u128)
                 .ok_or("joint product exceeds 128 bits")?;
-            joint.push(JointOp {
-                mask,
-                shift,
-                n,
-                allowed,
-                lo,
-            });
+            joint.push(op);
             constrained_mask |= mask << shift;
         }
         let forced = field_bits(48, 4) | field_bits(64, 2);
         let filler_mask = !(constrained_mask | forced);
+        let filler_runs = filler_runs(filler_mask);
+        let filler_bits: u32 = filler_runs.iter().map(|(_, len)| len).sum();
+        if filler_bits >= 128 {
+            return Err("joint domain exceeds 128 bits".into());
+        }
+        let domain = product
+            .checked_mul(1u128 << filler_bits)
+            .ok_or("joint domain exceeds 128 bits")?;
         Ok(Self {
             joint,
             product,
-            filler_runs: filler_runs(filler_mask),
+            filler_runs,
+            filler_bits,
+            domain,
             counters: counter_fields(layout),
         })
     }
 
-    fn compose<E: Entropy + ?Sized>(
-        &self,
-        layout: &V8Layout,
-        tick: u64,
-        counters: &[u64],
-        entropy: &mut E,
-    ) -> [u8; 16] {
+    fn write_state_fields(&self, layout: &V8Layout, tick: u64, counters: &[u64]) -> u128 {
         let mut w = 0u128;
         for (i, f) in layout.fields.iter().enumerate() {
             let v = match f.ftype {
@@ -1217,11 +1231,10 @@ impl JointPlan {
                 w = (w & !(m << s)) | ((v as u128 & m) << s);
             }
         }
-        let mut j = if self.product == 1 {
-            0
-        } else {
-            bounded_u128(entropy, self.product)
-        };
+        w
+    }
+
+    fn write_constrained(&self, mut w: u128, mut j: u128) -> u128 {
         for op in &self.joint {
             let idx = (j % op.n as u128) as u64;
             j /= op.n as u128;
@@ -1231,19 +1244,35 @@ impl JointPlan {
             };
             w = (w & !(op.mask << op.shift)) | ((v as u128 & op.mask) << op.shift);
         }
-        let r: u32 = self.filler_runs.iter().map(|(_, len)| len).sum();
-        let filler = if r == 0 {
-            0
-        } else {
-            bounded_u128(entropy, 1u128 << r)
-        };
-        let mut remaining = r;
+        w
+    }
+
+    fn write_filler(&self, mut w: u128, filler: u128) -> u128 {
+        let mut remaining = self.filler_bits;
         for (start, len) in &self.filler_runs {
             remaining -= len;
             let mask = (1u128 << len) - 1;
             let bits = (filler >> remaining) & mask;
             w |= bits << (128 - start - len);
         }
+        w
+    }
+
+    fn compose<E: Entropy + ?Sized>(
+        &self,
+        layout: &V8Layout,
+        tick: u64,
+        counters: &[u64],
+        entropy: &mut E,
+    ) -> [u8; 16] {
+        let w = self.write_state_fields(layout, tick, counters);
+        let k = if self.domain == 1 {
+            0
+        } else {
+            bounded_u128(entropy, self.domain)
+        };
+        let w = self.write_constrained(w, k % self.product);
+        let w = self.write_filler(w, k / self.product);
         let mut out = w.to_be_bytes();
         force_version_variant(&mut out);
         out
@@ -1252,10 +1281,14 @@ impl JointPlan {
 
 /// Stateful generator whose whole admissible set is drawn jointly.
 ///
-/// One bounded draw selects the constrained fields by mixed-radix divmod; one
-/// bounded draw fills every remaining bit. The two maps are bijections, so the
-/// output is exactly uniform over the admissible set. The dbkey layout consumes
-/// 16 bytes per identifier instead of the 40 bytes of the two-parent path.
+/// One bounded draw selects an index over the product of the constrained fields
+/// and the filler space; mixed-radix divmod recovers the constrained values and
+/// the remaining bits. The decode is a bijection, so the output is exactly
+/// uniform over the admissible set conditional on the fixed clock and counter
+/// state. A valid v8 layout has at most 122 variable bits, so the combined domain
+/// always fits in 128 bits. The dbkey layout
+/// consumes 8 bytes per identifier, multitenant and eventsourcing 16 bytes,
+/// instead of the 40 or more bytes of the two-parent path.
 pub struct JointGenerator<E: Entropy> {
     layout: V8Layout,
     plan: JointPlan,

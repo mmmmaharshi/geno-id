@@ -115,30 +115,31 @@ stamped, and the value is formatted as a lowercase hyphenated UUID.
 
 ### 5.1 Joint mode
 
-The joint mode generates the same admissible set with one draw over the
-constrained fields and one draw over the filler.
+The joint mode generates the same admissible set with one bounded draw over
+the constrained fields and the filler together.
 
 1. Classify fields. `fixed`, `timestamp-ms`, `timestamp-us`, and `counter`
    fields are written from state. A field with `allowed`, `min`, or `max`
    is constrained; a field with no constraint is filler. Monotonic fields
    are state, not constrained draws.
 2. For constrained field `i`, let `n_i` be the number of admissible values
-   (`allowed.len()`, or the range width). Let `P = prod n_i`. If `P` exceeds
-   128 bits, the layout is rejected for joint mode.
-3. Draw `j` uniformly from `[0, P)` with the exact bounded draw of section 4.
-   In declaration order, set `idx_i = j mod n_i` and `j = j / n_i`; write
-   `allowed[idx_i]`, or `lo + idx_i` for a range.
-4. Let `r` be the number of bits not covered by step 1 or by the forced bits.
-   Draw `f` uniformly from `[0, 2^r)` and place its bits, most significant
+   (`allowed.len()`, or the range width). Let `P = prod n_i`.
+3. Let `r` be the number of bits not covered by step 1 or by the forced bits,
+   and let `N = P * 2^r`. Any valid layout has at most 122 non-forced bits,
+   so `N <= 2^122` and the combined domain fits in 128 bits.
+4. Draw `k` uniformly from `[0, N)` with the exact bounded draw of section 4.
+   Set `j = k mod P` and `f = floor(k / P)`. In declaration order, set
+   `idx_i = j mod n_i` and `j = j / n_i`; write `allowed[idx_i]`, or
+   `lo + idx_i` for a range. Place the `r` bits of `f`, most significant
    first, into the uncovered bits in ascending bit order.
 5. Stamp the version and variant bits and format the UUID.
 
-Both maps are bijections: the mixed-radix decode is a bijection from
-`[0, P)` onto the product of the field domains, and the bit placement is a
-bijection from `[0, 2^r)` onto the filler bits. The output is therefore
-uniform on the admissible set. The shipped `dbkey` layout consumes 16 bytes
-per identifier, `multitenant` 24, and `eventsourcing` 16; the two-parent
-chain consumes 40 plus repair draws. `JointGenerator` exposes the mode;
+The decode is a bijection from `[0, N)` onto the product of the field
+domains and the filler space, so the output is uniform on the admissible set.
+The one draw consumes one 64-bit word when `N <= 2^64`, otherwise one 128-bit
+word. The shipped `dbkey` layout consumes 8 bytes per identifier,
+`multitenant` and `eventsourcing` 16; the two-parent chain consumes 40 plus
+repair draws. `JointGenerator` exposes the mode;
 `gen_structured_joint_at` is the one-shot form. The browser bridge exposes the
 same mode as `genJointGenoID` and `genJointMany`.
 ## 6. Repair
@@ -206,7 +207,8 @@ constraint holds. Monotonic fields are sequence state and are not checked.
 A layout declares, at most, these contracts:
 
 - **Uniqueness**: probabilistic from the residual random bits, or exact from
-  a monotonic counter within one generator.
+  a monotonic counter within one generator. Concurrent writers need disjoint
+  node/process coordinates, a lease allocator, or one writer per scope.
 - **Ordering**: `(tick, counter)` is non-decreasing in a
   `StructuredGenerator` stream. Lexicographic UUID order is not guaranteed
   unless the layout places the ordering fields above all varying fields.
@@ -242,7 +244,7 @@ lowercase. `canonical(layout)` is byte-exact (all integers big-endian):
 A present-but-empty constraint encodes differently from an absent one.
 The shipped Rust constructors complete a declaration before use by
 appending `rand_<start>` random fields over every uncovered gap (bits
-48-51 and 64-67 always count as covered); `layout_id` hashes the
+48-51 and 64-65 always count as covered); `layout_id` hashes the
 completed declaration exactly as stored.
 The persistent registry's `encoded_layout` is exactly `canonical(layout)`
 (the same bytes, without the domain prefix), so the HMAC below signs the
@@ -305,13 +307,13 @@ and tick jumps.
 - timestamps pinned first, counters pinned last, the rest sorted by
   `weight / width` descending (Smith);
 - forced bits skipped;
-- residual `122 - sum(widths)` at least the birthday bound
-  `ceil(log2(n(n-1)) - log2(2 tau))`;
+- residual `122 - sum(widths)` at least the conservative union bound
+  `ceil(log2(n(n-1) / (2 tau)))`;
 - gaps filled with entropy by `complete_layout`.
 
 `plan_from_trace` sums query counts per field, sets range fields to
 partition and point fields to lookup, then calls `plan_layout`. The
-birthday bound supersedes the ratio printed in the earlier manuscript.
+conservative union bound supersedes the ratio printed in the earlier manuscript.
 
 ## 12. Calibrated cost model
 
@@ -369,10 +371,12 @@ A layout may declare one `mac` field (32 or 64 bits) and any number of
 - `seal(id, layout, key)` zeroes the mac field, computes HMAC-SHA256 over
   `layout_id || bytes`, writes the first `mac.length` bits, and returns
   the v8 value.
-- `verify` recomputes and compares; any changed bit fails.
+- `verify` recomputes the tag over the whole stored identifier and compares
+  in constant time; any changed bit fails.
 - `mask` XORs every encrypted field with a keyed stream derived from
   `HMAC-SHA256(key, layout_id || field_name || block_index)`;
-  `unmask` is the same operation.
+  `unmask` is the same operation. The mask is deterministic per layout and
+  field, so it is partial concealment and leaks equality across identifiers.
 - The MAC covers the bytes as stored. If both are used, seal the masked value:
   `seal(mask(id, ...), ...)`. Masking after sealing invalidates the tag.
 
@@ -545,10 +549,11 @@ field by the selector; version and variant are stamped. The independent
 Python implementation regenerates all three streams byte-for-byte, and
 `crates/genoid/tests/shipped_golden.rs` pins them to the production path.
 
-Joint streams (`shipped-joint-*.txt`) use `JointGenerator`: one exact index over
-the product of the constrained domains is decoded by mixed-radix divmod, one
-filler draw is placed by run-wise bit scatter, and the counter follows section
-7. The independent Python implementation regenerates all three streams.
+Joint streams (`shipped-joint-*.txt`) use `JointGenerator`: one exact index
+over the product of the constrained domains and the filler space is decoded by
+mixed-radix divmod, the filler is placed by run-wise bit scatter, and the counter
+follows section 7. The independent Python implementation regenerates all three
+streams.
 
 Compiled streams (`compiled-*.txt`) draw 16 fresh SplitMix32 bytes (same
 constant as single-parent) per UUID. Tick resolution seeds monotonic

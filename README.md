@@ -69,10 +69,10 @@ The full catalog is in [docs/API.md](docs/API.md).
 
 ## Performance
 
-Joint sampling draws one mixed-radix index over the constrained fields and one draw for the remaining bits. Both maps are bijections, so the result is exact.
+Joint sampling draws one bounded index over the constrained fields and the filler space together, then decodes both by mixed-radix divmod and bit scatter. The decode is a bijection, so the result is exact conditional on the fixed clock and counter state.
 
-- Bytes per ID: 16, 24, and 16 against 56, 72, and 40 for two-parent composition (dbkey, multitenant, eventsourcing).
-- Throughput: 8.5, 7.5, and 10.3 million IDs per second against 3.3, 2.8, and 4.9 million.
+- Bytes per ID: 8, 16, and 16 against 56, 72, and 40 for two-parent composition (dbkey, multitenant, eventsourcing).
+- Throughput: 11.2, 9.0, and 9.6 million IDs per second against 3.4, 2.8, and 5.0 million.
 - Workload planning: under a Zipfian 4096-tenant trace, the planned order wins 12.6 times on a matched probe and 7.4 times on the hottest tenant.
 
 Lean checks the general mixed-radix roundtrip (229 theorems, only `propext` and `Quot.sound`). Sixteen golden streams (16,000 UUIDs) regenerate byte for byte in an independent Python implementation.

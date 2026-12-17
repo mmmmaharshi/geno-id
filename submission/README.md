@@ -7,7 +7,7 @@ claim acceptance, publication, citation, or adoption.
 
 | Path | What it is |
 |---|---|
-| `preprint/paper.pdf` | IEEEtran journal manuscript, 9 pages |
+| `preprint/paper.pdf` | IEEEtran journal manuscript, 10 pages |
 | `preprint/paper.tex` + `IEEEtran.cls` | Paper source for arXiv or a venue |
 | `theory-note/theory-note.pdf` | Supplementary theory note, 7 pages |
 | `theory-note/theory-note.md` | Theory-note source |

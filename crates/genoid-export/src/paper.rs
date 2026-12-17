@@ -1632,7 +1632,7 @@ pub fn joint_sampler(n: usize, trials: usize, out: &str) -> Result<(), String> {
     }
     let doc = json!({
         "experiment": "joint-sampler",
-        "description": "One joint draw over the constrained fields plus one filler draw vs the 40-byte two-parent path",
+        "description": "One joint draw over the constrained fields and filler vs the 40-byte two-parent path",
         "n": n,
         "trials": trials,
         "layouts": rows,

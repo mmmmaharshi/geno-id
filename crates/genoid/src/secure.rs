@@ -59,6 +59,16 @@ fn tag_value(tag: &[u8; 32], len: usize) -> u64 {
     v >> (64 - len)
 }
 
+fn constant_time_eq_u64(a: u64, b: u64) -> bool {
+    let x = a.to_be_bytes();
+    let y = b.to_be_bytes();
+    let mut acc = 0u8;
+    for i in 0..8 {
+        acc |= x[i] ^ y[i];
+    }
+    acc == 0
+}
+
 fn field_mask(layout_tag: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
     let mut mask = 0u64;
     let mut produced = 0usize;
@@ -107,7 +117,7 @@ pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, Strin
     data.extend_from_slice(&layout_id(layout));
     data.extend_from_slice(&b);
     let tag = hmac_sha256(key, &data);
-    Ok(stored == tag_value(&tag, mac.length))
+    Ok(constant_time_eq_u64(stored, tag_value(&tag, mac.length)))
 }
 
 /// XOR every encrypted field with a keyed stream. Apply again to undo.

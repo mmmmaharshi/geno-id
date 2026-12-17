@@ -64,6 +64,23 @@ fn seal_then_verify_roundtrip_and_tamper() {
 }
 
 #[test]
+fn seal_covers_every_identifier_bit() {
+    let layout = secure_layout();
+    let key = [13u8; 32];
+    let sealed = seal(&mask(&sample(), &layout, &key).unwrap(), &layout, &key).unwrap();
+    let original = genoid::uuid_to_bytes(&sealed).unwrap();
+    for bit in 0..128usize {
+        let mut b = original;
+        b[bit / 8] ^= 1 << (7 - (bit % 8));
+        let tampered = genoid::to_uuid_string(&b);
+        assert!(
+            !verify(&tampered, &layout, &key).unwrap(),
+            "tamper at bit {bit} was accepted"
+        );
+    }
+}
+
+#[test]
 fn mask_and_unmask_are_involutive() {
     let layout = secure_layout();
     let key = [9u8; 32];
