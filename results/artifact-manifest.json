@@ -387,7 +387,7 @@
     },
     "sec_joint_sampler": {
       "section": "Implementation (Section 3.2) and repair cost (Section 5.2)",
-      "claim": "Joint sampler: one mixed-radix index over the constrained fields and filler; 8.0/16.0/16.0 bytes per ID vs 55.7/71.7/40.0 for the two-parent path; 1.9-3.3x throughput; 0 collisions and 200k version checks per layout",
+      "claim": "Joint sampler: one exact interval index over the constrained fields and filler from a persistent bit reservoir; 6.7/13.4/12.3 bytes per ID vs 55.7/71.7/40.0 for the two-parent path; 2.0-3.1x throughput; 0 collisions and 200k version checks per layout",
       "artifact": "results/joint-sampler.json",
       "command": "cargo run -q --release -p genoid-export -- --paper-harness=joint --rows=200000 --trials=5 --out=results/joint-sampler.json",
       "verified": true,
@@ -405,8 +405,8 @@
     },
     "sec_lean_general": {
       "section": "Machine-checked core (Section 5.1)",
-      "claim": "Lean proves the exact-redraw index bijection, the two-field mixed-radix base, the general k-field mixed-radix encode/decode roundtrip, and the keep-plus-redraw weight identity: 229 theorems, propext and Quot.sound only",
-      "artifact": "lean/Genoid/ExactRepair.lean, lean/Genoid.lean, lean/check-axioms.sh",
+      "claim": "Lean proves the exact-redraw index bijection, the two-field mixed-radix base, the general k-field mixed-radix encode/decode roundtrip, the keep-plus-redraw weight identity, and bit-reservoir interval-draw invariants: 232 theorems, propext and Quot.sound only",
+      "artifact": "lean/Genoid/ExactRepair.lean, lean/Genoid/Bitstream.lean, lean/Genoid.lean, lean/check-axioms.sh",
       "command": "cd lean && lake build && sh check-axioms.sh",
       "verified": true,
       "implementation": "lean",
