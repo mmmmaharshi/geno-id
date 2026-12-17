@@ -1382,11 +1382,73 @@ def rust_bounded_u128(src, n):
             return x
 
 
+class BitReservoir:
+    """Persistent little-endian 64-bit refill buffer consumed LSB-first."""
+
+    def __init__(self, src):
+        self.src = src
+        self.buf = 0
+        self.avail = 0
+
+    def refill(self):
+        self.buf = int.from_bytes(self.src.fill(8), "little")
+        self.avail = 64
+
+    def next_bit(self):
+        if self.avail == 0:
+            self.refill()
+        bit = self.buf & 1
+        self.buf >>= 1
+        self.avail -= 1
+        return bit
+
+    def take_bits(self, k):
+        x = 0
+        while k > 0:
+            if self.avail == 0:
+                self.refill()
+            take = min(k, self.avail)
+            mask = (1 << take) - 1
+            chunk = self.buf & mask
+            x = (x << take) | chunk
+            self.buf = 0 if take == 64 else self.buf >> take
+            self.avail -= take
+            k -= take
+        return x
+
+
+def bit_uniform_below(res, n):
+    """Fast Dice Roller over the persistent bit reservoir (spec section 4.3)."""
+    if n <= 1:
+        return 0
+    if n & (n - 1) == 0:
+        return res.take_bits(n.bit_length() - 1)
+    v = 1
+    c = 0
+    while True:
+        if v < n:
+            q = (n - 1) // v
+            if q >= 2:
+                k = q.bit_length() - 1
+                bits = res.take_bits(k)
+                v <<= k
+                c = (c << k) | bits
+                continue
+        v <<= 1
+        c = (c << 1) | res.next_bit()
+        if v >= n:
+            if c < n:
+                return c
+            v -= n
+            c -= n
+
+
 def gen_joint(layout_name):
     """Joint mode: one mixed-radix index over constrained fields and filler."""
     layout = complete_layout(SHIPPED_LAYOUTS[layout_name])
     fields = layout["fields"]
     src = RustSeeded(SEED0, SEED1)
+    res = BitReservoir(src)
     covered = [False] * 128
     for f in fields:
         c = f.get("constraint") or {}
@@ -1450,7 +1512,7 @@ def gen_joint(layout_name):
                 write_bits(buf, f["start"], f["length"], f.get("value") or 0)
         r = sum(1 for c in covered if not c)
         domain = product << r
-        index = 0 if domain == 1 else rust_bounded_u128(src, domain)
+        index = bit_uniform_below(res, domain)
         j = index % product
         filler = index // product
         for f, n, allowed, lo in joint:

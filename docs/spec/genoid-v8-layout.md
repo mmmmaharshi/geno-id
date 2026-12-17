@@ -99,6 +99,45 @@ accepted words are in bijection with `{y < n} x {j < B/n}`, so every output
 has exactly `B/n` accepted preimages. `crates/genoid/tests/lemire_vectors.rs`
 pins the shared golden vectors and checks the interval on a dense sample.
 
+### 4.3 Bit reservoir and exact draw
+
+Joint mode uses a persistent 64-bit bit reservoir instead of whole-word
+draws. The reservoir starts empty. Refill fetches one 8-byte word from the
+entropy source, interpreted little-endian, and makes all 64 bits available.
+Bits are consumed least-significant first. `take_bits(k)` refills only when
+the reservoir is empty, takes `take = min(k, avail)` low bits as one chunk,
+accumulates `x = (x << take) | chunk`, shifts the reservoir right by `take`
+(clearing it when `take` is 64), and repeats until `k` bits are collected.
+The reservoir persists across identifiers, so leftover bits carry forward.
+
+For `n <= 1`, `uniform_below(n)` returns 0 and consumes no bits. When `n` is
+a power of two it returns `take_bits(log2 n)`. Otherwise it is the Fast Dice
+Roller:
+
+```text
+v = 1; c = 0
+loop:
+    if v < n:
+        q = floor((n - 1) / v)
+        if q >= 2:
+            k = floor(log2 q)
+            bits = take_bits(k)
+            v = v << k
+            c = (c << k) | bits
+            continue
+    v = v << 1
+    c = (c << 1) | next_bit()
+    if v >= n:
+        if c < n:
+            return c
+        v = v - n
+        c = c - n
+```
+
+`next_bit()` refills when empty and returns the next low bit. Rejection
+subtracts `n` from both `v` and `c` instead of discarding the prefix, so the
+result is exactly uniform over `[0, n)`.
+
 ## 5. Composition
 
 A candidate 128-bit value is generated. Typed fields are written in this
@@ -127,21 +166,30 @@ the constrained fields and the filler together.
 3. Let `r` be the number of bits not covered by step 1 or by the forced bits,
    and let `N = P * 2^r`. Any valid layout has at most 122 non-forced bits,
    so `N <= 2^122` and the combined domain fits in 128 bits.
-4. Draw `k` uniformly from `[0, N)` with the exact bounded draw of section 4.
-   Set `j = k mod P` and `f = floor(k / P)`. In declaration order, set
-   `idx_i = j mod n_i` and `j = j / n_i`; write `allowed[idx_i]`, or
-   `lo + idx_i` for a range. Place the `r` bits of `f`, most significant
+4. Draw `k` uniformly from `[0, N)` with the bit-reservoir draw of
+   section 4.3. Set `j = k mod P` and `f = floor(k / P)`. In declaration
+   order, set `idx_i = j mod n_i` and `j = j / n_i`; write `allowed[idx_i]`,
+   or `lo + idx_i` for a range. Place the `r` bits of `f`, most significant
    first, into the uncovered bits in ascending bit order.
 5. Stamp the version and variant bits and format the UUID.
 
 The decode is a bijection from `[0, N)` onto the product of the field
 domains and the filler space, so the output is uniform on the admissible set.
-The one draw consumes one 64-bit word when `N <= 2^64`, otherwise one 128-bit
-word. The shipped `dbkey` layout consumes 8 bytes per identifier,
-`multitenant` and `eventsourcing` 16; the two-parent chain consumes 40 plus
-repair draws. `JointGenerator` exposes the mode;
-`gen_structured_joint_at` is the one-shot form. The browser bridge exposes the
-same mode as `genJointGenoID` and `genJointMany`.
+`JointGenerator` keeps one reservoir across the stream. Counters initialise
+once with the u64 draw of section 4.1 before the first identifier; each
+identifier then consumes one bit-reservoir draw over `N` (no bits when
+`N = 1`). The reservoir refills 64 bits (8 bytes) only when empty, so draws
+are not rounded up to whole words and leftover bits carry forward. For the
+shipped layouts, `N` is `5 * 2^50` for `dbkey`, `2^107` for `multitenant`,
+and `2^98` for `eventsourcing`. A draw consumes at least 53 bits and
+averages 53.6 bits for `dbkey`, exactly 107 bits for `multitenant`, and
+exactly 98 bits for `eventsourcing`. Across the 1,000-identifier golden streams the
+total entropy consumption is 6,704 bytes for `dbkey`, 13,376 for
+`multitenant`, and 12,264 for `eventsourcing`, including the 8-byte counter
+initialisation draw. The two-parent chain still consumes 40 plus repair
+draws. `JointGenerator` exposes the mode; `gen_structured_joint_at` is the
+one-shot form. The browser bridge exposes the same mode as `genJointGenoID`
+and `genJointMany`.
 ## 6. Repair
 
 For each field in declaration order:
@@ -550,10 +598,13 @@ Python implementation regenerates all three streams byte-for-byte, and
 `crates/genoid/tests/shipped_golden.rs` pins them to the production path.
 
 Joint streams (`shipped-joint-*.txt`) use `JointGenerator`: one exact index
-over the product of the constrained domains and the filler space is decoded by
-mixed-radix divmod, the filler is placed by run-wise bit scatter, and the counter
-follows section 7. The independent Python implementation regenerates all three
-streams.
+over the product of the constrained domains and the filler space is drawn by
+the bit-reservoir Fast Dice Roller of section 4.3 from one persistent
+reservoir, decoded by mixed-radix divmod, and the filler is placed by run-wise
+bit scatter; counters initialise once before the first identifier and follow
+section 7. Leftover reservoir bits carry across identifiers. The independent
+Python implementation regenerates all three streams byte-for-byte, and
+`golden/SHA256SUMS` pins the regenerated files.
 
 Compiled streams (`compiled-*.txt`) draw 16 fresh SplitMix32 bytes (same
 constant as single-parent) per UUID. Tick resolution seeds monotonic
