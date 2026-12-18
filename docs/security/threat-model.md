@@ -56,9 +56,13 @@ Construction: `HMAC-SHA256(key, layout_id || uuid_with_mac_field_zeroed)`.
 - Key lifetime: the key is borrowed from the caller. The library does not own,
   lock or wipe the caller's copy. HMAC and digest state are wiped through the
   `sha2` zeroize feature.
-- Domain separation: `seal` has no explicit domain prefix, unlike the registry
-  signature. The structured inputs differ in shape, but an explicit prefix is
-  recommended before the format is frozen.
+- Domain separation: `seal` uses `genoid-seal-v2\0` and the nonce mask uses
+  `genoid-mask-v2\0`. `verify` and `verify_tag` also accept the legacy
+  unprefixed message, so stored tags stay valid. The fallback doubles the
+  truncated forgery probability (about `2^-31` for a 32-bit field).
+- Field width: a contiguous 64-bit MAC cannot fit in a v8 UUID. The free runs
+  are 48, 12 and 62 bits around the forced version/variant bits, so 62 is the
+  structural maximum and 32 is the practical one.
 
 ## Path: mask / unmask
 
@@ -91,12 +95,13 @@ Construction:
 
 ## Self-review findings
 
-1. A 32-bit MAC field is too weak for production integrity. Prefer 64 bits,
-   or the full out-of-band tag.
+1. A 32-bit MAC field is too weak for production integrity, and a 64-bit
+   contiguous field is structurally impossible in a v8 UUID. Use the full
+   out-of-band tag (`seal_tag` / `verify_tag`).
 2. `mask` is unauthenticated and its derived nonce is best-effort. It is
    deprecated; use `mask_fresh`.
-3. `seal` and `mask` rely on input-shape separation rather than explicit domain
-   prefixes. Low risk, worth fixing before freezing the format.
+3. Domain separation is now explicit for v2 seal and nonce mask. The legacy
+   unprefixed paths remain for compatibility and should be retired.
 4. Key zeroization is the caller's responsibility for the caller's key. The
    library wipes its derived state.
 5. `gen_math_random` must never be used in production; it is an ablation.

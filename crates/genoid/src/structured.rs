@@ -1892,6 +1892,18 @@ mod at_tests {
     }
 
     #[test]
+    fn no_contiguous_64_bit_mac_can_fit() {
+        for start in 0..=64usize {
+            let end = start + 64;
+            let hits_forced = (start < 52 && end > 48) || (start < 66 && end > 64);
+            assert!(
+                hits_forced || end > 128,
+                "64-bit mac at {start} unexpectedly fits"
+            );
+        }
+    }
+
+    #[test]
     #[ignore]
     fn bench_call_overhead() {
         use std::hint::black_box;

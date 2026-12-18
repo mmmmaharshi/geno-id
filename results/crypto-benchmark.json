@@ -131,5 +131,12 @@
       "TypeScript declarations"
     ],
     "legacy": "mask/unmask kept for compatibility"
+  },
+  "domain_separation": {
+    "seal_v2": "genoid-seal-v2\\0 || layout_id || uuid_with_mac_zeroed",
+    "mask_v2": "genoid-mask-v2\\0 || layout_id || nonce || field_name || block",
+    "legacy": "verify/verify_tag also accept the unprefixed tag; legacy mask keeps the unprefixed keystream",
+    "mac_width": "no contiguous 64-bit mac field can fit in a v8 UUID; free runs are 48, 12 and 62 bits, so 62 is the structural maximum",
+    "test": "crates/genoid/src/structured.rs no_contiguous_64_bit_mac_can_fit"
   }
 }

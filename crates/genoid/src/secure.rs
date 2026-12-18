@@ -8,6 +8,9 @@ use crate::structured::{
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
+const SEAL_DOMAIN: &[u8] = b"genoid-seal-v2\0";
+const MASK_DOMAIN: &[u8] = b"genoid-mask-v2\0";
+
 /// HMAC-SHA256 using the RustCrypto construction.
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     use hmac::{Hmac, KeyInit, Mac};
@@ -60,13 +63,20 @@ fn constant_time_eq_u64(a: u64, b: u64) -> bool {
     acc == 0
 }
 
-fn field_mask(layout_tag: &[u8; 16], nonce: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
+fn field_mask(
+    domain: &[u8],
+    layout_tag: &[u8; 16],
+    nonce: &[u8; 16],
+    field: &V8Field,
+    key: &[u8; 32],
+) -> u64 {
     let mut mask = 0u64;
     let mut produced = 0usize;
     let mut block = 0u32;
-    let mut data = Vec::with_capacity(16 + field.name.len() + 4);
+    let mut data = Vec::with_capacity(domain.len() + 16 + field.name.len() + 4);
     while produced < field.length {
         data.clear();
+        data.extend_from_slice(domain);
         data.extend_from_slice(layout_tag);
         data.extend_from_slice(nonce);
         data.extend_from_slice(field.name.as_bytes());
@@ -85,16 +95,21 @@ fn field_mask(layout_tag: &[u8; 16], nonce: &[u8; 16], field: &V8Field, key: &[u
     mask
 }
 
+fn tag_message(layout: &V8Layout, b: &[u8; 16], domain: &[u8]) -> Vec<u8> {
+    let mut data = Vec::with_capacity(domain.len() + 32);
+    data.extend_from_slice(domain);
+    data.extend_from_slice(&layout_id(layout));
+    data.extend_from_slice(b);
+    data
+}
+
 /// Write a keyed integrity tag into the layout's mac field.
 pub fn seal(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     validate_layout(layout)?;
     let mac = mac_field(layout)?;
     let mut b = uuid_to_bytes(id)?;
     write_field_value(&mut b, mac, 0);
-    let mut data = Vec::with_capacity(32);
-    data.extend_from_slice(&layout_id(layout));
-    data.extend_from_slice(&b);
-    let tag = hmac_sha256(key, &data);
+    let tag = hmac_sha256(key, &tag_message(layout, &b, SEAL_DOMAIN));
     write_field_value(&mut b, mac, tag_value(&tag, mac.length));
     Ok(to_uuid_string(&b))
 }
@@ -106,11 +121,12 @@ pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, Strin
     let mut b = uuid_to_bytes(id)?;
     let stored = read_field_u64(&b, mac);
     write_field_value(&mut b, mac, 0);
-    let mut data = Vec::with_capacity(32);
-    data.extend_from_slice(&layout_id(layout));
-    data.extend_from_slice(&b);
-    let tag = hmac_sha256(key, &data);
-    Ok(constant_time_eq_u64(stored, tag_value(&tag, mac.length)))
+    let tag = hmac_sha256(key, &tag_message(layout, &b, SEAL_DOMAIN));
+    if constant_time_eq_u64(stored, tag_value(&tag, mac.length)) {
+        return Ok(true);
+    }
+    let legacy = hmac_sha256(key, &tag_message(layout, &b, b""));
+    Ok(constant_time_eq_u64(stored, tag_value(&legacy, mac.length)))
 }
 
 /// Full 256-bit integrity tag over the identifier and layout.
@@ -123,10 +139,7 @@ pub fn seal_tag(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<[u8; 32],
     if let Ok(mac) = mac_field(layout) {
         write_field_value(&mut b, mac, 0);
     }
-    let mut data = Vec::with_capacity(32);
-    data.extend_from_slice(&layout_id(layout));
-    data.extend_from_slice(&b);
-    Ok(hmac_sha256(key, &data))
+    Ok(hmac_sha256(key, &tag_message(layout, &b, SEAL_DOMAIN)))
 }
 
 /// Constant-time check of a full 256-bit tag from [`seal_tag`].
@@ -136,17 +149,31 @@ pub fn verify_tag(
     key: &[u8; 32],
     tag: &[u8; 32],
 ) -> Result<bool, String> {
-    Ok(ct_eq(&seal_tag(id, layout, key)?, tag))
+    let v2 = seal_tag(id, layout, key)?;
+    if ct_eq(&v2, tag) {
+        return Ok(true);
+    }
+    let mut b = uuid_to_bytes(id)?;
+    if let Ok(mac) = mac_field(layout) {
+        write_field_value(&mut b, mac, 0);
+    }
+    Ok(ct_eq(&hmac_sha256(key, &tag_message(layout, &b, b"")), tag))
 }
 
-fn mask_inner(b: &mut [u8; 16], layout: &V8Layout, key: &[u8; 32], nonce: &[u8; 16]) {
+fn mask_inner(
+    b: &mut [u8; 16],
+    layout: &V8Layout,
+    key: &[u8; 32],
+    nonce: &[u8; 16],
+    domain: &[u8],
+) {
     let lid = layout_id(layout);
     for f in layout
         .fields
         .iter()
         .filter(|f| f.ftype == FieldType::Encrypted)
     {
-        let m = field_mask(&lid, nonce, f, key);
+        let m = field_mask(domain, &lid, nonce, f, key);
         let v = read_field_u64(b, f);
         write_field_value(b, f, v ^ m);
     }
@@ -169,7 +196,7 @@ fn mask_derived(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, S
     {
         write_field_value(&mut nonce, f, 0);
     }
-    mask_inner(&mut b, layout, key, &nonce);
+    mask_inner(&mut b, layout, key, &nonce, b"");
     Ok(to_uuid_string(&b))
 }
 
@@ -189,7 +216,7 @@ pub fn mask_with_nonce(
 ) -> Result<String, String> {
     validate_layout(layout)?;
     let mut b = uuid_to_bytes(id)?;
-    mask_inner(&mut b, layout, key, nonce);
+    mask_inner(&mut b, layout, key, nonce, MASK_DOMAIN);
     Ok(to_uuid_string(&b))
 }
 
