@@ -1064,9 +1064,6 @@ fn compose_with_counters<E: Entropy + ?Sized>(
     let mut b = [0u8; 16];
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
-    for parent in [&mut a, &mut b] {
-        plan.repair(parent, entropy);
-    }
     let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
     write_typed_fields(&mut child, tick, counters, &plan.typed);
     plan.repair(&mut child, entropy);

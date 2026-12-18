@@ -195,5 +195,14 @@
     "with_capacity_36": 132934901,
     "ratio": 1.072,
     "change": "preallocate the returned String instead of new plus reserve"
+  },
+  "single_child_repair": {
+    "workload": "100k seeded dbkey IDs through gen_structured_many_seeded_at",
+    "instructions_before": 167527572,
+    "instructions_after": 138818471,
+    "ratio": 1.207,
+    "change": "compose the child first, write typed fields once, then repair only the child instead of repairing both parents and the child",
+    "distribution": "unchanged: each constrained field still gets an independent exact repair",
+    "goldens": "regenerated from Rust and matched by the independent Python implementation"
   }
 }

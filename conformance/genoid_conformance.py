@@ -1325,7 +1325,7 @@ def _repair_shipped(buf, fields, src):
 
 
 def gen_shipped(layout_name):
-    """Shipped Rust two-parent path: 40 bytes, repair both parents and child."""
+    """Shipped Rust two-parent path: 40 bytes, compose then repair the child once."""
     layout = complete_layout(SHIPPED_LAYOUTS[layout_name])
     fields = layout["fields"]
     src = RustSeeded(SEED0, SEED1)
@@ -1347,14 +1347,6 @@ def gen_shipped(layout_name):
         a = bytearray(src.fill(16))
         b = bytearray(src.fill(16))
         sel = int.from_bytes(src.fill(8), "little")
-        for buf in (a, b):
-            for k, (_, f) in enumerate(counter_fields):
-                write_bits(buf, f["start"], f["length"], counters[k])
-            for f in fields:
-                if f["type"] == "timestamp-ms":
-                    mask = (1 << f["length"]) - 1
-                    write_bits(buf, f["start"], f["length"], tick & mask)
-            _repair_shipped(buf, fields, src)
         child = bytearray(16)
         for fi, f in enumerate(fields):
             parent = a if ((sel >> fi) & 1) == 1 else b
@@ -1364,6 +1356,12 @@ def gen_shipped(layout_name):
                 f["length"],
                 read_bits(parent, f["start"], f["length"]),
             )
+        for k, (_, f) in enumerate(counter_fields):
+            write_bits(child, f["start"], f["length"], counters[k])
+        for f in fields:
+            if f["type"] == "timestamp-ms":
+                mask = (1 << f["length"]) - 1
+                write_bits(child, f["start"], f["length"], tick & mask)
         _repair_shipped(child, fields, src)
         stamp_version_variant(child)
         out.append(format_uuid(child))
