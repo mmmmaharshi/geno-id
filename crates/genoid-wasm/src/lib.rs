@@ -126,15 +126,45 @@ fn from_layout(l: &genoid::V8Layout) -> JsOutLayout {
     }
 }
 
-/// Accept a layout object, a `{ layout }` wrapper (historical TS shape),
-/// or a JSON string of either.
-fn layout_from_json(json: serde_json::Value) -> Result<genoid::V8Layout, JsValue> {
-    let json = match json.get("layout") {
-        Some(_) => json["layout"].clone(),
-        None => json,
-    };
-    let js: JsLayout = serde_json::from_value(json)
-        .map_err(|e| JsValue::from_str(&format!("invalid layout: {e}")))?;
+thread_local! {
+    static LAYOUT_CACHE: std::cell::RefCell<Option<(JsValue, genoid::V8Layout)>> =
+        const { std::cell::RefCell::new(None) };
+    static RELATIONAL_CACHE: std::cell::RefCell<Option<(JsValue, genoid::RelationalLayout)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn cached<T: Clone>(
+    slot: &'static std::thread::LocalKey<std::cell::RefCell<Option<(JsValue, T)>>>,
+    key: &JsValue,
+) -> Option<T> {
+    slot.with(|cell| {
+        let cell = cell.borrow();
+        cell.as_ref()
+            .filter(|(k, _)| js_sys::Object::is(k, key))
+            .map(|(_, v)| v.clone())
+    })
+}
+
+fn store<T>(
+    slot: &'static std::thread::LocalKey<std::cell::RefCell<Option<(JsValue, T)>>>,
+    key: &JsValue,
+    value: T,
+) {
+    slot.with(|cell| *cell.borrow_mut() = Some((key.clone(), value)));
+}
+
+fn unwrap_layout(v: JsValue) -> JsValue {
+    if v.is_object() {
+        if let Ok(inner) = js_sys::Reflect::get(&v, &JsValue::from_str("layout")) {
+            if !inner.is_undefined() {
+                return inner;
+            }
+        }
+    }
+    v
+}
+
+fn layout_from_parts(js: JsLayout) -> Result<genoid::V8Layout, JsValue> {
     let fields: Vec<genoid::V8Field> = js
         .fields
         .into_iter()
@@ -146,13 +176,31 @@ fn layout_from_json(json: serde_json::Value) -> Result<genoid::V8Layout, JsValue
     })
 }
 
+/// Accept a layout object, a `{ layout }` wrapper (historical TS shape),
+/// or a JSON string of either.
+fn layout_from_json(json: serde_json::Value) -> Result<genoid::V8Layout, JsValue> {
+    let json = match json.get("layout") {
+        Some(_) => json["layout"].clone(),
+        None => json,
+    };
+    let js: JsLayout = serde_json::from_value(json)
+        .map_err(|e| JsValue::from_str(&format!("invalid layout: {e}")))?;
+    layout_from_parts(js)
+}
+
 fn parse_layout_value(v: &JsValue) -> Result<genoid::V8Layout, JsValue> {
     if let Some(s) = v.as_string() {
         return parse_layout_json(&s);
     }
-    let json: serde_json::Value = serde_wasm_bindgen::from_value(v.clone())
+    let key = unwrap_layout(v.clone());
+    if let Some(layout) = cached(&LAYOUT_CACHE, &key) {
+        return Ok(layout);
+    }
+    let js: JsLayout = serde_wasm_bindgen::from_value(key.clone())
         .map_err(|e| JsValue::from_str(&format!("invalid layout: {e}")))?;
-    layout_from_json(json)
+    let layout = layout_from_parts(js)?;
+    store(&LAYOUT_CACHE, &key, layout.clone());
+    Ok(layout)
 }
 
 fn parse_layout_json(s: &str) -> Result<genoid::V8Layout, JsValue> {
@@ -161,13 +209,7 @@ fn parse_layout_json(s: &str) -> Result<genoid::V8Layout, JsValue> {
     layout_from_json(json)
 }
 
-fn relational_from_json(json: serde_json::Value) -> Result<genoid::RelationalLayout, JsValue> {
-    let json = match json.get("layout") {
-        Some(_) => json["layout"].clone(),
-        None => json,
-    };
-    let js: JsRelationalLayout = serde_json::from_value(json)
-        .map_err(|e| JsValue::from_str(&format!("invalid relational layout: {e}")))?;
+fn relational_from_parts(js: JsRelationalLayout) -> Result<genoid::RelationalLayout, JsValue> {
     let fields: Vec<genoid::V8Field> = js
         .fields
         .into_iter()
@@ -192,15 +234,31 @@ fn relational_from_json(json: serde_json::Value) -> Result<genoid::RelationalLay
     .map_err(|e| JsValue::from_str(&e))
 }
 
+fn relational_from_json(json: serde_json::Value) -> Result<genoid::RelationalLayout, JsValue> {
+    let json = match json.get("layout") {
+        Some(_) => json["layout"].clone(),
+        None => json,
+    };
+    let js: JsRelationalLayout = serde_json::from_value(json)
+        .map_err(|e| JsValue::from_str(&format!("invalid relational layout: {e}")))?;
+    relational_from_parts(js)
+}
+
 fn parse_relational_value(v: &JsValue) -> Result<genoid::RelationalLayout, JsValue> {
     if let Some(s) = v.as_string() {
         let json: serde_json::Value = serde_json::from_str(&s)
             .map_err(|e| JsValue::from_str(&format!("invalid layout JSON: {e}")))?;
         return relational_from_json(json);
     }
-    let json: serde_json::Value = serde_wasm_bindgen::from_value(v.clone())
+    let key = unwrap_layout(v.clone());
+    if let Some(layout) = cached(&RELATIONAL_CACHE, &key) {
+        return Ok(layout);
+    }
+    let js: JsRelationalLayout = serde_wasm_bindgen::from_value(key.clone())
         .map_err(|e| JsValue::from_str(&format!("invalid relational layout: {e}")))?;
-    relational_from_json(json)
+    let layout = relational_from_parts(js)?;
+    store(&RELATIONAL_CACHE, &key, layout.clone());
+    Ok(layout)
 }
 
 fn now_ms() -> u64 {

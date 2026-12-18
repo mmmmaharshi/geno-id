@@ -554,19 +554,20 @@ pub fn compose_structured(
 /// Precomputed per-field masks/shifts for the composition hot loop.
 pub struct CompiledLayout {
     fields: Vec<(u128, u32)>,
+    covered: u128,
 }
 
 impl CompiledLayout {
     /// Validate once (names, ranges, fixed values, occupied-bit overlaps, forced bits) then freeze masks/shifts.
     pub fn new(layout: &V8Layout) -> Result<Self, String> {
         validate_layout(layout)?;
-        Ok(Self {
-            fields: layout
-                .fields
-                .iter()
-                .map(|f| (mask_u128(f.length), shift_u128(f.start, f.length)))
-                .collect(),
-        })
+        let fields: Vec<(u128, u32)> = layout
+            .fields
+            .iter()
+            .map(|f| (mask_u128(f.length), shift_u128(f.start, f.length)))
+            .collect();
+        let covered = fields.iter().fold(0u128, |acc, &(m, s)| acc | (m << s));
+        Ok(Self { fields, covered })
     }
 }
 
@@ -588,8 +589,28 @@ pub(crate) enum RepairOp {
         lo: u64,
         hi: u64,
     },
-    Monotonic,
-    Free,
+}
+
+/// A field whose value comes from state rather than entropy, with geometry resolved.
+enum TypedOp {
+    TimestampMs {
+        mask: u128,
+        shift: u32,
+    },
+    TimestampUs {
+        mask: u128,
+        shift: u32,
+    },
+    Fixed {
+        mask: u128,
+        shift: u32,
+        want: u128,
+    },
+    Counter {
+        mask: u128,
+        shift: u32,
+        index: usize,
+    },
 }
 
 /// Everything derivable from a layout that the one-shot API would otherwise
@@ -598,15 +619,19 @@ pub(crate) struct LayoutPlan {
     compiled: CompiledLayout,
     counters: Vec<CounterField>,
     repairs: Vec<RepairOp>,
+    typed: Vec<TypedOp>,
 }
 
 impl LayoutPlan {
     pub(crate) fn build(layout: &V8Layout) -> Result<Self, String> {
         let counters = counter_fields(layout);
+        let compiled = CompiledLayout::new(layout)?;
+        let typed = typed_ops(layout, &counters);
         Ok(Self {
-            compiled: CompiledLayout::new(layout)?,
+            compiled,
             counters,
             repairs: repair_ops(layout),
+            typed,
         })
     }
 
@@ -658,7 +683,6 @@ impl LayoutPlan {
                     repairs += 1;
                     dirty = true;
                 }
-                RepairOp::Monotonic | RepairOp::Free => {}
             }
         }
         if dirty {
@@ -668,52 +692,78 @@ impl LayoutPlan {
     }
 }
 
+fn typed_ops(layout: &V8Layout, counters: &[CounterField]) -> Vec<TypedOp> {
+    layout
+        .fields
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let mask = mask_u128(f.length);
+            let shift = shift_u128(f.start, f.length);
+            match f.ftype {
+                FieldType::TimestampMs => Some(TypedOp::TimestampMs { mask, shift }),
+                FieldType::TimestampUs => Some(TypedOp::TimestampUs { mask, shift }),
+                FieldType::Fixed => Some(TypedOp::Fixed {
+                    mask,
+                    shift,
+                    want: f.value.unwrap_or(0) as u128 & mask,
+                }),
+                FieldType::Counter => counters
+                    .iter()
+                    .position(|cf| cf.field == i)
+                    .map(|index| TypedOp::Counter { mask, shift, index }),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
 fn repair_ops(layout: &V8Layout) -> Vec<RepairOp> {
     layout
         .fields
         .iter()
-        .map(|f| {
+        .filter_map(|f| {
             let mask = mask_u128(f.length);
             let shift = shift_u128(f.start, f.length);
             if f.ftype == FieldType::Fixed {
-                return RepairOp::Fixed {
+                return Some(RepairOp::Fixed {
                     mask,
                     shift,
                     want: f.value.unwrap_or(0) as u128 & mask,
-                };
+                });
             }
             let Some(c) = &f.constraint else {
-                return RepairOp::Free;
+                return None;
             };
             if c.monotonic {
-                return RepairOp::Monotonic;
+                return None;
             }
             if let Some(a) = &c.allowed {
-                return RepairOp::Allowed {
+                return Some(RepairOp::Allowed {
                     mask,
                     shift,
                     values: a.clone(),
-                };
+                });
             }
             let hi = match (c.min, c.max) {
                 (Some(_), Some(mx)) => mx,
                 (Some(_), None) => mask_u64(f.length),
                 (None, Some(mx)) => {
-                    return RepairOp::Range {
+                    return Some(RepairOp::Range {
                         mask,
                         shift,
                         lo: 0,
                         hi: mx,
-                    }
+                    });
                 }
-                (None, None) => return RepairOp::Free,
+                (None, None) => return None,
             };
-            RepairOp::Range {
+            Some(RepairOp::Range {
                 mask,
                 shift,
                 lo: c.min.unwrap_or(0),
                 hi,
-            }
+            })
         })
         .collect()
 }
@@ -795,15 +845,13 @@ pub fn compose_structured_compiled(
     assert_eq!(parent_b.len(), 16, "compose needs 16-byte parents");
     let wa = u128::from_be_bytes(parent_a[..16].try_into().unwrap());
     let wb = u128::from_be_bytes(parent_b[..16].try_into().unwrap());
-    let mut child = 0u128;
+    let mut sel = 0u128;
     for (fi, &(m, s)) in compiled.fields.iter().enumerate() {
-        let w = if ((field_select >> fi) & 1) == 1 {
-            wa
-        } else {
-            wb
-        };
-        child |= ((w >> s) & m) << s;
+        if ((field_select >> fi) & 1) == 1 {
+            sel |= m << s;
+        }
     }
+    let child = ((wa & sel) | (wb & !sel)) & compiled.covered;
     let mut out = child.to_be_bytes();
     force_version_variant(&mut out);
     out
@@ -906,30 +954,16 @@ fn advance_counters(state: &mut GenState, fields: &[CounterField]) {
     }
 }
 
-fn write_typed_fields(
-    layout: &V8Layout,
-    bytes: &mut [u8],
-    tick: u64,
-    counters: &[u64],
-    fields: &[CounterField],
-) {
+fn write_typed_fields(bytes: &mut [u8], tick: u64, counters: &[u64], ops: &[TypedOp]) {
     let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("needs 16 bytes"));
-    for (i, f) in layout.fields.iter().enumerate() {
-        let v = match f.ftype {
-            FieldType::TimestampMs => Some(tick),
-            FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
-            FieldType::Fixed => Some(f.value.unwrap_or(0)),
-            FieldType::Counter => fields
-                .iter()
-                .position(|cf| cf.field == i)
-                .map(|k| counters[k]),
-            _ => None,
+    for op in ops {
+        let (mask, shift, v) = match *op {
+            TypedOp::TimestampMs { mask, shift } => (mask, shift, tick),
+            TypedOp::TimestampUs { mask, shift } => (mask, shift, tick.saturating_mul(1000)),
+            TypedOp::Fixed { mask, shift, want } => (mask, shift, want as u64),
+            TypedOp::Counter { mask, shift, index } => (mask, shift, counters[index]),
         };
-        if let Some(v) = v {
-            let m = mask_u128(f.length);
-            let s = shift_u128(f.start, f.length);
-            w = (w & !(m << s)) | ((v as u128 & m) << s);
-        }
+        w = (w & !(mask << shift)) | ((v as u128 & mask) << shift);
     }
     bytes[..16].copy_from_slice(&w.to_be_bytes());
 }
@@ -949,7 +983,7 @@ pub(crate) fn counter_positions(layout: &V8Layout) -> Vec<usize> {
 
 /// One composed ID from explicit counter values.
 fn compose_with_counters<E: Entropy + ?Sized>(
-    layout: &V8Layout,
+    _layout: &V8Layout,
     plan: &LayoutPlan,
     tick: u64,
     counters: &[u64],
@@ -960,7 +994,7 @@ fn compose_with_counters<E: Entropy + ?Sized>(
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
-        write_typed_fields(layout, parent, tick, counters, &plan.counters);
+        write_typed_fields(parent, tick, counters, &plan.typed);
         plan.repair(parent, entropy);
     }
     let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
