@@ -1196,11 +1196,16 @@ struct JointOp {
 struct JointPlan {
     joint: Vec<JointOp>,
     product: u128,
-    filler_runs: Vec<(u32, u32)>,
-    filler_bits: u32,
+    filler_runs: Vec<FillerRun>,
     domain: u128,
     counters: Vec<CounterField>,
     typed: Vec<TypedOp>,
+}
+
+struct FillerRun {
+    mask: u128,
+    source_shift: u32,
+    target_shift: u32,
 }
 
 fn filler_runs(mask: u128) -> Vec<(u32, u32)> {
@@ -1218,6 +1223,20 @@ fn filler_runs(mask: u128) -> Vec<(u32, u32)> {
         }
     }
     runs
+}
+
+fn compile_filler_runs(runs: &[(u32, u32)], filler_bits: u32) -> Vec<FillerRun> {
+    let mut remaining = filler_bits;
+    runs.iter()
+        .map(|&(start, len)| {
+            remaining -= len;
+            FillerRun {
+                mask: (1u128 << len) - 1,
+                source_shift: remaining,
+                target_shift: 128 - start - len,
+            }
+        })
+        .collect()
 }
 
 fn joint_op(f: &V8Field) -> Result<Option<JointOp>, String> {
@@ -1292,8 +1311,9 @@ impl JointPlan {
         }
         let forced = field_bits(48, 4) | field_bits(64, 2);
         let filler_mask = !(constrained_mask | forced);
-        let filler_runs = filler_runs(filler_mask);
-        let filler_bits: u32 = filler_runs.iter().map(|(_, len)| len).sum();
+        let raw_runs = filler_runs(filler_mask);
+        let filler_bits: u32 = raw_runs.iter().map(|(_, len)| len).sum();
+        let filler_runs = compile_filler_runs(&raw_runs, filler_bits);
         if filler_bits >= 128 {
             return Err("joint domain exceeds 128 bits".into());
         }
@@ -1306,7 +1326,6 @@ impl JointPlan {
             joint,
             product,
             filler_runs,
-            filler_bits,
             domain,
             counters,
             typed,
@@ -1325,15 +1344,29 @@ impl JointPlan {
         if self.product <= u64::MAX as u128 {
             let mut jj = j as u64;
             for op in &self.joint {
-                let idx = jj % op.n;
-                jj /= op.n;
+                let idx = if jj < op.n {
+                    let idx = jj;
+                    jj = 0;
+                    idx
+                } else {
+                    let idx = jj % op.n;
+                    jj /= op.n;
+                    idx
+                };
                 w = write_joint_op(w, op, idx);
             }
         } else {
             let mut jj = j;
             for op in &self.joint {
-                let idx = (jj % op.n as u128) as u64;
-                jj /= op.n as u128;
+                let idx = if jj < op.n as u128 {
+                    let idx = jj as u64;
+                    jj = 0;
+                    idx
+                } else {
+                    let idx = (jj % op.n as u128) as u64;
+                    jj /= op.n as u128;
+                    idx
+                };
                 w = write_joint_op(w, op, idx);
             }
         }
@@ -1341,12 +1374,9 @@ impl JointPlan {
     }
 
     fn write_filler(&self, mut w: u128, filler: u128) -> u128 {
-        let mut remaining = self.filler_bits;
-        for (start, len) in &self.filler_runs {
-            remaining -= len;
-            let mask = (1u128 << len) - 1;
-            let bits = (filler >> remaining) & mask;
-            w |= bits << (128 - start - len);
+        for run in &self.filler_runs {
+            let bits = (filler >> run.source_shift) & run.mask;
+            w |= bits << run.target_shift;
         }
         w
     }

@@ -75,5 +75,18 @@
     "genoid_v8_ops_per_sec": 16944889,
     "genoid_structured_ops_per_sec": 3312004,
     "note": "single release run; absolute rates on this host vary by ~35%"
+  },
+  "joint_callgrind": {
+    "workload": "200k joint next_at calls, dbkey, SeededRng",
+    "total_instructions_before": 176812236,
+    "total_instructions_after": 170610247,
+    "total_ratio": 1.036,
+    "compose_index_before": 45000000,
+    "compose_index_after": 38000000,
+    "compose_ratio": 1.184,
+    "changes": [
+      "precompiled filler runs",
+      "skip mixed-radix division when the remaining index is below the radix"
+    ]
   }
 }
