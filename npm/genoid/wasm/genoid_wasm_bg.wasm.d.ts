@@ -42,7 +42,7 @@ export const relationalidgenerator_nextIdsAt: (a: number, b: number, c: number, 
 export const seal: (a: number, b: number, c: any, d: any) => [number, number, number, number];
 export const structuredidgenerator_new: (a: any) => [number, number, number];
 export const structuredidgenerator_nextId: (a: number) => [number, number];
-export const structuredidgenerator_nextIdAt: (a: number, b: number, c: number) => [number, number];
+export const structuredidgenerator_nextIdAt: (a: number, b: number, c: number) => [number, number, number, number];
 export const structuredidgenerator_nextIds: (a: number, b: number) => [number, number, number];
 export const structuredidgenerator_nextIdsAt: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const toUuidString: (a: any) => [number, number, number, number];

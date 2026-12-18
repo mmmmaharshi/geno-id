@@ -239,7 +239,7 @@ export interface InitOutput {
     readonly seal: (a: number, b: number, c: any, d: any) => [number, number, number, number];
     readonly structuredidgenerator_new: (a: any) => [number, number, number];
     readonly structuredidgenerator_nextId: (a: number) => [number, number];
-    readonly structuredidgenerator_nextIdAt: (a: number, b: number, c: number) => [number, number];
+    readonly structuredidgenerator_nextIdAt: (a: number, b: number, c: number) => [number, number, number, number];
     readonly structuredidgenerator_nextIds: (a: number, b: number) => [number, number, number];
     readonly structuredidgenerator_nextIdsAt: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly toUuidString: (a: any) => [number, number, number, number];

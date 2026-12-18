@@ -164,5 +164,23 @@
     "key32": "temporary key Vec is zeroized on success and error",
     "hmac_sha256_js": "temporary key and data Vec copies are zeroized",
     "crate": "zeroize in genoid-wasm"
+  },
+  "wasm_numeric_checks": {
+    "helper": "js_integer/js_u64/js_u128/js_u32/js_u16 reject NaN, negative, fractional and out-of-range values",
+    "covered": [
+      "lease epoch/tick/start/end/expiry",
+      "hybrid observe fields and now",
+      "distributed nextIdAt",
+      "counter allocator tick/now/block/ttl",
+      "joint and relational nextIdAt/nextIdsAt"
+    ],
+    "u128_limit": "2^53, because JS numbers lose integer precision above it"
+  },
+  "keystream_zeroize": {
+    "covered": [
+      "field_mask HMAC block",
+      "per-field mask word after XOR"
+    ],
+    "crate": "zeroize"
   }
 }

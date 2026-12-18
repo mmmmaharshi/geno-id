@@ -1,6 +1,7 @@
 //! Keyed integrity tags and field encryption for structured layouts.
 
 use sha2::Sha256;
+use zeroize::Zeroize;
 
 use crate::layout_hash::layout_id;
 use crate::structured::{
@@ -83,7 +84,7 @@ fn field_mask(
         data.extend_from_slice(nonce);
         data.extend_from_slice(field.name.as_bytes());
         data.extend_from_slice(&block.to_be_bytes());
-        let tag = hmac_sha256(key, &data);
+        let mut tag = hmac_sha256(key, &data);
         for i in 0..256 {
             if produced >= field.length {
                 break;
@@ -92,6 +93,7 @@ fn field_mask(
             mask = (mask << 1) | bit as u64;
             produced += 1;
         }
+        tag.zeroize();
         block += 1;
     }
     mask
@@ -234,9 +236,10 @@ fn mask_inner(
         .iter()
         .filter(|f| f.ftype == FieldType::Encrypted)
     {
-        let m = field_mask(domain, &lid, nonce, f, key);
+        let mut m = field_mask(domain, &lid, nonce, f, key);
         let v = read_field_u64(b, f);
         write_field_value(b, f, v ^ m);
+        m.zeroize();
     }
 }
 

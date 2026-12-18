@@ -592,6 +592,45 @@ fn lease_to_js(lease: &genoid::Lease) -> Result<JsValue, genoid::AllocError> {
     Ok(obj.into())
 }
 
+fn js_integer(v: f64, what: &str) -> Result<f64, JsValue> {
+    if !v.is_finite() || v < 0.0 || v.fract() != 0.0 {
+        return Err(js_sys::Error::new(&format!("{what} must be a non-negative integer")).into());
+    }
+    Ok(v)
+}
+
+fn js_u64(v: f64, what: &str) -> Result<u64, JsValue> {
+    let v = js_integer(v, what)?;
+    if v >= 18_446_744_073_709_551_616.0 {
+        return Err(js_sys::Error::new(&format!("{what} exceeds u64")).into());
+    }
+    Ok(v as u64)
+}
+
+fn js_u128(v: f64, what: &str) -> Result<u128, JsValue> {
+    let v = js_integer(v, what)?;
+    if v > 9_007_199_254_740_992.0 {
+        return Err(js_sys::Error::new(&format!("{what} exceeds 2^53 and loses precision")).into());
+    }
+    Ok(v as u128)
+}
+
+fn js_u32(v: f64, what: &str) -> Result<u32, JsValue> {
+    let v = js_integer(v, what)?;
+    if v >= 4_294_967_296.0 {
+        return Err(js_sys::Error::new(&format!("{what} exceeds u32")).into());
+    }
+    Ok(v as u32)
+}
+
+fn js_u16(v: f64, what: &str) -> Result<u16, JsValue> {
+    let v = js_integer(v, what)?;
+    if v >= 65_536.0 {
+        return Err(js_sys::Error::new(&format!("{what} exceeds u16")).into());
+    }
+    Ok(v as u16)
+}
+
 fn lease_from_js(v: &JsValue) -> Result<genoid::Lease, genoid::AllocError> {
     let get = |k: &str| js_sys::Reflect::get(v, &JsValue::from_str(k)).map_err(store_error);
     let num = |k: &str| -> Result<f64, genoid::AllocError> {
@@ -604,13 +643,13 @@ fn lease_from_js(v: &JsValue) -> Result<genoid::Lease, genoid::AllocError> {
             .ok_or_else(|| genoid::AllocError::Store(format!("lease field {k} is not a string")))
     };
     Ok(genoid::Lease {
-        epoch: num("epoch")? as u64,
+        epoch: js_u64(num("epoch")?, "lease epoch").map_err(store_error)?,
         dimension: text("dimension").unwrap_or_default(),
         node_id: text("node_id")?,
-        tick: num("tick")? as u64,
-        start: num("start")? as u128,
-        end_exclusive: num("end_exclusive")? as u128,
-        expires_at_ms: num("expires_at_ms")? as u64,
+        tick: js_u64(num("tick")?, "lease tick").map_err(store_error)?,
+        start: js_u128(num("start")?, "lease start").map_err(store_error)?,
+        end_exclusive: js_u128(num("end_exclusive")?, "lease end").map_err(store_error)?,
+        expires_at_ms: js_u64(num("expires_at_ms")?, "lease expiry").map_err(store_error)?,
     })
 }
 
@@ -719,7 +758,7 @@ impl DistributedGenerator {
     #[wasm_bindgen(js_name = nextIdAt)]
     pub fn next_id_at(&mut self, now_ms: f64) -> Result<String, JsValue> {
         self.inner
-            .next_id_at(now_ms as u64)
+            .next_id_at(js_u64(now_ms, "now_ms")?)
             .map_err(|e| JsValue::from_str(&e))
     }
 
@@ -743,20 +782,25 @@ impl DistributedGenerator {
         let logical = js_sys::Reflect::get(&remote, &JsValue::from_str("logical"))?;
         let node = js_sys::Reflect::get(&remote, &JsValue::from_str("node_id"))?;
         let stamp = genoid::HybridTimestamp {
-            physical_ms: physical
-                .as_f64()
-                .ok_or_else(|| JsValue::from_str("physical_ms must be a number"))?
-                as u64,
-            logical: logical
-                .as_f64()
-                .ok_or_else(|| JsValue::from_str("logical must be a number"))?
-                as u32,
-            node_id: node
-                .as_f64()
-                .ok_or_else(|| JsValue::from_str("node_id must be a number"))?
-                as u16,
+            physical_ms: js_u64(
+                physical
+                    .as_f64()
+                    .ok_or_else(|| JsValue::from_str("physical_ms must be a number"))?,
+                "physical_ms",
+            )?,
+            logical: js_u32(
+                logical
+                    .as_f64()
+                    .ok_or_else(|| JsValue::from_str("logical must be a number"))?,
+                "logical",
+            )?,
+            node_id: js_u16(
+                node.as_f64()
+                    .ok_or_else(|| JsValue::from_str("node_id must be a number"))?,
+                "node_id",
+            )?,
         };
-        let out = self.inner.observe(&stamp, now_ms as u64);
+        let out = self.inner.observe(&stamp, js_u64(now_ms, "now_ms")?);
         Ok(format!(
             "{{\"physical_ms\":{},\"logical\":{},\"node_id\":{}}}",
             out.physical_ms, out.logical, out.node_id
@@ -814,9 +858,12 @@ impl StructuredIdGenerator {
     }
 
     #[wasm_bindgen(js_name = nextIdAt)]
-    pub fn next_id_at(&mut self, now: Option<f64>) -> String {
-        self.inner
-            .next_at(now.map(|v| v as u64).unwrap_or_else(now_ms))
+    pub fn next_id_at(&mut self, now: Option<f64>) -> Result<String, JsValue> {
+        let now = match now {
+            Some(v) => js_u64(v, "now_ms")?,
+            None => now_ms(),
+        };
+        Ok(self.inner.next_at(now))
     }
 
     #[wasm_bindgen(js_name = nextIds)]
@@ -830,7 +877,10 @@ impl StructuredIdGenerator {
     #[wasm_bindgen(js_name = nextIdsAt)]
     pub fn next_ids_at(&mut self, n: f64, now: Option<f64>) -> Result<JsValue, JsValue> {
         let n = batch_count(n)?;
-        let now = now.map(|v| v as u64).unwrap_or_else(now_ms);
+        let now = match now {
+            Some(v) => js_u64(v, "now_ms")?,
+            None => now_ms(),
+        };
         let ids: Vec<String> = (0..n).map(|_| self.inner.next_at(now)).collect();
         serde_wasm_bindgen::to_value(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
     }
@@ -869,7 +919,10 @@ impl RelationalIdGenerator {
     #[wasm_bindgen(js_name = nextIdAt)]
     pub fn next_id_at(&mut self, now: Option<f64>) -> Result<String, JsValue> {
         self.inner
-            .next_at(now.map(|v| v as u64).unwrap_or_else(now_ms))
+            .next_at(match now {
+                Some(v) => js_u64(v, "now_ms")?,
+                None => now_ms(),
+            })
             .map_err(|e| JsValue::from_str(&e))
     }
 
@@ -886,7 +939,10 @@ impl RelationalIdGenerator {
     #[wasm_bindgen(js_name = nextIdsAt)]
     pub fn next_ids_at(&mut self, n: f64, now: Option<f64>) -> Result<JsValue, JsValue> {
         let n = batch_count(n)?;
-        let now = now.map(|v| v as u64).unwrap_or_else(now_ms);
+        let now = match now {
+            Some(v) => js_u64(v, "now_ms")?,
+            None => now_ms(),
+        };
         let ids = self
             .inner
             .next_ids_at(n as usize, now)
@@ -926,10 +982,10 @@ impl LocalCounterAllocator {
             &self.inner,
             &dimension,
             &node_id,
-            tick as u64,
-            now_ms as u64,
-            block_size as u64,
-            ttl_ms as u64,
+            js_u64(tick, "tick")?,
+            js_u64(now_ms, "now_ms")?,
+            js_u64(block_size, "block_size")?,
+            js_u64(ttl_ms, "ttl_ms")?,
         )
         .map_err(|e| JsValue::from_str(&e.to_string()))?;
         lease_to_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -938,16 +994,20 @@ impl LocalCounterAllocator {
     #[wasm_bindgen(js_name = renew)]
     pub fn renew(&self, lease: JsValue, now_ms: f64, ttl_ms: f64) -> Result<JsValue, JsValue> {
         let lease = lease_from_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let out =
-            genoid::CounterAllocator::renew(&self.inner, &lease, now_ms as u64, ttl_ms as u64)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let out = genoid::CounterAllocator::renew(
+            &self.inner,
+            &lease,
+            js_u64(now_ms, "now_ms")?,
+            js_u64(ttl_ms, "ttl_ms")?,
+        )
+        .map_err(|e| JsValue::from_str(&e.to_string()))?;
         lease_to_js(&out).map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
     #[wasm_bindgen(js_name = validate)]
     pub fn validate(&self, lease: JsValue, now_ms: f64) -> Result<bool, JsValue> {
         let lease = lease_from_js(&lease).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        genoid::CounterAllocator::validate(&self.inner, &lease, now_ms as u64)
+        genoid::CounterAllocator::validate(&self.inner, &lease, js_u64(now_ms, "now_ms")?)
             .map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
