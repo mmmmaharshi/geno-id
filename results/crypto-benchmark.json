@@ -42,5 +42,36 @@
     "full_length_mac": "seal_tag/verify_tag return and check the full 256-bit HMAC out of band; the in-UUID mac field remains capped at 64 bits by the 128-bit format",
     "explicit_nonce": "mask_with_nonce/unmask_with_nonce let the caller carry a guaranteed-unique nonce; mask() keeps the derived best-effort nonce",
     "tests": "secure integration tests cover roundtrip, nonce uniqueness, tag tamper and wrong key"
+  },
+  "same_class_baseline": {
+    "method": "500k calls each in one release process; uuid results include to_string() so both arms return text",
+    "uuid_crate_v4_ops_per_sec": 14933792,
+    "genoid_v4_ops_per_sec": 15084552,
+    "v4_ratio": 1.01,
+    "uuid_crate_v7_ops_per_sec": 7405835,
+    "genoid_v7_ops_per_sec": 12602272,
+    "v7_ratio": 1.702,
+    "hmac_crate_sha256_ops_per_sec": 4356955,
+    "genoid_hmac_sha256_ops_per_sec": 4375259,
+    "hmac_ratio": 1.004,
+    "source": "crates/genoid-export/examples/baseline.rs"
+  },
+  "zeroize": {
+    "approach": "zeroize crate on HMAC pads, padded key and intermediate digest",
+    "after_runs": [
+      {
+        "seal": 1600198,
+        "verify": 1728095,
+        "mask": 1361409,
+        "unmask": 1353098
+      },
+      {
+        "seal": 1498107,
+        "verify": 1643187,
+        "mask": 1297418,
+        "unmask": 1294329
+      }
+    ],
+    "note": "within host noise of the black_box wipe for seal/verify; mask is slightly lower"
   }
 }

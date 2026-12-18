@@ -262,6 +262,7 @@ version = "1.31.1"
 dependencies = [
  "getrandom 0.3.4",
  "sha2 0.10.9",
+ "zeroize",
 ]
 
 [[package]]
@@ -283,9 +284,12 @@ dependencies = [
  "genoid",
  "genoid-shared",
  "getrandom 0.3.4",
+ "hmac",
  "postgres",
  "rusqlite",
  "serde_json",
+ "sha2 0.11.3",
+ "uuid",
 ]
 
 [[package]]
@@ -919,6 +923,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
+name = "uuid"
+version = "1.29.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+dependencies = [
+ "getrandom 0.4.3",
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "vcpkg"
 version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1070,6 +1085,12 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 
 [[package]]
 name = "zmij"

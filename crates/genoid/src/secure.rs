@@ -1,17 +1,13 @@
 //! Keyed integrity tags and field encryption for structured layouts.
 
 use sha2::{Digest, Sha256};
+use zeroize::Zeroize;
 
 use crate::layout_hash::layout_id;
 use crate::structured::{
     read_field_u64, validate_layout, write_field_value, FieldType, V8Field, V8Layout,
 };
 use crate::{to_uuid_string, uuid_to_bytes};
-
-fn wipe(buf: &mut [u8]) {
-    buf.fill(0);
-    std::hint::black_box(buf);
-}
 
 pub(crate) fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
     let mut k = [0u8; 64];
@@ -27,7 +23,7 @@ pub(crate) fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
         ipad[i] ^= k[i];
         opad[i] ^= k[i];
     }
-    wipe(&mut k);
+    k.zeroize();
     (ipad, opad)
 }
 
@@ -38,12 +34,12 @@ pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     inner.update(ipad);
     inner.update(data);
     let mut ih = inner.finalize();
-    wipe(&mut ipad);
+    ipad.zeroize();
     let mut outer = Sha256::new();
     outer.update(opad);
     outer.update(ih);
-    wipe(&mut opad);
-    wipe(&mut ih);
+    opad.zeroize();
+    ih.as_mut_slice().zeroize();
     let oh = outer.finalize();
     let mut out = [0u8; 32];
     out.copy_from_slice(&oh);
