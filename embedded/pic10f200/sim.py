@@ -286,15 +286,19 @@ def stream_ids(n, seed, layout):
     bits = []
     consumed = 0
 
-    def refill():
+    def next_byte():
         nonlocal a, b, c, d
         e = (a - rol1(b)) & 0xFF
         a = b ^ rot4(c)
         b = (c + d) & 0xFF
         c = (d + e) & 0xFF
         d = (e + a) & 0xFF
+        return d
+
+    def refill():
+        v = next_byte()
         for j in range(8):
-            bits.append((d >> j) & 1)
+            bits.append((v >> j) & 1)
 
     def next_bit():
         nonlocal consumed
@@ -354,7 +358,8 @@ def stream_ids(n, seed, layout):
                     shard = allowed[fdr(len(allowed))]
                     row[byte_idx] = (hi << 4) | shard
             else:
-                row[byte_idx] = next_bits(8)
+                consumed += 8
+                row[byte_idx] = next_byte()
         assert shard is not None
         shards.append(shard)
         out.append(bytes(row))

@@ -152,6 +152,13 @@ FDR_DONE:
     return
 ; END_FDR_N
 
+; Full random byte: take one PRNG byte directly (no reservoir loop).
+NEXT8:
+    call PRNG
+    movf VD,w
+    movwf VOUT
+    return
+
 ; Read VBIT bits from the shared bit reservoir, MSB-first into VOUT.
 NEXT_BITS:
     clrf VOUT
@@ -175,26 +182,75 @@ NB_BIT:
     return
 
 ; Shift OUTB (in W) MSB-first on GP0, one clock pulse on GP1 per bit.
+; BEGIN_OUTPUT
 OUTPUT:
     movwf VOUT
-    movlw 8
-    movwf VBIT
-OUTBIT:
     bcf STATUS,C
     rlf VOUT,f
-    btfss STATUS,C
-    goto OUTZERO
+    btfsc STATUS,C
     bsf GPIO,0
-    goto OUTCLK
-OUTZERO:
+    btfss STATUS,C
     bcf GPIO,0
-OUTCLK:
     bsf GPIO,1
-    nop
     bcf GPIO,1
-    decfsz VBIT,f
-    goto OUTBIT
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
+    bcf STATUS,C
+    rlf VOUT,f
+    btfsc STATUS,C
+    bsf GPIO,0
+    btfss STATUS,C
+    bcf GPIO,0
+    bsf GPIO,1
+    bcf GPIO,1
     return
+; END_OUTPUT
 
 MAIN:
     incf VCNTL,f
@@ -219,9 +275,7 @@ BYTELOOP:
     xorlw 8
     btfsc STATUS,Z
     goto EMIT_VARIANT
-    movlw 8
-    movwf VBIT
-    call NEXT_BITS
+    call NEXT8
     movf VOUT,w
     call OUTPUT
     goto NEXTBYTE

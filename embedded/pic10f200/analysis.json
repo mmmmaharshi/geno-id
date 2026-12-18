@@ -4,13 +4,13 @@
   "seed": "12345678",
   "ids": 200000,
   "shard_counts": {
-    "1": 39901,
-    "2": 40096,
-    "3": 40168,
-    "4": 40007,
-    "5": 39828
+    "1": 40182,
+    "2": 40080,
+    "3": 39596,
+    "4": 40066,
+    "5": 40076
   },
-  "shard_chi2": 1.92185,
+  "shard_chi2": 5.3218,
   "shard_chi2_df": 4,
   "bad_version": 0,
   "bad_variant": 0,
@@ -20,7 +20,7 @@
   "duplicates": 0,
   "H_bits_per_id": 104.32192809488737,
   "expected_bits_per_id": 105.6,
-  "measured_bits_per_id": 105.602205,
+  "measured_bits_per_id": 105.604945,
   "entropy_gap_bits": 1.2780719051126255,
   "within_h_plus_2": true,
   "measured_within_0_05_of_expected": true

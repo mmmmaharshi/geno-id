@@ -1,5 +1,5 @@
 {
-  "breakpoint": "0x88",
+  "breakpoint": "0xbc",
   "gpsim_regs_10_1f": [
     "af",
     "86",
@@ -37,5 +37,5 @@
     "00"
   ],
   "match": true,
-  "gpsim_cycle_marker": "0x0000000000000502 p10f200 0x0077"
+  "gpsim_cycle_marker": null
 }

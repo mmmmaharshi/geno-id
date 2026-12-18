@@ -109,6 +109,7 @@ def main():
                 "allowed": allowed,
                 "program_words": m["program_words"],
                 "program_words_free": m["program_words_free"],
+                "output_unrolled": m.get("output_unrolled"),
                 "expected_bits_per_id": round(m["expected_bits_per_id"], 6),
                 "H_bits_per_id": round(m["H_bits_per_id"], 6),
                 "entropy_gap_bits": round(m["entropy_gap_bits"], 6),

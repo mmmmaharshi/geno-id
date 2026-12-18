@@ -4,32 +4,32 @@
   "runs": [
     {
       "seed": "12345678",
-      "full_ids_captured": 2,
-      "captured_bits": 328,
+      "full_ids_captured": 4,
+      "captured_bits": 592,
       "exact_match_reference": true,
       "first_ids": [
-        "0001df0599cd81d6a34d44aa6d049768",
-        "000250ae030c85d0a12858dd7940d8ae"
+        "0001fba099b3818bb545aa6c41d22d14",
+        "0002ea8061b283109968ec7a0a6cd43d"
       ],
-      "frame_cycles_mean": 3743.0,
+      "cycle_source": "instruction-level simulator (gpsim used for functional match only)",
       "reference_first_ids": [
-        "0001df0599cd81d6a34d44aa6d049768",
-        "000250ae030c85d0a12858dd7940d8ae"
+        "0001fba099b3818bb545aa6c41d22d14",
+        "0002ea8061b283109968ec7a0a6cd43d"
       ]
     },
     {
       "seed": "deadbeef",
-      "full_ids_captured": 2,
-      "captured_bits": 320,
+      "full_ids_captured": 4,
+      "captured_bits": 592,
       "exact_match_reference": true,
       "first_ids": [
-        "000193ae21f384e9b58f84ec8fae7022",
-        "0002242c6e54818d9814dfa1c4cd6a66"
+        "0001c97584cf845cbb436ee2eb1c8848",
+        "000268ec542a85d69cd92f1c99b5324b"
       ],
-      "frame_cycles_mean": 3746.0,
+      "cycle_source": "instruction-level simulator (gpsim used for functional match only)",
       "reference_first_ids": [
-        "000193ae21f384e9b58f84ec8fae7022",
-        "0002242c6e54818d9814dfa1c4cd6a66"
+        "0001c97584cf845cbb436ee2eb1c8848",
+        "000268ec542a85d69cd92f1c99b5324b"
       ]
     }
   ],

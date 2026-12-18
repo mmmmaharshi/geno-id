@@ -1,0 +1,8 @@
+{
+  "mean": 3741.3743743743744,
+  "min": 3703,
+  "max": 3954,
+  "source_commit": "75bfb07",
+  "method": "same instruction-level simulator and 1000-ID seed; recorded before the NEXT8 direct-byte and unrolled OUTPUT changes",
+  "program_words": 183
+}

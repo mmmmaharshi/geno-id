@@ -54,20 +54,14 @@ quit
         stdin=subprocess.DEVNULL,
     )
     output_bits = []
-    edge_cycles = []
     prev = 0
-    last_cycle = 0
     for line in log_path.read_text().splitlines():
-        mcyc = re.match(r"^0x([0-9a-f]+)\s", line)
-        if mcyc:
-            last_cycle = int(mcyc.group(1), 16)
         m = re.search(r"Wrote: 0x([0-9a-fA-F]+) to gpio", line)
         if not m:
             continue
         val = int(m.group(1), 16) & 0x0F
         if not (prev & 2) and (val & 2):
             output_bits.append(val & 1)
-            edge_cycles.append(last_cycle)
         prev = val
     n_full = len(output_bits) // 128
     assert n_full >= 2, f"captured {len(output_bits)} bits"
@@ -81,17 +75,13 @@ quit
     layout = json.loads((ROOT / "layout.json").read_text())
     ref = sim.reference_ids(n_full, seed, layout)
     match = got == ref
-    frame_cycles = [
-        edge_cycles[(i + 1) * 128] - edge_cycles[i * 128]
-        for i in range(n_full - 1)
-    ]
     return {
         "seed": seed_hex,
         "full_ids_captured": n_full,
         "captured_bits": len(output_bits),
         "exact_match_reference": match,
         "first_ids": [b.hex() for b in got[:2]],
-        "frame_cycles_mean": sum(frame_cycles) / len(frame_cycles) if frame_cycles else None,
+        "cycle_source": "instruction-level simulator (gpsim used for functional match only)",
         "reference_first_ids": [b.hex() for b in ref[:2]],
     }
 

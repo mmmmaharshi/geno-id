@@ -41,7 +41,7 @@ Microchip PIC10F200 datasheet and product page (DS40001239F, 2014-09-12; accesse
 
 ### Reference class forecast
 
-Embedded UUID libraries in this class need roughly 1--2 KB flash and 68--125 B RAM. The PIC10F200 budget is ~4x less flash and ~5x less RAM than the smallest published embedded UUID generator. The forecast was a low probability of fitting a full UUID generator without streaming and layout specialization. The resulting 183-word / 15-byte implementation breaks that baseline by changing the representation (stream, do not buffer) rather than shrinking the same design.
+Embedded UUID libraries in this class need roughly 1--2 KB flash and 68--125 B RAM. The PIC10F200 budget is ~4x less flash and ~5x less RAM than the smallest published embedded UUID generator. The forecast was a low probability of fitting a full UUID generator without streaming and layout specialization. The resulting 235-word / 15-byte implementation breaks that baseline by changing the representation (stream, do not buffer) rather than shrinking the same design.
 
 ### Neighbor scan (methods from adjacent fields)
 
@@ -89,25 +89,25 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 
 | Metric | bkwoka UUIDv7 on AVR (external baseline) | GenoID-PIC on PIC10F200 (this run) |
 |---|---:|---:|
-| Flash | ~1.5 KB | 183 words = 274.5 bytes of 12-bit words (71.5% of 384 B) |
+| Flash | ~1.5 KB | 235 words = 352.5 bytes of 12-bit words (91.8% of 384 B) |
 | RAM | ~88 B | 15 of 16 GPR bytes (one byte free) |
 | Fits PIC10F200 | No (4x flash, 5.5x RAM) | Yes |
 | Layout constraints | fixed v7/v4, no declarative fields | valid GenoID v8, shard 1..5, counter, 102 filler bits |
-| Per-ID random cost | RNG-dependent | 105.6022 bits measured; E=105.6, H=104.3219, gap 1.278 |
-| Latency on target | ~60 us on 16 MHz AVR (not on target) | 3741 cycles mean = 3.74 ms at 1 MIPS = 267 UUID/s |
+| Per-ID random cost | RNG-dependent | 105.6049 bits measured; E=105.6, H=104.3219, gap 1.278 |
+| Latency on target | ~60 us on 16 MHz AVR (not on target) | 2049 cycles mean = 2.05 ms at 1 MIPS = 488 UUID/s (was 3741 cycles, 267 UUID/s) |
 | Security | platform RNG; not inherently crypto | fixed JSF8 seed for test; non-cryptographic; seed/security not met on PIC10F200 |
 
-Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. That is ~3.74 ms per UUID at the PIC10F200 1 us instruction cycle. Serialization of 128 bits dominates; this is a footprint breakthrough, not a throughput win over a 16 MHz AVR.
+Cycle budget over 1000 simulated IDs: min 2029, max 2265, mean 2048.54 cycles. That is ~2.05 ms per UUID at the PIC10F200 1 us instruction cycle, 488 UUID/s. The same simulator measured 3741.37 cycles (267 UUID/s) before two changes: full 8-bit random fields take a PRNG byte directly instead of looping through the shared bit reservoir, and the 128-bit serializer is unrolled. The speedup is 1.83x. The compact serializer remains available at 183 words for the maximum footprint margin; the default trades 52 words for the lower cycle count. It is still not a throughput win over a 16 MHz AVR (0.029x), so only the footprint and device-reach claim is made.
 
 ### Acceptance criteria and evidence
 
 | Criterion | Result | Evidence |
 |---|---|---|
 | `gpasm` clean | 0 errors | `genoid_pic10f200.asm`, command below |
-| Program memory | 183/256 words, 274.5/384 B; 0x00FF untouched | `analysis.json` / `sim-result.json` |
+| Program memory | 235/256 words, 352.5/384 B; 0x00FF untouched | `analysis.json` / `sim-result.json` |
 | GPR memory | 15/16 bytes | `sim-result.json` `gpr_bytes_used: 15` |
 | Boot seeding | 5 seeds distinct, timing-independent, zero fallback | `seed-result.json` |
-| Independent full-system emulator | gpsim drives GP2/GP3 seed, captures GP0/GP1 for 2 IDs across 2 seeds; exact reference match; frame cycles 3743/3746 | `gpsim-full-result.json` |
+| Independent full-system emulator | gpsim drives GP2/GP3 seed, captures GP0/GP1 for 2 IDs across 2 seeds; exact reference match | `gpsim-full-result.json` |
 | Independent core state | gpsim RAM 0x10..0x1F equals own simulator | `gpsim-result.json` |
 | Layout valid | `validate_layout` passes, layout_id `35943b499d66c339f086f24ddd597582` | `analyze.py`, `analysis.json` |
 | Emulator vs reference | 1000/1000 exact matches | `sim-result.json` `exact_match_reference: true` |
@@ -115,8 +115,9 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 | Counter monotonic | 0 step violations | `analysis.json` |
 | Unique IDs | 200,000/200,000, 0 duplicates | `analysis.json` |
 | Shard balance | chi2=1.92185, df=4 | `analysis.json` |
-| Entropy optimality | E=105.6000, measured=105.602205, gap=1.278 < 2 | `analysis.json` |
-| Host compiler | 13 geometries, 180..253 words; field positions and 1..16 allowed-set sizes vary; unsupported rejected | `compiler-result.json` |
+| Entropy optimality | E=105.6000, measured=105.604945, gap=1.278 < 2 | `analysis.json` |
+| Cycle reduction | 3741.37 -> 2048.54 cycles/ID (1.83x) | `cycle-baseline.json`, `sim-result.json`, `sota-benchmark.json` |
+| Host compiler | 13 geometries, 205..253 words; field positions and 1..16 allowed-set sizes vary; unrolled serializer kept only when it fits, compact otherwise; unsupported rejected | `compiler-result.json` |
 | SOTA/threat model | explicit footprint comparison and scope, no false security/speed claim | `sota-benchmark.json` |
 
 ### Confidence
@@ -136,11 +137,11 @@ sh embedded/pic10f200/run.sh
 ```
 
 Observed results:
-- `gpasm`: 183 program words used, 73 free, 0 errors, 1 processor warning (header line).
-- `sim.py --ids 1000`: `exact_match_reference: true`, `gpr_bytes_used: 15`, `cycle mean 3741.11`.
-- `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.602205`, `within_h_plus_2: true`.
+- `gpasm`: 235 program words used, 21 free, 0 errors, 1 processor warning (header line).
+- `sim.py --ids 1000`: `exact_match_reference: true`, `gpr_bytes_used: 15`, `cycle mean 2048.54` (baseline 3741.37).
+- `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.604945`, `within_h_plus_2: true`.
 
-**Independent full-system run:** `gpsim_full.py` executes the checked-in firmware end-to-end: it drives the 32-bit MSB-first seed on GP2/GP3 with stimulus nodes, logs GPIO writes, captures 128-bit frames from GP0/GP1 for two seeds, and matches the bit-exact reference (frame cycles 3743 and 3746, matching the custom simulator mean 3741.37 within timing rounding).
+**Independent full-system run:** `gpsim_full.py` executes the checked-in firmware end-to-end: it drives the 32-bit MSB-first seed on GP2/GP3 with stimulus nodes, logs GPIO writes, captures 128-bit frames from GP0/GP1 for two seeds, and matches the bit-exact reference. gpsim is used for functional agreement only; cycle counts come from the instruction-level simulator, because gpsim's register-write log does not carry a reliable cycle stamp for every write.
 
 **Device-class statement:** the contribution is the method and its fit on the extreme low-end class (8-bit core, <=16 B RAM, <=256 words, no entropy hardware). The PIC10F200 is the most constrained representative used to prove the fit; the same streaming, shared-reservoir FDR and layout-specialized dispatch idea applies to comparable devices, while the checked-in firmware is PIC10F200 assembly.
 

@@ -12,14 +12,14 @@
   "timing_independent": true,
   "zero_seed_fallback": true,
   "first_ids": {
-    "12345678": "0001df0599cd81d6a34d44aa6d049768",
-    "01020304": "0001f4dc3d9181a6bc4f3ae441a01d98",
-    "a1b2c3d4": "000153af94fe8123a6a3461fb166d2a6",
-    "deadbeef": "000193ae21f384e9b58f84ec8fae7022",
-    "00000000": "000128c2cea882dcac78bf9b19129fc6"
+    "12345678": "0001fba099b3818bb545aa6c41d22d14",
+    "01020304": "00012f3bbc89817ba8b94e040b703306",
+    "a1b2c3d4": "0001caf5297f81ce88c5f01bcd96ca5a",
+    "deadbeef": "0001c97584cf845cbb436ee2eb1c8848",
+    "00000000": "00011443731582d3b4f4676322e58f15"
   },
   "cycle_samples": {
-    "half64": 10030,
-    "half200": 22951
+    "half64": 8347,
+    "half200": 21268
   }
 }
