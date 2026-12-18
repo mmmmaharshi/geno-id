@@ -87,10 +87,13 @@ Construction:
 `HMAC-SHA256(key, "genoid-registry-v1\\0" || layout_id || encoded_layout)`.
 
 - Full 32-byte tag, verified in constant time.
+- The whole persisted registry state (magic, version, count and every record)
+  carries a keyed MAC that is checked before parsing. An existing zero-byte
+  registry file is a load error, not a fresh registry.
 - Domain-separated by the prefix.
 - The signature authenticates the layout bytes, not freshness. Replaying an old
-  but correctly signed layout is possible; the registry must decide whether a
-  stored layout is current.
+  but correctly authenticated registry state is still possible; rollback
+  protection needs an external monotonic anchor.
 - No key identifier is in the message; one key per registry instance.
 
 ## Self-review findings

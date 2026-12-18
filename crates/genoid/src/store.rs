@@ -113,7 +113,7 @@ impl DurableStore for FileStore {
     fn load(&self) -> Result<Option<Vec<u8>>, AllocError> {
         match fs::read(&self.path) {
             Ok(bytes) if !bytes.is_empty() => Ok(Some(bytes)),
-            Ok(_) => Ok(None),
+            Ok(_) => Err(AllocError::Store("registry file is empty".into())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(AllocError::Store(e.to_string())),
         }

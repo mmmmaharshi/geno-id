@@ -220,7 +220,8 @@ pub fn plan_migration(from: &V8Layout, to: &V8Layout) -> MigrationPlan {
 // ---------------------------------------------------------------------------
 
 const REGISTRY_MAGIC: &[u8; 16] = b"GENOID-REG-v1\0\0\0";
-const REGISTRY_VERSION: u32 = 1;
+const REGISTRY_VERSION: u32 = 2;
+const REGISTRY_AUTH: &[u8] = b"genoid-registry-state-v2\0";
 
 fn w_u32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_be_bytes());
@@ -454,7 +455,7 @@ struct RegistryState {
     names: BTreeMap<String, [u8; 16]>,
 }
 
-fn encode_registry(state: &RegistryState) -> Vec<u8> {
+fn encode_registry(state: &RegistryState, key: &[u8; 32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(512);
     out.extend_from_slice(REGISTRY_MAGIC);
     w_u32(&mut out, REGISTRY_VERSION);
@@ -466,11 +467,29 @@ fn encode_registry(state: &RegistryState) -> Vec<u8> {
         w_u32(&mut out, encoded.len() as u32);
         out.extend_from_slice(&encoded);
     }
+    let mut msg = Vec::with_capacity(REGISTRY_AUTH.len() + out.len());
+    msg.extend_from_slice(REGISTRY_AUTH);
+    msg.extend_from_slice(&out);
+    let tag = crate::secure::hmac_sha256(key, &msg);
+    out.extend_from_slice(&tag);
     out
 }
 
 fn decode_registry(bytes: &[u8], key: &[u8; 32]) -> Result<RegistryState, String> {
-    let mut c = BytesCursor { bytes, pos: 0 };
+    if bytes.len() < 32 {
+        return Err("registry state is too short".into());
+    }
+    let (body, tag) = bytes.split_at(bytes.len() - 32);
+    let mut msg = Vec::with_capacity(REGISTRY_AUTH.len() + body.len());
+    msg.extend_from_slice(REGISTRY_AUTH);
+    msg.extend_from_slice(body);
+    if !crate::secure::ct_eq(&crate::secure::hmac_sha256(key, &msg), tag) {
+        return Err("registry authentication failed".into());
+    }
+    let mut c = BytesCursor {
+        bytes: body,
+        pos: 0,
+    };
     if c.take(REGISTRY_MAGIC.len())? != REGISTRY_MAGIC.as_slice() {
         return Err("bad registry magic".into());
     }
@@ -555,7 +574,7 @@ impl<S: DurableStore> PersistentLayoutRegistry<S> {
             .layouts
             .insert(id, StoredLayout { layout, signature });
         self.store
-            .save(&encode_registry(&candidate))
+            .save(&encode_registry(&candidate, &self.key))
             .map_err(|e| e.to_string())?;
         *guard = candidate;
         Ok(id)

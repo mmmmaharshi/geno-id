@@ -1291,7 +1291,10 @@ mod state_codec_tests {
             "temp sibling must not remain: {entries:?}"
         );
         std::fs::write(&path, b"").unwrap();
-        assert_eq!(store.load().unwrap(), None);
+        assert!(
+            store.load().is_err(),
+            "an empty file is corruption, not a fresh store"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

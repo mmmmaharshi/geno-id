@@ -190,3 +190,10 @@ fn every_truncation_fails_load() {
         );
     }
 }
+
+#[test]
+fn empty_registry_state_is_rejected() {
+    let key = [11u8; 32];
+    let empty = MemoryStore::from_snapshot(Some(Vec::new()));
+    assert!(PersistentLayoutRegistry::new(empty, key).is_err());
+}
