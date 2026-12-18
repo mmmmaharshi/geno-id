@@ -160,5 +160,19 @@
     "instructions_after": 122630385,
     "ratio": 1.021,
     "change": "separate left and right filler runs so the inner loops have no direction branch"
+  },
+  "plan_lookup_narrowed": {
+    "workload": "1M cached plan_for calls, dbkey, release",
+    "before_ns": [
+      26,
+      36
+    ],
+    "after_ns": [
+      15.7,
+      17.2,
+      20.4
+    ],
+    "ratio": 1.7,
+    "change": "compare only plan-relevant layout data; field and layout names are excluded"
   }
 }

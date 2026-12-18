@@ -828,10 +828,37 @@ thread_local! {
 
 const PLAN_CACHE_LEN: usize = 8;
 
+/// Equality on exactly the layout data that affects a plan. Names are
+/// excluded: two layouts that differ only in names produce the same plan.
+fn plan_same(a: &V8Layout, b: &V8Layout) -> bool {
+    if a.fields.len() != b.fields.len() {
+        return false;
+    }
+    for (x, y) in a.fields.iter().zip(&b.fields) {
+        if x.start != y.start || x.length != y.length || x.ftype != y.ftype || x.value != y.value {
+            return false;
+        }
+        match (&x.constraint, &y.constraint) {
+            (None, None) => {}
+            (Some(p), Some(q)) => {
+                if p.min != q.min
+                    || p.max != q.max
+                    || p.monotonic != q.monotonic
+                    || p.allowed != q.allowed
+                {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
 pub(crate) fn plan_for(layout: &V8Layout) -> Result<std::rc::Rc<LayoutPlan>, String> {
     PLAN_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
-        if let Some((_, plan)) = cache.iter().find(|(l, _)| l == layout) {
+        if let Some((_, plan)) = cache.iter().find(|(l, _)| plan_same(l, layout)) {
             return Ok(std::rc::Rc::clone(plan));
         }
         let plan = std::rc::Rc::new(LayoutPlan::build(layout)?);
@@ -1537,7 +1564,7 @@ const JOINT_PLAN_CACHE_LEN: usize = 4;
 fn joint_plan_for(layout: &V8Layout) -> Result<std::rc::Rc<JointPlan>, String> {
     JOINT_PLAN_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
-        if let Some((_, plan)) = cache.iter().find(|(l, _)| l == layout) {
+        if let Some((_, plan)) = cache.iter().find(|(l, _)| plan_same(l, layout)) {
             return Ok(std::rc::Rc::clone(plan));
         }
         let plan = std::rc::Rc::new(JointPlan::build(layout)?);
