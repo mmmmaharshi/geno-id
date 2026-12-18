@@ -1,9 +1,9 @@
 //! Keyed integrity and field-encryption tests.
 
 use genoid::{
-    gen_structured_many_seeded_at, hmac_sha256, mask, mask_with_nonce, seal, seal_tag, unmask,
-    unmask_with_nonce, validate_id, validate_layout, verify, verify_tag, FieldType, SeededRng,
-    V8Field, V8Layout,
+    gen_structured_many_seeded_at, hmac_sha256, mask, mask_fresh, mask_with_nonce, seal, seal_tag,
+    unmask, unmask_with_nonce, validate_id, validate_layout, verify, verify_tag, FieldType,
+    SeededRng, V8Field, V8Layout,
 };
 
 fn f(name: &str, start: usize, length: usize, ftype: FieldType) -> V8Field {
@@ -117,6 +117,19 @@ fn full_tag_roundtrip_and_tamper() {
     bad[31] ^= 1;
     assert!(!verify_tag(&id, &layout, &key, &bad).unwrap());
     assert!(!verify_tag(&id, &layout, &[4u8; 32], &tag).unwrap());
+}
+
+#[test]
+fn mask_fresh_returns_a_working_nonce() {
+    let layout = secure_layout();
+    let key = [6u8; 32];
+    let id = sample();
+    let (m1, n1) = mask_fresh(&id, &layout, &key).unwrap();
+    let (m2, n2) = mask_fresh(&id, &layout, &key).unwrap();
+    assert_ne!(n1, n2);
+    assert_ne!(m1, m2);
+    assert_eq!(unmask_with_nonce(&m1, &layout, &key, &n1).unwrap(), id);
+    assert_eq!(unmask_with_nonce(&m2, &layout, &key, &n2).unwrap(), id);
 }
 
 #[test]

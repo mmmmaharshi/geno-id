@@ -213,6 +213,21 @@ pub fn mask_with_nonce(
     Ok(to_uuid_string(&b))
 }
 
+/// Mask with a fresh OS-random nonce and return it beside the ciphertext.
+///
+/// This is the safe default for new data: keep the nonce with the masked ID and
+/// pass it to [`unmask_with_nonce`]. The nonce is not stored in the UUID.
+pub fn mask_fresh(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+) -> Result<(String, [u8; 16]), String> {
+    let mut nonce = [0u8; 16];
+    crate::rng::fill_random(&mut nonce);
+    let masked = mask_with_nonce(id, layout, key, &nonce)?;
+    Ok((masked, nonce))
+}
+
 /// Undo mask().
 pub fn unmask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     mask(id, layout, key)

@@ -73,5 +73,21 @@
       }
     ],
     "note": "within host noise of the black_box wipe for seal/verify; mask is slightly lower"
+  },
+  "safe_nonce_default": {
+    "api": "mask_fresh(id, layout, key) -> (masked_id, nonce)",
+    "why": "callers cannot reuse a keystream by accident; the nonce travels with the ciphertext",
+    "unmask": "unmask_with_nonce(masked_id, layout, key, nonce)",
+    "test": "distinct nonces and ciphertexts, both roundtrip"
+  },
+  "zeroize_coverage": {
+    "covered": [
+      "HMAC inner pad",
+      "HMAC outer pad",
+      "padded key",
+      "intermediate digest"
+    ],
+    "not_covered": "internal sha2 compression state; sha2 0.10 exposes no zeroize feature for its state",
+    "note": "closing that needs a zeroizing digest implementation upstream or a local SHA-256"
   }
 }
