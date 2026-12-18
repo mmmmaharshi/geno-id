@@ -251,7 +251,7 @@ def special_bytes(layout):
 
 def byte_dispatch_block(layout, allowed, unrolled):
     special, shard_high = special_bytes(layout)
-    random_lines = ["    call NEXT8", "    movf VOUT,w", "    call OUTPUT"]
+    random_lines = ["    call NEXT8", "    call OUTPUT_V"]
     if unrolled:
         lines = []
         for byte_idx in range(16):
@@ -286,7 +286,7 @@ def byte_dispatch_block(layout, allowed, unrolled):
 
 def output_block(unrolled):
     if unrolled:
-        body = ["OUTPUT:", "    movwf VOUT"]
+        body = ["OUTPUT:", "    movwf VOUT", "OUTPUT_V:"]
         for _ in range(8):
             body += [
                 "    rlf VOUT,f",
@@ -299,6 +299,7 @@ def output_block(unrolled):
         body = [
             "OUTPUT:",
             "    movwf VOUT",
+            "OUTPUT_V:",
             "    movlw 8",
             "    movwf VBIT",
             "OUTBIT:",

@@ -91,26 +91,22 @@ SEED_OK:
 PRNG:
     bcf STATUS,C
     rlf VB,w
-    btfss STATUS,C
-    goto PRNG_R1
+    btfsc STATUS,C
     iorlw 0x01
-PRNG_R1:
     subwf VA,w
     movwf VE
     swapf VC,w
     xorwf VB,w
-    movwf VTMP
+    movwf VA
     movf VC,w
     addwf VD,w
     movwf VB
     movf VD,w
     addwf VE,w
     movwf VC
-    movf VE,w
-    addwf VTMP,w
+    movf VA,w
+    addwf VE,w
     movwf VD
-    movf VTMP,w
-    movwf VA
     return
 
 ; BEGIN_FDR_N
@@ -188,6 +184,7 @@ NB_BIT:
 ; BEGIN_OUTPUT
 OUTPUT:
     movwf VOUT
+OUTPUT_V:
     rlf VOUT,f
     rlf GBASE,w
     movwf GPIO
@@ -234,17 +231,13 @@ MAIN:
     movf VCNTL,w
     call OUTPUT
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call FDR_N
     movf FC,w
     movwf VTMP
@@ -252,8 +245,7 @@ MAIN:
     iorlw 0x80
     call OUTPUT
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     movlw 6
     movwf VBIT
     call NEXT_BITS
@@ -261,26 +253,19 @@ MAIN:
     iorlw 0x80
     call OUTPUT
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     call NEXT8
-    movf VOUT,w
-    call OUTPUT
+    call OUTPUT_V
     goto MAIN
 ; END_BYTE_DISPATCH
 
