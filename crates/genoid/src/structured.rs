@@ -1520,7 +1520,7 @@ impl<E: Entropy> JointGenerator<E> {
     }
 
     pub(crate) fn render_index(&self, k: u128) -> String {
-        let mut out = String::new();
+        let mut out = String::with_capacity(36);
         self.render_index_into(k, &mut out);
         out
     }
@@ -1536,7 +1536,7 @@ impl<E: Entropy> JointGenerator<E> {
     /// Next identifier at an explicit clock; the clock never moves backwards.
     #[inline]
     pub fn next_at(&mut self, now: u64) -> String {
-        let mut out = String::new();
+        let mut out = String::with_capacity(36);
         self.next_at_into(now, &mut out);
         out
     }

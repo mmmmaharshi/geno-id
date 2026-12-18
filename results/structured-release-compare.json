@@ -188,5 +188,12 @@
     "instructions_after": 115881211,
     "ratio": 1.037,
     "change": "the v == 1 step is done once before the loop instead of being tested every iteration"
+  },
+  "joint_next_at_capacity": {
+    "workload": "200k joint next_at calls, dbkey, SeededRng, release",
+    "string_new": 142478885,
+    "with_capacity_36": 132934901,
+    "ratio": 1.072,
+    "change": "preallocate the returned String instead of new plus reserve"
   }
 }
