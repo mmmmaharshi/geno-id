@@ -582,6 +582,9 @@ pub(crate) enum RepairOp {
         mask: u128,
         shift: u32,
         values: Vec<u64>,
+        lo: u64,
+        hi: u64,
+        contiguous: bool,
     },
     Range {
         mask: u128,
@@ -654,16 +657,28 @@ impl LayoutPlan {
                     mask,
                     shift,
                     values,
+                    lo,
+                    hi,
+                    contiguous,
                 } => {
-                    if values.is_empty() {
-                        continue;
-                    }
                     let get = (w >> shift) & mask;
-                    if values.iter().any(|&v| v as u128 == get) {
+                    let in_set = if get < *lo as u128 || get > *hi as u128 {
+                        false
+                    } else if *contiguous {
+                        true
+                    } else {
+                        values.iter().any(|&v| v as u128 == get)
+                    };
+                    if in_set {
                         continue;
                     }
-                    let pick = bounded_u64(entropy, values.len() as u64) as usize;
-                    w = (w & !(mask << shift)) | ((values[pick] as u128 & mask) << shift);
+                    let pick = bounded_u64(entropy, values.len() as u64);
+                    let value = if *contiguous {
+                        *lo + pick
+                    } else {
+                        values[pick as usize]
+                    };
+                    w = (w & !(mask << shift)) | ((value as u128 & mask) << shift);
                     repairs += 1;
                     dirty = true;
                 }
@@ -739,10 +754,18 @@ fn repair_ops(layout: &V8Layout) -> Vec<RepairOp> {
                 return None;
             }
             if let Some(a) = &c.allowed {
+                let mut sorted = a.clone();
+                sorted.sort_unstable();
+                let lo = *sorted.first().unwrap_or(&0);
+                let hi = *sorted.last().unwrap_or(&0);
+                let contiguous = sorted.windows(2).all(|pair| pair[1] == pair[0] + 1);
                 return Some(RepairOp::Allowed {
                     mask,
                     shift,
                     values: a.clone(),
+                    lo,
+                    hi,
+                    contiguous,
                 });
             }
             let hi = match (c.min, c.max) {
@@ -994,10 +1017,10 @@ fn compose_with_counters<E: Entropy + ?Sized>(
     let mut sel = [0u8; 8];
     entropy.fill_parts(&mut [&mut a[..], &mut b[..], &mut sel[..]]);
     for parent in [&mut a, &mut b] {
-        write_typed_fields(parent, tick, counters, &plan.typed);
         plan.repair(parent, entropy);
     }
     let mut child = compose_structured_compiled(&plan.compiled, &a, &b, u64::from_le_bytes(sel));
+    write_typed_fields(&mut child, tick, counters, &plan.typed);
     plan.repair(&mut child, entropy);
     force_version_variant(&mut child);
     child
