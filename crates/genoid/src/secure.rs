@@ -143,15 +143,54 @@ pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, Strin
     Ok(constant_time_eq_u64(stored, tag_value(&tag, mac.length)))
 }
 
+/// Full 256-bit integrity tag over the identifier and layout.
+///
+/// The UUID mac field is at most 64 bits; this returns the untruncated tag for
+/// callers that can store it beside the identifier.
+pub fn seal_tag(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<[u8; 32], String> {
+    validate_layout(layout)?;
+    let mut b = uuid_to_bytes(id)?;
+    if let Ok(mac) = mac_field(layout) {
+        write_field_value(&mut b, mac, 0);
+    }
+    let mut data = Vec::with_capacity(32);
+    data.extend_from_slice(&layout_id(layout));
+    data.extend_from_slice(&b);
+    Ok(hmac_sha256(key, &data))
+}
+
+/// Constant-time check of a full 256-bit tag from [`seal_tag`].
+pub fn verify_tag(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    tag: &[u8; 32],
+) -> Result<bool, String> {
+    Ok(ct_eq(&seal_tag(id, layout, key)?, tag))
+}
+
+fn mask_inner(b: &mut [u8; 16], layout: &V8Layout, key: &[u8; 32], nonce: &[u8; 16]) {
+    let lid = layout_id(layout);
+    for f in layout
+        .fields
+        .iter()
+        .filter(|f| f.ftype == FieldType::Encrypted)
+    {
+        let m = field_mask(&lid, nonce, f, key);
+        let v = read_field_u64(b, f);
+        write_field_value(b, f, v ^ m);
+    }
+}
+
 /// XOR every encrypted field with a keyed stream. Apply again to undo.
 ///
 /// The stream is derived from the layout and the non-encrypted part of the ID,
 /// so two IDs that agree outside the encrypted fields share a stream. A layout
 /// with encrypted fields should also carry a varying field (counter or random).
+/// Use [`mask_with_nonce`] when a unique nonce must be guaranteed.
 pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     validate_layout(layout)?;
     let mut b = uuid_to_bytes(id)?;
-    let lid = layout_id(layout);
     let mut nonce = b;
     for f in layout
         .fields
@@ -160,19 +199,35 @@ pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, Strin
     {
         write_field_value(&mut nonce, f, 0);
     }
-    for f in layout
-        .fields
-        .iter()
-        .filter(|f| f.ftype == FieldType::Encrypted)
-    {
-        let m = field_mask(&lid, &nonce, f, key);
-        let v = read_field_u64(&b, f);
-        write_field_value(&mut b, f, v ^ m);
-    }
+    mask_inner(&mut b, layout, key, &nonce);
+    Ok(to_uuid_string(&b))
+}
+
+/// Mask with a caller-supplied nonce. The nonce must be unique per ID under a
+/// key; it is not stored in the UUID, so the caller must keep it for unmasking.
+pub fn mask_with_nonce(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    nonce: &[u8; 16],
+) -> Result<String, String> {
+    validate_layout(layout)?;
+    let mut b = uuid_to_bytes(id)?;
+    mask_inner(&mut b, layout, key, nonce);
     Ok(to_uuid_string(&b))
 }
 
 /// Undo mask().
 pub fn unmask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     mask(id, layout, key)
+}
+
+/// Undo [`mask_with_nonce`] with the same nonce.
+pub fn unmask_with_nonce(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    nonce: &[u8; 16],
+) -> Result<String, String> {
+    mask_with_nonce(id, layout, key, nonce)
 }

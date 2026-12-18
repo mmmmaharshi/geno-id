@@ -1,8 +1,9 @@
 //! Keyed integrity and field-encryption tests.
 
 use genoid::{
-    gen_structured_many_seeded_at, hmac_sha256, mask, seal, unmask, validate_id, validate_layout,
-    verify, FieldType, SeededRng, V8Field, V8Layout,
+    gen_structured_many_seeded_at, hmac_sha256, mask, mask_with_nonce, seal, seal_tag, unmask,
+    unmask_with_nonce, validate_id, validate_layout, verify, verify_tag, FieldType, SeededRng,
+    V8Field, V8Layout,
 };
 
 fn f(name: &str, start: usize, length: usize, ftype: FieldType) -> V8Field {
@@ -89,6 +90,33 @@ fn mask_and_unmask_are_involutive() {
     assert_ne!(masked, id);
     assert_eq!(unmask(&masked, &layout, &key).unwrap(), id);
     assert_eq!(mask(&masked, &layout, &key).unwrap(), id);
+}
+
+#[test]
+fn mask_with_nonce_roundtrip_and_uniqueness() {
+    let layout = secure_layout();
+    let key = [5u8; 32];
+    let id = sample();
+    let n1 = [1u8; 16];
+    let n2 = [2u8; 16];
+    let m1 = mask_with_nonce(&id, &layout, &key, &n1).unwrap();
+    let m2 = mask_with_nonce(&id, &layout, &key, &n2).unwrap();
+    assert_ne!(m1, m2, "different nonces must give different ciphertexts");
+    assert_eq!(unmask_with_nonce(&m1, &layout, &key, &n1).unwrap(), id);
+    assert_eq!(mask_with_nonce(&m1, &layout, &key, &n1).unwrap(), id);
+}
+
+#[test]
+fn full_tag_roundtrip_and_tamper() {
+    let layout = secure_layout();
+    let key = [3u8; 32];
+    let id = sample();
+    let tag = seal_tag(&id, &layout, &key).unwrap();
+    assert!(verify_tag(&id, &layout, &key, &tag).unwrap());
+    let mut bad = tag;
+    bad[31] ^= 1;
+    assert!(!verify_tag(&id, &layout, &key, &bad).unwrap());
+    assert!(!verify_tag(&id, &layout, &[4u8; 32], &tag).unwrap());
 }
 
 #[test]

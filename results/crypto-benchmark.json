@@ -7,9 +7,24 @@
     "unmask_ops_per_sec": 1765069
   },
   "after_runs": [
-    {"seal": 1802912, "verify": 1935567, "mask": 1418345, "unmask": 1462583},
-    {"seal": 989253, "verify": 1696400, "mask": 1387094, "unmask": 1409171},
-    {"seal": 1648142, "verify": 1782002, "mask": 1381255, "unmask": 1478457}
+    {
+      "seal": 1802912,
+      "verify": 1935567,
+      "mask": 1418345,
+      "unmask": 1462583
+    },
+    {
+      "seal": 989253,
+      "verify": 1696400,
+      "mask": 1387094,
+      "unmask": 1409171
+    },
+    {
+      "seal": 1648142,
+      "verify": 1782002,
+      "mask": 1381255,
+      "unmask": 1478457
+    }
   ],
   "after_median": {
     "seal_ops_per_sec": 1648142,
@@ -22,5 +37,10 @@
     "key-derived HMAC pads and intermediate digest are wiped",
     "the per-block Vec in field_mask is reused"
   ],
-  "note": "the host varies by up to ~35%; seal/verify are within that band, mask is the clear cost at about 0.79x"
+  "note": "the host varies by up to ~35%; seal/verify are within that band, mask is the clear cost at about 0.79x",
+  "design_gaps_closed": {
+    "full_length_mac": "seal_tag/verify_tag return and check the full 256-bit HMAC out of band; the in-UUID mac field remains capped at 64 bits by the 128-bit format",
+    "explicit_nonce": "mask_with_nonce/unmask_with_nonce let the caller carry a guaranteed-unique nonce; mask() keeps the derived best-effort nonce",
+    "tests": "secure integration tests cover roundtrip, nonce uniqueness, tag tamper and wrong key"
+  }
 }

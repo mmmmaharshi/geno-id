@@ -44,7 +44,7 @@ assert_eq!(plain.len(), 36);
 | Group | General names | Existing exports |
 |---|---|---|
 | Relational | `Relation`, `RelationalLayout`, `RelationalIdGenerator`, `verify_relational_id`, `verify_relational_id_sealed` | `V8Relation`, `RelationalLayout`, new stateful generator, `verify_relational`, `verify_relational_sealed` |
-| Integrity and concealment | `seal`, `verify`, `mask`, `unmask` | same |
+| Integrity and concealment | `seal`, `verify`, `seal_tag`, `verify_tag`, `mask`, `unmask`, `mask_with_nonce`, `unmask_with_nonce` | same |
 | Distributed counters | `DistributedGenerator`, `LocalCounterAllocator`, `FileStore`, `Lease`, `HybridTimestamp` | `DistributedGenerator`, `InMemoryCounterAllocator`, `FileStore`, `Lease`, `HybridTimestamp` |
 | Planner | `plan_from_trace`, `FieldSpec`, `Role`, `Query`, `QueryKind`, `PlannedLayout` | same |
 
