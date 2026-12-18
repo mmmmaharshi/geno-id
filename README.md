@@ -95,4 +95,5 @@ The full gate checks formatting, lint, tests, the paper, evidence, benchmarks, a
 |---|---|
 | [docs/API.md](docs/API.md) | Every Rust and npm export |
 | [docs/spec/genoid-v8-layout.md](docs/spec/genoid-v8-layout.md) | Normative bit layout, validation, repair, joint mode |
+| [docs/security/threat-model.md](docs/security/threat-model.md) | Keyed-path threat model, self-review findings, audit scope |
 | [paper/paper.tex](paper/paper.tex) | Manuscript |
