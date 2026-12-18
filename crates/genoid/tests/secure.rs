@@ -2,9 +2,9 @@
 #![allow(deprecated)]
 
 use genoid::{
-    gen_structured_many_seeded_at, hmac_sha256, mask, mask_fresh, mask_with_nonce, seal, seal_tag,
-    unmask, unmask_with_nonce, validate_id, validate_layout, verify, verify_tag, FieldType,
-    SeededRng, V8Field, V8Layout,
+    gen_structured_many_seeded_at, hmac_sha256, layout_id, mask, mask_fresh, mask_with_nonce, seal,
+    seal_tag, unmask, unmask_with_nonce, validate_id, validate_layout, verify, verify_legacy,
+    verify_tag, verify_tag_legacy, FieldType, SeededRng, V8Field, V8Layout,
 };
 
 fn f(name: &str, start: usize, length: usize, ftype: FieldType) -> V8Field {
@@ -131,6 +131,41 @@ fn mask_fresh_returns_a_working_nonce() {
     assert_ne!(m1, m2);
     assert_eq!(unmask_with_nonce(&m1, &layout, &key, &n1).unwrap(), id);
     assert_eq!(unmask_with_nonce(&m2, &layout, &key, &n2).unwrap(), id);
+}
+
+#[test]
+fn legacy_tag_is_only_accepted_by_the_legacy_api() {
+    let layout = secure_layout();
+    let key = [8u8; 32];
+    let mac = layout
+        .fields
+        .iter()
+        .find(|f| f.ftype == FieldType::Mac)
+        .unwrap();
+    let mut b = genoid::uuid_to_bytes(&sample()).unwrap();
+    for i in 0..mac.length {
+        let pos = mac.start + i;
+        b[pos / 8] &= !(1 << (7 - pos % 8));
+    }
+    let mut msg = Vec::new();
+    msg.extend_from_slice(&layout_id(&layout));
+    msg.extend_from_slice(&b);
+    let tag = hmac_sha256(&key, &msg);
+    let v = u64::from_be_bytes(tag[..8].try_into().unwrap()) >> (64 - mac.length);
+    for i in 0..mac.length {
+        let pos = mac.start + i;
+        if (v >> (mac.length - 1 - i)) & 1 == 1 {
+            b[pos / 8] |= 1 << (7 - pos % 8);
+        }
+    }
+    let id = genoid::to_uuid_string(&b);
+    assert!(
+        !verify(&id, &layout, &key).unwrap(),
+        "strict verify must reject legacy"
+    );
+    assert!(verify_legacy(&id, &layout, &key).unwrap());
+    assert!(!verify_tag(&id, &layout, &key, &tag).unwrap());
+    assert!(verify_tag_legacy(&id, &layout, &key, &tag).unwrap());
 }
 
 #[test]

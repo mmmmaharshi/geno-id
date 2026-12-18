@@ -114,19 +114,29 @@ pub fn seal(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, Strin
     Ok(to_uuid_string(&b))
 }
 
-/// Check the keyed integrity tag.
+/// Check the keyed integrity tag. Only the v2, domain-separated tag is accepted.
 pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, String> {
+    verify_domain(id, layout, key, SEAL_DOMAIN)
+}
+
+/// Check the unprefixed legacy tag. Use only to read data written before v2.
+pub fn verify_legacy(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, String> {
+    verify_domain(id, layout, key, b"")
+}
+
+fn verify_domain(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    domain: &[u8],
+) -> Result<bool, String> {
     validate_layout(layout)?;
     let mac = mac_field(layout)?;
     let mut b = uuid_to_bytes(id)?;
     let stored = read_field_u64(&b, mac);
     write_field_value(&mut b, mac, 0);
-    let tag = hmac_sha256(key, &tag_message(layout, &b, SEAL_DOMAIN));
-    if constant_time_eq_u64(stored, tag_value(&tag, mac.length)) {
-        return Ok(true);
-    }
-    let legacy = hmac_sha256(key, &tag_message(layout, &b, b""));
-    Ok(constant_time_eq_u64(stored, tag_value(&legacy, mac.length)))
+    let tag = hmac_sha256(key, &tag_message(layout, &b, domain));
+    Ok(constant_time_eq_u64(stored, tag_value(&tag, mac.length)))
 }
 
 /// Full 256-bit integrity tag over the identifier and layout.
@@ -149,10 +159,17 @@ pub fn verify_tag(
     key: &[u8; 32],
     tag: &[u8; 32],
 ) -> Result<bool, String> {
-    let v2 = seal_tag(id, layout, key)?;
-    if ct_eq(&v2, tag) {
-        return Ok(true);
-    }
+    Ok(ct_eq(&seal_tag(id, layout, key)?, tag))
+}
+
+/// Check an unprefixed legacy full tag. Use only for data written before v2.
+pub fn verify_tag_legacy(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    tag: &[u8; 32],
+) -> Result<bool, String> {
+    validate_layout(layout)?;
     let mut b = uuid_to_bytes(id)?;
     if let Ok(mac) = mac_field(layout) {
         write_field_value(&mut b, mac, 0);

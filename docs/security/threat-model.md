@@ -57,9 +57,10 @@ Construction: `HMAC-SHA256(key, layout_id || uuid_with_mac_field_zeroed)`.
   lock or wipe the caller's copy. HMAC and digest state are wiped through the
   `sha2` zeroize feature.
 - Domain separation: `seal` uses `genoid-seal-v2\0` and the nonce mask uses
-  `genoid-mask-v2\0`. `verify` and `verify_tag` also accept the legacy
-  unprefixed message, so stored tags stay valid. The fallback doubles the
-  truncated forgery probability (about `2^-31` for a 32-bit field).
+  `genoid-mask-v2\0`. `verify` and `verify_tag` accept only v2. The unprefixed
+  legacy tag is checked only by the explicit `verify_legacy` and
+  `verify_tag_legacy` APIs, so the default forgery probability is `2^-32` for a
+  32-bit field (not the doubled `2^-31`).
 - Field width: a contiguous 64-bit MAC cannot fit in a v8 UUID. The free runs
   are 48, 12 and 62 bits around the forced version/variant bits, so 62 is the
   structural maximum and 32 is the practical one.

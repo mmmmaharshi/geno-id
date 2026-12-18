@@ -142,5 +142,11 @@
     "legacy": "verify/verify_tag also accept the unprefixed tag; legacy mask keeps the unprefixed keystream",
     "mac_width": "no contiguous 64-bit mac field can fit in a v8 UUID; free runs are 48, 12 and 62 bits, so 62 is the structural maximum",
     "test": "crates/genoid/src/structured.rs no_contiguous_64_bit_mac_can_fit"
+  },
+  "strict_v2_verification": {
+    "default": "verify and verify_tag accept only the v2 domain-separated tag",
+    "legacy": "verify_legacy and verify_tag_legacy are explicit",
+    "in_uuid_forgery_bound_32bit": "2^-32, no longer doubled to 2^-31",
+    "test": "legacy_tag_is_only_accepted_by_the_legacy_api"
   }
 }
