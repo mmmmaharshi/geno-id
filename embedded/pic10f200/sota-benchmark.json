@@ -1,16 +1,16 @@
 {
   "ours": {
     "target": "Microchip PIC10F200 (16 B SRAM, 256 x 12-bit flash, 4 MHz, 1 MIPS)",
-    "program_words": 243,
-    "program_bytes_12bit": 364.5,
+    "program_words": 213,
+    "program_bytes_12bit": 319.5,
     "flash_budget_bytes": 384,
-    "gpr_bytes": 15,
+    "gpr_bytes": 16,
     "gpr_budget_bytes": 16,
-    "cycles_per_id": 1687.5375375375374,
+    "cycles_per_id": 1175.5375375375374,
     "cycles_per_id_before_optimization": 3741.3743743743744,
-    "cycle_speedup": 2.217061423021028,
-    "seconds_per_id_at_1mips": 0.0016875375375375375,
-    "ids_per_second_at_1mips": 592.5794109796245,
+    "cycle_speedup": 3.1826923895698265,
+    "seconds_per_id_at_1mips": 0.0011755375375375374,
+    "ids_per_second_at_1mips": 850.6746642006469,
     "layout_valid": true,
     "layout_id": "35943b499d66c339f086f24ddd597582",
     "exact_match_reference": true,
@@ -46,9 +46,9 @@
     }
   ],
   "comparison": {
-    "flash_ratio_vs_avr_uuidv7": 4.2139917695473255,
-    "ram_ratio_vs_avr_uuidv7": 5.866666666666666,
-    "speed_ratio_vs_avr_uuidv7": 0.03555476465877747,
+    "flash_ratio_vs_avr_uuidv7": 4.807511737089202,
+    "ram_ratio_vs_avr_uuidv7": 5.5,
+    "speed_ratio_vs_avr_uuidv7": 0.051040479852038814,
     "pic10f200_avr_uuidv7_fits": false,
     "supersedes_claim": "device reach and footprint: first verified RFC 9562 v8 GenoID profile on PIC10F200; not speed or cryptographic security"
   },

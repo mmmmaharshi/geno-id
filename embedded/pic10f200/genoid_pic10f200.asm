@@ -28,6 +28,7 @@ RBUF    EQU 0x1C
 RCNT    EQU 0x1D
 FV      EQU 0x1E
 FC      EQU 0x1F
+GBASE   EQU 0x1B
 
     ORG 0x000
 RESET:
@@ -78,6 +79,8 @@ SEED_LOW:
     movwf 0x12
     movwf 0x13
 SEED_OK:
+    movlw 0x01
+    movwf GBASE
     clrf VCNTH
     clrf VCNTL
     clrf RBUF
@@ -185,69 +188,37 @@ NB_BIT:
 ; BEGIN_OUTPUT
 OUTPUT:
     movwf VOUT
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
-    bcf STATUS,C
     rlf VOUT,f
-    btfsc STATUS,C
-    bsf GPIO,0
-    btfss STATUS,C
-    bcf GPIO,0
-    bsf GPIO,1
+    rlf GBASE,w
+    movwf GPIO
     bcf GPIO,1
     return
 ; END_OUTPUT

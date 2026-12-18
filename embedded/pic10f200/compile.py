@@ -289,13 +289,9 @@ def output_block(unrolled):
         body = ["OUTPUT:", "    movwf VOUT"]
         for _ in range(8):
             body += [
-                "    bcf STATUS,C",
                 "    rlf VOUT,f",
-                "    btfsc STATUS,C",
-                "    bsf GPIO,0",
-                "    btfss STATUS,C",
-                "    bcf GPIO,0",
-                "    bsf GPIO,1",
+                "    rlf GBASE,w",
+                "    movwf GPIO",
                 "    bcf GPIO,1",
             ]
         body.append("    return")
@@ -306,13 +302,9 @@ def output_block(unrolled):
             "    movlw 8",
             "    movwf VBIT",
             "OUTBIT:",
-            "    bcf STATUS,C",
             "    rlf VOUT,f",
-            "    btfsc STATUS,C",
-            "    bsf GPIO,0",
-            "    btfss STATUS,C",
-            "    bcf GPIO,0",
-            "    bsf GPIO,1",
+            "    rlf GBASE,w",
+            "    movwf GPIO",
             "    bcf GPIO,1",
             "    decfsz VBIT,f",
             "    goto OUTBIT",
