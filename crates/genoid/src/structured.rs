@@ -1365,7 +1365,7 @@ impl JointPlan {
 /// two-parent path.
 pub struct JointGenerator<E: Entropy> {
     layout: V8Layout,
-    plan: JointPlan,
+    plan: std::rc::Rc<JointPlan>,
     state: GenState,
     reservoir: BitReservoir,
     entropy: E,
@@ -1374,7 +1374,7 @@ pub struct JointGenerator<E: Entropy> {
 impl<E: Entropy> JointGenerator<E> {
     /// Build a joint generator from a validated layout and an entropy source.
     pub fn new(layout: V8Layout, entropy: E) -> Result<Self, String> {
-        let plan = JointPlan::build(&layout)?;
+        let plan = joint_plan_for(&layout)?;
         let state = GenState {
             tick: 0,
             counters: vec![0; plan.counters.len()],
@@ -1442,10 +1442,47 @@ impl<E: Entropy> JointGenerator<E> {
     }
 }
 
+thread_local! {
+    static JOINT_PLAN_CACHE: std::cell::RefCell<Vec<(V8Layout, std::rc::Rc<JointPlan>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+const JOINT_PLAN_CACHE_LEN: usize = 4;
+
+fn joint_plan_for(layout: &V8Layout) -> Result<std::rc::Rc<JointPlan>, String> {
+    JOINT_PLAN_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some((_, plan)) = cache.iter().find(|(l, _)| l == layout) {
+            return Ok(std::rc::Rc::clone(plan));
+        }
+        let plan = std::rc::Rc::new(JointPlan::build(layout)?);
+        if cache.len() >= JOINT_PLAN_CACHE_LEN {
+            cache.remove(0);
+        }
+        cache.push((layout.clone(), std::rc::Rc::clone(&plan)));
+        Ok(plan)
+    })
+}
+
 /// One joint-sampled structured identifier at an explicit timestamp.
 pub fn gen_structured_joint_at(layout: &V8Layout, now: u64) -> Result<String, String> {
-    let mut gen = JointGenerator::new(layout.clone(), OsRng)?;
-    Ok(gen.next_at(now))
+    let plan = joint_plan_for(layout)?;
+    let mut entropy = OsRng;
+    let mut state = GenState {
+        tick: now,
+        counters: vec![0; plan.counters.len()],
+        started: false,
+    };
+    init_counters(&mut state, &plan.counters, &mut entropy);
+    advance_counters(&mut state, &plan.counters);
+    let mut reservoir = BitReservoir::new();
+    let k = if plan.domain == 1 {
+        0
+    } else {
+        uniform_below(&mut entropy, &mut reservoir, plan.domain)
+    };
+    let out = plan.compose_index(layout, state.tick, &state.counters, k);
+    Ok(to_uuid_string(&out))
 }
 impl Default for DbkeySpec {
     fn default() -> Self {
@@ -1722,6 +1759,27 @@ mod at_tests {
             buffered.inner().calls,
             plain.calls
         );
+    }
+
+    #[test]
+    #[ignore]
+    fn bench_joint_vs_repair() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let layout = dbkey_layout();
+        let n = 200_000usize;
+        let mut g = JointGenerator::new(layout.clone(), crate::rng::SeededRng::new(1, 2)).unwrap();
+        let t = Instant::now();
+        for _ in 0..n {
+            black_box(g.next_at(1000));
+        }
+        println!("joint cached        {:?}", t.elapsed());
+        let t = Instant::now();
+        let mut e = crate::rng::SeededRng::new(1, 2);
+        for _ in 0..n / 100 {
+            black_box(gen_structured_many_seeded_at(&layout, 100, 1000, &mut e));
+        }
+        println!("repair amortized    {:?}", t.elapsed());
     }
 
     #[test]

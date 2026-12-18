@@ -49,5 +49,12 @@
       151
     ],
     "note": "ranges are repeated release runs on this host, which varies by about 35%; the 128-bit fingerprint was reverted because it was not faster than exact equality"
+  },
+  "joint_one_shot": {
+    "workload": "gen_structured_joint_at(dbkey, fixed time), 100k calls, release",
+    "before_ids_per_sec": 540199,
+    "after_ids_per_sec": 4571819,
+    "ratio": 8.46,
+    "output": "identical; only the per-call JointPlan rebuild was removed"
   }
 }
