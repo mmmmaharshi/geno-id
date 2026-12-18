@@ -31,7 +31,22 @@ impl BitReservoir {
 
     #[inline]
     pub(crate) fn take_bits<E: Entropy + ?Sized>(&mut self, entropy: &mut E, mut k: u32) -> u128 {
-        let mut x = 0u128;
+        if k == 0 {
+            return 0;
+        }
+        if self.avail == 0 {
+            self.refill(entropy);
+        }
+        let take = k.min(self.avail);
+        let mask = if take == 64 {
+            u64::MAX
+        } else {
+            (1u64 << take) - 1
+        };
+        let mut x = (self.buf & mask) as u128;
+        self.buf = if take == 64 { 0 } else { self.buf >> take };
+        self.avail -= take;
+        k -= take;
         while k > 0 {
             if self.avail == 0 {
                 self.refill(entropy);

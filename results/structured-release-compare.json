@@ -146,5 +146,12 @@
       "joint op stores its shifted mask",
       "filler run stores a source mask and one signed shift"
     ]
+  },
+  "joint_take_bits_peel": {
+    "workload": "200k joint next_at_into calls, dbkey, SeededRng, release",
+    "instructions_before": 126531998,
+    "instructions_after": 125232232,
+    "ratio": 1.0104,
+    "change": "peel the first take_bits chunk, where x is known to be zero, so no u128 shift is needed"
   }
 }
