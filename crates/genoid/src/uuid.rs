@@ -60,6 +60,7 @@ pub fn to_uuid_string(b: &[u8]) -> String {
 }
 
 /// Format a UUID into an existing buffer, reusing its allocation.
+#[inline]
 pub fn write_uuid_string(b: &[u8], s: &mut String) {
     assert!(
         b.len() >= 16,

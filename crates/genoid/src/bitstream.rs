@@ -68,7 +68,7 @@ pub(crate) fn uniform_below<E: Entropy + ?Sized>(
     let mut v: u128 = 1;
     let mut c: u128 = 0;
     loop {
-        if v < n && ((n - 1) >> 1) >= v {
+        if ((n - 1) >> 1) >= v {
             let q = (n - 1) / v;
             let k = 127 - q.leading_zeros();
             let bits = reservoir.take_bits(entropy, k);

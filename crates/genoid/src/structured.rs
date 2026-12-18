@@ -1487,6 +1487,7 @@ impl<E: Entropy> JointGenerator<E> {
         out
     }
 
+    #[inline]
     pub(crate) fn render_index_into(&self, k: u128, out: &mut String) {
         let bytes = self
             .plan
@@ -1495,6 +1496,7 @@ impl<E: Entropy> JointGenerator<E> {
     }
 
     /// Next identifier at an explicit clock; the clock never moves backwards.
+    #[inline]
     pub fn next_at(&mut self, now: u64) -> String {
         let mut out = String::new();
         self.next_at_into(now, &mut out);
@@ -1502,6 +1504,7 @@ impl<E: Entropy> JointGenerator<E> {
     }
 
     /// Next identifier written into a reusable buffer, avoiding one allocation per ID.
+    #[inline]
     pub fn next_at_into(&mut self, now: u64, out: &mut String) {
         self.prepare_at(now);
         let k = if self.plan.domain == 1 {

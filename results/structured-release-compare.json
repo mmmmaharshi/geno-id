@@ -125,10 +125,14 @@
     "change": "format into the String's own buffer instead of a stack array plus to_owned copy"
   },
   "joint_reusable_buffer": {
-    "workload": "200k joint next_at calls, dbkey, SeededRng, release",
-    "allocating_baseline": 155549007,
-    "next_at_into_reused_string": 134751382,
-    "ratio": 1.154,
-    "change": "next_at_into / write_uuid_string format into a caller-owned String"
+    "workload": "200k joint calls, dbkey, SeededRng, release",
+    "next_at_allocating": 154331670,
+    "next_at_into_reused_string": 127531804,
+    "ratio": 1.21,
+    "changes": [
+      "inlined the into-path",
+      "removed the redundant v < n test at the uniform_below loop top"
+    ],
+    "previous_allocating_baseline": 155549007
   }
 }
