@@ -61,10 +61,16 @@ jobs:
           echo "/tmp/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
       - name: npm bridge smoke (committed wasm)
         run: npm run bridge
+      - name: install binaryen
+        run: sudo apt-get update && sudo apt-get install -y binaryen
       - name: build wasm
-        run: cargo build --release -p genoid-wasm --target wasm32-unknown-unknown --target-dir target-wasm
+        run: cargo build --locked --profile wasm-release -p genoid-wasm --target wasm32-unknown-unknown --target-dir target-wasm
       - name: bind wasm
-        run: wasm-bindgen --target web --out-dir npm/genoid/wasm target-wasm/wasm32-unknown-unknown/release/genoid_wasm.wasm
+        run: wasm-bindgen --target web --out-dir npm/genoid/wasm target-wasm/wasm32-unknown-unknown/wasm-release/genoid_wasm.wasm
+      - name: shrink wasm
+        run: |
+          wasm-opt -Oz --strip-debug npm/genoid/wasm/genoid_wasm_bg.wasm -o /tmp/genoid_wasm_bg.wasm && mv /tmp/genoid_wasm_bg.wasm npm/genoid/wasm/genoid_wasm_bg.wasm
+          test "$(stat -c%s npm/genoid/wasm/genoid_wasm_bg.wasm)" -lt 400000
       - name: committed typings match the build
         run: git diff --exit-code -- npm/genoid/wasm/genoid_wasm.d.ts
       - name: relational exports present
