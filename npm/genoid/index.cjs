@@ -303,6 +303,7 @@ module.exports = {
   },
   validateRelationalLayout,
   verifyRelationalIdSealed: verifyRelationalSealed,
+  genRelationalSealed,
   seal,
   verify,
   mask,

@@ -145,8 +145,7 @@ fn frontier_relational_generator_is_stateful_and_verifies() {
     assert_eq!(gen.next_ids(2).unwrap().len(), 2);
 
     let key = [7u8; 32];
-    let sealed = seal(&ids[0], &gen.layout().base, &key).unwrap();
-    assert!(verify(&sealed, &gen.layout().base, &key).unwrap());
+    let sealed = gen_relational_sealed_at(gen.layout(), 1_700_000_000_000, &key).unwrap();
     verify_relational_id_sealed(&sealed, gen.layout(), &key).unwrap();
 }
 

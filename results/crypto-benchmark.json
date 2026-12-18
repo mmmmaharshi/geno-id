@@ -148,5 +148,11 @@
     "legacy": "verify_legacy and verify_tag_legacy are explicit",
     "in_uuid_forgery_bound_32bit": "2^-32, no longer doubled to 2^-31",
     "test": "legacy_tag_is_only_accepted_by_the_legacy_api"
+  },
+  "relational_policy_binding": {
+    "seal": "genoid-seal-v3 context = canonical digest of relation names, field lists and sorted tuples",
+    "verify": "verify_relational_sealed rejects a relaxed or different relation set",
+    "legacy": "verify_relational_sealed_legacy checks only the base tag",
+    "test": "sealed_tag_binds_the_relation_set"
   }
 }

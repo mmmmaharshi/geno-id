@@ -82,6 +82,15 @@ Construction: XOR with keystream blocks
 - Nonce reuse under one key leaks plaintext relationships.
 - The mask is an involution: `mask_with_nonce(mask_with_nonce(x)) == x`.
 
+## Path: relational policy
+
+A sealed relational ID authenticates its relation set. The tag covers a
+canonical digest of the relations (names, field lists and sorted tuples) as
+authenticated context under `genoid-seal-v3\0`. Verifying with a relaxed or
+different relation set fails, even when the ID satisfies the relaxed tuples.
+`verify_relational_sealed_legacy` checks only the base tag and exists for old
+data.
+
 ## Path: registry signatures
 
 Construction:

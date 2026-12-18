@@ -18,6 +18,7 @@ import {
   DistributedGenerator,
   verifyRelationalId,
   verifyRelationalIdSealed,
+  genRelationalSealed,
   validateRelationalLayout,
   seal,
   verify,
@@ -86,9 +87,9 @@ assert.match(rid, V8);
 assert.equal(verifyRelationalId(rid, relLayout), true);
 assert.equal(rel.nextIdsAt(2, 1000).length, 2);
 const key = new Uint8Array(32).fill(7);
-const sealedRel = seal(rid, relLayout, key);
+const sealedRel = genRelationalSealed(relLayout, key);
 assert.equal(verifyRelationalIdSealed(sealedRel, relLayout, key), true);
-assert.equal(verify(sealedRel, relLayout, key), true);
+assert.equal(verify(sealedRel, relLayout, key), false, "base verify does not accept a relation-bound tag");
 
 const secureLayout = completeLayout("secure", [
   { name: "secret", start: 0, length: 32, type: "encrypted" },

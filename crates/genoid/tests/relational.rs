@@ -1,9 +1,10 @@
 //! Relational-layout conformance: uniformity, integrity, validation.
 
 use genoid::{
-    complete_layout, gen_relational_sealed, gen_relational_single, read_field_u64, to_uuid_string,
-    uuid_to_bytes, verify_relational, verify_relational_sealed, Constraint, Entropy, FieldType,
-    RelationalIdGenerator, RelationalLayout, SeededRng, V8Field, V8Relation,
+    complete_layout, gen_relational_sealed, gen_relational_sealed_at, gen_relational_single,
+    read_field_u64, to_uuid_string, uuid_to_bytes, verify_relational, verify_relational_sealed,
+    Constraint, Entropy, FieldType, RelationalIdGenerator, RelationalLayout, SeededRng, V8Field,
+    V8Relation,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -627,4 +628,18 @@ fn duplicate_relation_tuples_are_rejected() {
         }],
     };
     assert!(dup.validate().is_err());
+}
+
+#[test]
+fn sealed_tag_binds_the_relation_set() {
+    let l = layout();
+    let key = [12u8; 32];
+    let sealed = gen_relational_sealed_at(&l, 1_700_000_000_000, &key).unwrap();
+    verify_relational_sealed(&sealed, &l, &key).unwrap();
+    let mut relaxed = l.clone();
+    relaxed.relations[0].allowed.push(vec![0, 2]);
+    assert!(
+        verify_relational_sealed(&sealed, &relaxed, &key).is_err(),
+        "a relaxed relation set must not verify the same sealed ID"
+    );
 }

@@ -41,6 +41,7 @@ export class RelationalIdGenerator {
   nextIdsAt(count: number, nowMs?: number): string[];
 }
 
+export function genRelationalSealed(layout: RelationalLayout | { layout: RelationalLayout } | string, key: Uint8Array | number[]): string;
 export function verifyRelationalId(id: string, layout: RelationalLayout | { layout: RelationalLayout } | string): boolean;
 export function verifyRelationalIdSealed(id: string, layout: RelationalLayout | { layout: RelationalLayout } | string, key: Uint8Array | number[]): boolean;
 export function validateRelationalLayout(layout: unknown): boolean;

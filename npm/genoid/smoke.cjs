@@ -27,9 +27,9 @@ const rel = new g.RelationalIdGenerator(relLayout);
 const rid = rel.nextId();
 assert.equal(g.verifyRelationalId(rid, relLayout), true);
 const key = new Uint8Array(32).fill(13);
-const sealed = g.seal(rid, relLayout, key);
+const sealed = g.genRelationalSealed(relLayout, key);
 assert.equal(g.verifyRelationalIdSealed(sealed, relLayout, key), true);
-assert.equal(g.verify(sealed, relLayout, key), true);
+assert.equal(g.verify(sealed, relLayout, key), false);
 
 const alloc = new g.LocalCounterAllocator(layout);
 const dist = new g.DistributedGenerator(layout, "cjs-node", alloc, 4, 10000);

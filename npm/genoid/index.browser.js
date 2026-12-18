@@ -10,6 +10,7 @@ import wasmInit, {
   RelationalIdGenerator,
   LocalCounterAllocator,
   genRelationalGenoID as wasmGenRelationalGenoID,
+  genRelationalSealed as wasmGenRelationalSealed,
   verifyRelationalGenoID as wasmVerifyRelationalGenoID,
   verifyRelationalSealed as wasmVerifyRelationalSealed,
   validateRelationalLayout as wasmValidateRelationalLayout,
@@ -108,6 +109,8 @@ export const validateLayout = (layout) => {
   }
 };
 
+export const genRelationalSealed = (layout, key) =>
+  call(wasmGenRelationalSealed, layout, keyBytes(key));
 export const verifyRelationalId = (id, layout) => {
   try {
     return wasmVerifyRelationalGenoID(id, layout) === true;

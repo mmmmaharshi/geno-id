@@ -45,14 +45,14 @@ pub use registry::{
 pub use relational::{
     gen_relational_sealed, gen_relational_sealed_at, gen_relational_single,
     gen_relational_single_at, try_gen_relational_sealed_at, try_gen_relational_single_at,
-    verify_relational, verify_relational_sealed, RelationalIdGenerator, RelationalLayout,
-    V8Relation,
+    verify_relational, verify_relational_sealed, verify_relational_sealed_legacy,
+    RelationalIdGenerator, RelationalLayout, V8Relation,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
 #[allow(deprecated)]
 pub use secure::{
-    hmac_sha256, mask, mask_fresh, mask_with_nonce, seal, seal_tag, unmask, unmask_with_nonce,
-    verify, verify_legacy, verify_tag, verify_tag_legacy,
+    hmac_sha256, mask, mask_fresh, mask_with_nonce, seal, seal_tag, seal_with_context, unmask,
+    unmask_with_nonce, verify, verify_legacy, verify_tag, verify_tag_legacy, verify_with_context,
 };
 pub use structured::{
     allowed_ok, complete_layout, compose_structured, compose_structured_compiled,

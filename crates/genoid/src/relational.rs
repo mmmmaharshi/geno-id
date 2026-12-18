@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use crate::bitstream::{uniform_below, BitReservoir};
 use crate::relational_graph::RelationGraph;
 use crate::rng::{Entropy, OsRng};
-use crate::secure::{seal, verify};
+use crate::secure::{seal_with_context, verify_with_context};
 use crate::structured::{
     read_field_u64, validate_layout, FieldType, JointGenerator, V8Field, V8Layout,
 };
@@ -347,6 +347,34 @@ pub fn gen_relational_sealed_at(
     try_gen_relational_sealed_at(layout, now_ms, key)
 }
 
+/// Canonical 16-byte digest of a relation set, used as seal context.
+fn relations_context(relations: &[V8Relation]) -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    let mut sorted: Vec<&V8Relation> = relations.iter().collect();
+    sorted.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut h = Sha256::new();
+    h.update(b"genoid-relations-v1\0");
+    for r in sorted {
+        h.update((r.name.len() as u32).to_be_bytes());
+        h.update(r.name.as_bytes());
+        h.update((r.fields.len() as u32).to_be_bytes());
+        for f in &r.fields {
+            h.update((f.len() as u32).to_be_bytes());
+            h.update(f.as_bytes());
+        }
+        let mut tuples = r.allowed.clone();
+        tuples.sort();
+        h.update((tuples.len() as u32).to_be_bytes());
+        for t in tuples {
+            h.update((t.len() as u32).to_be_bytes());
+            for v in t {
+                h.update(v.to_be_bytes());
+            }
+        }
+    }
+    h.finalize()[..16].to_vec()
+}
+
 /// Fallible sealed generation at an explicit clock.
 pub fn try_gen_relational_sealed_at(
     layout: &RelationalLayout,
@@ -354,7 +382,12 @@ pub fn try_gen_relational_sealed_at(
     key: &[u8; 32],
 ) -> Result<String, String> {
     let id = try_gen_relational_single_at(layout, now_ms)?;
-    seal(&id, &layout.base, key)
+    seal_with_context(
+        &id,
+        &layout.base,
+        key,
+        &relations_context(&layout.relations),
+    )
 }
 
 /// Verify the base field constraints, the relation tuples, and the version.
@@ -392,7 +425,21 @@ pub fn verify_relational_sealed(
     key: &[u8; 32],
 ) -> Result<(), String> {
     verify_relational(id, layout)?;
-    if verify(id, &layout.base, key)? {
+    if verify_with_context(id, &layout.base, key, &relations_context(&layout.relations))? {
+        Ok(())
+    } else {
+        Err("integrity tag does not verify".into())
+    }
+}
+
+/// Verify only the base tag, without binding the relation set. Legacy data only.
+pub fn verify_relational_sealed_legacy(
+    id: &str,
+    layout: &RelationalLayout,
+    key: &[u8; 32],
+) -> Result<(), String> {
+    verify_relational(id, layout)?;
+    if crate::verify(id, &layout.base, key)? {
         Ok(())
     } else {
         Err("integrity tag does not verify".into())

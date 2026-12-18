@@ -10,6 +10,7 @@ use crate::{to_uuid_string, uuid_to_bytes};
 
 const SEAL_DOMAIN: &[u8] = b"genoid-seal-v2\0";
 const MASK_DOMAIN: &[u8] = b"genoid-mask-v2\0";
+const SEAL_CONTEXT_DOMAIN: &[u8] = b"genoid-seal-v3\0";
 
 /// HMAC-SHA256 using the RustCrypto construction.
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
@@ -136,6 +137,48 @@ fn verify_domain(
     let stored = read_field_u64(&b, mac);
     write_field_value(&mut b, mac, 0);
     let tag = hmac_sha256(key, &tag_message(layout, &b, domain));
+    Ok(constant_time_eq_u64(stored, tag_value(&tag, mac.length)))
+}
+
+fn tag_message_ctx(layout: &V8Layout, b: &[u8; 16], context: &[u8]) -> Vec<u8> {
+    let mut data = Vec::with_capacity(SEAL_CONTEXT_DOMAIN.len() + 36 + context.len());
+    data.extend_from_slice(SEAL_CONTEXT_DOMAIN);
+    data.extend_from_slice(&layout_id(layout));
+    data.extend_from_slice(&(context.len() as u32).to_be_bytes());
+    data.extend_from_slice(context);
+    data.extend_from_slice(b);
+    data
+}
+
+/// Seal with an authenticated context (for example a relational policy hash).
+pub fn seal_with_context(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    context: &[u8],
+) -> Result<String, String> {
+    validate_layout(layout)?;
+    let mac = mac_field(layout)?;
+    let mut b = uuid_to_bytes(id)?;
+    write_field_value(&mut b, mac, 0);
+    let tag = hmac_sha256(key, &tag_message_ctx(layout, &b, context));
+    write_field_value(&mut b, mac, tag_value(&tag, mac.length));
+    Ok(to_uuid_string(&b))
+}
+
+/// Check a tag written by [`seal_with_context`] with the same context.
+pub fn verify_with_context(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+    context: &[u8],
+) -> Result<bool, String> {
+    validate_layout(layout)?;
+    let mac = mac_field(layout)?;
+    let mut b = uuid_to_bytes(id)?;
+    let stored = read_field_u64(&b, mac);
+    write_field_value(&mut b, mac, 0);
+    let tag = hmac_sha256(key, &tag_message_ctx(layout, &b, context));
     Ok(constant_time_eq_u64(stored, tag_value(&tag, mac.length)))
 }
 
