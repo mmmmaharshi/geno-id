@@ -11,11 +11,43 @@
   "throughput": {
     "profile": "release",
     "method": "three interleaved runs of the old tree (git archive 6aa5533) and the current tree on the same host",
-    "before_ops_per_sec": [1878051, 2078764, 2073556],
+    "before_ops_per_sec": [
+      1878051,
+      2078764,
+      2073556
+    ],
     "before_median": 2073556,
-    "after_ops_per_sec": [2551493, 2507573, 2457107],
+    "after_ops_per_sec": [
+      2551493,
+      2507573,
+      2457107
+    ],
     "after_median": 2507573,
     "median_ratio": 1.2093,
     "caveat": "absolute rates on this host vary by up to ~35% between runs; the instruction count is the stable comparison"
+  },
+  "call_overhead_ns": {
+    "plan_for_exact_equality": [
+      26,
+      36
+    ],
+    "plan_for_128bit_fingerprint": 74,
+    "scratch_and_generate": [
+      88,
+      121
+    ],
+    "to_uuid_string": [
+      12,
+      16
+    ],
+    "many_seeded_n1": [
+      143,
+      208
+    ],
+    "many_seeded_n100_amortized": [
+      107,
+      151
+    ],
+    "note": "ranges are repeated release runs on this host, which varies by about 35%; the 128-bit fingerprint was reverted because it was not faster than exact equality"
   }
 }
