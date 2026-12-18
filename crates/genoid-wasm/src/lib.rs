@@ -477,6 +477,7 @@ fn key32(key: js_sys::Uint8Array) -> Result<[u8; 32], JsValue> {
 }
 
 /// Write a keyed integrity tag into the layout's mac field.
+#[allow(deprecated)]
 #[wasm_bindgen(js_name = seal)]
 pub fn seal_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
     let l = parse_layout_value(&layout)?;
@@ -485,6 +486,7 @@ pub fn seal_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<S
 }
 
 /// Check the keyed integrity tag.
+#[allow(deprecated)]
 #[wasm_bindgen(js_name = verify)]
 pub fn verify_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<bool, JsValue> {
     let l = parse_layout_value(&layout)?;

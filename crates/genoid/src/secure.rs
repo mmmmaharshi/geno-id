@@ -108,6 +108,11 @@ fn tag_message(layout: &V8Layout, b: &[u8; 16], domain: &[u8]) -> Vec<u8> {
 }
 
 /// Write a keyed integrity tag into the layout's mac field.
+///
+/// The field is at most 32 bits in every valid layout. Prefer [`seal_tag`].
+#[deprecated(
+    note = "the in-UUID MAC is effectively 32 bits; use seal_tag/verify_tag with an out-of-band tag"
+)]
 pub fn seal(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     validate_layout(layout)?;
     let mac = mac_field(layout)?;
@@ -119,6 +124,11 @@ pub fn seal(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, Strin
 }
 
 /// Check the keyed integrity tag. Only the v2, domain-separated tag is accepted.
+///
+/// The field is at most 32 bits in every valid layout. Prefer [`verify_tag`].
+#[deprecated(
+    note = "the in-UUID MAC is effectively 32 bits; use seal_tag/verify_tag with an out-of-band tag"
+)]
 pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, String> {
     verify_domain(id, layout, key, SEAL_DOMAIN)
 }

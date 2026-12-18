@@ -244,7 +244,7 @@ mod tests {
                     }
                 }
                 let floor = total / n as u64;
-                let ceil = (total + n as u64 - 1) / n as u64;
+                let ceil = total.div_ceil(n as u64);
                 for (outcome, &count) in counts.iter().enumerate() {
                     assert!(
                         count == floor || count == ceil,
@@ -442,7 +442,7 @@ mod tests {
             let base = uniform_below(&mut e, &mut r, n);
             let split = uniform_below_split(&mut e2, &mut r2, n);
             assert!(split < n);
-            assert_eq!(base < n, true);
+            assert!(base < n);
             counts[split as usize] += 1;
         }
         let exp = draws as f64 / 20.0;

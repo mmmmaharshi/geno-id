@@ -42,8 +42,10 @@ Out of scope:
 
 Construction: `HMAC-SHA256(key, layout_id || uuid_with_mac_field_zeroed)`.
 
-- Integrity field: 32 or 64 bits (layout validation). The UUID format cannot
-  hold a 256-bit MAC alongside useful data.
+- Integrity field: 32 bits in every valid layout (layout validation also
+  accepts 64, but no contiguous 64-bit field can fit). `seal` and `verify` are
+  deprecated for this reason; the UUID format cannot hold a 256-bit MAC
+  alongside useful data.
 - Forgery bound per attempt is about `2^-32` for a 32-bit field and `2^-64`
   for a 64-bit field.
 - `verify` compares the full field in constant time and returns `false` for a

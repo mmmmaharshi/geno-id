@@ -182,5 +182,28 @@
       "per-field mask word after XOR"
     ],
     "crate": "zeroize"
+  },
+  "same_class_baseline_rerun_2": {
+    "uuid_crate_v4_ops_per_sec": 11310729,
+    "genoid_v4_ops_per_sec": 12386819,
+    "v4_ratio": 1.095,
+    "uuid_crate_v7_ops_per_sec": 7057137,
+    "genoid_v7_ops_per_sec": 12198101,
+    "v7_ratio": 1.728,
+    "hmac_crate_sha256_ops_per_sec": 4071930,
+    "genoid_hmac_sha256_ops_per_sec": 4049840,
+    "hmac_ratio": 0.995
+  },
+  "in_uuid_seal_deprecated": {
+    "deprecated": [
+      "seal",
+      "verify"
+    ],
+    "replacement": [
+      "seal_tag",
+      "verify_tag"
+    ],
+    "reason": "the in-UUID MAC is at most 32 bits in every valid v8 layout",
+    "compatibility": "seal_with_context and verify_relational_sealed_legacy remain for relational data"
   }
 }

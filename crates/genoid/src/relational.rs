@@ -433,6 +433,7 @@ pub fn verify_relational_sealed(
 }
 
 /// Verify only the base tag, without binding the relation set. Legacy data only.
+#[allow(deprecated)]
 pub fn verify_relational_sealed_legacy(
     id: &str,
     layout: &RelationalLayout,
