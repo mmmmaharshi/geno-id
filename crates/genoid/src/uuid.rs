@@ -54,6 +54,13 @@ pub(crate) fn is_v8(bytes: &[u8]) -> bool {
 ///
 /// Panics on fewer than 16 bytes; use try_to_uuid_string for untrusted input.
 pub fn to_uuid_string(b: &[u8]) -> String {
+    let mut s = String::new();
+    write_uuid_string(b, &mut s);
+    s
+}
+
+/// Format a UUID into an existing buffer, reusing its allocation.
+pub fn write_uuid_string(b: &[u8], s: &mut String) {
     assert!(
         b.len() >= 16,
         "toUuidString: expected 16 bytes, got {}",
@@ -61,7 +68,8 @@ pub fn to_uuid_string(b: &[u8]) -> String {
     );
     let mut src = [0u8; 16];
     src.copy_from_slice(&b[..16]);
-    let mut s = String::with_capacity(36);
+    s.clear();
+    s.reserve(36);
     // SAFETY: write_hyphenated fills all 36 bytes with ASCII hex and '-',
     // and the length is set only after they are written.
     unsafe {
@@ -70,7 +78,6 @@ pub fn to_uuid_string(b: &[u8]) -> String {
         write_hyphenated(&src, out);
         buf.set_len(36);
     }
-    s
 }
 
 /// Format a byte slice as lowercase hyphenated UUID text.

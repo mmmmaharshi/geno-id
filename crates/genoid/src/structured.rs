@@ -1482,21 +1482,34 @@ impl<E: Entropy> JointGenerator<E> {
     }
 
     pub(crate) fn render_index(&self, k: u128) -> String {
-        let out = self
+        let mut out = String::new();
+        self.render_index_into(k, &mut out);
+        out
+    }
+
+    pub(crate) fn render_index_into(&self, k: u128, out: &mut String) {
+        let bytes = self
             .plan
             .compose_index(self.state.tick, &self.state.counters, k);
-        to_uuid_string(&out)
+        crate::uuid::write_uuid_string(&bytes, out);
     }
 
     /// Next identifier at an explicit clock; the clock never moves backwards.
     pub fn next_at(&mut self, now: u64) -> String {
+        let mut out = String::new();
+        self.next_at_into(now, &mut out);
+        out
+    }
+
+    /// Next identifier written into a reusable buffer, avoiding one allocation per ID.
+    pub fn next_at_into(&mut self, now: u64, out: &mut String) {
         self.prepare_at(now);
         let k = if self.plan.domain == 1 {
             0
         } else {
             uniform_below(&mut self.entropy, &mut self.reservoir, self.plan.domain)
         };
-        self.render_index(k)
+        self.render_index_into(k, out);
     }
 }
 

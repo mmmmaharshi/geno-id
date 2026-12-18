@@ -123,5 +123,12 @@
     "instructions_after": 155549007,
     "ratio": 1.019,
     "change": "format into the String's own buffer instead of a stack array plus to_owned copy"
+  },
+  "joint_reusable_buffer": {
+    "workload": "200k joint next_at calls, dbkey, SeededRng, release",
+    "allocating_baseline": 155549007,
+    "next_at_into_reused_string": 134751382,
+    "ratio": 1.154,
+    "change": "next_at_into / write_uuid_string format into a caller-owned String"
   }
 }

@@ -22,7 +22,9 @@ Import from the crate root. Every name below is available as `genoid::<name>`.
 | `OsRng` | same | OS CSPRNG entropy source |
 
 `StructuredIdGenerator` is stateful: counters advance across `next_id` /
-`next_at` calls and the clock never moves backwards.
+`next_at` calls and the clock never moves backwards. `next_at_into` writes into
+a caller-owned `String`, so a streaming caller can reuse one buffer instead of
+allocating per ID.
 
 ```rust
 use genoid::*;
