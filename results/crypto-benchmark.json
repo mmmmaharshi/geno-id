@@ -1,0 +1,26 @@
+{
+  "workload": "200k calls each on a layout with one 32-bit mac and one 30-bit encrypted field, release",
+  "before": {
+    "seal_ops_per_sec": 1840869,
+    "verify_ops_per_sec": 2021239,
+    "mask_ops_per_sec": 1762551,
+    "unmask_ops_per_sec": 1765069
+  },
+  "after_runs": [
+    {"seal": 1802912, "verify": 1935567, "mask": 1418345, "unmask": 1462583},
+    {"seal": 989253, "verify": 1696400, "mask": 1387094, "unmask": 1409171},
+    {"seal": 1648142, "verify": 1782002, "mask": 1381255, "unmask": 1478457}
+  ],
+  "after_median": {
+    "seal_ops_per_sec": 1648142,
+    "verify_ops_per_sec": 1782002,
+    "mask_ops_per_sec": 1387094,
+    "unmask_ops_per_sec": 1462583
+  },
+  "changes": [
+    "mask keystream now includes a per-ID nonce (the ID with encrypted fields zeroed)",
+    "key-derived HMAC pads and intermediate digest are wiped",
+    "the per-block Vec in field_mask is reused"
+  ],
+  "note": "the host varies by up to ~35%; seal/verify are within that band, mask is the clear cost at about 0.79x"
+}

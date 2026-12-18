@@ -8,6 +8,11 @@ use crate::structured::{
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
+fn wipe(buf: &mut [u8]) {
+    buf.fill(0);
+    std::hint::black_box(buf);
+}
+
 pub(crate) fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
     let mut k = [0u8; 64];
     if key.len() > 64 {
@@ -22,19 +27,23 @@ pub(crate) fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
         ipad[i] ^= k[i];
         opad[i] ^= k[i];
     }
+    wipe(&mut k);
     (ipad, opad)
 }
 
 /// HMAC-SHA256.
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let (ipad, opad) = hmac_inner(key);
+    let (mut ipad, mut opad) = hmac_inner(key);
     let mut inner = Sha256::new();
     inner.update(ipad);
     inner.update(data);
-    let ih = inner.finalize();
+    let mut ih = inner.finalize();
+    wipe(&mut ipad);
     let mut outer = Sha256::new();
     outer.update(opad);
     outer.update(ih);
+    wipe(&mut opad);
+    wipe(&mut ih);
     let oh = outer.finalize();
     let mut out = [0u8; 32];
     out.copy_from_slice(&oh);
@@ -81,7 +90,7 @@ fn constant_time_eq_u64(a: u64, b: u64) -> bool {
     acc == 0
 }
 
-fn field_mask(layout_tag: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
+fn field_mask(layout_tag: &[u8; 16], nonce: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
     let mut mask = 0u64;
     let mut produced = 0usize;
     let mut block = 0u32;
@@ -89,6 +98,7 @@ fn field_mask(layout_tag: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
     while produced < field.length {
         data.clear();
         data.extend_from_slice(layout_tag);
+        data.extend_from_slice(nonce);
         data.extend_from_slice(field.name.as_bytes());
         data.extend_from_slice(&block.to_be_bytes());
         let tag = hmac_sha256(key, &data);
@@ -134,16 +144,28 @@ pub fn verify(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<bool, Strin
 }
 
 /// XOR every encrypted field with a keyed stream. Apply again to undo.
+///
+/// The stream is derived from the layout and the non-encrypted part of the ID,
+/// so two IDs that agree outside the encrypted fields share a stream. A layout
+/// with encrypted fields should also carry a varying field (counter or random).
 pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     validate_layout(layout)?;
     let mut b = uuid_to_bytes(id)?;
     let lid = layout_id(layout);
+    let mut nonce = b;
     for f in layout
         .fields
         .iter()
         .filter(|f| f.ftype == FieldType::Encrypted)
     {
-        let m = field_mask(&lid, f, key);
+        write_field_value(&mut nonce, f, 0);
+    }
+    for f in layout
+        .fields
+        .iter()
+        .filter(|f| f.ftype == FieldType::Encrypted)
+    {
+        let m = field_mask(&lid, &nonce, f, key);
         let v = read_field_u64(&b, f);
         write_field_value(&mut b, f, v ^ m);
     }
