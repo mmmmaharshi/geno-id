@@ -716,8 +716,8 @@ fn typed_ops(layout: &V8Layout, counters: &[CounterField]) -> Vec<TypedOp> {
         .iter()
         .enumerate()
         .filter_map(|(i, f)| {
-            let mask = mask_u128(f.length);
             let shift = shift_u128(f.start, f.length);
+            let mask = mask_u128(f.length) << shift;
             match f.ftype {
                 FieldType::TimestampMs => Some(TypedOp::TimestampMs { mask, shift }),
                 FieldType::TimestampUs => Some(TypedOp::TimestampUs { mask, shift }),
@@ -966,17 +966,20 @@ fn init_counters<E: Entropy + ?Sized>(
 }
 
 fn advance_counters(state: &mut GenState, fields: &[CounterField]) {
-    let exhausted = fields
-        .iter()
-        .enumerate()
-        .any(|(k, cf)| state.counters[k] >= cf.max);
-    if exhausted {
-        state.tick = state.tick.saturating_add(1);
-        state.counters.fill(0);
-        return;
+    for k in 0..fields.len() {
+        if state.counters[k] >= fields[k].max {
+            state.tick = state.tick.saturating_add(1);
+            state.counters.fill(0);
+            return;
+        }
     }
-    for (k, cf) in fields.iter().enumerate() {
-        state.counters[k] = state.counters[k].saturating_add(1).min(cf.max);
+    for k in 0..fields.len() {
+        let next = state.counters[k].saturating_add(1);
+        state.counters[k] = if next > fields[k].max {
+            fields[k].max
+        } else {
+            next
+        };
     }
 }
 
@@ -989,7 +992,7 @@ fn write_typed_fields(bytes: &mut [u8], tick: u64, counters: &[u64], ops: &[Type
             TypedOp::Fixed { mask, shift, want } => (mask, shift, want as u64),
             TypedOp::Counter { mask, shift, index } => (mask, shift, counters[index]),
         };
-        w = (w & !(mask << shift)) | ((v as u128 & mask) << shift);
+        w = (w & !mask) | (((v as u128) << shift) & mask);
     }
     bytes[..16].copy_from_slice(&w.to_be_bytes());
 }
