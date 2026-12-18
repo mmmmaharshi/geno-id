@@ -1196,7 +1196,7 @@ pub struct DbkeySpec {
 // ---- entropy-optimal joint structured sampler ----
 
 struct JointOp {
-    mask: u128,
+    shifted_mask: u128,
     shift: u32,
     n: u64,
     allowed: Option<Vec<u64>>,
@@ -1213,9 +1213,9 @@ struct JointPlan {
 }
 
 struct FillerRun {
-    mask: u128,
-    source_shift: u32,
-    target_shift: u32,
+    source_mask: u128,
+    amount: u32,
+    left: bool,
 }
 
 fn filler_runs(mask: u128) -> Vec<(u32, u32)> {
@@ -1240,10 +1240,11 @@ fn compile_filler_runs(runs: &[(u32, u32)], filler_bits: u32) -> Vec<FillerRun> 
     runs.iter()
         .map(|&(start, len)| {
             remaining -= len;
+            let delta = (128 - start - len) as i32 - remaining as i32;
             FillerRun {
-                mask: (1u128 << len) - 1,
-                source_shift: remaining,
-                target_shift: 128 - start - len,
+                source_mask: ((1u128 << len) - 1) << remaining,
+                amount: delta.unsigned_abs(),
+                left: delta >= 0,
             }
         })
         .collect()
@@ -1272,9 +1273,11 @@ fn joint_op(f: &V8Field) -> Result<Option<JointOp>, String> {
     if n == 0 {
         return Err("empty admissible set".into());
     }
+    let mask = mask_u128(f.length);
+    let shift = shift_u128(f.start, f.length);
     Ok(Some(JointOp {
-        mask: mask_u128(f.length),
-        shift: shift_u128(f.start, f.length),
+        shifted_mask: mask << shift,
+        shift,
         n,
         allowed,
         lo,
@@ -1286,7 +1289,7 @@ fn write_joint_op(mut w: u128, op: &JointOp, idx: u64) -> u128 {
         Some(a) => a[idx as usize],
         None => op.lo + idx,
     };
-    w = (w & !(op.mask << op.shift)) | ((v as u128 & op.mask) << op.shift);
+    w = (w & !op.shifted_mask) | (((v as u128) << op.shift) & op.shifted_mask);
     w
 }
 
@@ -1394,8 +1397,12 @@ impl JointPlan {
 
     fn write_filler(&self, mut w: u128, filler: u128) -> u128 {
         for run in &self.filler_runs {
-            let bits = (filler >> run.source_shift) & run.mask;
-            w |= bits << run.target_shift;
+            let chunk = filler & run.source_mask;
+            w |= if run.left {
+                chunk << run.amount
+            } else {
+                chunk >> run.amount
+            };
         }
         w
     }

@@ -134,5 +134,17 @@
       "removed the redundant v < n test at the uniform_below loop top"
     ],
     "previous_allocating_baseline": 155549007
+  },
+  "joint_constant_geometry": {
+    "workload": "200k joint next_at_into calls, dbkey, SeededRng, release",
+    "instructions_before": 127531804,
+    "instructions_after": 126531998,
+    "ratio": 1.0079,
+    "compose_index_before": 38200000,
+    "compose_index_after": 37000000,
+    "changes": [
+      "joint op stores its shifted mask",
+      "filler run stores a source mask and one signed shift"
+    ]
   }
 }
