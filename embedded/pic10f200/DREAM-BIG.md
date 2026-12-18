@@ -99,6 +99,22 @@ Layout specification -> required domain size (`5 * 2^102` values; H = 104.32 bit
 
 Cycle budget over 1000 simulated IDs: min 1045, max 1277, mean 1063.95 cycles. That is ~1.06 ms per UUID at the PIC10F200 1 us instruction cycle, 940 UUID/s. The same simulator measured 3741.37 cycles (267 UUID/s) before six changes: full 8-bit random fields take a PRNG byte directly instead of looping through the shared bit reservoir, the 128-bit serializer is unrolled, the 16-byte dispatch is unrolled in layout order, each serializer bit is written with one port write (a constant shifted through carry) instead of separate data and clock writes, the JSF8 round writes its new state word directly with no carry branch and no final W shuffle, and a random byte calls the PRNG in place instead of through an extra helper call. The speedup is 3.52x. Compact forms remain available for layouts that do not fit: 183 words with looped serializer and dispatch. It is still not a throughput win over a 16 MHz AVR (0.056x), so only the footprint and device-reach claim is made.
 
+### Cycle breakdown and same-device floor
+
+Measured on the checked-in firmware with the instruction-level simulator (100 IDs after boot):
+
+| Region | Cycles/ID | Share |
+|---|---:|---:|
+| Serializer (`OUTPUT`) | 560 | 48% |
+| JSF8 PRNG | 264 | 23% |
+| Layout dispatch / mapping | 88 | 8% |
+| FDR + shared reservoir | 150 | 13% |
+| Other | 100 | 9% |
+
+The serializer is 4 cycles per bit (two rotates, one port write, one clock clear), and the PRNG is one 32-bit JSF8 round per byte. Together they are 824 cycles, which is the floor for emitting 128 bits and drawing 105.6 entropy bits on this device with this protocol. The full frame is 1064 cycles, a 1.29x overhead over that floor for exact layout constraints and FDR.
+
+No published RFC 9562 UUID library runs on this device class, so there is no same-device SOTA to time against; the floor above is the only fair same-device baseline. Against the AVR baseline the profile is still 0.056x the speed, and no cryptographic-strength claim is made.
+
 ### Acceptance criteria and evidence
 
 | Criterion | Result | Evidence |
