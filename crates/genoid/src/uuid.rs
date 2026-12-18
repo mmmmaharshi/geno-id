@@ -96,10 +96,21 @@ pub fn uuid_to_bytes(uuid: &str) -> Result<[u8; 16], String> {
     Ok(b)
 }
 
-#[inline(always)]
-fn hex_nibble(n: u8) -> u8 {
-    n + b'0' + ((n > 9) as u8) * 39
+const HEX_DIGITS: [u8; 16] = *b"0123456789abcdef";
+
+const fn hex_pairs() -> [u16; 256] {
+    let mut table = [0u16; 256];
+    let mut i = 0;
+    while i < 256 {
+        let hi = HEX_DIGITS[i >> 4] as u16;
+        let lo = HEX_DIGITS[i & 15] as u16;
+        table[i] = (hi << 8) | lo;
+        i += 1;
+    }
+    table
 }
+
+static HEX_PAIRS: [u16; 256] = hex_pairs();
 
 #[inline(always)]
 // shortcut: caller must pre-validate ASCII hexdigit; non-hex input yields garbage.
@@ -113,8 +124,7 @@ fn hex_dec(c: u8) -> u8 {
 
 #[inline(always)]
 fn put_byte(out: &mut [u8], o: usize, byte: u8) {
-    out[o] = hex_nibble(byte >> 4);
-    out[o + 1] = hex_nibble(byte & 15);
+    out[o..o + 2].copy_from_slice(&HEX_PAIRS[byte as usize].to_be_bytes());
 }
 
 /// Format 16 bytes into a 36-byte hyphenated buffer; returns the buffer as `&str`.

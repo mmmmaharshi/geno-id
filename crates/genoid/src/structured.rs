@@ -1725,6 +1725,46 @@ mod at_tests {
     }
 
     #[test]
+    #[ignore]
+    fn bench_call_overhead() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let layout = dbkey_layout();
+        let plan = plan_for(&layout).unwrap();
+        let n = 1_000_000;
+        let t = Instant::now();
+        for _ in 0..n {
+            black_box(plan_for(&layout).unwrap());
+        }
+        println!("plan_for            {:?}", t.elapsed());
+        let t = Instant::now();
+        for i in 0..n {
+            let mut e = crate::rng::SeededRng::new(i as u32, 2);
+            black_box(with_scratch_state(1000, plan.counters.len(), |st| {
+                gen_one_planned(&plan, &layout, st, &mut e)
+            }));
+        }
+        println!("scratch+gen         {:?}", t.elapsed());
+        let t = Instant::now();
+        for _ in 0..n {
+            black_box(to_uuid_string(&[0xABu8; 16]));
+        }
+        println!("to_uuid_string      {:?}", t.elapsed());
+        let t = Instant::now();
+        for i in 0..n {
+            let mut e = crate::rng::SeededRng::new(i as u32, 2);
+            black_box(gen_structured_many_seeded_at(&layout, 1, 1000, &mut e));
+        }
+        println!("many_seeded n=1     {:?}", t.elapsed());
+        let t = Instant::now();
+        for i in 0..n {
+            let mut e = crate::rng::SeededRng::new(i as u32, 2);
+            black_box(gen_structured_many_seeded_at(&layout, 100, 1000, &mut e));
+        }
+        println!("many_seeded n=100   {:?}", t.elapsed());
+    }
+
+    #[test]
     fn single_at_matches_shape() {
         let layout = multitenant_layout();
         let b = uuid_to_bytes(&gen_structured_single_at(&layout, 42)).unwrap();

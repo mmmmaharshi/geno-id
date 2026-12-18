@@ -1,22 +1,21 @@
 {
   "workload": "genoid-bench ci, genoid-structured arm (dbkey layout, single-ID API)",
-  "profile": "release",
-  "before": {
-    "commit": "6aa5533",
-    "ops_per_sec": 2390411,
-    "ci95": [2174599, 2606224]
-  },
-  "after": {
-    "commit": "8836ff5",
-    "ops_per_sec": 3299713,
-    "ci95": [3181498, 3417929]
-  },
-  "ratio": 1.3805,
+  "primary_metric": "callgrind instructions, 100k seeded dbkey IDs (deterministic)",
   "instruction_count": {
+    "before_commit": "6aa5533",
     "before": 225637273,
-    "after": 165237340,
-    "ratio": 1.3655,
-    "method": "callgrind, 100k seeded dbkey IDs"
+    "after_commit": "HEAD",
+    "after": 162937737,
+    "ratio": 1.3848
   },
-  "method": "cargo run -q --release -p genoid-bench -- ci on the same host; the before tree was extracted with git archive 6aa5533"
+  "throughput": {
+    "profile": "release",
+    "method": "three interleaved runs of the old tree (git archive 6aa5533) and the current tree on the same host",
+    "before_ops_per_sec": [1878051, 2078764, 2073556],
+    "before_median": 2073556,
+    "after_ops_per_sec": [2551493, 2507573, 2457107],
+    "after_median": 2507573,
+    "median_ratio": 1.2093,
+    "caveat": "absolute rates on this host vary by up to ~35% between runs; the instruction count is the stable comparison"
+  }
 }
