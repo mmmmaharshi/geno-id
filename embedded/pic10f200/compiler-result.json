@@ -104,8 +104,8 @@
         12,
         15
       ],
-      "program_words": 224,
-      "program_words_free": 32,
+      "program_words": 223,
+      "program_words_free": 33,
       "expected_bits_per_id": 105.0,
       "H_bits_per_id": 105.0,
       "entropy_gap_bits": 0.0,
@@ -139,8 +139,8 @@
         11,
         15
       ],
-      "program_words": 254,
-      "program_words_free": 2,
+      "program_words": 253,
+      "program_words_free": 3,
       "expected_bits_per_id": 106.707692,
       "H_bits_per_id": 105.70044,
       "entropy_gap_bits": 1.007253,
@@ -171,8 +171,8 @@
         8,
         10
       ],
-      "program_words": 206,
-      "program_words_free": 50,
+      "program_words": 205,
+      "program_words_free": 51,
       "expected_bits_per_id": 105.6,
       "H_bits_per_id": 104.321928,
       "entropy_gap_bits": 1.278072,
@@ -184,6 +184,160 @@
         6,
         8,
         10
+      ]
+    },
+    "single": {
+      "supported": true,
+      "allowed": [
+        9
+      ],
+      "program_words": 180,
+      "program_words_free": 76,
+      "expected_bits_per_id": 102.0,
+      "H_bits_per_id": 102.0,
+      "entropy_gap_bits": 0.0,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        9
+      ]
+    },
+    "counter16": {
+      "supported": true,
+      "allowed": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "program_words": 183,
+      "program_words_free": 73,
+      "expected_bits_per_id": 105.6,
+      "H_bits_per_id": 104.321928,
+      "entropy_gap_bits": 1.278072,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "shard-high-7": {
+      "supported": true,
+      "allowed": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "program_words": 199,
+      "program_words_free": 57,
+      "expected_bits_per_id": 105.666667,
+      "H_bits_per_id": 104.584963,
+      "entropy_gap_bits": 1.081704,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "shard-low-7": {
+      "supported": true,
+      "allowed": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "program_words": 215,
+      "program_words_free": 41,
+      "expected_bits_per_id": 104.0,
+      "H_bits_per_id": 104.0,
+      "entropy_gap_bits": 0.0,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        0,
+        2,
+        4,
+        6
+      ]
+    },
+    "variant-shard": {
+      "supported": true,
+      "allowed": [
+        2,
+        3,
+        4
+      ],
+      "program_words": 189,
+      "program_words_free": 67,
+      "expected_bits_per_id": 104.666667,
+      "H_bits_per_id": 103.584963,
+      "entropy_gap_bits": 1.081704,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        2,
+        3,
+        4
+      ]
+    },
+    "late-shard": {
+      "supported": true,
+      "allowed": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "program_words": 200,
+      "program_words_free": 56,
+      "expected_bits_per_id": 105.6,
+      "H_bits_per_id": 104.321928,
+      "entropy_gap_bits": 1.278072,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "first-shard": {
+      "supported": true,
+      "allowed": [
+        0,
+        5,
+        10,
+        15
+      ],
+      "program_words": 215,
+      "program_words_free": 41,
+      "expected_bits_per_id": 104.0,
+      "H_bits_per_id": 104.0,
+      "entropy_gap_bits": 0.0,
+      "exact_match": true,
+      "bad_shard": 0,
+      "shards_seen": [
+        0,
+        5,
+        10,
+        15
       ]
     }
   },
@@ -198,6 +352,18 @@
       "supported": false,
       "reasons": [
         "shard allowed list must contain 1..16 distinct values"
+      ]
+    },
+    "unaligned-counter": {
+      "supported": false,
+      "reasons": [
+        "counter profile requires byte-aligned start"
+      ]
+    },
+    "forced-overlap": {
+      "supported": false,
+      "reasons": [
+        "GenoID layout validation failed: field code: covers forced version/variant bits"
       ]
     }
   }

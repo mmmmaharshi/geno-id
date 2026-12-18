@@ -78,7 +78,8 @@ quit
             v = (v << 1) | output_bits[i * 8 + j]
         raw_bytes.append(v)
     got = [bytes(raw_bytes[i * 16:(i + 1) * 16]) for i in range(n_full)]
-    ref = sim.reference_ids(n_full, seed)
+    layout = json.loads((ROOT / "layout.json").read_text())
+    ref = sim.reference_ids(n_full, seed, layout)
     match = got == ref
     frame_cycles = [
         edge_cycles[(i + 1) * 128] - edge_cycles[i * 128]

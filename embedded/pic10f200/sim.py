@@ -265,12 +265,26 @@ def rot4(x):
     return ((x << 4) | (x >> 4)) & 0xFF
 
 
-def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
+def layout_params(layout):
+    counter = next(f for f in layout["fields"] if f["type"] == "counter")
+    shard = next(
+        f for f in layout["fields"]
+        if f["type"] != "counter" and (f.get("constraint") or {}).get("allowed") is not None
+    )
+    return counter["start"], shard["start"], list(shard["constraint"]["allowed"])
+
+
+def stream_ids(n, seed, layout):
+    counter_start, shard_start, allowed = layout_params(layout)
+    cb = counter_start // 8
+    sb = shard_start // 8
+    shard_high = shard_start % 8 == 0
     state = list(seed)
     if all(x == 0 for x in state):
         state = [0xF1, 0xEE, 0xEE, 0xEE]
     a, b, c, d = state
     bits = []
+    consumed = 0
 
     def refill():
         nonlocal a, b, c, d
@@ -283,22 +297,24 @@ def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
             bits.append((d >> j) & 1)
 
     def next_bit():
+        nonlocal consumed
         if not bits:
             refill()
+        consumed += 1
         return bits.pop(0)
 
-    def fdr(n):
-        if n <= 1:
+    def fdr(m):
+        if m <= 1:
             return 0
         v, cc = 1, 0
         while True:
             v *= 2
             cc = cc * 2 + next_bit()
-            if v >= n:
-                if cc < n:
+            if v >= m:
+                if cc < m:
                     return cc
-                v -= n
-                cc -= n
+                v -= m
+                cc -= m
 
     def next_bits(k):
         val = 0
@@ -307,19 +323,46 @@ def reference_ids(n, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
         return val
 
     out = []
+    shards = []
     cnt = 0
     for _ in range(n):
         cnt = (cnt + 1) & 0xFFFF
-        row = [cnt >> 8, cnt & 0xFF]
-        for _ in range(4):
-            row.append(next_bits(8))
-        row.append(0x80 | allowed[fdr(len(allowed))])
-        row.append(next_bits(8))
-        row.append(0x80 | next_bits(6))
-        for _ in range(7):
-            row.append(next_bits(8))
+        row = [0] * 16
+        shard = None
+        for byte_idx in range(16):
+            if byte_idx == cb:
+                row[byte_idx] = cnt >> 8
+            elif byte_idx == cb + 1:
+                row[byte_idx] = cnt & 0xFF
+            elif byte_idx == 6 and sb == 6:
+                shard = allowed[fdr(len(allowed))]
+                row[byte_idx] = 0x80 | shard
+            elif byte_idx == 8 and sb == 8:
+                hi = next_bits(2)
+                shard = allowed[fdr(len(allowed))]
+                row[byte_idx] = 0x80 | (hi << 4) | shard
+            elif byte_idx == 6:
+                row[byte_idx] = 0x80 | next_bits(4)
+            elif byte_idx == 8:
+                row[byte_idx] = 0x80 | next_bits(6)
+            elif byte_idx == sb:
+                if shard_high:
+                    shard = allowed[fdr(len(allowed))]
+                    row[byte_idx] = (shard << 4) | next_bits(4)
+                else:
+                    hi = next_bits(4)
+                    shard = allowed[fdr(len(allowed))]
+                    row[byte_idx] = (hi << 4) | shard
+            else:
+                row[byte_idx] = next_bits(8)
+        assert shard is not None
+        shards.append(shard)
         out.append(bytes(row))
-    return out
+    return out, shards, consumed
+
+
+def reference_ids(n, seed, layout):
+    return stream_ids(n, seed, layout)[0]
 
 
 def gpr_used(asm_path):
@@ -353,19 +396,18 @@ def main():
     raw = sim.bytes(args.ids * 16)
     got = [raw[i * 16:(i + 1) * 16] for i in range(args.ids)]
     layout = json.loads(Path(args.layout).read_text())
-    allowed_list = None
-    for f in layout["fields"]:
-        c = f.get("constraint") or {}
-        if f.get("type") != "counter" and c.get("allowed") is not None:
-            allowed_list = c["allowed"]
-            break
-    assert allowed_list is not None and 1 <= len(allowed_list) <= 16
-    ref = reference_ids(args.ids, seed, allowed_list)
+    _, _, allowed_list = layout_params(layout)
+    assert 1 <= len(allowed_list) <= 16
+    ref = reference_ids(args.ids, seed, layout)
     mismatches = [i for i, (x, y) in enumerate(zip(got, ref)) if x != y]
     # Check layout semantics.
     allowed = set(allowed_list)
-    shards = [b[6] & 0x0F for b in got]
-    counters = [(b[0] << 8) | b[1] for b in got]
+    counter_start, shard_start, _ = layout_params(layout)
+    cb = counter_start // 8
+    sb = shard_start // 8
+    shard_shift = 4 if shard_start % 8 == 0 else 0
+    shards = [(b[sb] >> shard_shift) & 0x0F for b in got]
+    counters = [(b[cb] << 8) | b[cb + 1] for b in got]
     bad_ver = sum(1 for b in got if (b[6] >> 4) != 8)
     bad_var = sum(1 for b in got if (b[8] >> 6) != 2)
     bad_shard = sum(1 for s in shards if s not in allowed)

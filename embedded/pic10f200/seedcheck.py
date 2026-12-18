@@ -28,7 +28,8 @@ def main():
     same_b, cyc_b = run_one("12345678", half=200)
     assert same_a == first["12345678"] == same_b
     # All-zero seed falls back to the nonzero JSF8 state.
-    zero_ref = sim.reference_ids(1, bytes.fromhex("00000000"))[0].hex()
+    layout = json.loads((ROOT / "layout.json").read_text())
+    zero_ref = sim.reference_ids(1, bytes.fromhex("00000000"), layout)[0].hex()
     assert first["00000000"] == zero_ref
     res = {
         "seeds_tested": seeds,

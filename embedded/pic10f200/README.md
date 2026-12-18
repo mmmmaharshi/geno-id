@@ -1,6 +1,10 @@
-# GenoID PIC10F200 profile
+# GenoID extreme-low-end MCU profile (PIC10F200)
 
-A deployable PIC10F200 assembly target for a valid GenoID RFC 9562 v8 layout.
+A deployable assembly target for a valid GenoID RFC 9562 v8 layout on the
+extreme low-end MCU class: 8-bit core, at most 16 bytes of GPR RAM, at most
+256 twelve-bit program words, and no entropy hardware. The PIC10F200 is the
+concrete representative and verification target, not the only device the
+method is meant for.
 
 ## Run the proof
 
@@ -12,7 +16,7 @@ sh embedded/pic10f200/run.sh
 
 This runs `gpasm`, the instruction-level `sim.py`, the 200k-ID statistical check, the boot-seed check, the independent full-system `gpsim` boot-seed/UUID capture check, the host compiler test, and the SOTA benchmark.
 
-Compiles a declarative layout family: 16-bit monotonic counter at bits 0..15, one 4-bit shard/node/process field at bits 52..55 with 1..16 allowed values (contiguous up to 16, arbitrary non-contiguous up to 13), and 102 random filler bits. Unsupported layouts return explicit reasons.
+Compiles a declarative layout family: a byte-aligned 16-bit monotonic counter, one nibble-aligned 4-bit shard/node/process field that avoids the forced version/variant bits, 1..16 distinct allowed values (contiguous up to 16, arbitrary non-contiguous up to 13), and 102 random filler bits. The field geometry is not fixed: counter and shard may move, and the emitted byte dispatch follows them. Unsupported layouts return explicit reasons.
 
 Compile a declarative layout (or get explicit unsupported reasons):
 
@@ -33,4 +37,4 @@ Send four seed bytes MSB-first before reading IDs. The firmware waits for all 32
 
 ## Result
 
-PIC10F200 firmware: 183/256 twelve-bit program words (274.5/384 bytes), 15/16 GPR bytes, valid v8 layout, exact Fast Dice Roller entropy cost 105.6 bits/ID (H=104.3219, gap 1.278 bits). See `DREAM-BIG.md` for the full preregistration, baselines, attack paths, and evidence.
+Default firmware: 183/256 twelve-bit program words (274.5/384 bytes), 15/16 GPR bytes, valid v8 layout, exact Fast Dice Roller entropy cost 105.6 bits/ID (H=104.3219, gap 1.278 bits). Other geometries verified in `compiler-result.json` stay within the same program-memory budget (180 to 253 words). See `DREAM-BIG.md` for the full preregistration, baselines, attack paths, and evidence.

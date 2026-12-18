@@ -22,18 +22,28 @@ def compile_layout(layout_path, out_dir):
     )
 
 
-def make_layout(base, name, allowed, field_type="shard"):
+def make_layout(base, name, allowed, field_type="shard", counter_start=0, shard_start=52, strict=True):
     layout = json.loads(json.dumps(base))
     layout["name"] = name
-    layout["fields"] = [
-        {"name": "counter", "start": 0, "length": 16, "type": "counter", "constraint": {"monotonic": True}},
-        {"name": "ra", "start": 16, "length": 20, "type": "random"},
-        {"name": "rb", "start": 36, "length": 12, "type": "random"},
-        {"name": "code", "start": 52, "length": 4, "type": field_type, "constraint": {"allowed": allowed}},
-        {"name": "rc", "start": 56, "length": 8, "type": "random"},
-        {"name": "rd", "start": 66, "length": 6, "type": "random"},
-        {"name": "re", "start": 72, "length": 56, "type": "random"},
-    ]
+    forced = set(range(48, 52)) | {64, 65}
+    occupied = set(range(counter_start, counter_start + 16)) | set(range(shard_start, shard_start + 4))
+    if strict:
+        assert not (occupied & forced)
+    fields = [{"name": "counter", "start": counter_start, "length": 16, "type": "counter",
+               "constraint": {"monotonic": True}}]
+    fields.append({"name": "code", "start": shard_start, "length": 4, "type": field_type,
+                   "constraint": {"allowed": allowed}})
+    free = sorted(set(range(128)) - forced - occupied)
+    idx = 0
+    run = 0
+    while idx < len(free):
+        j = idx
+        while j + 1 < len(free) and free[j + 1] == free[j] + 1:
+            j += 1
+        fields.append({"name": f"r{run}", "start": free[idx], "length": j - idx + 1, "type": "random"})
+        run += 1
+        idx = j + 1
+    layout["fields"] = fields
     return layout
 
 
@@ -49,13 +59,15 @@ def run_sim(hex_path, asm_path, layout_path, seed, ids, out_json):
 
 
 def decode_shards(hex_path, seed, ids, layout_path):
-    allowed = [f["constraint"]["allowed"] for f in json.loads(Path(layout_path).read_text())["fields"]
-               if f.get("type") != "counter" and (f.get("constraint") or {}).get("allowed") is not None][0]
+    layout = json.loads(Path(layout_path).read_text())
+    _, shard_start, allowed = sim.layout_params(layout)
+    sb = shard_start // 8
+    shift = 4 if shard_start % 8 == 0 else 0
     mem = sim.load_hex(hex_path)
     s = sim.Pic10F200(mem)
     s.run_with_seed(bytes.fromhex(seed), ids * 128)
     raw = s.bytes(ids * 16)
-    seen = {raw[i * 16 + 6] & 0x0F for i in range(ids)}
+    seen = {(raw[i * 16 + sb] >> shift) & 0x0F for i in range(ids)}
     return allowed, seen
 
 
@@ -70,6 +82,13 @@ def main():
             ("noncontig-8", make_layout(default, "noncontig-8", [0, 1, 2, 3, 7, 8, 12, 15]), 500),
             ("noncontig-13", make_layout(default, "noncontig-13", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15]), 100),
             ("node-5", make_layout(default, "node-5", [2, 4, 6, 8, 10], field_type="node"), 200),
+            ("single", make_layout(default, "single", [9]), 64),
+            ("counter16", make_layout(default, "counter16", [1, 2, 3, 4, 5], counter_start=16), 200),
+            ("shard-high-7", make_layout(default, "shard-high-7", [1, 2, 3, 4, 5, 6], counter_start=32, shard_start=56), 500),
+            ("shard-low-7", make_layout(default, "shard-low-7", [0, 2, 4, 6], counter_start=72, shard_start=60), 200),
+            ("variant-shard", make_layout(default, "variant-shard", [2, 3, 4], counter_start=96, shard_start=68), 200),
+            ("late-shard", make_layout(default, "late-shard", [7, 8, 9, 10, 11], counter_start=16, shard_start=124), 500),
+            ("first-shard", make_layout(default, "first-shard", [0, 5, 10, 15], counter_start=16, shard_start=0), 500),
         ]
         results = {}
         for name, layout, ids in cases:
@@ -101,6 +120,8 @@ def main():
         for name, layout in [
             ("noncontig-14", make_layout(default, "noncontig-14", list(range(13)) + [15])),
             ("duplicate-5", make_layout(default, "duplicate-5", [1, 1, 2, 3, 4])),
+            ("unaligned-counter", make_layout(default, "unaligned-counter", [1, 2, 3, 4, 5], counter_start=1)),
+            ("forced-overlap", make_layout(default, "forced-overlap", [1, 2, 3, 4, 5], shard_start=64, strict=False)),
         ]:
             lp = tmp / f"{name}.json"
             lp.write_text(json.dumps(layout))

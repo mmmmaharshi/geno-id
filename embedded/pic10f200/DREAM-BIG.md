@@ -1,4 +1,4 @@
-# Dream big: GenoID on the PIC10F200
+# Dream big: GenoID on the extreme low-end MCU class
 
 **Next action:** run `sh embedded/pic10f200/run.sh` from the repo root. It assembles the PIC10F200 firmware, runs the instruction-level simulator, and checks the layout, entropy, and statistical properties.
 
@@ -6,7 +6,7 @@ Integrated on `main` (commit `a15bd4d`, merged from branch `dream/pic10f200`).
 
 ## 1. End-state and preregistered pass line
 
-**Goal beyond the goal:** make GenoID's declarative structured-ID model run on a device with less RAM and flash than any published RFC 9562 UUID library, and make the fit reproducible and checkable.
+**Goal beyond the goal:** make GenoID's declarative structured-ID model run on the extreme low-end MCU class -- an 8-bit core with at most 16 bytes of GPR RAM, at most 256 twelve-bit program words, and no entropy hardware -- which is less RAM and flash than any published RFC 9562 UUID library, and make the fit reproducible and checkable. The PIC10F200 is the concrete representative and verification target, not the only device the method is meant for.
 
 **Preregistered pass line (fixed before implementation):**
 1. A valid GenoID v8 layout compiles/assembles to PIC10F200 firmware with zero `gpasm` errors.
@@ -116,7 +116,7 @@ Cycle budget over 1000 simulated IDs: min 3703, max 3954, mean 3741.37 cycles. T
 | Unique IDs | 200,000/200,000, 0 duplicates | `analysis.json` |
 | Shard balance | chi2=1.92185, df=4 | `analysis.json` |
 | Entropy optimality | E=105.6000, measured=105.602205, gap=1.278 < 2 | `analysis.json` |
-| Host compiler | extended 1..16 allowed-set profiles: default 183, contiguous-16 181, noncontig-8 224, noncontig-13 254 words; unsupported rejected | `compiler-result.json` |
+| Host compiler | 13 geometries, 180..253 words; field positions and 1..16 allowed-set sizes vary; unsupported rejected | `compiler-result.json` |
 | SOTA/threat model | explicit footprint comparison and scope, no false security/speed claim | `sota-benchmark.json` |
 
 ### Confidence
@@ -141,5 +141,7 @@ Observed results:
 - `analyze.py`: `layout_valid: true`, `layout_id: 35943b499d66c339f086f24ddd597582`, 200,000 unique IDs, 0 bad fields, `measured_bits_per_id 105.602205`, `within_h_plus_2: true`.
 
 **Independent full-system run:** `gpsim_full.py` executes the checked-in firmware end-to-end: it drives the 32-bit MSB-first seed on GP2/GP3 with stimulus nodes, logs GPIO writes, captures 128-bit frames from GP0/GP1 for two seeds, and matches the bit-exact reference (frame cycles 3743 and 3746, matching the custom simulator mean 3741.37 within timing rounding).
+
+**Device-class statement:** the contribution is the method and its fit on the extreme low-end class (8-bit core, <=16 B RAM, <=256 words, no entropy hardware). The PIC10F200 is the most constrained representative used to prove the fit; the same streaming, shared-reservoir FDR and layout-specialized dispatch idea applies to comparable devices, while the checked-in firmware is PIC10F200 assembly.
 
 **Hard limit statement:** full GenoID with arbitrary declarative validation, relations, keyed tags, and a CSPRNG cannot run within 16 B RAM / 384 B flash / no entropy hardware on PIC10F200; that ceiling is stated rather than hidden. The GenoID-PIC profile reaches the achievable exact-layout, entropy-optimal, device-fit target and supersedes the prior state of the art on footprint and target-device reach. Physical silicon benchmarking remains blocked without hardware access.

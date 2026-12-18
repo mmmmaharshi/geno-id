@@ -1,10 +1,12 @@
-; GenoID-PIC profile for PIC10F200.
+; GenoID low-end profile for the PIC10F200 extreme-low-end MCU class
+; (16 B RAM, 256 twelve-bit program words, no entropy hardware).
+; PIC10F200 is the concrete representative and verification target.
 ; Valid RFC 9562 v8 layout (layout.json):
 ;   counter 16 monotonic, random 32, shard allowed 1..5 (4 bits),
 ;   random 8, random 6, random 56.
 ; One exact bitstream per identifier:
-;   102 filler bits + exact Fast Dice Roller draw for the 5-value shard.
-; Expected random bits = 102 + E(5) = 105.6, with H = 102 + log2(5) = 104.32.
+;   102 filler bits + exact Fast Dice Roller draw for the n-value shard.
+; Expected random bits = 102 + E(n), with H = 102 + log2(n).
 ; Output: 16 bytes MSB-first, GP0 data, GP1 clock (idle low).
 
     PROCESSOR 10F200
@@ -199,6 +201,7 @@ MAIN:
     btfsc STATUS,Z
     incf VCNTH,f
     clrf VIDX
+; BEGIN_BYTE_DISPATCH
 BYTELOOP:
     movf VIDX,w
     xorlw 0
@@ -247,6 +250,7 @@ EMIT_VARIANT:
     movf VOUT,w
     iorlw 0x80
     call OUTPUT
+; END_BYTE_DISPATCH
 NEXTBYTE:
     incf VIDX,f
     movf VIDX,w

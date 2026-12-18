@@ -10,7 +10,8 @@
     "4": 40007,
     "5": 39828
   },
-  "shard_chi2_df4": 1.92185,
+  "shard_chi2": 1.92185,
+  "shard_chi2_df": 4,
   "bad_version": 0,
   "bad_variant": 0,
   "bad_shard": 0,

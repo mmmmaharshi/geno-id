@@ -5,6 +5,8 @@ import json
 import math
 from pathlib import Path
 
+import sim
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -25,70 +27,6 @@ def expected_bits(n):
     return total
 
 
-def stream(total, seed=(0x12, 0x34, 0x56, 0x78), allowed=(1, 2, 3, 4, 5)):
-    state = list(seed)
-    if all(x == 0 for x in state):
-        state = [0xF1, 0xEE, 0xEE, 0xEE]
-    a, b, c, d = state
-    bits = []
-    consumed = 0
-
-    def refill():
-        nonlocal a, b, c, d
-        e = (a - (((b << 1) | (b >> 7)) & 0xFF)) & 0xFF
-        a = b ^ (((c << 4) | (c >> 4)) & 0xFF)
-        b = (c + d) & 0xFF
-        c = (d + e) & 0xFF
-        d = (e + a) & 0xFF
-        for j in range(8):
-            bits.append((d >> j) & 1)
-
-    def next_bit():
-        nonlocal consumed
-        if not bits:
-            refill()
-        consumed += 1
-        return bits.pop(0)
-
-    def fdr(n):
-        if n <= 1:
-            return 0
-        v = 1
-        cc = 0
-        while True:
-            v *= 2
-            cc = cc * 2 + next_bit()
-            if v >= n:
-                if cc < n:
-                    return cc
-                v -= n
-                cc -= n
-
-    def next_bits(k):
-        val = 0
-        for _ in range(k):
-            val = ((val << 1) | next_bit()) & 0xFF
-        return val
-
-    out = []
-    shards = []
-    cnt = 0
-    for _ in range(total):
-        cnt = (cnt + 1) & 0xFFFF
-        row = [cnt >> 8, cnt & 0xFF]
-        for _ in range(4):
-            row.append(next_bits(8))
-        shard = allowed[fdr(len(allowed))]
-        shards.append(shard)
-        row.append(0x80 | shard)
-        row.append(next_bits(8))
-        row.append(0x80 | next_bits(6))
-        for _ in range(7):
-            row.append(next_bits(8))
-        out.append(bytes(row))
-    return out, shards, consumed
-
-
 def chi_square(counts):
     n = sum(counts)
     k = len(counts)
@@ -103,19 +41,14 @@ def main():
     layout_id = conf.layout_id_hex(layout)
     seed = (0x12, 0x34, 0x56, 0x78)
     n = 200_000
-    allowed = None
-    for f in layout["fields"]:
-        c = f.get("constraint") or {}
-        if f.get("type") != "counter" and c.get("allowed") is not None:
-            allowed = c["allowed"]
-            break
-    assert allowed
-    ids, shards, consumed = stream(n, seed, allowed)
+    counter_start, shard_start, allowed = sim.layout_params(layout)
+    ids, shards, consumed = sim.stream_ids(n, seed, layout)
     counts = [shards.count(v) for v in allowed]
     bad_version = sum(1 for b in ids if (b[6] >> 4) != 8)
     bad_variant = sum(1 for b in ids if (b[8] >> 6) != 2)
     bad_shard = sum(1 for s in shards if s not in set(allowed))
-    counters = [(b[0] << 8) | b[1] for b in ids]
+    cb = counter_start // 8
+    counters = [(b[cb] << 8) | b[cb + 1] for b in ids]
     bad_counter = sum(1 for i in range(1, n) if counters[i] != ((counters[i - 1] + 1) & 0xFFFF))
     unique = len(set(ids))
     en = expected_bits(len(allowed))
@@ -128,7 +61,8 @@ def main():
         "seed": bytes(seed).hex(),
         "ids": n,
         "shard_counts": dict(zip(allowed, counts)),
-        "shard_chi2_df4": chi_square(counts),
+        "shard_chi2": chi_square(counts),
+        "shard_chi2_df": len(allowed) - 1,
         "bad_version": bad_version,
         "bad_variant": bad_variant,
         "bad_shard": bad_shard,
@@ -148,7 +82,7 @@ def main():
         res[k] == 0
         for k in ("bad_version", "bad_variant", "bad_shard", "bad_counter_step", "duplicates")
     )
-    assert res["shard_chi2_df4"] < 20.0
+    assert res["shard_chi2"] < 20.0
     assert res["within_h_plus_2"]
     assert res["measured_within_0_05_of_expected"]
 

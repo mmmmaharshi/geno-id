@@ -61,8 +61,10 @@ def check_profile(layout):
         reasons.append(f"expected exactly one monotonic counter, found {len(counters)}")
     else:
         c = counters[0]
-        if c["start"] != 0 or c["length"] != 16:
-            reasons.append("counter profile requires start=0 and length=16")
+        if c["length"] != 16:
+            reasons.append("counter profile requires length=16")
+        if c["start"] % 8 != 0:
+            reasons.append("counter profile requires byte-aligned start")
     constrained = []
     for f in layout["fields"]:
         if f["type"] == "counter":
@@ -76,8 +78,10 @@ def check_profile(layout):
         allowed = None
     else:
         shard = constrained[0]
-        if shard["type"] not in ("shard", "node", "process") or shard["start"] != 52 or shard["length"] != 4:
-            reasons.append("only a 4-bit shard/node/process field at start=52 is supported")
+        if shard["type"] not in ("shard", "node", "process") or shard["length"] != 4:
+            reasons.append("only a 4-bit shard/node/process constrained field is supported")
+        elif shard["start"] % 4 != 0:
+            reasons.append("shard/node/process field must be nibble-aligned")
         c = shard.get("constraint") or {}
         allowed = c.get("allowed")
         if allowed is None or c.get("min") is not None or c.get("max") is not None:
@@ -149,76 +153,142 @@ FDR_DONE:
 ; END_FDR_N"""
 
 
-def shard_map_block(allowed):
+def map_fc_lines(allowed, prefix="SMAP"):
     n = len(allowed)
     if n == 1:
-        body = f"""EMIT_SHARD:
-    movlw 0x{allowed[0] | 0x80:02X}
-    call OUTPUT
-    goto NEXTBYTE"""
-    elif allowed == list(range(allowed[0], allowed[0] + n)) and allowed[0] == 0:
-        body = """EMIT_SHARD:
-    call FDR_N
-    movf FC,w
-    iorlw 0x80
-    call OUTPUT
-    goto NEXTBYTE"""
-    elif allowed == list(range(allowed[0], allowed[0] + n)) and allowed[0] == 1:
-        body = """EMIT_SHARD:
-    call FDR_N
-    movf FC,w
-    movwf VTMP
-    incf VTMP,w
-    iorlw 0x80
-    call OUTPUT
-    goto NEXTBYTE"""
-    elif allowed == list(range(allowed[0], allowed[0] + n)):
-        body = f"""EMIT_SHARD:
-    call FDR_N
-    movf FC,w
-    movwf VTMP
-    movlw 0x{allowed[0]:02X}
-    addwf VTMP,w
-    iorlw 0x80
-    call OUTPUT
-    goto NEXTBYTE"""
-    else:
-        lines = ["EMIT_SHARD:", "    call FDR_N"]
-        for idx in range(n - 1):
-            lines += [
-                "    movf FC,w",
-                f"    xorlw 0x{idx:02X}",
-                "    btfsc STATUS,Z",
-                f"    goto SHARD_{idx}",
-            ]
-        lines += [
-            f"    movlw 0x{allowed[n - 1]:02X}",
-            "    goto SHARD_EMIT",
+        return [f"    movlw 0x{allowed[0]:02X}"]
+    if allowed == list(range(allowed[0], allowed[0] + n)):
+        if allowed[0] == 0:
+            return ["    movf FC,w"]
+        if allowed[0] == 1:
+            return ["    movf FC,w", "    movwf VTMP", "    incf VTMP,w"]
+        return [
+            "    movf FC,w",
+            "    movwf VTMP",
+            f"    movlw 0x{allowed[0]:02X}",
+            "    addwf VTMP,w",
         ]
-        for idx in range(n - 1):
-            lines += [
-                f"SHARD_{idx}:",
-                f"    movlw 0x{allowed[idx]:02X}",
-                "    goto SHARD_EMIT",
-            ]
+    lines = []
+    for idx in range(n - 1):
         lines += [
-            "SHARD_EMIT:",
-            "    iorlw 0x80",
-            "    call OUTPUT",
-            "    goto NEXTBYTE",
+            "    movf FC,w",
+            f"    xorlw 0x{idx:02X}",
+            "    btfsc STATUS,Z",
+            f"    goto {prefix}_SET_{idx}",
         ]
-        body = "\n".join(lines)
-    return f"; BEGIN_SHARD_MAP\n{body}\n; END_SHARD_MAP"
+    lines += [f"    movlw 0x{allowed[-1]:02X}", f"    goto {prefix}_DONE"]
+    for idx in range(n - 1):
+        lines.append(f"{prefix}_SET_{idx}:")
+        lines.append(f"    movlw 0x{allowed[idx]:02X}")
+        if idx < n - 2:
+            lines.append(f"    goto {prefix}_DONE")
+    lines.append(f"{prefix}_DONE:")
+    return lines
 
 
-def emit_asm(template, allowed, layout_id):
+def byte_dispatch_block(layout, allowed):
+    counter = next(f for f in layout["fields"] if f["type"] == "counter")
+    shard = next(
+        f for f in layout["fields"]
+        if f["type"] != "counter" and (f.get("constraint") or {}).get("allowed") is not None
+    )
+    cb = counter["start"] // 8
+    sb = shard["start"] // 8
+    shard_high = shard["start"] % 8 == 0
+    special = {cb: "CNT_HI", cb + 1: "CNT_LO", 6: "VERSION", 8: "VARIANT", sb: "SHARD"}
+    if sb == 6:
+        special[6] = "VERSION_SHARD"
+    elif sb == 8:
+        special[8] = "VARIANT_SHARD"
+    draw = [] if len(allowed) == 1 else ["    call FDR_N"]
+    lines = ["BYTELOOP:"]
+    for byte_idx in sorted(special):
+        lines += [
+            "    movf VIDX,w",
+            f"    xorlw 0x{byte_idx:02X}",
+            "    btfsc STATUS,Z",
+            f"    goto EMIT_B{byte_idx}",
+        ]
+    lines += [
+        "    movlw 8",
+        "    movwf VBIT",
+        "    call NEXT_BITS",
+        "    movf VOUT,w",
+        "    call OUTPUT",
+        "    goto NEXTBYTE",
+    ]
+    labels = sorted(special)
+    for pos, byte_idx in enumerate(labels):
+        kind = special[byte_idx]
+        lines.append(f"EMIT_B{byte_idx}:")
+        if kind == "CNT_HI":
+            lines += ["    movf VCNTH,w", "    call OUTPUT"]
+        elif kind == "CNT_LO":
+            lines += ["    movf VCNTL,w", "    call OUTPUT"]
+        elif kind == "VERSION":
+            lines += [
+                "    movlw 4",
+                "    movwf VBIT",
+                "    call NEXT_BITS",
+                "    movf VOUT,w",
+                "    iorlw 0x80",
+                "    call OUTPUT",
+            ]
+        elif kind == "VARIANT":
+            lines += [
+                "    movlw 6",
+                "    movwf VBIT",
+                "    call NEXT_BITS",
+                "    movf VOUT,w",
+                "    iorlw 0x80",
+                "    call OUTPUT",
+            ]
+        elif kind == "VERSION_SHARD":
+            lines += draw
+            lines += map_fc_lines(allowed)
+            lines += ["    iorlw 0x80", "    call OUTPUT"]
+        elif kind == "VARIANT_SHARD":
+            lines += [
+                "    movlw 2",
+                "    movwf VBIT",
+                "    call NEXT_BITS",
+                "    swapf VOUT,f",
+                "    bsf VOUT,7",
+            ] + draw
+            lines += map_fc_lines(allowed)
+            lines += ["    iorwf VOUT,w", "    call OUTPUT"]
+        elif kind == "SHARD":
+            if shard_high:
+                lines += draw + ["    movlw 4", "    movwf VBIT", "    call NEXT_BITS"]
+                lines += map_fc_lines(allowed)
+                lines += [
+                    "    movwf VTMP",
+                    "    swapf VTMP,w",
+                    "    iorwf VOUT,w",
+                    "    call OUTPUT",
+                ]
+            else:
+                lines += ["    movlw 4", "    movwf VBIT", "    call NEXT_BITS"] + draw
+                lines += map_fc_lines(allowed)
+                lines += [
+                    "    movwf VTMP",
+                    "    swapf VOUT,w",
+                    "    iorwf VTMP,w",
+                    "    call OUTPUT",
+                ]
+        if pos != len(labels) - 1:
+            lines.append("    goto NEXTBYTE")
+    return "\n".join(lines)
+
+
+def emit_asm(template, layout, allowed, layout_id):
     fpat = re.compile(r"; BEGIN_FDR_N\n.*?\n; END_FDR_N", re.S)
     assert fpat.search(template), "template FDR markers missing"
     template = fpat.sub(lambda _: fdr_block(len(allowed)), template, count=1)
-    pattern = re.compile(r"; BEGIN_SHARD_MAP\n.*?\n; END_SHARD_MAP", re.S)
-    assert pattern.search(template), "template shard map markers missing"
-    out = pattern.sub(lambda _: shard_map_block(allowed), template, count=1)
-    return out.replace(
+    dpat = re.compile(r"; BEGIN_BYTE_DISPATCH\n.*?\n; END_BYTE_DISPATCH", re.S)
+    assert dpat.search(template), "template byte-dispatch markers missing"
+    template = dpat.sub(lambda _: byte_dispatch_block(layout, allowed), template, count=1)
+    return template.replace(
         "    PROCESSOR 10F200",
         f"; Generated by compile.py; layout_id={layout_id}; profile={PROFILE}\n    PROCESSOR 10F200",
         1,
@@ -258,7 +328,7 @@ def main():
     if not reasons:
         layout_id = conf.layout_id_hex(layout)
         template = (ROOT / "genoid_pic10f200.asm").read_text()
-        asm = emit_asm(template, allowed, layout_id)
+        asm = emit_asm(template, layout, allowed, layout_id)
         asm_path = out_dir / "genoid_pic10f200.asm"
         asm_path.write_text(asm)
         n = len(allowed)
