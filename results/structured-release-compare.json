@@ -116,5 +116,12 @@
     "compose_index_before": 38000000,
     "compose_index_after": 38200000,
     "note": "the gain came from advance_counters, not compose_index"
+  },
+  "uuid_string_direct_write": {
+    "workload": "200k joint next_at calls, dbkey, SeededRng",
+    "instructions_before": 158549005,
+    "instructions_after": 155549007,
+    "ratio": 1.019,
+    "change": "format into the String's own buffer instead of a stack array plus to_owned copy"
   }
 }

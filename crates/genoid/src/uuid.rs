@@ -61,8 +61,16 @@ pub fn to_uuid_string(b: &[u8]) -> String {
     );
     let mut src = [0u8; 16];
     src.copy_from_slice(&b[..16]);
-    let mut out = [0u8; 36];
-    write_hyphenated(&src, &mut out).to_owned()
+    let mut s = String::with_capacity(36);
+    // SAFETY: write_hyphenated fills all 36 bytes with ASCII hex and '-',
+    // and the length is set only after they are written.
+    unsafe {
+        let buf = s.as_mut_vec();
+        let out = &mut *(buf.as_mut_ptr() as *mut [u8; 36]);
+        write_hyphenated(&src, out);
+        buf.set_len(36);
+    }
+    s
 }
 
 /// Format a byte slice as lowercase hyphenated UUID text.
