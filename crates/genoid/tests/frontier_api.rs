@@ -1,4 +1,5 @@
 //! Recommended API test: imports only `genoid::*`.
+#![allow(deprecated)]
 
 use genoid::*;
 

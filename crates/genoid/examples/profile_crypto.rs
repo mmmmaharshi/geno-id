@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use genoid::{mask, seal, unmask, verify, FieldType, V8Field, V8Layout};
 use std::time::Instant;
 

@@ -77,7 +77,7 @@ Joint sampling draws one bounded index over the constrained fields and the fille
 
 - Structured single-ID generation executes 1.38x fewer instructions than at `6aa5533`; interleaved release runs measured a 1.21x median throughput gain (see `results/structured-release-compare.json`).
 - One-shot joint sampling: 4.57M IDs/s after caching the joint plan, up from 0.54M (8.5x), with identical output; precomputed state-field ops and 64-bit mixed-radix divmod cut a further ~1.18x against the repair path.
-- npm Wasm export: 298,291 bytes after the `wasm-release` profile (opt-level z, fat LTO, panic abort) plus `wasm-opt -Oz`, down from 639,822 bytes (2.2x smaller).
+- npm Wasm export: 302,893 bytes after the `wasm-release` profile (opt-level z, fat LTO, panic abort) plus `wasm-opt -Oz`, down from 639,822 bytes (2.2x smaller).
 
 Lean checks the general mixed-radix roundtrip and bit-reservoir invariants (232 theorems, only `propext` and `Quot.sound`). Sixteen golden streams (16,000 UUIDs) regenerate byte for byte in an independent Python implementation.
 

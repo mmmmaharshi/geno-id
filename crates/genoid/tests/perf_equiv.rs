@@ -1,4 +1,5 @@
 //! Cross-path equivalence: composed bytes, generator streams, and sealing.
+#![allow(deprecated)]
 
 use genoid::*;
 

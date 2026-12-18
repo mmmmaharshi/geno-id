@@ -184,7 +184,7 @@ fn mask_inner(b: &mut [u8; 16], layout: &V8Layout, key: &[u8; 32], nonce: &[u8; 
 /// so two IDs that agree outside the encrypted fields share a stream. A layout
 /// with encrypted fields should also carry a varying field (counter or random).
 /// Use [`mask_with_nonce`] when a unique nonce must be guaranteed.
-pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
+fn mask_derived(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
     validate_layout(layout)?;
     let mut b = uuid_to_bytes(id)?;
     let mut nonce = b;
@@ -197,6 +197,12 @@ pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, Strin
     }
     mask_inner(&mut b, layout, key, &nonce);
     Ok(to_uuid_string(&b))
+}
+
+/// XOR with the nonce derived from the non-encrypted ID fields.
+#[deprecated(note = "use mask_fresh for new data, or mask_with_nonce when carrying a nonce")]
+pub fn mask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
+    mask_derived(id, layout, key)
 }
 
 /// Mask with a caller-supplied nonce. The nonce must be unique per ID under a
@@ -229,8 +235,9 @@ pub fn mask_fresh(
 }
 
 /// Undo mask().
+#[deprecated(note = "use unmask_with_nonce with the nonce returned by mask_fresh")]
 pub fn unmask(id: &str, layout: &V8Layout, key: &[u8; 32]) -> Result<String, String> {
-    mask(id, layout, key)
+    mask_derived(id, layout, key)
 }
 
 /// Undo [`mask_with_nonce`] with the same nonce.

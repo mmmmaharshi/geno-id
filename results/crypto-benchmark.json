@@ -85,9 +85,20 @@
       "HMAC inner pad",
       "HMAC outer pad",
       "padded key",
-      "intermediate digest"
+      "intermediate digest",
+      "sha2 0.11 internal compression state (ZeroizeOnDrop via the zeroize feature)"
     ],
-    "not_covered": "internal sha2 compression state; sha2 0.10 exposes no zeroize feature for its state",
-    "note": "closing that needs a zeroizing digest implementation upstream or a local SHA-256"
+    "approach": "zeroize crate plus sha2 = { version = \"0.11\", features = [\"zeroize\"] }"
+  },
+  "mask_deprecation": {
+    "deprecated": [
+      "mask",
+      "unmask"
+    ],
+    "replacements": [
+      "mask_fresh",
+      "mask_with_nonce + unmask_with_nonce"
+    ],
+    "legacy_behavior": "unchanged; the derived-nonce implementation remains available"
   }
 }

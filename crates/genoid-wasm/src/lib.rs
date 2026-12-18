@@ -489,6 +489,7 @@ pub fn verify_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result
 }
 
 /// XOR every encrypted field with a keyed stream.
+#[allow(deprecated)]
 #[wasm_bindgen(js_name = mask)]
 pub fn mask_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
     let l = parse_layout_value(&layout)?;
@@ -497,6 +498,7 @@ pub fn mask_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<S
 }
 
 /// Undo mask().
+#[allow(deprecated)]
 #[wasm_bindgen(js_name = unmask)]
 pub fn unmask_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result<String, JsValue> {
     let l = parse_layout_value(&layout)?;

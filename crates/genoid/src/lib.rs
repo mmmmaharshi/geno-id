@@ -49,6 +49,7 @@ pub use relational::{
     V8Relation,
 };
 pub use rng::{Entropy, OsRng, SeededRng};
+#[allow(deprecated)]
 pub use secure::{
     hmac_sha256, mask, mask_fresh, mask_with_nonce, seal, seal_tag, unmask, unmask_with_nonce,
     verify, verify_tag,

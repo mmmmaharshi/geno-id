@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use genoid::{
     dbkey_layout, gen_structured_many_seeded_at, mask, DurableStore, FileStore, SeededRng,
     StructuredGenerator,

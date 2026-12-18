@@ -1,4 +1,5 @@
 //! Keyed integrity and field-encryption tests.
+#![allow(deprecated)]
 
 use genoid::{
     gen_structured_many_seeded_at, hmac_sha256, mask, mask_fresh, mask_with_nonce, seal, seal_tag,
