@@ -2,9 +2,10 @@
 #![allow(deprecated)]
 
 use genoid::{
-    gen_structured_many_seeded_at, hmac_sha256, layout_id, mask, mask_fresh, mask_with_nonce, seal,
-    seal_tag, unmask, unmask_with_nonce, validate_id, validate_layout, verify, verify_legacy,
-    verify_tag, verify_tag_legacy, FieldType, SeededRng, V8Field, V8Layout,
+    gen_structured_many_seeded_at, hmac_sha256, layout_id, mask, mask_authenticated, mask_fresh,
+    mask_with_nonce, seal, seal_tag, unmask, unmask_authenticated, unmask_with_nonce, validate_id,
+    validate_layout, verify, verify_legacy, verify_tag, verify_tag_legacy, FieldType, SeededRng,
+    V8Field, V8Layout,
 };
 
 fn f(name: &str, start: usize, length: usize, ftype: FieldType) -> V8Field {
@@ -166,6 +167,31 @@ fn legacy_tag_is_only_accepted_by_the_legacy_api() {
     assert!(verify_legacy(&id, &layout, &key).unwrap());
     assert!(!verify_tag(&id, &layout, &key, &tag).unwrap());
     assert!(verify_tag_legacy(&id, &layout, &key, &tag).unwrap());
+}
+
+#[test]
+fn authenticated_mask_roundtrip_and_tamper() {
+    let layout = secure_layout();
+    let key = [2u8; 32];
+    let id = sample();
+    let m = mask_authenticated(&id, &layout, &key).unwrap();
+    assert_eq!(unmask_authenticated(&m, &layout, &key).unwrap(), id);
+
+    let mut bad = m.clone();
+    let mut b = genoid::uuid_to_bytes(&bad.id).unwrap();
+    b[0] ^= 1;
+    bad.id = genoid::to_uuid_string(&b);
+    assert!(unmask_authenticated(&bad, &layout, &key).is_err());
+
+    let mut bad = m.clone();
+    bad.nonce[0] ^= 1;
+    assert!(unmask_authenticated(&bad, &layout, &key).is_err());
+
+    let mut bad = m.clone();
+    bad.tag[0] ^= 1;
+    assert!(unmask_authenticated(&bad, &layout, &key).is_err());
+
+    assert!(unmask_authenticated(&m, &layout, &[3u8; 32]).is_err());
 }
 
 #[test]

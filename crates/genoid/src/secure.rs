@@ -11,6 +11,7 @@ use crate::{to_uuid_string, uuid_to_bytes};
 const SEAL_DOMAIN: &[u8] = b"genoid-seal-v2\0";
 const MASK_DOMAIN: &[u8] = b"genoid-mask-v2\0";
 const SEAL_CONTEXT_DOMAIN: &[u8] = b"genoid-seal-v3\0";
+const MASK_TAG_DOMAIN: &[u8] = b"genoid-mask-tag-v1\0";
 
 /// HMAC-SHA256 using the RustCrypto construction.
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
@@ -293,6 +294,57 @@ pub fn mask_fresh(
     crate::rng::fill_random(&mut nonce);
     let masked = mask_with_nonce(id, layout, key, &nonce)?;
     Ok((masked, nonce))
+}
+
+/// Authenticated mask output: ciphertext, nonce and full 256-bit tag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthenticatedMask {
+    /// Masked UUID text.
+    pub id: String,
+    /// Nonce used for the keystream.
+    pub nonce: [u8; 16],
+    /// HMAC-SHA256 over the domain, layout, nonce and masked UUID.
+    pub tag: [u8; 32],
+}
+
+fn mask_tag(layout: &V8Layout, key: &[u8; 32], nonce: &[u8; 16], masked: &[u8; 16]) -> [u8; 32] {
+    let mut data = Vec::with_capacity(MASK_TAG_DOMAIN.len() + 48);
+    data.extend_from_slice(MASK_TAG_DOMAIN);
+    data.extend_from_slice(&layout_id(layout));
+    data.extend_from_slice(nonce);
+    data.extend_from_slice(masked);
+    hmac_sha256(key, &data)
+}
+
+/// Encrypt-then-MAC masking with a fresh nonce and a full-length tag.
+pub fn mask_authenticated(
+    id: &str,
+    layout: &V8Layout,
+    key: &[u8; 32],
+) -> Result<AuthenticatedMask, String> {
+    let mut nonce = [0u8; 16];
+    crate::rng::fill_random(&mut nonce);
+    let masked = mask_with_nonce(id, layout, key, &nonce)?;
+    let bytes = uuid_to_bytes(&masked)?;
+    let tag = mask_tag(layout, key, &nonce, &bytes);
+    Ok(AuthenticatedMask {
+        id: masked,
+        nonce,
+        tag,
+    })
+}
+
+/// Verify then decrypt an [`AuthenticatedMask`].
+pub fn unmask_authenticated(
+    m: &AuthenticatedMask,
+    layout: &V8Layout,
+    key: &[u8; 32],
+) -> Result<String, String> {
+    let bytes = uuid_to_bytes(&m.id)?;
+    if !ct_eq(&mask_tag(layout, key, &m.nonce, &bytes), &m.tag) {
+        return Err("mask tag does not verify".into());
+    }
+    unmask_with_nonce(&m.id, layout, key, &m.nonce)
 }
 
 /// Undo mask().

@@ -154,5 +154,15 @@
     "verify": "verify_relational_sealed rejects a relaxed or different relation set",
     "legacy": "verify_relational_sealed_legacy checks only the base tag",
     "test": "sealed_tag_binds_the_relation_set"
+  },
+  "authenticated_mask": {
+    "api": "mask_authenticated -> AuthenticatedMask { id, nonce, tag }; unmask_authenticated verifies then decrypts",
+    "tag": "HMAC-SHA256(genoid-mask-tag-v1 || layout_id || nonce || masked_uuid), full 32 bytes, constant-time compare",
+    "tests": "roundtrip plus tamper of ciphertext, nonce, tag and wrong key"
+  },
+  "wasm_key_zeroize": {
+    "key32": "temporary key Vec is zeroized on success and error",
+    "hmac_sha256_js": "temporary key and data Vec copies are zeroized",
+    "crate": "zeroize in genoid-wasm"
   }
 }

@@ -324,6 +324,7 @@ dependencies = [
  "serde-wasm-bindgen",
  "serde_json",
  "wasm-bindgen",
+ "zeroize",
 ]
 
 [[package]]

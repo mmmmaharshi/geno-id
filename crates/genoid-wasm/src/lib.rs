@@ -460,16 +460,20 @@ pub fn get_structured_generation_mode() -> String {
 }
 
 fn key32(key: js_sys::Uint8Array) -> Result<[u8; 32], JsValue> {
-    let bytes = key.to_vec();
-    if bytes.len() != 32 {
-        return Err(JsValue::from_str(&format!(
+    use zeroize::Zeroize;
+    let mut bytes = key.to_vec();
+    let out = if bytes.len() != 32 {
+        Err(JsValue::from_str(&format!(
             "genoid: key must be 32 bytes, got {}",
             bytes.len()
-        )));
-    }
-    let mut out = [0u8; 32];
-    out.copy_from_slice(&bytes);
-    Ok(out)
+        )))
+    } else {
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&bytes);
+        Ok(out)
+    };
+    bytes.zeroize();
+    out
 }
 
 /// Write a keyed integrity tag into the layout's mac field.
@@ -545,8 +549,12 @@ pub fn hmac_sha256_js(
     data: js_sys::Uint8Array,
     key: js_sys::Uint8Array,
 ) -> Result<js_sys::Uint8Array, JsValue> {
-    let k = key.to_vec();
-    let tag = genoid::hmac_sha256(&k, &data.to_vec());
+    use zeroize::Zeroize;
+    let mut k = key.to_vec();
+    let mut d = data.to_vec();
+    let tag = genoid::hmac_sha256(&k, &d);
+    k.zeroize();
+    d.zeroize();
     Ok(js_sys::Uint8Array::from(tag.as_slice()))
 }
 
