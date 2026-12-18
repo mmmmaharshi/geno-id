@@ -429,7 +429,7 @@ pub(crate) fn signature_valid(
     key: &[u8; 32],
     signature: &[u8; 32],
 ) -> bool {
-    &sign_encoded(id, encoded, key) == signature
+    crate::secure::ct_eq(&sign_encoded(id, encoded, key), signature)
 }
 
 /// HMAC signature over a layout declaration.

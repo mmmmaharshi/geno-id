@@ -59,6 +59,18 @@ fn tag_value(tag: &[u8; 32], len: usize) -> u64 {
     v >> (64 - len)
 }
 
+/// Constant-time equality for byte strings of equal length.
+pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut acc = 0u8;
+    for (x, y) in a.iter().zip(b) {
+        acc |= x ^ y;
+    }
+    std::hint::black_box(acc) == 0
+}
+
 fn constant_time_eq_u64(a: u64, b: u64) -> bool {
     let x = a.to_be_bytes();
     let y = b.to_be_bytes();
@@ -73,8 +85,9 @@ fn field_mask(layout_tag: &[u8; 16], field: &V8Field, key: &[u8; 32]) -> u64 {
     let mut mask = 0u64;
     let mut produced = 0usize;
     let mut block = 0u32;
+    let mut data = Vec::with_capacity(16 + field.name.len() + 4);
     while produced < field.length {
-        let mut data = Vec::with_capacity(16 + field.name.len() + 4);
+        data.clear();
         data.extend_from_slice(layout_tag);
         data.extend_from_slice(field.name.as_bytes());
         data.extend_from_slice(&block.to_be_bytes());
