@@ -5,7 +5,7 @@
     {
       "seed": "12345678",
       "full_ids_captured": 8,
-      "captured_bits": 1092,
+      "captured_bits": 1144,
       "exact_match_reference": true,
       "first_ids": [
         "0001fba099b3818bb545aa6c41d22d14",
@@ -20,7 +20,7 @@
     {
       "seed": "deadbeef",
       "full_ids_captured": 8,
-      "captured_bits": 1092,
+      "captured_bits": 1144,
       "exact_match_reference": true,
       "first_ids": [
         "0001c97584cf845cbb436ee2eb1c8848",

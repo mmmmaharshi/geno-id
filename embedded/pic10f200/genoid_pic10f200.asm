@@ -151,13 +151,6 @@ FDR_DONE:
     return
 ; END_FDR_N
 
-; Full random byte: take one PRNG byte directly (no reservoir loop).
-NEXT8:
-    call PRNG
-    movf VD,w
-    movwf VOUT
-    return
-
 ; Read VBIT bits from the shared bit reservoir, MSB-first into VOUT.
 NEXT_BITS:
     clrf VOUT
@@ -184,7 +177,6 @@ NB_BIT:
 ; BEGIN_OUTPUT
 OUTPUT:
     movwf VOUT
-OUTPUT_V:
     rlf VOUT,f
     rlf GBASE,w
     movwf GPIO
@@ -230,42 +222,54 @@ MAIN:
     call OUTPUT
     movf VCNTL,w
     call OUTPUT
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
     call FDR_N
     movf FC,w
     movwf VTMP
     incf VTMP,w
     iorlw 0x80
     call OUTPUT
-    call NEXT8
-    call OUTPUT_V
+    call PRNG
+    movf VD,w
+    call OUTPUT
     movlw 6
     movwf VBIT
     call NEXT_BITS
     movf VOUT,w
     iorlw 0x80
     call OUTPUT
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
-    call NEXT8
-    call OUTPUT_V
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
+    call PRNG
+    movf VD,w
+    call OUTPUT
     goto MAIN
 ; END_BYTE_DISPATCH
 

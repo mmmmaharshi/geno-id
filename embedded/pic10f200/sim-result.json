@@ -1,8 +1,8 @@
 {
   "ids": 1000,
   "seed": "12345678",
-  "program_words": 198,
-  "program_words_used": 198,
+  "program_words": 206,
+  "program_words_used": 206,
   "gpr_bytes_used": 16,
   "gpr_bytes_total": 16,
   "exact_match_reference": true,
@@ -12,9 +12,9 @@
   "bad_shard": 0,
   "bad_counter_step": 0,
   "cycle_budget": {
-    "min": 1093,
-    "max": 1325,
-    "mean": 1111.951951951952
+    "min": 1045,
+    "max": 1277,
+    "mean": 1063.951951951952
   },
   "shards": [
     1,
