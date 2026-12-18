@@ -1,0 +1,22 @@
+{
+  "workload": "genoid-bench ci, genoid-structured arm (dbkey layout, single-ID API)",
+  "profile": "release",
+  "before": {
+    "commit": "6aa5533",
+    "ops_per_sec": 2390411,
+    "ci95": [2174599, 2606224]
+  },
+  "after": {
+    "commit": "8836ff5",
+    "ops_per_sec": 3299713,
+    "ci95": [3181498, 3417929]
+  },
+  "ratio": 1.3805,
+  "instruction_count": {
+    "before": 225637273,
+    "after": 165237340,
+    "ratio": 1.3655,
+    "method": "callgrind, 100k seeded dbkey IDs"
+  },
+  "method": "cargo run -q --release -p genoid-bench -- ci on the same host; the before tree was extracted with git archive 6aa5533"
+}

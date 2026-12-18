@@ -75,6 +75,7 @@ Joint sampling draws one bounded index over the constrained fields and the fille
 - Throughput: 9.6, 8.8, and 10.0 million IDs per second against 3.5, 2.8, and 5.1 million.
 - Workload planning: under a Zipfian 4096-tenant trace, the planned order wins 12.6 times on a matched probe and 7.4 times on the hottest tenant.
 
+- Structured single-ID throughput in release: 3.30M IDs/s, up from 2.39M at `6aa5533` (1.38x; see `results/structured-release-compare.json`).
 - npm Wasm export: 294,947 bytes after the `wasm-release` profile (opt-level z, fat LTO, panic abort) plus `wasm-opt -Oz`, down from 639,822 bytes (2.2x smaller).
 
 Lean checks the general mixed-radix roundtrip and bit-reservoir invariants (232 theorems, only `propext` and `Quot.sound`). Sixteen golden streams (16,000 UUIDs) regenerate byte for byte in an independent Python implementation.
