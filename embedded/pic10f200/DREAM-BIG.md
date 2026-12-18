@@ -113,6 +113,17 @@ Measured on the checked-in firmware with the instruction-level simulator (100 ID
 
 The serializer is 4 cycles per bit (two rotates, one port write, one clock clear), and the PRNG is one 32-bit JSF8 round per byte. Together they are 824 cycles, which is the floor for emitting 128 bits and drawing 105.6 entropy bits on this device with this protocol. The full frame is 1064 cycles, a 1.29x overhead over that floor for exact layout constraints and FDR.
 
+### Protocol options evaluated
+
+Per two output bits, the current free-running serializer costs 8 cycles: two rotates, one port write and one clock clear, twice.
+
+- **Host-clocked 2-bit parallel (data on GP0/GP1, host clock on GP2):** the device saves the two clock writes but must poll the host clock, and still pays two rotates plus a write to place two bits. Budget: 2 rotates + 1-2 mapping ops + 1 write + 3-cycle poll = 7-9 cycles per two bits. No device-cycle gain, and wall time becomes host-clock-bound.
+- **Two data pins with a device clock on GP2:** collecting two carry bits needs two extra rotates into a shadow register, then a write and a clock pulse: 8 cycles per two bits. No gain.
+- **Faster PRNG (e.g. a 32-bit LFSR):** about 10 cycles/byte instead of 21, but it is linear and much weaker statistically. Not an honest SOTA win.
+- **Entropy source:** GP2/GP3 can accept an external clock, but a stable external clock carries no entropy, and the device has no ADC or comparator to measure jitter.
+
+Conclusion: none of these reduces the device-bound cycle count. Speed and security SOTA are not attainable on this device without changing the device class or overstating the result.
+
 No published RFC 9562 UUID library runs on this device class, so there is no same-device SOTA to time against; the floor above is the only fair same-device baseline. Against the AVR baseline the profile is still 0.056x the speed, and no cryptographic-strength claim is made.
 
 ### Acceptance criteria and evidence
