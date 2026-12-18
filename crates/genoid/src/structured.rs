@@ -1171,19 +1171,21 @@ impl<E: Entropy> StructuredGenerator<E> {
     }
 
     /// Next ID at an explicit clock; the generator never moves backwards.
+    #[inline]
     pub fn next_at(&mut self, now: u64) -> String {
+        let mut out = String::with_capacity(36);
+        self.next_at_into(now, &mut out);
+        out
+    }
+
+    /// Next ID written into a reusable buffer.
+    #[inline]
+    pub fn next_at_into(&mut self, now: u64, out: &mut String) {
         if now > self.state.tick {
             self.state.tick = now;
         }
-        gen_many_state(
-            &self.layout,
-            &self.plan,
-            &mut self.state,
-            1,
-            &mut self.entropy,
-        )
-        .pop()
-        .unwrap()
+        let child = gen_one_planned(&self.plan, &self.layout, &mut self.state, &mut self.entropy);
+        crate::uuid::write_uuid_string(&child, out);
     }
 
     /// Borrow the entropy source (used by byte-accounting harnesses).
