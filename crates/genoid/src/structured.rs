@@ -966,6 +966,16 @@ fn init_counters<E: Entropy + ?Sized>(
 }
 
 fn advance_counters(state: &mut GenState, fields: &[CounterField]) {
+    if fields.len() == 1 {
+        let max = fields[0].max;
+        if state.counters[0] >= max {
+            state.tick = state.tick.saturating_add(1);
+            state.counters[0] = 0;
+        } else {
+            state.counters[0] += 1;
+        }
+        return;
+    }
     for k in 0..fields.len() {
         if state.counters[k] >= fields[k].max {
             state.tick = state.tick.saturating_add(1);
@@ -1341,6 +1351,15 @@ impl JointPlan {
     }
 
     fn write_constrained(&self, mut w: u128, j: u128) -> u128 {
+        if self.joint.len() == 1 {
+            let op = &self.joint[0];
+            let idx = if j < op.n as u128 {
+                j as u64
+            } else {
+                (j % op.n as u128) as u64
+            };
+            return write_joint_op(w, op, idx);
+        }
         if self.product <= u64::MAX as u128 {
             let mut jj = j as u64;
             for op in &self.joint {

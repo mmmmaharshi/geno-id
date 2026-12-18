@@ -103,5 +103,18 @@
       "uniform_below_split_ms": 71.9,
       "reason": "the FDR already takes the high bits in one chunk; splitting adds work"
     }
+  },
+  "joint_single_field_specialization": {
+    "workload": "200k joint next_at calls, dbkey, SeededRng",
+    "instructions_before": 165351130,
+    "instructions_after": 158549005,
+    "ratio": 1.043,
+    "changes": [
+      "single joint op skips the mixed-radix loop",
+      "single counter advances without two loops"
+    ],
+    "compose_index_before": 38000000,
+    "compose_index_after": 38200000,
+    "note": "the gain came from advance_counters, not compose_index"
   }
 }
