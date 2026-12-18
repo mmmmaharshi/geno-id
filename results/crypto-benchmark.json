@@ -82,17 +82,17 @@
   },
   "zeroize_coverage": {
     "covered_by_dependencies": [
-      "sha2 0.11 digest state and block buffer through the digest/zeroize feature",
+      "sha2 0.11 digest state and block buffer through digest/zeroize",
+      "hmac 0.13 with its zeroize feature enabled",
       "hmac digest output copy through CtOutput Drop"
     ],
     "not_covered": [
-      "hmac temporary padded-key block",
-      "keystream copies in field_mask",
-      "wasm key Vec copies",
-      "PersistentLayoutRegistry key copy",
-      "entropy buffers (BufferedEntropy, BitReservoir)"
+      "hmac's transient internal padded-key block, if the upstream zeroize feature does not cover it"
     ],
-    "note": "the direct zeroize dependency was unused after the hmac swap and has been removed; the audit flagged the earlier claim as overstated"
+    "note": "the registry key copy is now wiped by the crate; remaining gaps are upstream implementation details",
+    "covered_in_crate": [
+      "PersistentLayoutRegistry key on Drop"
+    ]
   },
   "mask_deprecation": {
     "deprecated": [

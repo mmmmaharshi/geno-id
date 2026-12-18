@@ -537,6 +537,13 @@ pub struct PersistentLayoutRegistry<S: DurableStore> {
     state: Mutex<RegistryState>,
 }
 
+impl<S: DurableStore> Drop for PersistentLayoutRegistry<S> {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.key.zeroize();
+    }
+}
+
 impl<S: DurableStore> PersistentLayoutRegistry<S> {
     /// Load (or start empty) and verify the persisted registry.
     pub fn new(store: S, key: [u8; 32]) -> Result<Self, String> {
