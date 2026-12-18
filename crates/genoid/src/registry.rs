@@ -489,7 +489,7 @@ fn decode_registry(bytes: &[u8], key: &[u8; 32]) -> Result<RegistryState, String
         if layout_id(&layout) != id {
             return Err("registry layout fingerprint mismatch".into());
         }
-        if sign_encoded(&id, encoded, key) != signature {
+        if !crate::secure::ct_eq(&sign_encoded(&id, encoded, key), &signature) {
             return Err("registry signature mismatch".into());
         }
         if state.layouts.contains_key(&id) {

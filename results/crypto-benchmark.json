@@ -81,14 +81,18 @@
     "test": "distinct nonces and ciphertexts, both roundtrip"
   },
   "zeroize_coverage": {
-    "covered": [
-      "HMAC inner pad",
-      "HMAC outer pad",
-      "padded key",
-      "intermediate digest",
-      "sha2 0.11 internal compression state (ZeroizeOnDrop via the zeroize feature)"
+    "covered_by_dependencies": [
+      "sha2 0.11 digest state and block buffer through the digest/zeroize feature",
+      "hmac digest output copy through CtOutput Drop"
     ],
-    "approach": "zeroize crate plus sha2 = { version = \"0.11\", features = [\"zeroize\"] }"
+    "not_covered": [
+      "hmac temporary padded-key block",
+      "keystream copies in field_mask",
+      "wasm key Vec copies",
+      "PersistentLayoutRegistry key copy",
+      "entropy buffers (BufferedEntropy, BitReservoir)"
+    ],
+    "note": "the direct zeroize dependency was unused after the hmac swap and has been removed; the audit flagged the earlier claim as overstated"
   },
   "mask_deprecation": {
     "deprecated": [

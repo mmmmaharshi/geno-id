@@ -612,3 +612,19 @@ fn random_factor_graph_counts_match_brute_force() {
     }
     assert!(checked >= 500, "checked only {checked} random graphs");
 }
+
+#[test]
+fn duplicate_relation_tuples_are_rejected() {
+    let l = layout();
+    let mut allowed = l.relations[0].allowed.clone();
+    allowed.push(allowed[0].clone());
+    let dup = RelationalLayout {
+        base: l.base.clone(),
+        relations: vec![V8Relation {
+            name: "dup".into(),
+            fields: l.relations[0].fields.clone(),
+            allowed,
+        }],
+    };
+    assert!(dup.validate().is_err());
+}

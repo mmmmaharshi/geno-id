@@ -234,3 +234,40 @@ fn fixed_and_counter_reject_ignored_constraints() {
     })
     .is_err());
 }
+
+#[test]
+fn oversized_start_is_rejected_without_wrapping() {
+    let layout = V8Layout {
+        name: "huge".into(),
+        fields: vec![V8Field {
+            name: "f".into(),
+            start: usize::MAX,
+            length: 1,
+            ftype: FieldType::Random,
+            constraint: None,
+            value: None,
+        }],
+    };
+    assert!(validate_layout(&layout).is_err());
+    let out = complete_layout("huge", layout.fields.clone());
+    assert_eq!(out.name, "huge");
+}
+
+#[test]
+fn duplicate_allowed_values_are_rejected() {
+    let layout = V8Layout {
+        name: "dup".into(),
+        fields: vec![V8Field {
+            name: "s".into(),
+            start: 0,
+            length: 4,
+            ftype: FieldType::Shard,
+            constraint: Some(Constraint {
+                allowed: Some(vec![1, 1, 2]),
+                ..Default::default()
+            }),
+            value: None,
+        }],
+    };
+    assert!(validate_layout(&layout).is_err());
+}

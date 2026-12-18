@@ -257,7 +257,7 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
         if f.length == 0 {
             return Err(format!("field {} has zero length", f.name));
         }
-        if f.start + f.length > 128 {
+        if f.start.checked_add(f.length).is_none_or(|end| end > 128) {
             return Err(format!("field {} exceeds 128-bit UUID", f.name));
         }
         let field_max = mask_u64(f.length);
@@ -303,7 +303,11 @@ pub fn validate_layout(layout: &V8Layout) -> Result<(), String> {
                 if a.is_empty() {
                     return Err(format!("field {}: allowed set must not be empty", f.name));
                 }
+                let mut seen = HashSet::new();
                 for &v in a {
+                    if !seen.insert(v) {
+                        return Err(format!("field {}: duplicate allowed value {}", f.name, v));
+                    }
                     if v > field_max {
                         return Err(format!(
                             "field {}: allowed value {} exceeds width",
@@ -395,7 +399,9 @@ pub fn complete_layout(name: &str, mut fields: Vec<V8Field>) -> V8Layout {
     let mut covered = [false; 128];
     for f in &fields {
         for i in 0..f.length {
-            covered[f.start + i] = true;
+            if let Some(slot) = f.start.checked_add(i).and_then(|p| covered.get_mut(p)) {
+                *slot = true;
+            }
         }
     }
     for &i in &crate::uuid::FORCED_BITS {

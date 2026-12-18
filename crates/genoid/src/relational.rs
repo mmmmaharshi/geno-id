@@ -134,6 +134,7 @@ impl RelationalLayout {
                     ));
                 }
             }
+            let mut tuples: HashSet<&[u64]> = HashSet::new();
             for tuple in &r.allowed {
                 if tuple.len() != r.fields.len() {
                     return Err(format!(
@@ -142,6 +143,9 @@ impl RelationalLayout {
                         tuple.len(),
                         r.fields.len()
                     ));
+                }
+                if !tuples.insert(tuple.as_slice()) {
+                    return Err(format!("relation {} has a duplicate tuple", r.name));
                 }
                 for (value, name) in tuple.iter().zip(&r.fields) {
                     let f = self
@@ -331,8 +335,7 @@ pub fn try_gen_relational_single_at(
 
 /// Generate one identifier and seal its keyed integrity tag.
 pub fn gen_relational_sealed(layout: &RelationalLayout, key: &[u8; 32]) -> Result<String, String> {
-    let id = gen_relational_single(layout);
-    seal(&id, &layout.base, key)
+    try_gen_relational_sealed_at(layout, crate::generators::now_ms(), key)
 }
 
 /// Generate one sealed identifier at an explicit clock.
