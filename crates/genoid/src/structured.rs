@@ -983,16 +983,21 @@ fn advance_counters(state: &mut GenState, fields: &[CounterField]) {
     }
 }
 
+fn apply_typed(mut w: u128, op: &TypedOp, tick: u64, counters: &[u64]) -> u128 {
+    let (mask, shift, v) = match *op {
+        TypedOp::TimestampMs { mask, shift } => (mask, shift, tick),
+        TypedOp::TimestampUs { mask, shift } => (mask, shift, tick.saturating_mul(1000)),
+        TypedOp::Fixed { mask, shift, want } => (mask, shift, want as u64),
+        TypedOp::Counter { mask, shift, index } => (mask, shift, counters[index]),
+    };
+    w = (w & !mask) | (((v as u128) << shift) & mask);
+    w
+}
+
 fn write_typed_fields(bytes: &mut [u8], tick: u64, counters: &[u64], ops: &[TypedOp]) {
     let mut w = u128::from_be_bytes(bytes[..16].try_into().expect("needs 16 bytes"));
     for op in ops {
-        let (mask, shift, v) = match *op {
-            TypedOp::TimestampMs { mask, shift } => (mask, shift, tick),
-            TypedOp::TimestampUs { mask, shift } => (mask, shift, tick.saturating_mul(1000)),
-            TypedOp::Fixed { mask, shift, want } => (mask, shift, want as u64),
-            TypedOp::Counter { mask, shift, index } => (mask, shift, counters[index]),
-        };
-        w = (w & !mask) | (((v as u128) << shift) & mask);
+        w = apply_typed(w, op, tick, counters);
     }
     bytes[..16].copy_from_slice(&w.to_be_bytes());
 }
@@ -1195,6 +1200,7 @@ struct JointPlan {
     filler_bits: u32,
     domain: u128,
     counters: Vec<CounterField>,
+    typed: Vec<TypedOp>,
 }
 
 fn filler_runs(mask: u128) -> Vec<(u32, u32)> {
@@ -1246,6 +1252,15 @@ fn joint_op(f: &V8Field) -> Result<Option<JointOp>, String> {
     }))
 }
 
+fn write_joint_op(mut w: u128, op: &JointOp, idx: u64) -> u128 {
+    let v = match &op.allowed {
+        Some(a) => a[idx as usize],
+        None => op.lo + idx,
+    };
+    w = (w & !(op.mask << op.shift)) | ((v as u128 & op.mask) << op.shift);
+    w
+}
+
 impl JointPlan {
     fn build(layout: &V8Layout) -> Result<Self, String> {
         validate_layout(layout)?;
@@ -1285,48 +1300,42 @@ impl JointPlan {
         let domain = product
             .checked_mul(1u128 << filler_bits)
             .ok_or("joint domain exceeds 128 bits")?;
+        let counters = counter_fields(layout);
+        let typed = typed_ops(layout, &counters);
         Ok(Self {
             joint,
             product,
             filler_runs,
             filler_bits,
             domain,
-            counters: counter_fields(layout),
+            counters,
+            typed,
         })
     }
 
-    fn write_state_fields(&self, layout: &V8Layout, tick: u64, counters: &[u64]) -> u128 {
+    fn write_state_fields(&self, tick: u64, counters: &[u64]) -> u128 {
         let mut w = 0u128;
-        for (i, f) in layout.fields.iter().enumerate() {
-            let v = match f.ftype {
-                FieldType::Fixed => Some(f.value.unwrap_or(0)),
-                FieldType::TimestampMs => Some(tick),
-                FieldType::TimestampUs => Some(tick.saturating_mul(1000)),
-                FieldType::Counter => self
-                    .counters
-                    .iter()
-                    .position(|cf| cf.field == i)
-                    .map(|k| counters[k]),
-                _ => None,
-            };
-            if let Some(v) = v {
-                let m = mask_u128(f.length);
-                let s = shift_u128(f.start, f.length);
-                w = (w & !(m << s)) | ((v as u128 & m) << s);
-            }
+        for op in &self.typed {
+            w = apply_typed(w, op, tick, counters);
         }
         w
     }
 
-    fn write_constrained(&self, mut w: u128, mut j: u128) -> u128 {
-        for op in &self.joint {
-            let idx = (j % op.n as u128) as u64;
-            j /= op.n as u128;
-            let v = match &op.allowed {
-                Some(a) => a[idx as usize],
-                None => op.lo + idx,
-            };
-            w = (w & !(op.mask << op.shift)) | ((v as u128 & op.mask) << op.shift);
+    fn write_constrained(&self, mut w: u128, j: u128) -> u128 {
+        if self.product <= u64::MAX as u128 {
+            let mut jj = j as u64;
+            for op in &self.joint {
+                let idx = jj % op.n;
+                jj /= op.n;
+                w = write_joint_op(w, op, idx);
+            }
+        } else {
+            let mut jj = j;
+            for op in &self.joint {
+                let idx = (jj % op.n as u128) as u64;
+                jj /= op.n as u128;
+                w = write_joint_op(w, op, idx);
+            }
         }
         w
     }
@@ -1342,8 +1351,8 @@ impl JointPlan {
         w
     }
 
-    fn compose_index(&self, layout: &V8Layout, tick: u64, counters: &[u64], k: u128) -> [u8; 16] {
-        let w = self.write_state_fields(layout, tick, counters);
+    fn compose_index(&self, tick: u64, counters: &[u64], k: u128) -> [u8; 16] {
+        let w = self.write_state_fields(tick, counters);
         let w = self.write_constrained(w, k % self.product);
         let w = self.write_filler(w, k / self.product);
         let mut out = w.to_be_bytes();
@@ -1426,7 +1435,7 @@ impl<E: Entropy> JointGenerator<E> {
     pub(crate) fn render_index(&self, k: u128) -> String {
         let out = self
             .plan
-            .compose_index(&self.layout, self.state.tick, &self.state.counters, k);
+            .compose_index(self.state.tick, &self.state.counters, k);
         to_uuid_string(&out)
     }
 
@@ -1481,7 +1490,7 @@ pub fn gen_structured_joint_at(layout: &V8Layout, now: u64) -> Result<String, St
     } else {
         uniform_below(&mut entropy, &mut reservoir, plan.domain)
     };
-    let out = plan.compose_index(layout, state.tick, &state.counters, k);
+    let out = plan.compose_index(state.tick, &state.counters, k);
     Ok(to_uuid_string(&out))
 }
 impl Default for DbkeySpec {

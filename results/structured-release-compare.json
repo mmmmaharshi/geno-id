@@ -56,5 +56,24 @@
     "after_ids_per_sec": 4571819,
     "ratio": 8.46,
     "output": "identical; only the per-call JointPlan rebuild was removed"
+  },
+  "joint_plan_precompute": {
+    "workload": "200k IDs, dbkey layout, SeededRng, joint next_at versus repair amortized in the same process",
+    "joint_over_repair_before": 0.641,
+    "joint_over_repair_after": [
+      0.552,
+      0.539
+    ],
+    "relative_gain": 1.18,
+    "changes": [
+      "typed state-field ops",
+      "u64 mixed-radix divmod when the joint product fits 64 bits"
+    ],
+    "note": "the host slowed by ~1.5x between runs, so the in-process ratio is compared, not absolute rates"
+  },
+  "release_ci_after_joint": {
+    "genoid_v8_ops_per_sec": 16944889,
+    "genoid_structured_ops_per_sec": 3312004,
+    "note": "single release run; absolute rates on this host vary by ~35%"
   }
 }
