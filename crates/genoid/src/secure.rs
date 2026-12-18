@@ -1,7 +1,6 @@
 //! Keyed integrity tags and field encryption for structured layouts.
 
-use sha2::{Digest, Sha256};
-use zeroize::Zeroize;
+use sha2::Sha256;
 
 use crate::layout_hash::layout_id;
 use crate::structured::{
@@ -9,40 +8,15 @@ use crate::structured::{
 };
 use crate::{to_uuid_string, uuid_to_bytes};
 
-pub(crate) fn hmac_inner(key: &[u8]) -> ([u8; 64], [u8; 64]) {
-    let mut k = [0u8; 64];
-    if key.len() > 64 {
-        let d = Sha256::digest(key);
-        k[..32].copy_from_slice(&d);
-    } else {
-        k[..key.len()].copy_from_slice(key);
-    }
-    let mut ipad = [0x36u8; 64];
-    let mut opad = [0x5cu8; 64];
-    for i in 0..64 {
-        ipad[i] ^= k[i];
-        opad[i] ^= k[i];
-    }
-    k.zeroize();
-    (ipad, opad)
-}
-
-/// HMAC-SHA256.
+/// HMAC-SHA256 using the RustCrypto construction.
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let (mut ipad, mut opad) = hmac_inner(key);
-    let mut inner = Sha256::new();
-    inner.update(ipad);
-    inner.update(data);
-    let mut ih = inner.finalize();
-    ipad.zeroize();
-    let mut outer = Sha256::new();
-    outer.update(opad);
-    outer.update(ih);
-    opad.zeroize();
-    ih.as_mut_slice().zeroize();
-    let oh = outer.finalize();
+    use hmac::{Hmac, KeyInit, Mac};
+    let mut mac =
+        <Hmac<Sha256> as KeyInit>::new_from_slice(key).expect("HMAC accepts keys of any length");
+    mac.update(data);
+    let tag = mac.finalize().into_bytes();
     let mut out = [0u8; 32];
-    out.copy_from_slice(&oh);
+    out.copy_from_slice(&tag);
     out
 }
 
