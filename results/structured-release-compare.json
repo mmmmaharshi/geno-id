@@ -181,5 +181,12 @@
     "instructions_after": 120212622,
     "ratio": 1.02,
     "change": "at v == 1, k is the bit length of n-1, so the u128 division is skipped"
+  },
+  "uniform_below_loop_hoist": {
+    "workload": "200k joint next_at_into calls, dbkey, SeededRng, release",
+    "instructions_before": 120212622,
+    "instructions_after": 115881211,
+    "ratio": 1.037,
+    "change": "the v == 1 step is done once before the loop instead of being tested every iteration"
   }
 }

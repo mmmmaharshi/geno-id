@@ -80,16 +80,10 @@ pub(crate) fn uniform_below<E: Entropy + ?Sized>(
     if n.is_power_of_two() {
         return reservoir.take_bits(entropy, n.trailing_zeros());
     }
-    let mut v: u128 = 1;
-    let mut c: u128 = 0;
+    let k0 = 127 - (n - 1).leading_zeros();
+    let mut v: u128 = 1 << k0;
+    let mut c: u128 = reservoir.take_bits(entropy, k0);
     loop {
-        if v == 1 {
-            let k = 127 - (n - 1).leading_zeros();
-            let bits = reservoir.take_bits(entropy, k);
-            v <<= k;
-            c = bits;
-            continue;
-        }
         if ((n - 1) >> 1) >= v {
             let q = (n - 1) / v;
             let k = 127 - q.leading_zeros();
