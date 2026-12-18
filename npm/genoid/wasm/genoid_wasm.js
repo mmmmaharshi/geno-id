@@ -691,6 +691,23 @@ export function mask(id, layout, key) {
 }
 
 /**
+ * Mask with a fresh nonce; returns [maskedId, nonce].
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @returns {any}
+ */
+export function maskFresh(id, layout, key) {
+    const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.maskFresh(ptr0, len0, layout, key);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Declared field values of a UUID as a plain object of numbers.
  * @param {string} uuid
  * @param {any} layout
@@ -799,6 +816,35 @@ export function unmask(id, layout, key) {
         const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.unmask(ptr0, len0, layout, key);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Undo maskFresh with the returned nonce.
+ * @param {string} id
+ * @param {any} layout
+ * @param {Uint8Array} key
+ * @param {Uint8Array} nonce
+ * @returns {string}
+ */
+export function unmaskWithNonce(id, layout, key, nonce) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.unmaskWithNonce(ptr0, len0, layout, key, nonce);
         var ptr2 = ret[0];
         var len2 = ret[1];
         if (ret[3]) {

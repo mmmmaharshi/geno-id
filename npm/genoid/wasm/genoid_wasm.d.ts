@@ -130,6 +130,11 @@ export function hmacSha256(data: Uint8Array, key: Uint8Array): Uint8Array;
 export function mask(id: string, layout: any, key: Uint8Array): string;
 
 /**
+ * Mask with a fresh nonce; returns [maskedId, nonce].
+ */
+export function maskFresh(id: string, layout: any, key: Uint8Array): any;
+
+/**
  * Declared field values of a UUID as a plain object of numbers.
  */
 export function readStructured(uuid: string, layout: any): any;
@@ -153,6 +158,11 @@ export function toUuidString(bytes: Uint8Array): string;
  * Undo mask().
  */
 export function unmask(id: string, layout: any, key: Uint8Array): string;
+
+/**
+ * Undo maskFresh with the returned nonce.
+ */
+export function unmaskWithNonce(id: string, layout: any, key: Uint8Array, nonce: Uint8Array): string;
 
 /**
  * Parse hyphenated or plain UUID text into 16 bytes.
@@ -218,6 +228,7 @@ export interface InitOutput {
     readonly localcounterallocator_renew: (a: number, b: any, c: number, d: number) => [number, number, number];
     readonly localcounterallocator_validate: (a: number, b: any, c: number) => [number, number, number];
     readonly mask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
+    readonly maskFresh: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly readStructured: (a: number, b: number, c: any) => [number, number, number];
     readonly readStructuredBigInt: (a: number, b: number, c: any) => [number, number, number, number];
     readonly relationalidgenerator_new: (a: any) => [number, number, number];
@@ -233,6 +244,7 @@ export interface InitOutput {
     readonly structuredidgenerator_nextIdsAt: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly toUuidString: (a: any) => [number, number, number, number];
     readonly unmask: (a: number, b: number, c: any, d: any) => [number, number, number, number];
+    readonly unmaskWithNonce: (a: number, b: number, c: any, d: any, e: any) => [number, number, number, number];
     readonly uuidToBytes: (a: number, b: number) => [number, number, number];
     readonly validateLayout: (a: any) => number;
     readonly validateRelationalLayout: (a: any) => number;

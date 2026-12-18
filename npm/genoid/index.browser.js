@@ -23,6 +23,8 @@ import wasmInit, {
   verify as wasmVerify,
   mask as wasmMask,
   unmask as wasmUnmask,
+  maskFresh as wasmMaskFresh,
+  unmaskWithNonce as wasmUnmaskWithNonce,
   hmacSha256 as wasmHmacSha256,
   DistributedGenerator as WasmDistributedGenerator,
 } from "./wasm/genoid_wasm.js";
@@ -136,6 +138,18 @@ export const seal = (id, layout, key) => call(wasmSeal, id, layout, keyBytes(key
 export const verify = (id, layout, key) => call(wasmVerify, id, layout, keyBytes(key));
 export const mask = (id, layout, key) => call(wasmMask, id, layout, keyBytes(key));
 export const unmask = (id, layout, key) => call(wasmUnmask, id, layout, keyBytes(key));
+export const maskFresh = (id, layout, key) => {
+  const [masked, nonce] = call(wasmMaskFresh, id, layout, keyBytes(key));
+  return { id: masked, nonce: new Uint8Array(nonce) };
+};
+export const unmaskWithNonce = (id, layout, key, nonce) =>
+  call(
+    wasmUnmaskWithNonce,
+    id,
+    layout,
+    keyBytes(key),
+    nonce instanceof Uint8Array ? nonce : Uint8Array.from(nonce),
+  );
 export const hmacSha256 = (data, key) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
   return call(wasmHmacSha256, bytes, keyBytes(key));

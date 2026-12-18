@@ -506,6 +506,39 @@ pub fn unmask_js(id: String, layout: JsValue, key: js_sys::Uint8Array) -> Result
     genoid::unmask(&id, &l, &k).map_err(|e| JsValue::from_str(&e))
 }
 
+/// Mask with a fresh nonce; returns [maskedId, nonce].
+#[wasm_bindgen(js_name = maskFresh)]
+pub fn mask_fresh_js(
+    id: String,
+    layout: JsValue,
+    key: js_sys::Uint8Array,
+) -> Result<JsValue, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let k = key32(key)?;
+    let (masked, nonce) = genoid::mask_fresh(&id, &l, &k).map_err(|e| JsValue::from_str(&e))?;
+    let out = js_sys::Array::new();
+    out.push(&JsValue::from_str(&masked));
+    out.push(&js_sys::Uint8Array::from(&nonce[..]).into());
+    Ok(out.into())
+}
+
+/// Undo maskFresh with the returned nonce.
+#[wasm_bindgen(js_name = unmaskWithNonce)]
+pub fn unmask_with_nonce_js(
+    id: String,
+    layout: JsValue,
+    key: js_sys::Uint8Array,
+    nonce: js_sys::Uint8Array,
+) -> Result<String, JsValue> {
+    let l = parse_layout_value(&layout)?;
+    let k = key32(key)?;
+    let n: [u8; 16] = nonce
+        .to_vec()
+        .try_into()
+        .map_err(|_| JsValue::from_str("nonce must be 16 bytes"))?;
+    genoid::unmask_with_nonce(&id, &l, &k, &n).map_err(|e| JsValue::from_str(&e))
+}
+
 /// HMAC-SHA256 over raw bytes.
 #[wasm_bindgen(js_name = hmacSha256)]
 pub fn hmac_sha256_js(

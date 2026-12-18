@@ -130,6 +130,12 @@ const seal = (id, layout, key) => call(wasm.seal, id, layout, keyBytes(key));
 const verify = (id, layout, key) => call(wasm.verify, id, layout, keyBytes(key));
 const mask = (id, layout, key) => call(wasm.mask, id, layout, keyBytes(key));
 const unmask = (id, layout, key) => call(wasm.unmask, id, layout, keyBytes(key));
+const maskFresh = (id, layout, key) => {
+  const [masked, nonce] = call(wasm.maskFresh, id, layout, keyBytes(key));
+  return { id: masked, nonce: new Uint8Array(nonce) };
+};
+const unmaskWithNonce = (id, layout, key, nonce) =>
+  call(wasm.unmaskWithNonce, id, layout, keyBytes(key), nonce instanceof Uint8Array ? nonce : Uint8Array.from(nonce));
 const hmacSha256 = (data, key) => {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
   return call(wasm.hmacSha256, bytes, keyBytes(key));
@@ -185,6 +191,8 @@ const api = {
   verify,
   mask,
   unmask,
+  maskFresh,
+  unmaskWithNonce,
   hmacSha256,
   DistributedGenerator,
   getStructuredGenerationMode: () => wasm.getStructuredGenerationMode(),
@@ -255,7 +263,14 @@ api.frontier = Object.freeze({
     verifyRelationalIdSealed: api.verifyRelationalSealed,
     validateRelationalLayout: api.validateRelationalLayout,
   }),
-  security: Object.freeze({ seal: api.seal, verify: api.verify, mask: api.mask, unmask: api.unmask }),
+  security: Object.freeze({
+    seal: api.seal,
+    verify: api.verify,
+    mask: api.mask,
+    unmask: api.unmask,
+    maskFresh: api.maskFresh,
+    unmaskWithNonce: api.unmaskWithNonce,
+  }),
   distributed: Object.freeze({ DistributedGenerator: api.DistributedGenerator, LocalCounterAllocator: api.LocalCounterAllocator }),
 });
 
@@ -292,6 +307,8 @@ module.exports = {
   verify,
   mask,
   unmask,
+  maskFresh,
+  unmaskWithNonce,
   hmacSha256,
   DistributedGenerator,
   init: async () => true,

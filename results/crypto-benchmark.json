@@ -117,5 +117,19 @@
     "before": "hand-rolled ipad/opad over sha2",
     "after": "hmac crate 0.13 (RustCrypto) over sha2 0.11",
     "source": "crates/genoid/src/secure.rs"
+  },
+  "npm_nonce_exports": {
+    "added": [
+      "maskFresh(id, layout, key) -> { id, nonce }",
+      "unmaskWithNonce(id, layout, key, nonce)"
+    ],
+    "surfaces": [
+      "wasm bridge",
+      "npm ESM",
+      "npm browser ESM",
+      "npm CJS",
+      "TypeScript declarations"
+    ],
+    "legacy": "mask/unmask kept for compatibility"
   }
 }

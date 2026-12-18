@@ -49,6 +49,8 @@ export function seal(id: string, layout: Layout | { layout: Layout } | string, k
 export function verify(id: string, layout: Layout | { layout: Layout } | string, key: Uint8Array | number[]): boolean;
 export function mask(id: string, layout: Layout | { layout: Layout } | string, key: Uint8Array | number[]): string;
 export function unmask(id: string, layout: Layout | { layout: Layout } | string, key: Uint8Array | number[]): string;
+export function maskFresh(id: string, layout: Layout | { layout: Layout } | string, key: Uint8Array | number[]): { id: string; nonce: Uint8Array };
+export function unmaskWithNonce(id: string, layout: Layout | { layout: Layout } | string, key: Uint8Array | number[], nonce: Uint8Array | number[]): string;
 export function hmacSha256(data: Uint8Array | string, key: Uint8Array | number[]): Uint8Array;
 
 export interface LeaseLike {
