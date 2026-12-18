@@ -9,8 +9,8 @@
         4,
         5
       ],
-      "program_words": 235,
-      "program_words_free": 21,
+      "program_words": 243,
+      "program_words_free": 13,
       "output_unrolled": true,
       "expected_bits_per_id": 105.6,
       "H_bits_per_id": 104.321928,
@@ -33,8 +33,8 @@
         6,
         7
       ],
-      "program_words": 236,
-      "program_words_free": 20,
+      "program_words": 244,
+      "program_words_free": 12,
       "output_unrolled": true,
       "expected_bits_per_id": 104.0,
       "H_bits_per_id": 104.0,
@@ -68,8 +68,8 @@
         14,
         15
       ],
-      "program_words": 233,
-      "program_words_free": 23,
+      "program_words": 241,
+      "program_words_free": 15,
       "output_unrolled": true,
       "expected_bits_per_id": 106.0,
       "H_bits_per_id": 106.0,
@@ -107,8 +107,8 @@
         12,
         15
       ],
-      "program_words": 223,
-      "program_words_free": 33,
+      "program_words": 231,
+      "program_words_free": 25,
       "output_unrolled": false,
       "expected_bits_per_id": 105.0,
       "H_bits_per_id": 105.0,
@@ -143,8 +143,8 @@
         11,
         15
       ],
-      "program_words": 253,
-      "program_words_free": 3,
+      "program_words": 254,
+      "program_words_free": 2,
       "output_unrolled": false,
       "expected_bits_per_id": 106.707692,
       "H_bits_per_id": 105.70044,
@@ -176,8 +176,8 @@
         8,
         10
       ],
-      "program_words": 205,
-      "program_words_free": 51,
+      "program_words": 213,
+      "program_words_free": 43,
       "output_unrolled": false,
       "expected_bits_per_id": 105.6,
       "H_bits_per_id": 104.321928,
@@ -197,8 +197,8 @@
       "allowed": [
         9
       ],
-      "program_words": 232,
-      "program_words_free": 24,
+      "program_words": 240,
+      "program_words_free": 16,
       "output_unrolled": true,
       "expected_bits_per_id": 102.0,
       "H_bits_per_id": 102.0,
@@ -218,8 +218,8 @@
         4,
         5
       ],
-      "program_words": 235,
-      "program_words_free": 21,
+      "program_words": 243,
+      "program_words_free": 13,
       "output_unrolled": true,
       "expected_bits_per_id": 105.6,
       "H_bits_per_id": 104.321928,
@@ -291,8 +291,8 @@
         3,
         4
       ],
-      "program_words": 241,
-      "program_words_free": 15,
+      "program_words": 249,
+      "program_words_free": 7,
       "output_unrolled": true,
       "expected_bits_per_id": 104.666667,
       "H_bits_per_id": 103.584963,

@@ -37,4 +37,4 @@ Send four seed bytes MSB-first before reading IDs. The firmware waits for all 32
 
 ## Result
 
-Default firmware: 235/256 twelve-bit program words (352.5/384 bytes), 15/16 GPR bytes, valid v8 layout, exact Fast Dice Roller entropy cost 105.6 bits/ID (H=104.3219, gap 1.278 bits), 2048.5 cycles/ID (1.83x faster than the 3741.4-cycle baseline). Other geometries verified in `compiler-result.json` stay within the same program-memory budget (205 to 253 words). See `DREAM-BIG.md` for the full preregistration, baselines, attack paths, and evidence.
+Default firmware: 243/256 twelve-bit program words (364.5/384 bytes), 15/16 GPR bytes, valid v8 layout, exact Fast Dice Roller entropy cost 105.6 bits/ID (H=104.3219, gap 1.278 bits), 1687.5 cycles/ID (2.22x faster than the 3741.4-cycle baseline). Other geometries verified in `compiler-result.json` stay within the same program-memory budget (213 to 254 words). See `DREAM-BIG.md` for the full preregistration, baselines, attack paths, and evidence.

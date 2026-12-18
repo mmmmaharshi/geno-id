@@ -186,7 +186,54 @@ def map_fc_lines(allowed, prefix="SMAP"):
     return lines
 
 
-def byte_dispatch_block(layout, allowed):
+def byte_emit_lines(kind, allowed, shard_high):
+    draw = [] if len(allowed) == 1 else ["    call FDR_N"]
+    if kind == "CNT_HI":
+        return ["    movf VCNTH,w", "    call OUTPUT"]
+    if kind == "CNT_LO":
+        return ["    movf VCNTL,w", "    call OUTPUT"]
+    if kind == "VERSION":
+        return [
+            "    movlw 4",
+            "    movwf VBIT",
+            "    call NEXT_BITS",
+            "    movf VOUT,w",
+            "    iorlw 0x80",
+            "    call OUTPUT",
+        ]
+    if kind == "VARIANT":
+        return [
+            "    movlw 6",
+            "    movwf VBIT",
+            "    call NEXT_BITS",
+            "    movf VOUT,w",
+            "    iorlw 0x80",
+            "    call OUTPUT",
+        ]
+    if kind == "VERSION_SHARD":
+        return draw + map_fc_lines(allowed) + ["    iorlw 0x80", "    call OUTPUT"]
+    if kind == "VARIANT_SHARD":
+        return [
+            "    movlw 2",
+            "    movwf VBIT",
+            "    call NEXT_BITS",
+            "    swapf VOUT,f",
+            "    bsf VOUT,7",
+        ] + draw + map_fc_lines(allowed) + ["    iorwf VOUT,w", "    call OUTPUT"]
+    if kind == "SHARD":
+        if shard_high:
+            lines = draw + ["    movlw 4", "    movwf VBIT", "    call NEXT_BITS"]
+            lines += map_fc_lines(allowed)
+            lines += ["    movwf VTMP", "    swapf VTMP,w", "    iorwf VOUT,w", "    call OUTPUT"]
+        else:
+            lines = ["    movlw 4", "    movwf VBIT", "    call NEXT_BITS"] + draw
+            lines += map_fc_lines(allowed)
+            lines += ["    movwf VTMP", "    swapf VOUT,w", "    iorwf VTMP,w", "    call OUTPUT"]
+        return lines
+    raise AssertionError(kind)
+
+
+def special_bytes(layout):
     counter = next(f for f in layout["fields"] if f["type"] == "counter")
     shard = next(
         f for f in layout["fields"]
@@ -194,13 +241,23 @@ def byte_dispatch_block(layout, allowed):
     )
     cb = counter["start"] // 8
     sb = shard["start"] // 8
-    shard_high = shard["start"] % 8 == 0
     special = {cb: "CNT_HI", cb + 1: "CNT_LO", 6: "VERSION", 8: "VARIANT", sb: "SHARD"}
     if sb == 6:
         special[6] = "VERSION_SHARD"
     elif sb == 8:
         special[8] = "VARIANT_SHARD"
-    draw = [] if len(allowed) == 1 else ["    call FDR_N"]
+    return special, shard["start"] % 8 == 0
+
+
+def byte_dispatch_block(layout, allowed, unrolled):
+    special, shard_high = special_bytes(layout)
+    random_lines = ["    call NEXT8", "    movf VOUT,w", "    call OUTPUT"]
+    if unrolled:
+        lines = []
+        for byte_idx in range(16):
+            lines += byte_emit_lines(special[byte_idx], allowed, shard_high) if byte_idx in special else random_lines
+        lines.append("    goto MAIN")
+        return "; BEGIN_BYTE_DISPATCH\n" + "\n".join(lines) + "\n; END_BYTE_DISPATCH"
     lines = ["BYTELOOP:"]
     for byte_idx in sorted(special):
         lines += [
@@ -209,74 +266,22 @@ def byte_dispatch_block(layout, allowed):
             "    btfsc STATUS,Z",
             f"    goto EMIT_B{byte_idx}",
         ]
-    lines += [
-        "    call NEXT8",
-        "    movf VOUT,w",
-        "    call OUTPUT",
-        "    goto NEXTBYTE",
-    ]
+    lines += random_lines + ["    goto NEXTBYTE"]
     labels = sorted(special)
     for pos, byte_idx in enumerate(labels):
-        kind = special[byte_idx]
         lines.append(f"EMIT_B{byte_idx}:")
-        if kind == "CNT_HI":
-            lines += ["    movf VCNTH,w", "    call OUTPUT"]
-        elif kind == "CNT_LO":
-            lines += ["    movf VCNTL,w", "    call OUTPUT"]
-        elif kind == "VERSION":
-            lines += [
-                "    movlw 4",
-                "    movwf VBIT",
-                "    call NEXT_BITS",
-                "    movf VOUT,w",
-                "    iorlw 0x80",
-                "    call OUTPUT",
-            ]
-        elif kind == "VARIANT":
-            lines += [
-                "    movlw 6",
-                "    movwf VBIT",
-                "    call NEXT_BITS",
-                "    movf VOUT,w",
-                "    iorlw 0x80",
-                "    call OUTPUT",
-            ]
-        elif kind == "VERSION_SHARD":
-            lines += draw
-            lines += map_fc_lines(allowed)
-            lines += ["    iorlw 0x80", "    call OUTPUT"]
-        elif kind == "VARIANT_SHARD":
-            lines += [
-                "    movlw 2",
-                "    movwf VBIT",
-                "    call NEXT_BITS",
-                "    swapf VOUT,f",
-                "    bsf VOUT,7",
-            ] + draw
-            lines += map_fc_lines(allowed)
-            lines += ["    iorwf VOUT,w", "    call OUTPUT"]
-        elif kind == "SHARD":
-            if shard_high:
-                lines += draw + ["    movlw 4", "    movwf VBIT", "    call NEXT_BITS"]
-                lines += map_fc_lines(allowed)
-                lines += [
-                    "    movwf VTMP",
-                    "    swapf VTMP,w",
-                    "    iorwf VOUT,w",
-                    "    call OUTPUT",
-                ]
-            else:
-                lines += ["    movlw 4", "    movwf VBIT", "    call NEXT_BITS"] + draw
-                lines += map_fc_lines(allowed)
-                lines += [
-                    "    movwf VTMP",
-                    "    swapf VOUT,w",
-                    "    iorwf VTMP,w",
-                    "    call OUTPUT",
-                ]
-        if pos != len(labels) - 1:
-            lines.append("    goto NEXTBYTE")
-    return "\n".join(lines)
+        lines += byte_emit_lines(special[byte_idx], allowed, shard_high)
+        lines.append("    goto NEXTBYTE" if pos != len(labels) - 1 else "    goto NEXTBYTE")
+    lines += [
+        "NEXTBYTE:",
+        "    incf VIDX,f",
+        "    movf VIDX,w",
+        "    xorlw 0x10",
+        "    btfss STATUS,Z",
+        "    goto BYTELOOP",
+        "    goto MAIN",
+    ]
+    return "; BEGIN_BYTE_DISPATCH\n" + "\n".join(lines) + "\n; END_BYTE_DISPATCH"
 
 
 def output_block(unrolled):
@@ -316,16 +321,17 @@ def output_block(unrolled):
     return "; BEGIN_OUTPUT\n" + "\n".join(body) + "\n; END_OUTPUT"
 
 
-def emit_asm(template, layout, allowed, layout_id, unrolled=True):
+def emit_asm(template, layout, allowed, layout_id, unrolled=True, dispatch_unrolled=True):
     fpat = re.compile(r"; BEGIN_FDR_N\n.*?\n; END_FDR_N", re.S)
     assert fpat.search(template), "template FDR markers missing"
     template = fpat.sub(lambda _: fdr_block(len(allowed)), template, count=1)
     dpat = re.compile(r"; BEGIN_BYTE_DISPATCH\n.*?\n; END_BYTE_DISPATCH", re.S)
     assert dpat.search(template), "template byte-dispatch markers missing"
-    template = dpat.sub(lambda _: byte_dispatch_block(layout, allowed), template, count=1)
+    template = dpat.sub(lambda _: byte_dispatch_block(layout, allowed, dispatch_unrolled), template, count=1)
     opat = re.compile(r"; BEGIN_OUTPUT\n.*?\n; END_OUTPUT", re.S)
     assert opat.search(template), "template output markers missing"
     template = opat.sub(lambda _: output_block(unrolled), template, count=1)
+    template = re.sub(r"^; Generated by compile.py.*\n", "", template, count=1, flags=re.M)
     return template.replace(
         "    PROCESSOR 10F200",
         f"; Generated by compile.py; layout_id={layout_id}; profile={PROFILE}\n    PROCESSOR 10F200",
@@ -398,9 +404,11 @@ def main():
                 manifest["reasons"] = reasons
             else:
                 hex_path = out_dir / "genoid_pic10f200.hex"
-                for attempt in (True, False):
-                    unrolled = attempt
-                    asm_path.write_text(emit_asm(template, layout, allowed, layout_id, unrolled))
+                combos = ((True, True), (True, False), (False, True), (False, False))
+                for attempt, (dispatch_unrolled, unrolled) in enumerate(combos):
+                    asm_path.write_text(
+                        emit_asm(template, layout, allowed, layout_id, unrolled, dispatch_unrolled)
+                    )
                     res = subprocess.run(
                         [gpasm, "-p", "p10f200", f"-I{args.include}", "-o", str(hex_path), str(asm_path)],
                         capture_output=True,
@@ -415,11 +423,12 @@ def main():
                     used = len(mem)
                     max_addr = max(mem) if mem else -1
                     fits = used <= 255 and max_addr < 0xFF
-                    if fits or not attempt:
+                    if fits or attempt == len(combos) - 1:
                         manifest.update(
                             {
                                 "hex": str(hex_path),
                                 "output_unrolled": unrolled,
+                                "dispatch_unrolled": dispatch_unrolled,
                                 "program_words": used,
                                 "program_words_free": 256 - used,
                                 "program_words_total": 256,

@@ -47,8 +47,8 @@ def main():
         stderr=subprocess.DEVNULL,
     )
     lst = Path("/tmp/gpsim_check.lst").read_text()
-    m = re.search(r"EMIT_SHARD\s+ADDRESS\s+([0-9A-Fa-f]+)", lst)
-    assert m, "EMIT_SHARD label not found"
+    m = re.search(r"FDR_N\s+ADDRESS\s+([0-9A-Fa-f]+)", lst)
+    assert m, "FDR_N label not found"
     addr = int(m.group(1), 16)
     stc = Path("/tmp/gpsim_check.stc")
     stc.write_text(
@@ -85,7 +85,6 @@ def main():
         "gpsim_regs_10_1f": [f"{x:02x}" for x in regs],
         "own_sim_regs_10_1f": [f"{x:02x}" for x in own],
         "match": match,
-        "gpsim_cycle_marker": (re.search(r"0x[0-9a-f]+ p10f200 0x0077", out) or [None])[0],
     }
     (ROOT / "gpsim-result.json").write_text(json.dumps(res, indent=2) + "\n")
     print(json.dumps(res, indent=2))
