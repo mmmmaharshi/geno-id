@@ -174,5 +174,12 @@
     ],
     "ratio": 1.7,
     "change": "compare only plan-relevant layout data; field and layout names are excluded"
+  },
+  "uniform_below_first_step": {
+    "workload": "200k joint next_at_into calls, dbkey, SeededRng, release",
+    "instructions_before": 122630385,
+    "instructions_after": 120212622,
+    "ratio": 1.02,
+    "change": "at v == 1, k is the bit length of n-1, so the u128 division is skipped"
   }
 }
