@@ -6,7 +6,7 @@ use crate::bits::{mask_u128, mask_u64};
 use crate::bitstream::{uniform_below, BitReservoir};
 use crate::bounded::{bounded_u128, bounded_u64};
 use crate::generators::now_ms;
-use crate::rng::{Entropy, OsRng};
+use crate::rng::{BufferedEntropy, Entropy, OsRng};
 use crate::{to_uuid_string, uuid_to_bytes};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -718,6 +718,26 @@ fn repair_ops(layout: &V8Layout) -> Vec<RepairOp> {
         .collect()
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    /// Wasm has no fork and every crypto request crosses into the host, so the
+    /// buffer persists across calls.
+    static OS_ENTROPY: std::cell::RefCell<BufferedEntropy<OsRng>> =
+        std::cell::RefCell::new(BufferedEntropy::new(OsRng));
+}
+
+fn with_os_entropy<R>(f: impl FnOnce(&mut BufferedEntropy<OsRng>) -> R) -> R {
+    #[cfg(target_arch = "wasm32")]
+    {
+        OS_ENTROPY.with(|cell| f(&mut cell.borrow_mut()))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let mut entropy = BufferedEntropy::new(OsRng);
+        f(&mut entropy)
+    }
+}
+
 thread_local! {
     /// Last few layout plans. The one-shot API is called per ID with the same
     /// layout, so validation, masks, counter fields, and positions are derived
@@ -802,9 +822,10 @@ pub fn gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> String {
 /// Fallible single-ID generation: an invalid layout is an error, never an abort.
 pub fn try_gen_structured_single_at(layout: &V8Layout, now_ms: u64) -> Result<String, String> {
     let plan = plan_for(layout)?;
-    let mut entropy = OsRng;
-    let child = with_scratch_state(now_ms, plan.counters.len(), |state| {
-        gen_one_planned(&plan, layout, state, &mut entropy)
+    let child = with_os_entropy(|entropy| {
+        with_scratch_state(now_ms, plan.counters.len(), |state| {
+            gen_one_planned(&plan, layout, state, entropy)
+        })
     });
     Ok(to_uuid_string(&child))
 }
@@ -994,8 +1015,7 @@ fn gen_many_state<E: Entropy + ?Sized>(
 /// exhaustion instead of wrapping. Use StructuredGenerator for a sequence that
 /// stays monotonic across calls.
 pub fn gen_structured_many_at(layout: &V8Layout, n: usize, now: u64) -> Vec<String> {
-    let mut entropy = OsRng;
-    gen_structured_many_seeded_at(layout, n, now, &mut entropy)
+    with_os_entropy(|entropy| gen_structured_many_seeded_at(layout, n, now, entropy))
 }
 
 /// Generate `n` structured UUIDs from an explicit entropy source.
@@ -1606,6 +1626,39 @@ mod at_tests {
             }
             prev = Some(c);
         }
+    }
+
+    #[test]
+    fn buffered_entropy_reduces_os_requests() {
+        struct Counting {
+            inner: crate::rng::SeededRng,
+            calls: usize,
+        }
+        impl Entropy for Counting {
+            fn fill(&mut self, buf: &mut [u8]) {
+                self.calls += 1;
+                self.inner.fill(buf);
+            }
+        }
+        let layout = dbkey_layout();
+        let n = 32;
+        let mut plain = Counting {
+            inner: crate::rng::SeededRng::new(7, 9),
+            calls: 0,
+        };
+        let a = gen_structured_many_seeded_at(&layout, n, 1000, &mut plain);
+        let mut buffered = BufferedEntropy::new(Counting {
+            inner: crate::rng::SeededRng::new(7, 9),
+            calls: 0,
+        });
+        let b = gen_structured_many_seeded_at(&layout, n, 1000, &mut buffered);
+        assert_eq!(a, b);
+        assert!(
+            buffered.inner().calls < plain.calls,
+            "buffered {} calls, plain {} calls",
+            buffered.inner().calls,
+            plain.calls
+        );
     }
 
     #[test]

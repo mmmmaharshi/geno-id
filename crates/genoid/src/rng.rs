@@ -83,6 +83,57 @@ impl Entropy for OsRng {
     }
 }
 
+/// Entropy adapter that serves draws from a fixed-size buffer and refills it
+/// with one request to the inner source. Use only where the inner source is a
+/// true entropy device: buffering changes the byte-consumption order.
+pub(crate) struct BufferedEntropy<E: Entropy> {
+    inner: E,
+    buf: [u8; ENTROPY_BUF],
+    pos: usize,
+    len: usize,
+}
+
+/// Native calls keep a fresh buffer per ID (fork-safe); wasm instances have
+/// no fork and pay a JS crypto round-trip per request, so they keep it.
+const ENTROPY_BUF: usize = if cfg!(target_arch = "wasm32") {
+    256
+} else {
+    64
+};
+
+impl<E: Entropy> BufferedEntropy<E> {
+    #[cfg(test)]
+    pub(crate) fn inner(&self) -> &E {
+        &self.inner
+    }
+
+    pub(crate) fn new(inner: E) -> Self {
+        Self {
+            inner,
+            buf: [0; ENTROPY_BUF],
+            pos: 0,
+            len: 0,
+        }
+    }
+}
+
+impl<E: Entropy> Entropy for BufferedEntropy<E> {
+    fn fill(&mut self, out: &mut [u8]) {
+        let mut off = 0;
+        while off < out.len() {
+            if self.pos == self.len {
+                self.inner.fill(&mut self.buf);
+                self.pos = 0;
+                self.len = self.buf.len();
+            }
+            let n = (self.len - self.pos).min(out.len() - off);
+            out[off..off + n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
+            self.pos += n;
+            off += n;
+        }
+    }
+}
+
 /// Deterministic seeded source: u32 wrapping arithmetic, mirrored by the Lean model
 /// and used by tests, benches, and golden-vector runs.
 pub struct SeededRng {
