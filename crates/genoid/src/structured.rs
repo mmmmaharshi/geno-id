@@ -553,7 +553,7 @@ pub fn compose_structured(
 
 /// Precomputed per-field masks/shifts for the composition hot loop.
 pub struct CompiledLayout {
-    fields: Vec<(u128, u32)>,
+    field_masks: Vec<u128>,
     covered: u128,
 }
 
@@ -561,13 +561,16 @@ impl CompiledLayout {
     /// Validate once (names, ranges, fixed values, occupied-bit overlaps, forced bits) then freeze masks/shifts.
     pub fn new(layout: &V8Layout) -> Result<Self, String> {
         validate_layout(layout)?;
-        let fields: Vec<(u128, u32)> = layout
+        let field_masks: Vec<u128> = layout
             .fields
             .iter()
-            .map(|f| (mask_u128(f.length), shift_u128(f.start, f.length)))
+            .map(|f| mask_u128(f.length) << shift_u128(f.start, f.length))
             .collect();
-        let covered = fields.iter().fold(0u128, |acc, &(m, s)| acc | (m << s));
-        Ok(Self { fields, covered })
+        let covered = field_masks.iter().fold(0u128, |acc, &m| acc | m);
+        Ok(Self {
+            field_masks,
+            covered,
+        })
     }
 }
 
@@ -869,9 +872,9 @@ pub fn compose_structured_compiled(
     let wa = u128::from_be_bytes(parent_a[..16].try_into().unwrap());
     let wb = u128::from_be_bytes(parent_b[..16].try_into().unwrap());
     let mut sel = 0u128;
-    for (fi, &(m, s)) in compiled.fields.iter().enumerate() {
+    for (fi, &m) in compiled.field_masks.iter().enumerate() {
         if ((field_select >> fi) & 1) == 1 {
-            sel |= m << s;
+            sel |= m;
         }
     }
     let child = ((wa & sel) | (wb & !sel)) & compiled.covered;
