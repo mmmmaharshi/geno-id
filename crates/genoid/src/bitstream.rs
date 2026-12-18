@@ -68,15 +68,13 @@ pub(crate) fn uniform_below<E: Entropy + ?Sized>(
     let mut v: u128 = 1;
     let mut c: u128 = 0;
     loop {
-        if v < n {
+        if v < n && ((n - 1) >> 1) >= v {
             let q = (n - 1) / v;
-            if q >= 2 {
-                let k = 127 - q.leading_zeros();
-                let bits = reservoir.take_bits(entropy, k);
-                v <<= k;
-                c = (c << k) | bits;
-                continue;
-            }
+            let k = 127 - q.leading_zeros();
+            let bits = reservoir.take_bits(entropy, k);
+            v <<= k;
+            c = (c << k) | bits;
+            continue;
         }
         v <<= 1;
         c = (c << 1) | reservoir.next_bit(entropy);
@@ -88,6 +86,28 @@ pub(crate) fn uniform_below<E: Entropy + ?Sized>(
             c -= n;
         }
     }
+}
+
+/// Exact uniform draw that splits `n = odd * 2^s`: take `s` raw bits, then
+/// run the FDR on the odd part. Entropy-optimal (`s + E(odd) = E(n)`), but it
+/// consumes bits in a different order than `uniform_below`.
+#[cfg(test)]
+pub(crate) fn uniform_below_split<E: Entropy + ?Sized>(
+    entropy: &mut E,
+    reservoir: &mut BitReservoir,
+    n: u128,
+) -> u128 {
+    assert!(n > 0, "uniform_below_split: bound must be positive");
+    if n <= 1 {
+        return 0;
+    }
+    let s = n.trailing_zeros();
+    if s == 0 {
+        return uniform_below(entropy, reservoir, n);
+    }
+    let low = reservoir.take_bits(entropy, s);
+    let high = uniform_below(entropy, reservoir, n >> s);
+    (high << s) | low
 }
 
 #[cfg(test)]
@@ -391,5 +411,71 @@ mod tests {
         assert_eq!(entropy.next, 1);
         let consumed = entropy.supplied - u64::from(reservoir.avail);
         assert_eq!(consumed, 64);
+    }
+
+    #[test]
+    fn uniform_below_split_is_exact() {
+        let n: u128 = 20;
+        let draws = 200_000;
+        let mut e = SeededRng::new(11, 13);
+        let mut r = BitReservoir::new();
+        let mut e2 = SeededRng::new(11, 13);
+        let mut r2 = BitReservoir::new();
+        let mut counts = [0usize; 20];
+        for _ in 0..draws {
+            let base = uniform_below(&mut e, &mut r, n);
+            let split = uniform_below_split(&mut e2, &mut r2, n);
+            assert!(split < n);
+            assert_eq!(base < n, true);
+            counts[split as usize] += 1;
+        }
+        let exp = draws as f64 / 20.0;
+        let chi2: f64 = counts
+            .iter()
+            .map(|&c| {
+                let d = c as f64 - exp;
+                d * d / exp
+            })
+            .sum();
+        assert!(chi2 < 43.8, "chi2 {chi2} for 19 df");
+    }
+
+    #[test]
+    fn uniform_below_split_powers_and_odd_fallback() {
+        for n in [2u128, 8, 1024, 5, 7, 9] {
+            let mut e = SeededRng::new(3, 4);
+            let mut r = BitReservoir::new();
+            let mut e2 = SeededRng::new(3, 4);
+            let mut r2 = BitReservoir::new();
+            for _ in 0..100 {
+                assert_eq!(
+                    uniform_below(&mut e, &mut r, n),
+                    uniform_below_split(&mut e2, &mut r2, n)
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn bench_uniform_below_paths() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let n = 5u128 << 102;
+        let draws = 2_000_000;
+        let mut e = SeededRng::new(1, 2);
+        let mut r = BitReservoir::new();
+        let t = Instant::now();
+        for _ in 0..draws {
+            black_box(uniform_below(&mut e, &mut r, n));
+        }
+        println!("uniform_below       {:?}", t.elapsed());
+        let mut e = SeededRng::new(1, 2);
+        let mut r = BitReservoir::new();
+        let t = Instant::now();
+        for _ in 0..draws {
+            black_box(uniform_below_split(&mut e, &mut r, n));
+        }
+        println!("uniform_below_split {:?}", t.elapsed());
     }
 }

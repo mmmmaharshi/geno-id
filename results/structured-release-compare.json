@@ -88,5 +88,20 @@
       "precompiled filler runs",
       "skip mixed-radix division when the remaining index is below the radix"
     ]
+  },
+  "uniform_below_division_guard": {
+    "workload": "2M uniform_below draws, n = 5 * 2^102, SeededRng, release",
+    "before_ms": 68.0,
+    "after_ms": 58.2,
+    "ratio": 1.17,
+    "joint_callgrind_before": 170610247,
+    "joint_callgrind_after": 165351130,
+    "joint_ratio": 1.032,
+    "change": "test (n-1)/2 >= v before computing q = (n-1)/v, which is equivalent because q >= 2 iff v <= (n-1)/2",
+    "rejected_split_decomposition": {
+      "uniform_below_ms": 58.2,
+      "uniform_below_split_ms": 71.9,
+      "reason": "the FDR already takes the high bits in one chunk; splitting adds work"
+    }
   }
 }
