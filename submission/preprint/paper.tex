@@ -34,7 +34,7 @@
 \newtheorem{definition}{Definition}
 \begin{document}
 
-\title{GenoID: Declarative RFC 9562 v8 Layouts with\\Exact, Entropy-Optimal Constraint Repair}
+\title{GenoID: Declarative RFC 9562 v8 Layouts with\\Exact, Entropy-Bounded Constraint Repair}
 
 \author{Padala Manohar Maharshi and Ouku Jasmine%
 \thanks{Padala Manohar Maharshi is with Vignan's Institute of Information Technology, Visakhapatnam, India (e-mail: pmmaharshi@vignaniit.edu.in; ORCID: 0009-0006-5807-4151).}%
@@ -62,7 +62,7 @@ This paper asks what a declarative layout must guarantee so that a generator can
 \begin{enumerate}
   \item \textbf{Declarative v8 layouts.} A layout declares ordered fields with offset, width, type, and an optional allowed set, range, or monotonic flag. Validation rejects overlaps, forced-bit coverage, out-of-width values, empty sets, and illegal monotonicity before generation. One shared construction serves every declaration.
   \item \textbf{Exact bounded-draw repair.} A candidate keeps an already-admissible value, otherwise it draws an index exactly uniformly from the admissible set. The keep-plus-redraw identity gives probability $1/m$ for every admissible value, with no divisibility condition. Repair runs in expected $O(k)$ for $k$ constrained fields; the only loop is the bounded draw, whose rejection ratio is below one half, so the per-field tail is geometric. Whole-candidate rejection has no per-run bound.
-  \item \textbf{An entropy-optimal joint mode.} The joint mode draws one exact index over the product of the constrained domains and the filler space from a persistent bit reservoir; expected random bits lie within two of the domain entropy~\cite{37}, and mixed-radix divmod recovers the fields and the remaining bits. The decode is a bijection, so the output is exactly uniform conditional on the fixed clock and counter state. On the shipped layouts it consumes 6.7--13.4 bytes per identifier against 40--72 for the two-parent mode, at $2.0$--$3.1\times$ throughput.
+  \item \textbf{An entropy-bounded joint mode.} The joint mode draws one exact index over the product of the constrained domains and the filler space from a persistent bit reservoir; expected random bits lie within two of the domain entropy~\cite{37}, and mixed-radix divmod recovers the fields and the remaining bits. The decode is a bijection, so the output is exactly uniform conditional on the fixed clock and counter state. On the shipped layouts it consumes 6.7--13.4 bytes per identifier against 40--72 for the two-parent mode, at $2.0$--$3.1\times$ throughput.
   \item \textbf{Relational and derived constraints.} An arbitrary relation over a group of fields is sampled exactly with one uniform draw; a keyed derived field adds a $2^{-t}$ forgery bound. Per-field and packed-group results are the Cartesian, tag-free special case. A conjunction of relations forms a factor graph: bounded treewidth is exactly samplable, unbounded treewidth is \#P-hard.
   \item \textbf{Workload-driven placement.} The planner sizes fields from a collision budget and orders them by Smith's rule. On a 200k-row SQLite table a tenant-heavy trace wins $4.3\times$; at 4096 tenants the planned order wins $130\times$; under a Zipfian trace it wins $12.6\times$ on a matched probe and $7.4\times$ on the hottest tenant.
   \item \textbf{Verification and reproducibility.} The deterministic core is machine-checked in Lean (232 theorems, no axioms beyond \texttt{propext} and \texttt{Quot.sound}); bounded draws are model-checked with Kani; a TLA$^+$ model checks the relational sampler's support and count; exhaustive preimage checks cover the shipped repair. Sixteen golden streams (16{,}000 identifiers), including six from the shipped generators, regenerate byte-for-byte in an independent Python implementation. Evaluation adds statistical suites, a nine-job browser matrix, and database locality.
@@ -94,7 +94,7 @@ Exact discrete sampling from a range is classical; multiply-high with rejection 
 Table~\ref{tab:novelty} separates the contribution. Fixed-layout systems embed structure but do not provide declarative fields, exact joint repair, or a keyed tag. Constrained generators provide predicates without an identifier layout or a byte model. GenoID is an integration: the individual ingredients are known, the combination and its exactness, byte, and reproducibility contract are the contribution. The prior-art search covers RFC 9562, fixed and time-ordered identifier schemes, constrained generators, exact sampling, and factor graphs through September 2026 using public RFC, repository, arXiv, and DOI indexes; it is bounded, not systematic.
 
 \begin{table*}[t]
-\caption{Feature comparison. ``Layout'' is a declarative multi-field v8 layout; ``Field'' exact per-field admissible draws; ``Joint'' an entropy-optimal joint draw; ``Relation'' exact cross-field joint draws; ``Tag'' a keyed derived integrity field; ``Evidence'' machine-checked or exhaustive exactness evidence.}
+\caption{Feature comparison. ``Layout'' is a declarative multi-field v8 layout; ``Field'' exact per-field admissible draws; ``Joint'' an entropy-bounded joint draw; ``Relation'' exact cross-field joint draws; ``Tag'' a keyed derived integrity field; ``Evidence'' machine-checked or exhaustive exactness evidence.}
 \label{tab:novelty}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcccccc@{}}
@@ -125,7 +125,7 @@ A layout is completed by filling every unassigned bit with a random field. Compl
 \label{sec:modes}
 The two-parent mode is the compatibility path. It draws two 16-byte parents and an 8-byte selector, writes typed fields into both parents, repairs both parents and the composed child, and stamps the version and variant. The mode is byte-for-byte reproducible and is the path pinned by the historical golden streams. Its cost is 40 bytes plus repair draws; the measured average on the shipped layouts is 40--72 bytes per identifier.
 
-The joint mode is the entropy-optimal path. It draws one bounded index over the product of the constrained domains and the filler space together from a persistent bit reservoir, so leftover bits carry across identifiers. Mixed-radix divmod recovers the constrained values and the filler, and run-wise shifts place the filler bits. The decode is a bijection, so the output is exactly uniform on the admissible set conditional on the fixed clock and counter state. Section~\ref{sec:joint} gives the construction and Table~\ref{tab:joint} the cost. For a completed layout, each parent field after repair is exact uniform on its admissible set by Eq.~\eqref{eq:keep}, the selector chooses one of two independent uniforms, and the child repair leaves admissible fields unchanged; the selector composition map is machine-checked as a bijection on parent fibers, so the compatibility mode is also exact on completed layouts.
+The joint mode is the entropy-bounded path. It draws one bounded index over the product of the constrained domains and the filler space together from a persistent bit reservoir, so leftover bits carry across identifiers. Mixed-radix divmod recovers the constrained values and the filler, and run-wise shifts place the filler bits. The decode is a bijection, so the output is exactly uniform on the admissible set conditional on the fixed clock and counter state. Section~\ref{sec:joint} gives the construction and Table~\ref{tab:joint} the cost. For a completed layout, each parent field after repair is exact uniform on its admissible set by Eq.~\eqref{eq:keep}, the selector chooses one of two independent uniforms, and the child repair leaves admissible fields unchanged; the selector composition map is machine-checked as a bijection on parent fibers, so the compatibility mode is also exact on completed layouts.
 
 The two modes share the counter, the clock, the version stamp, and the layout validator. A caller chooses the mode; the compatibility mode remains the default for streams whose bytes are already pinned.
 
@@ -136,7 +136,7 @@ For each constrained field, the generator keeps an already-admissible value and 
 \frac{1}{D}+\frac{D-m}{D}\cdot\frac{1}{m}=\frac{1}{m},
 \label{eq:keep}
 \end{equation}
-on a width-$D$ field with $m$ admissible values: the kept value contributes $1/D$, and the $D-m$ inadmissible candidates each contribute $1/(Dm)$. No divisibility condition remains because no modulo is taken. A range draws $\min+\textsc{BoundedDraw}(\max-\min+1)$; an allowed set draws $\textsc{BoundedDraw}(m)$ and indexes the set. A packed group draws one index over the product of its field domains and divmods to per-field indices. Fixed fields are written; monotonic fields are owned by the counter, not repaired.
+on a width-$D$ field with $m$ admissible values: the kept value contributes $1/D$, and the $D-m$ inadmissible candidates each contribute $1/(Dm)$. No divisibility condition remains because no modulo is taken. A range draws $\min+\textsc{BoundedDraw}(\max-\min+1)$; an allowed set draws $\textsc{BoundedDraw}(m)$ and indexes the set. A packed group draws one index over the product of its field domains and divmods to per-field indices. Fixed fields are written; monotonic fields are owned by the counter, not repaired. Algorithm~\ref{alg:repair} gives one repair pass over a layout.
 
 \begin{algorithm}[!ht]
 \caption{One repair pass over a layout}
@@ -202,16 +202,16 @@ A conjunction of relations is a factor graph. At treewidth $w$, variable elimina
 
 \subsection{Workload-driven placement}
 \label{sec:planner}
-A field with $c$ values needs $\lceil\log_2 c\rceil$ bits. For $n$ identifiers and target collision probability $\tau$, the union bound
+A field with $c$ values needs $\lceil\log_2 c\rceil$ bits. For $n$ identifiers, a $b$-bit random budget, and target collision probability $\tau$, the union bound
 \begin{equation}
-\Pr[\text{collision}]\le\frac{n(n-1)}{2^{r+1}}
+\Pr[\text{collision}]\le\frac{n(n-1)}{2^{b+1}}
 \label{eq:birthday}
 \end{equation}
 gives the conservative residual
 \begin{equation}
-r_{\min}=\left\lceil\log_2\frac{n(n-1)}{2\tau}\right\rceil,
+b_{\min}=\left\lceil\log_2\frac{n(n-1)}{2\tau}\right\rceil,
 \end{equation}
-which is 48 bits for $2$M at $\tau=10^{-2}$ and guarantees the actual birthday probability is at most $\tau$. A relation of size $|R|$ over fields with product $P$ and a $t$-bit tag raise the requirement to $r+\log_2(P/|R|)+t$. The planner refuses a declaration whose residual is below the budget.
+which is 48 bits for $2$M at $\tau=10^{-2}$ and guarantees the actual birthday probability is at most $\tau$. A relation of size $|R|$ over fields with product $P$ and a $t$-bit tag raise the requirement to $b+\log_2(P/|R|)+t$. The planner refuses a declaration whose residual is below the budget.
 
 Placement minimizes weighted depth
 \begin{equation}
@@ -229,7 +229,29 @@ The joint mode replaces the two-parent chain with one bounded draw. Let the cons
 
 Let $r$ be the number of bits not covered by a typed field, a constrained field, or a forced bit, and let $N=P\cdot2^r$ be the size of the combined variable domain. A valid v8 layout has 122 non-forced bits; fields are disjoint and constrained values lie in their fields, so $N\le2^{122}$ and the domain always fits in 128 bits. No valid layout is rejected for overflow.
 
-The generator draws $K$ uniformly from $[0,N)$ with an exact bounded draw, sets $j=K\bmod P$ and $f=\lfloor K/P\rfloor$, then in declaration order sets $\textit{idx}_i=j\bmod n_i$ and $j\leftarrow\lfloor j/n_i\rfloor$ and writes the corresponding allowed value, or $\textit{lo}_i+\textit{idx}_i$ for a range. This is the mixed-radix decode. It places the $r$ bits of $f$, most significant first, into the uncovered bits in ascending bit order. The filler mask is a union of contiguous runs, so placement is a shift and mask per run rather than a per-bit loop. The version and variant bits are stamped last.
+The generator draws $K$ uniformly from $[0,N)$ with an exact bounded draw, sets $j=K\bmod P$ and $f=\lfloor K/P\rfloor$, then in declaration order sets $\textit{idx}_i=j\bmod n_i$ and $j\leftarrow\lfloor j/n_i\rfloor$ and writes the corresponding allowed value, or $\textit{lo}_i+\textit{idx}_i$ for a range. This is the mixed-radix decode. It places the $r$ bits of $f$, most significant first, into the uncovered bits in ascending bit order. The filler mask is a union of contiguous runs, so placement is a shift and mask per run rather than a per-bit loop. The version and variant bits are stamped last (Fig.~\ref{fig:joint}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=1pt, align=center, inner sep=2.3pt, minimum height=6mm},
+  arr/.style={-{Latex[length=1.1mm]}, semithick},
+]
+\node[box] (k) {one exact draw $K\in[0,N)$, \; $N=P\cdot2^{r}$};
+\node[box, below=3mm of k] (s) {$j=K\bmod P$ \qquad $f=\lfloor K/P\rfloor$};
+\node[box, below=3mm of s, xshift=-22mm] (d) {divmod $n_1,\dots,n_k$\\ $\to$ field values};
+\node[box, below=3mm of s, xshift=22mm] (f) {$r$ filler bits\\ $\to$ uncovered runs};
+\node[box, below=12mm of s] (a) {assemble 128 bits; stamp version and variant\\ $\Rightarrow$ exactly uniform on $A(L)$};
+\draw[arr] (k) -- (s);
+\draw[arr] (s.south) -- (d.north);
+\draw[arr] (s.south) -- (f.north);
+\draw[arr] (d.south) -- ([xshift=-6mm]a.north);
+\draw[arr] (f.south) -- ([xshift=6mm]a.north);
+\end{tikzpicture}
+\caption{The joint decode. One exact draw over the combined domain $N=P\,2^{r}$ splits into a constrained index $j$ and a filler value $f$; mixed-radix divmod maps $j$ to the constrained field values, $f$ fills the uncovered bit runs, and the composite map is a bijection, so the result is exactly uniform on the admissible set for the fixed clock and counter state.}
+\label{fig:joint}
+\end{figure}
 
 \subsection{Exactness}
 \begin{theorem}[Joint exactness]
@@ -244,7 +266,7 @@ The general mixed-radix roundtrip is machine-checked: for any list of positive r
 
 \subsection{Byte accounting}
 \label{sec:bytes}
-The joint draw uses a persistent 64-bit bit reservoir and an exact interval draw over $N$: each identifier consumes only the bits the draw needs, and leftover bits carry to the next identifier. The expected random-bit cost lies in $[H,H+2)$ for entropy $H=\log_2 N$~\cite{37}; on the shipped layouts it averages 53.6 bits for dbkey and is exactly 107 and 98 bits for multitenant and eventsourcing. Counter initialization draws one word per counter on first use; later identifiers do not. Table~\ref{tab:joint} gives the result for the shipped layouts.
+The joint draw uses a persistent 64-bit bit reservoir and an exact interval draw over $N$: each identifier consumes only the bits the draw needs, and leftover bits carry to the next identifier. The expected random-bit cost lies in $[H,H+2)$ for entropy $H=\log_2 N$~\cite{37}; on the shipped layouts it averages 53.6 bits for dbkey and is exactly 107 and 98 bits for multitenant and eventsourcing. Counter initialization draws one word per counter on first use; later identifiers do not. Table~\ref{tab:layouts} lists the completed shipped layouts and their joint domains, and Table~\ref{tab:joint} gives the measured bytes and throughput.
 \begin{table}[t]
 \caption{Completed shipped layouts and joint domain. Gaps are completed with random fields; field entries are start:width. $P$ is the product of the constrained domain sizes, $r$ counts filler bits including unconstrained fields, ``bits'' is the expected random-bit cost, and B/ID is bytes per identifier.}
 \label{tab:layouts}
@@ -373,10 +395,10 @@ The matrix harness also records the joint arm. In a local Linux run across all t
 
 \subsection{Database locality and composite keys}
 \label{sec:composite}
-A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key, so the comparison prices the shard-unknown case, where the composite needs a secondary index. Six arms run over one workload with the same timestamp-sorted identifier; the arms differ in schema representation, indexing, and shard placement (Table~\ref{tab:composite}), so this is a schema comparison rather than an isolated placement sweep. Against the indexed composite, embedding cuts storage by $49.7\%$ (27.3 vs 54.3 bytes per row), raises insert throughput by $1.92\times$ (1207 vs 629 K/s), and lowers lookup latency by $1.53\times$ (2.6 vs 4.0 $\mu$s). With the shard known the composite seeks its key directly at $1.07\times$ the storage; this case is unmeasured here. The expression-index alternative uses $1.98\times$ the storage for lookup parity and has $2.10\times$ lower insert throughput. Against shard-major scans the indexed composite wins $5.6\times$ on SQLite~\cite{22} in the archived run and $1.5\times$ on native PostgreSQL~18.7, where the planner often prefers a sequential scan at one-fifth selectivity; three repeat composite runs were kept because none triggered the run-exclusion rule (a repeat is excluded only if slower by $>1.3\times$ on every arm), and the all-runs headline ratio is $3.8\times$, so the database ratios are scoped to the archived run. Generated PostgreSQL data-definition language (DDL) adds a v8 domain, extractors, expression indexes, and statistics; on a 50k-row cluster the planner selects the shard index, though the extractor is a per-row loop whose write cost is unmeasured.
+A lookup by identifier alone cannot seek a $(\textit{shard},\textit{id})$ key, so the comparison prices the shard-unknown case, where the composite needs a secondary index. Six arms run over one workload with the same timestamp-sorted identifier; the arms differ in schema representation, indexing, and shard placement (Table~\ref{tab:composite}), so this is a schema comparison rather than an isolated placement sweep. Against the indexed composite, embedding cuts storage by $49.7\%$ (27.3 vs 54.3 bytes per row), raises insert throughput by $1.92\times$ (1207 vs 629 K/s), and lowers lookup latency by $1.53\times$ (2.6 vs 4.0 $\mu$s). With the shard known the composite seeks its key directly at $1.07\times$ the storage; this case is unmeasured here. The expression-index alternative uses $1.98\times$ the storage for lookup parity and has $2.10\times$ lower insert throughput. The text-key arm reports the lowest lookup latency (2.35 vs 2.6 $\mu$s) at $1.9\times$ the storage of the embedded key. Against shard-major scans the indexed composite wins $5.6\times$ on SQLite~\cite{22} in the archived run and $1.5\times$ on native PostgreSQL~18.7, where the planner often prefers a sequential scan at one-fifth selectivity; three repeat composite runs were kept because none triggered the run-exclusion rule (a repeat is excluded only if slower by $>1.3\times$ on every arm), and the all-runs headline ratio is $3.8\times$, so the database ratios are scoped to the archived run. Generated PostgreSQL data-definition language (DDL) adds a v8 domain, extractors, expression indexes, and statistics; on a 50k-row cluster the planner selects the shard index, though the extractor is a per-row loop whose write cost is unmeasured.
 
 \begin{table}[t]
-\caption{Schema comparison (SQLite~\cite{22}, $N=10^5$, single host; lookup by identifier alone; archived run means, 95\% CIs archived; all-runs ratio in text). PK is primary key; expr idx is an expression index.}
+\caption{Schema comparison (SQLite~\cite{22}, $N=10^5$, single host; lookup by identifier alone; archived run means, 95\% CIs archived; all-runs ratio in text). PK is primary key; expr idx is an expression index; Embedded 56-bit places the shard at bit 56 instead of bit 52. Lookup is by identifier alone (a scan for PK only); Scan is the shard-major range scan.}
 \label{tab:composite}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcccc}
@@ -463,7 +485,7 @@ For a bound $n$, the 64-bit draw computes the 128-bit product $m=x\cdot n$ of on
 
 \section{Capacity and Collision}
 \label{app:capacity}
-For a relational layout with $r$ free bits and derived-field set $D$, $|A(L)|=|R|\prod_{i\notin G\cup D}|A_i|2^r$ and the capacity is $H(L)=\log_2|A(L)|$ bits. The union bound in Equation~\ref{eq:birthday} bounds the probability that at least one pair collides among $n$ draws from $2^r$ values; solving it for $r$ gives the conservative residual requirement. The 50\% collision count is $n_{50}\approx1.1774\cdot2^{H(L)/2}$. With $H=50$ this is $3.95\times10^7$; with $H=122$ it is $2.71\times10^{18}$. The relation costs $\log_2(\prod_{i\in G}|A_i|/|R|)$ bits against the Cartesian case, and a $t$-bit tag costs $t$ more.
+For a relational layout with $r$ free bits and derived-field set $D$, $|A(L)|=|R|\prod_{i\notin G\cup D}|A_i|2^r$ and the capacity is $H(L)=\log_2|A(L)|$ bits. The union bound in Equation~\ref{eq:birthday} bounds the probability that at least one pair collides among $n$ draws from $2^b$ values; solving it for $b$ gives the conservative residual requirement. The 50\% collision count is $n_{50}\approx1.1774\cdot2^{H(L)/2}$. With $H=50$ this is $3.95\times10^7$; with $H=122$ it is $2.71\times10^{18}$. The relation costs $\log_2(\prod_{i\in G}|A_i|/|R|)$ bits against the Cartesian case, and a $t$-bit tag costs $t$ more.
 \begin{thebibliography}{99}
 \bibitem{4}
 K. Davis, B. Peabody, and P. Leach, ``Universally Unique IDentifiers (UUIDs),'' RFC 9562, Internet Engineering Task Force (IETF), May 2024.
